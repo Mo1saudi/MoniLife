@@ -218,10 +218,10 @@ function Tag({ label, color = palette.cyan }: { label: string; color?: string })
   );
 }
 
-function ActionButton({ label, icon, onPress, tone = "cyan", compact = false }: { label: string; icon: any; onPress: () => void; tone?: "cyan" | "emerald" | "coral" | "ghost"; compact?: boolean }) {
+function ActionButton({ label, icon, onPress, tone = "cyan", compact = false, disabled = false }: { label: string; icon: any; onPress: () => void; tone?: "cyan" | "emerald" | "coral" | "ghost"; compact?: boolean; disabled?: boolean }) {
   const colors = tone === "emerald" ? [palette.emerald, "#062D26"] : tone === "coral" ? [palette.coral, "#401E2A"] : tone === "ghost" ? [palette.muted, palette.raised] : [palette.cyan, "#062C3A"];
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.actionButton, compact && styles.actionButtonCompact, { backgroundColor: colors[1], borderColor: `${colors[0]}AA` }, pressed && styles.pressed]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.actionButton, disabled && { opacity: 0.6 }, compact && styles.actionButtonCompact, { backgroundColor: colors[1], borderColor: `${colors[0]}AA` }, pressed && styles.pressed]}>
       <Icon name={icon} size={compact ? 16 : 18} color={colors[0]} />
       <Text style={[styles.actionLabel, compact && styles.actionLabelCompact, { color: colors[0] }]}>{label}</Text>
     </Pressable>
@@ -309,6 +309,8 @@ export function OmniLifeCenter() {
   const cloudInFlight = useRef(false);
   const cloudRunAgain = useRef(false);
   const checkpointRequested = useRef(false);
+  const manualBackupRequested = useRef(false);
+  const [manualBackup, setManualBackup] = useState<"idle" | "working" | "done" | "error">("idle");
   const currentScope = useRef(snapshotScope);
   currentScope.current = snapshotScope;
   useEffect(() => {
@@ -318,6 +320,8 @@ export function OmniLifeCenter() {
     setSnapshotErrorScope(null);
     setCloudPanel(false);
     checkpointRequested.current = false;
+    manualBackupRequested.current = false;
+    setManualBackup("idle");
     setBackupList({ status: "loading" });
     setCloudPin("");
     setCloudReauthOpen(false);
@@ -375,11 +379,20 @@ export function OmniLifeCenter() {
     if (changed) baseline.current = { scope: snapshotScope, snapshot: payload, serialized };
     let superseded = false;
     const stillSameAccount = () => currentScope.current === snapshotScope;
-    const show = (state: typeof cloudState) => { if (stillSameAccount()) setCloudState(state); };
+    const show = (state: typeof cloudState) => {
+      if (!stillSameAccount()) return;
+      setCloudState(state);
+      if (manualBackupRequested.current && (state === "conflict" || state === "error" || state === "session")) {
+        manualBackupRequested.current = false;
+        checkpointRequested.current = false;
+        setManualBackup("error");
+      }
+    };
     void enqueueLifeSnapshot(snapshotScope, payload, changed).then(async () => {
       if (superseded || !stillSameAccount()) return;
       if (cloudInFlight.current) { cloudRunAgain.current = true; return; }
       cloudInFlight.current = true;
+      let wrote = false;
       show("syncing");
       try {
         let remote = await fetchServerSnapshot(snapshotScope);
@@ -403,12 +416,14 @@ export function OmniLifeCenter() {
           if (!stillSameAccount()) return;
           const result = await uploadCloudSnapshot(snapshotScope, edit.snapshot, remote?.revision ?? 0);
           if (result.status !== "stored") { show(result.status === "conflict" ? "conflict" : "error"); return; }
+          wrote ||= result.revision !== remote?.revision;
           await acknowledgeLifeSnapshot(snapshotScope, edit.id, result.revision);
           remote = { revision: result.revision, snapshot: edit.snapshot };
         }
         if (!remote && stillSameAccount()) {
           const result = await uploadCloudSnapshot(snapshotScope, payload, 0);
           if (result.status !== "stored") { show(result.status === "conflict" ? "conflict" : "error"); return; }
+          wrote = true;
           await saveCloudRevision(snapshotScope, result.revision);
           remote = { revision: result.revision, snapshot: payload };
         }
@@ -416,15 +431,17 @@ export function OmniLifeCenter() {
           // Use the acknowledged version, never a newer local edit still in the queue.
           const result = await uploadCloudSnapshot(snapshotScope, remote.snapshot, remote.revision, true);
           if (result.status !== "stored") { show(result.status === "conflict" ? "conflict" : "error"); return; }
+          wrote = true;
           await saveCloudRevision(snapshotScope, result.revision);
           if (stillSameAccount()) {
             checkpointRequested.current = false;
-            setBackupListRetry((value) => value + 1);
+            if (manualBackupRequested.current) { manualBackupRequested.current = false; setManualBackup("done"); }
           }
         }
         show(cloudRunAgain.current ? "pending" : "synced");
       } catch (error) { show(error instanceof CloudSyncError && error.issue === "session" ? "session" : "error"); }
       finally {
+        if (wrote && stillSameAccount()) setBackupListRetry((value) => value + 1);
         cloudInFlight.current = false;
         if (cloudRunAgain.current && currentScope.current) {
           cloudRunAgain.current = false;
@@ -456,6 +473,13 @@ export function OmniLifeCenter() {
     return () => controller.abort();
   }, [backupListRetry, cloudPanel, snapshotScope]);
 
+  const requestManualBackup = () => {
+    if (cloudBusy || cloudRenewing || manualBackupRequested.current) return;
+    manualBackupRequested.current = true;
+    checkpointRequested.current = true;
+    setManualBackup("working");
+    setCloudRetry((value) => value + 1);
+  };
   const openCloudPanel = () => {
     setBackupList({ status: "loading" });
     setCloudPanelError(null);
@@ -2035,8 +2059,10 @@ export function OmniLifeCenter() {
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, padding: 20, paddingTop: Math.max(24, insets.top), paddingBottom: Math.max(24, insets.bottom), alignItems: "center", justifyContent: "center", gap: 12 }}>
             <Text style={styles.emptyTitle}>{t("مزامنة الحساب والنسخ الاحتياطية", "Account sync and backups")}</Text>
             <Text style={styles.cardCaption}>{snapshotScope}</Text>
-            <Text style={styles.cardCaption}>{cloudState === "session" ? t("الجلسة انتهت. سجّل دخول بنفس الإيميل. بياناتك لسه على التليفون.", "Your session ended. Sign in with the same email. Your data is still on this device.") : cloudState === "conflict" ? t("النسخة السحابية اتغيرت؛ بيانات تليفونك زي ما هي وما اترفعتش.", "The cloud copy changed. Your device copy was kept and was not uploaded.") : cloudState === "synced" ? t("بياناتك اترفعت للحساب.", "Your data is synced to your account.") : t("في بيانات لسه ما اترفعتش للحساب.", "Some data has not been uploaded to your account yet.")}</Text>
-            <ActionButton label={t("نسخة احتياطية الآن", "Back up now")} icon="cloud-upload" tone="cyan" onPress={() => { if (!cloudBusy) { checkpointRequested.current = true; setCloudRetry((value) => value + 1); } }} />
+            <Text style={styles.cardCaption}>{cloudState === "session" ? t("الجلسة انتهت. سجّل دخول بنفس الإيميل. بياناتك لسه على التليفون.", "Your session ended. Sign in with the same email. Your data is still on this device.") : cloudState === "conflict" ? t("النسخة السحابية اتغيرت؛ بيانات تليفونك زي ما هي وما اترفعتش.", "The cloud copy changed. Your device copy was kept and was not uploaded.") : cloudState === "synced" ? t("بياناتك اترفعت للحساب.", "Your data is synced to your account.") : cloudState === "syncing" ? t("جاري رفع التغييرات…", "Uploading changes…") : cloudState === "error" ? t("تعذّر رفع التغييرات. بيانات التليفون محفوظة. جرّب تاني.", "Could not upload changes. Device data is kept. Try again.") : t("في بيانات لسه ما اترفعتش للحساب.", "Some data has not been uploaded to your account yet.")}</Text>
+            <ActionButton label={manualBackup === "working" ? t("جاري حفظ النسخة…", "Saving backup…") : t("نسخة احتياطية الآن", "Back up now")} icon="cloud-upload" tone="cyan" disabled={manualBackup === "working" || cloudBusy || cloudRenewing} onPress={requestManualBackup} />
+            {manualBackup === "done" && <Text accessibilityLiveRegion="polite" style={[styles.cardCaption, { color: palette.cyan }]}>{t("النسخة الاحتياطية اتحفظت.", "Backup saved.")}</Text>}
+            {manualBackup === "error" && <Text accessibilityRole="alert" style={[styles.cardCaption, { textAlign: "center" }]}>{t("النسخة الجديدة ما اتحفظتش. بيانات التليفون محفوظة.", "The new backup was not saved. Device data is kept.")}</Text>}
             <ActionButton label={t("تصدير نسخة محلية (JSON)", "Export local backup (JSON)")} icon="save-alt" onPress={() => {
               const snapshot = baseline.current;
               if (snapshot?.scope === snapshotScope) void exportAccountData({ schemaVersion: 1, exportedAt: new Date().toISOString(), data: snapshot.snapshot }).catch(() => setCloudPanelError("export"));
