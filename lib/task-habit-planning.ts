@@ -3,7 +3,7 @@ import { taskReminderDate, type HabitFrequency, type TaskReminderOffset } from "
 import { pickNotificationVariation } from "./notification-rotation";
 import { personalizeReminderBody } from "./personalized-notification-copy";
 
-export { habitDailyTarget, normalizeTaskReminderOffsets, TASK_REMINDER_OPTIONS, taskReminderDate, taskReminderLimit, type HabitFrequency, type TaskReminderOffset } from "./task-habit-rules";
+export { habitDailyTarget, normalizeTaskReminderOffsets, reminderLimitForTier, TASK_REMINDER_OPTIONS, taskReminderDate, taskReminderLimit, FREE_TASK_REMINDER_LIMIT, PRO_TASK_REMINDER_LIMIT, type HabitFrequency, type ReminderTier, type TaskReminderOffset } from "./task-habit-rules";
 
 export async function scheduleTaskReminderOffsets(input: {
   taskId: string;

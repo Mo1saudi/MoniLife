@@ -97,7 +97,7 @@ import { DEFAULT_POMODORO_DURATIONS, normalizePomodoroDurations, type PomodoroDu
 import { requestFocusDndAccess, setFocusDoNotDisturb } from "@/lib/focus-do-not-disturb";
 import { getAndroidBackgroundReliabilityStatus, openAndroidBatteryOptimizationSettings, openAndroidExactAlarmSettings } from "@/lib/android-background-reliability";
 import { canAccessPremiumFeature, hasPremiumAccess } from "@/lib/subscription-guard";
-import { habitDailyTarget, scheduleHabitReminderTimes, scheduleTaskReminderOffsets, TASK_REMINDER_OPTIONS, type HabitFrequency, type TaskReminderOffset } from "@/lib/task-habit-planning";
+import { habitDailyTarget, scheduleHabitReminderTimes, scheduleTaskReminderOffsets, TASK_REMINDER_OPTIONS, type HabitFrequency, type ReminderTier, type TaskReminderOffset } from "@/lib/task-habit-planning";
 import type { CampaignLinkClick, OmniNotificationTarget, PromotionBadgeData } from "@/lib/notification-routing";
 import { formatPromotionReceivedAt, markPromotionInboxRead, mergePromotionInbox, removePromotionInboxItem, type PromotionInboxItem } from "@/lib/promotion-inbox";
 import { weeklyReviewButtonStyles } from "@/components/weekly-review-button-styles";
@@ -523,6 +523,7 @@ export function OmniLifeCenter() {
   const verifyManualProfileMutation = trpc.manualAuth.login.useMutation();
   const exportManualAccountMutation = trpc.manualAuth.exportData.useMutation();
   const hasPlanningPremium = isAdmin || hasPremiumAccess(entitlementQuery.data);
+  const reminderTier: ReminderTier = isAdmin || entitlementQuery.data?.tier === "lifetime" ? "elite" : hasPlanningPremium ? "pro" : "free";
   const showDailyTransactionLimitPaywall = () => {
     setCheckoutPlan("pro_monthly");
     setPaywallVisible(true);
@@ -1892,7 +1893,7 @@ export function OmniLifeCenter() {
         </View> : null}
 
         <SubscriptionPaywall visible={paywallVisible} isArabic={isArabic} onClose={() => setPaywallVisible(false)} onCheckout={(tier) => { setCheckoutPlan(tier); setPaywallVisible(false); setScreen("community"); }} />
-        <TaskHabitEditor mode={plannerMode} isArabic={isArabic} isPremium={hasPlanningPremium} onClose={() => setPlannerMode(null)} onCreateTask={createPlannedTask} onCreateHabit={createPlannedHabit} onCaptureTaskLocation={captureTaskLocation} />
+        <TaskHabitEditor mode={plannerMode} isArabic={isArabic} isPremium={hasPlanningPremium} reminderTier={reminderTier} onClose={() => setPlannerMode(null)} onCreateTask={createPlannedTask} onCreateHabit={createPlannedHabit} onCaptureTaskLocation={captureTaskLocation} />
         <BulkCaptureReview drafts={bulkDrafts} isArabic={isArabic} onClose={() => setBulkDrafts(null)} onConfirm={(items) => { createQuickTasks(items, t("من الإضافة السريعة", "From quick add")); setBulkDrafts(null); }} />
         <RecurringFinanceEditor visible={recurringFinanceEditorVisible} isArabic={isArabic} initialDraft={editingRecurringDraft} onClose={() => { setRecurringFinanceEditorVisible(false); setEditingRecurringEntryId(null); }} onSave={createRecurringFinance} />
         <ContactReminderEditor visible={reminderEditorContact !== null} isArabic={isArabic} contactName={reminderEditorContact?.name ?? ""} initialReminder={reminderEditorContact?.reminder} onClose={() => setContactReminderEditorId(null)} onSave={(draft: ContactReminderDraft) => { if (reminderEditorContact) { void saveContactRelationshipReminder(reminderEditorContact.id, draft); setContactReminderEditorId(null); } }} />
