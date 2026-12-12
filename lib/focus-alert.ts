@@ -15,3 +15,14 @@ export function createFocusAlertController<T>(schedule: (plan: FocusAlertPlan<T>
     return tail;
   };
 }
+
+/** Ignore inactive transitions and duplicate background events; re-arm only after returning. */
+export function createFocusExitGate(now = Date.now) {
+  let away = false;
+  return (next: string, deadline: number, focusing: boolean) => {
+    if (next === "active") { away = false; return false; }
+    if (next !== "background" || away) return false;
+    away = true;
+    return focusing && deadline > now();
+  };
+}

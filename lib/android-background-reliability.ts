@@ -1,6 +1,10 @@
 import { Platform } from "react-native";
 
 type NativeBackgroundModule = {
+  showFocusCountdownAsync?: (id: string, deadline: number, isArabic: boolean, route: string) => Promise<boolean>;
+  showFocusReturnNudgeAsync?: (id: string, deadline: number, isArabic: boolean, route: string) => Promise<boolean>;
+  clearFocusCountdownAsync?: (id: string) => Promise<void>;
+  clearFocusReturnNudgeAsync?: (id: string) => Promise<void>;
   isAvailableAsync: () => Promise<boolean>;
   schedulePersistentReminderAsync: (id: string, title: string, body: string, atMillis: number, route: string, channelId: string, repeat: string) => Promise<boolean>;
   cancelPersistentReminderAsync: (id: string) => Promise<boolean>;
@@ -44,3 +48,8 @@ export async function openAndroidBatteryOptimizationSettings() {
   const module = nativeModule();
   return module && await module.isAvailableAsync() ? module.openBatteryOptimizationSettingsAsync() : false;
 }
+
+export const showFocusCountdown = (id: string, deadline: number, isArabic: boolean, route: string) => nativeModule()?.showFocusCountdownAsync?.(id, deadline, isArabic, route);
+export const showFocusReturnNudge = (id: string, deadline: number, isArabic: boolean, route: string) => nativeModule()?.showFocusReturnNudgeAsync?.(id, deadline, isArabic, route);
+export const clearFocusCountdown = (id: string) => nativeModule()?.clearFocusCountdownAsync?.(id);
+export const clearFocusReturnNudge = (id: string) => nativeModule()?.clearFocusReturnNudgeAsync?.(id);

@@ -56,7 +56,8 @@ class OmniReminderReceiver : BroadcastReceiver() {
       .setCategory(NotificationCompat.CATEGORY_REMINDER)
       .setAutoCancel(true)
       .setContentIntent(contentIntent)
-    SNOOZE_CHOICES.forEachIndexed { index, (minutes, label) ->
+    if (id.startsWith("omni-focus-")) OmniFocusCountdown.clear(context, id)
+    else SNOOZE_CHOICES.forEachIndexed { index, (minutes, label) ->
       builder.addAction(context.applicationInfo.icon, label, snoozeIntent(context, id, minutes, index + 1))
     }
     notificationManager?.notify(notificationId(id), builder.build())

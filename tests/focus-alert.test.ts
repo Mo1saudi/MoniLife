@@ -32,3 +32,17 @@ it("cancels a notification whose native scheduling finishes after dismissal", as
   await stopped;
   expect(cancel).toHaveBeenCalledWith("focus");
 });
+
+import { createFocusExitGate } from "../lib/focus-alert";
+it("emits one return nudge per background visit, only during a live focus session", () => {
+  let now = 0;
+  const gate = createFocusExitGate(() => now);
+  expect(gate("inactive", 100, true)).toBe(false);
+  expect(gate("background", 100, true)).toBe(true);
+  expect(gate("background", 100, true)).toBe(false);
+  expect(gate("active", 100, true)).toBe(false);
+  expect(gate("background", 100, true)).toBe(true);
+  gate("active", 100, true);
+  now = 101;
+  expect(gate("background", 100, true)).toBe(false);
+});

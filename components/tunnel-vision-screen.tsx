@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { AppState, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import * as Haptics from "expo-haptics";
 
 import type { IfThenPlan } from "@/lib/behavioral-recovery";
 import { addPomodoroSession, createPomodoroState, finishPomodoroPhase, type PomodoroDurations, type PomodoroState } from "@/lib/pomodoro-engine";
 import { cancelScheduledOmniNotification, scheduleHighPriorityNotification, type OmniNotificationInput } from "@/lib/omni-notifications";
-import { createFocusAlertController } from "@/lib/focus-alert";
+import { createFocusAlertController, createFocusExitGate } from "@/lib/focus-alert";
+import { showFocusCountdown, showFocusReturnNudge, clearFocusCountdown, clearFocusReturnNudge } from "@/lib/android-background-reliability";
 import { startAmbientFocusAudio, stopAmbientFocusAudio } from "@/lib/ambient-audio-service";
 import { FOCUS_SOUNDSCAPES, getFocusSoundscape, type FocusSoundscapeId } from "@/lib/focus-soundscapes";
 
@@ -39,10 +40,24 @@ export function TunnelVisionScreen({ isArabic, task, durations, focusDndEnabled,
   const phaseDeadline = useRef<number>(Date.now() + pomodoro.secondsRemaining * 1000);
   const finished = useRef<string | null>(null);
   const [setFocusAlert] = useState(() => createFocusAlertController<OmniNotificationInput>(
-    ({ id, deadline, input }) => scheduleHighPriorityNotification(input, new Date(deadline), id),
-    cancelScheduledOmniNotification,
+    async ({ id, deadline, input }) => {
+      const scheduled = await scheduleHighPriorityNotification(input, new Date(deadline), id);
+      if (scheduled && input.title.startsWith("🍅")) await showFocusCountdown(id, deadline, isArabic, "");
+      return scheduled;
+    },
+    async (id) => { await cancelScheduledOmniNotification(id); await clearFocusCountdown(id); },
   ));
   const soundscape = getFocusSoundscape(soundscapeId);
+  const [exitGate] = useState(() => createFocusExitGate());
+  const phaseId = `omni-focus-${instance}-${pomodoro.phase}-${pomodoro.completed}`;
+  useEffect(() => {
+    if (Platform.OS !== "android" || !taskId || pomodoro.phase !== "focus") return;
+    const subscription = AppState.addEventListener("change", (next) => {
+      if (exitGate(next, phaseDeadline.current, true)) void showFocusReturnNudge(phaseId, phaseDeadline.current, isArabic, "")?.catch(() => undefined);
+      if (next === "active") void clearFocusReturnNudge(phaseId)?.catch(() => undefined);
+    });
+    return () => subscription.remove();
+  }, [exitGate, isArabic, phaseId, pomodoro.phase, taskId]);
 
   useEffect(() => {
     if (!taskId || pomodoro.phase === "complete") return;
@@ -70,7 +85,7 @@ export function TunnelVisionScreen({ isArabic, task, durations, focusDndEnabled,
     if (!taskId || pomodoro.phase === "complete") { void setFocusAlert(null).catch(() => undefined); return; }
     const focus = pomodoro.phase === "focus";
     void setFocusAlert({
-      id: `omni-focus-${instance}-${pomodoro.phase}-${pomodoro.completed}`,
+      id: phaseId,
       deadline: phaseDeadline.current,
       input: {
         title: focus ? (isArabic ? "🍅 انتهت جلسة التركيز" : "🍅 Focus session complete") : (isArabic ? "⚡ انتهت الاستراحة" : "⚡ Break complete"),
@@ -78,7 +93,7 @@ export function TunnelVisionScreen({ isArabic, task, durations, focusDndEnabled,
         target: { kind: "task", id: taskId }, section: "tasks",
       },
     }).catch(() => undefined);
-  }, [instance, isArabic, pomodoro.completed, pomodoro.phase, setFocusAlert, taskId]);
+  }, [isArabic, phaseId, pomodoro.phase, setFocusAlert, taskId]);
   useEffect(() => () => { void setFocusAlert(null).catch(() => undefined); }, [setFocusAlert]);
 
   useEffect(() => {

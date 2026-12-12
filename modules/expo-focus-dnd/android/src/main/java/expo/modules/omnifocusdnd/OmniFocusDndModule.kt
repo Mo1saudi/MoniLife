@@ -97,6 +97,19 @@ class OmniFocusDndModule : Module() {
       OmniTaskWidgetProvider.consumeAction(context)
     }
 
+    AsyncFunction("showFocusCountdownAsync") { id: String, deadline: Double, isArabic: Boolean, route: String ->
+      val context = context() ?: return@AsyncFunction false
+      OmniFocusCountdown.show(context, id, deadline.toLong(), isArabic, route)
+    }
+
+    AsyncFunction("showFocusReturnNudgeAsync") { id: String, deadline: Double, isArabic: Boolean, route: String ->
+      val context = context() ?: return@AsyncFunction false
+      OmniFocusCountdown.nudge(context, id, deadline.toLong(), isArabic, route)
+    }
+
+    AsyncFunction("clearFocusCountdownAsync") { id: String -> context()?.let { OmniFocusCountdown.clear(it, id) } }
+    AsyncFunction("clearFocusReturnNudgeAsync") { id: String -> context()?.let { OmniFocusCountdown.clearNudge(it, id) } }
+
     AsyncFunction("cancelPersistentReminderAsync") { id: String ->
       val context = context() ?: return@AsyncFunction false
       OmniReminderStore.cancel(context, id)
