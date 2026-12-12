@@ -4,6 +4,8 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { checkForUpdate, currentVersionName, downloadAndInstall, isNewer, type UpdateManifest } from "@/lib/app-updater";
 
+import { arabicUpdateNotes } from "@/lib/update-notes";
+
 const colors = { card: "#0A1D32", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "rgba(45,212,191,0.22)", amber: "#F2C14E", coral: "#EF5350" };
 
 type Status = "idle" | "checking" | "current" | "available" | "downloading" | "failed";
@@ -63,8 +65,9 @@ export function AppUpdateCard({ isArabic }: { isArabic: boolean }) {
       : status === "checking"
         ? t("بيفحص التحديثات…", "Checking for updates…")
         : t("التطبيق محدّث", "App is up to date");
+  const featureNotes = available && manifest ? arabicUpdateNotes(manifest) : [];
   const caption = available
-    ? (manifest?.notes ?? t("نسخة أحدث جاهزة للتثبيت.", "A newer build is ready to install."))
+    ? t("نسخة أحدث جاهزة للتثبيت.", "A newer build is ready to install.")
     : t(`أنت على النسخة ${currentVersionName()}.`, `You are on version ${currentVersionName()}.`);
 
   return (
@@ -78,6 +81,7 @@ export function AppUpdateCard({ isArabic }: { isArabic: boolean }) {
           <Text style={styles.caption}>{caption}</Text>
         </View>
       </View>
+      {featureNotes.length > 0 && <View accessibilityLanguage="ar" style={styles.notes}><Text accessibilityRole="header" style={styles.notesTitle}>الجديد في التحديث</Text>{featureNotes.map((line, index) => <Text key={index} style={styles.noteLine}>• {line}</Text>)}</View>}
       {status === "downloading" ? (
         <View style={styles.progressRow}>
           <View style={styles.track}>
@@ -109,6 +113,9 @@ const styles = StyleSheet.create({
   icon: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.13)" },
   title: { color: colors.ink, fontSize: 12, fontWeight: "900", textAlign: "right" },
   caption: { color: colors.muted, fontSize: 9, lineHeight: 14, marginTop: 2, textAlign: "right" },
+  notes: { gap: 4, borderTopWidth: 1, borderColor: colors.border, paddingTop: 8 },
+  notesTitle: { color: colors.emerald, fontSize: 11, fontWeight: "900", textAlign: "right" },
+  noteLine: { color: colors.ink, fontSize: 11, lineHeight: 19, textAlign: "right", writingDirection: "rtl" },
   progressRow: { flexDirection: "row-reverse", alignItems: "center", gap: 8 },
   track: { flex: 1, height: 6, borderRadius: 4, overflow: "hidden", backgroundColor: "rgba(255,255,255,0.08)" },
   fill: { height: "100%", borderRadius: 4, backgroundColor: colors.cyan },

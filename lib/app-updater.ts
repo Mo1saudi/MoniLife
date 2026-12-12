@@ -12,7 +12,7 @@ export const UPDATE_MANIFEST_URL = "https://raw.githubusercontent.com/Mo1saudi/o
 export const UPDATE_MANIFEST_FALLBACK_URL = "https://github.com/Mo1saudi/omni-life-updates/releases/latest/download/version.json";
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
-export type UpdateManifest = { versionCode: number; versionName: string; apkUrl: string; sha256?: string; md5?: string; size?: number; notes?: string };
+export type UpdateManifest = { versionCode: number; versionName: string; apkUrl: string; sha256?: string; md5?: string; size?: number; notes?: string; notesAr?: string };
 export type UpdateState = {
   status: "idle" | "checking" | "available" | "current" | "downloading" | "installing" | "failed";
   manifest: UpdateManifest | null;
@@ -46,6 +46,7 @@ function parseManifest(payload: unknown): UpdateManifest | null {
     md5: typeof raw.md5 === "string" ? raw.md5 : undefined,
     size: Number.isFinite(Number(raw.size)) && Number(raw.size) > 0 ? Number(raw.size) : undefined,
     notes: typeof raw.notes === "string" ? raw.notes : undefined,
+    notesAr: typeof raw.notesAr === "string" ? raw.notesAr : undefined,
   };
 }
 
