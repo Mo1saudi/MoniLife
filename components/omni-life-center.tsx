@@ -303,6 +303,8 @@ export function OmniLifeCenter() {
   const [cloudPin, setCloudPin] = useState("");
   const [cloudRenewing, setCloudRenewing] = useState(false);
   const [cloudReauthOpen, setCloudReauthOpen] = useState(false);
+  const [backupHistoryOpen, setBackupHistoryOpen] = useState(false);
+  const [selectedBackupId, setSelectedBackupId] = useState<number | null>(null);
   const [cloudPanel, setCloudPanel] = useState(false);
   const [cloudBusy, setCloudBusy] = useState(false);
   const [cloudPanelError, setCloudPanelError] = useState<"restore" | "export" | "renew" | null>(null);
@@ -310,7 +312,7 @@ export function OmniLifeCenter() {
   const cloudRunAgain = useRef(false);
   const checkpointRequested = useRef(false);
   const manualBackupRequested = useRef(false);
-  const [manualBackup, setManualBackup] = useState<"idle" | "working" | "done" | "error">("idle");
+  const [manualBackup, setManualBackup] = useState<"idle" | "working" | "done" | "recent" | "error">("idle");
   const currentScope = useRef(snapshotScope);
   currentScope.current = snapshotScope;
   useEffect(() => {
@@ -435,7 +437,7 @@ export function OmniLifeCenter() {
           await saveCloudRevision(snapshotScope, result.revision);
           if (stillSameAccount()) {
             checkpointRequested.current = false;
-            if (manualBackupRequested.current) { manualBackupRequested.current = false; setManualBackup("done"); }
+            if (manualBackupRequested.current) { manualBackupRequested.current = false; setManualBackup(result.recent ? "recent" : "done"); }
           }
         }
         show(cloudRunAgain.current ? "pending" : "synced");
@@ -482,6 +484,8 @@ export function OmniLifeCenter() {
   };
   const openCloudPanel = () => {
     setBackupList({ status: "loading" });
+    setBackupHistoryOpen(false);
+    setSelectedBackupId(null);
     setCloudPanelError(null);
     setCloudPanel(true);
   };
@@ -520,6 +524,20 @@ export function OmniLifeCenter() {
       if (cloudRunAgain.current && currentScope.current) { cloudRunAgain.current = false; setCloudRetry((value) => value + 1); }
     }
   };
+  const confirmCloudRestore = (backup: CloudBackup) => {
+    if (cloudBusy || cloudRenewing || manualBackupRequested.current) return;
+    Alert.alert(t("ترجع النسخة دي؟", "Restore this backup?"), t("ده هيستبدل نسخة التليفون والسحابة. هيتحفظ احتياطي من النسختين الحاليتين.", "This replaces the device and cloud copies. Both current copies are backed up first."), [
+      { text: t("إلغاء", "Cancel"), style: "cancel" },
+      { text: t("استرجاع", "Restore"), onPress: () => { void restoreCloudCopy(backup); } },
+    ]);
+  };
+  const backupRows = backupList.status === "ready" ? backupList.rows : [];
+  const latestBackup = backupRows[0];
+  const selectedBackup = backupRows.find((row) => row.id === selectedBackupId) ?? latestBackup;
+  const backupDate = (row: CloudBackup) => row.createdAt.toLocaleDateString(isArabic ? "ar-EG" : "en", { dateStyle: "medium" });
+  const backupTime = (row: CloudBackup) => row.createdAt.toLocaleTimeString(isArabic ? "ar-EG" : "en", { timeStyle: "short" });
+  const formatBackupNumber = (n: number) => new Intl.NumberFormat(isArabic ? "ar-EG" : "en", { maximumFractionDigits: 1 }).format(n);
+  const backupSize = (row: CloudBackup) => typeof row.byteSize === "number" && Number.isFinite(row.byteSize) && row.byteSize > 0 ? ` · ${formatBackupNumber(row.byteSize >= 1_048_576 ? row.byteSize / 1_048_576 : Math.max(0.1, row.byteSize / 1024))} ${row.byteSize >= 1_048_576 ? t("م.ب", "MB") : t("ك.ب", "KB")}` : "";
   const [isImportingContact, setIsImportingContact] = useState(false);
   const [recurringFinanceEditorVisible, setRecurringFinanceEditorVisible] = useState(false);
   const [editingRecurringEntryId, setEditingRecurringEntryId] = useState<string | null>(null);
@@ -2056,12 +2074,17 @@ export function OmniLifeCenter() {
         <SubscriptionPaywall visible={paywallVisible} isArabic={isArabic} onClose={() => setPaywallVisible(false)} onCheckout={(tier) => { setCheckoutPlan(tier); setPaywallVisible(false); setScreen("community"); }} />
         <Modal visible={cloudPanel} transparent animationType="fade" onRequestClose={closeCloudPanel}>
           <KeyboardAvoidingView style={{ flex: 1, backgroundColor: palette.canvas }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, padding: 20, paddingTop: Math.max(24, insets.top), paddingBottom: Math.max(24, insets.bottom), alignItems: "center", justifyContent: "center", gap: 12 }}>
-            <Text style={styles.emptyTitle}>{t("مزامنة الحساب والنسخ الاحتياطية", "Account sync and backups")}</Text>
-            <Text style={styles.cardCaption}>{snapshotScope}</Text>
-            <Text style={styles.cardCaption}>{cloudState === "session" ? t("الجلسة انتهت. سجّل دخول بنفس الإيميل. بياناتك لسه على التليفون.", "Your session ended. Sign in with the same email. Your data is still on this device.") : cloudState === "conflict" ? t("النسخة السحابية اتغيرت؛ بيانات تليفونك زي ما هي وما اترفعتش.", "The cloud copy changed. Your device copy was kept and was not uploaded.") : cloudState === "synced" ? t("بياناتك اترفعت للحساب.", "Your data is synced to your account.") : cloudState === "syncing" ? t("جاري رفع التغييرات…", "Uploading changes…") : cloudState === "error" ? t("تعذّر رفع التغييرات. بيانات التليفون محفوظة. جرّب تاني.", "Could not upload changes. Device data is kept. Try again.") : t("في بيانات لسه ما اترفعتش للحساب.", "Some data has not been uploaded to your account yet.")}</Text>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, padding: 20, paddingTop: Math.max(24, insets.top), paddingBottom: Math.max(35, insets.bottom), alignItems: "center", justifyContent: "center" }}>
+          <View style={backupStyles.shell}>
+            <View style={backupStyles.heading}>
+              <View style={backupStyles.glyph}><Icon name="cloud-sync" size={24} color={palette.cyan} /></View>
+              <Text style={backupStyles.title}>{t("مزامنة الحساب والنسخ الاحتياطية", "Account sync and backups")}</Text>
+              <Text style={backupStyles.account}>{snapshotScope}</Text>
+            </View>
+            <Text style={backupStyles.status}>{cloudState === "session" ? t("الجلسة انتهت. سجّل دخول بنفس الإيميل. بياناتك لسه على التليفون.", "Your session ended. Sign in with the same email. Your data is still on this device.") : cloudState === "conflict" ? t("النسخة السحابية اتغيرت؛ بيانات تليفونك زي ما هي وما اترفعتش.", "The cloud copy changed. Your device copy was kept and was not uploaded.") : cloudState === "synced" ? t("بياناتك اترفعت للحساب.", "Your data is synced to your account.") : cloudState === "syncing" ? t("جاري رفع التغييرات…", "Uploading changes…") : cloudState === "error" ? t("تعذّر رفع التغييرات. بيانات التليفون محفوظة. جرّب تاني.", "Could not upload changes. Device data is kept. Try again.") : t("في بيانات لسه ما اترفعتش للحساب.", "Some data has not been uploaded to your account yet.")}</Text>
             <ActionButton label={manualBackup === "working" ? t("جاري حفظ النسخة…", "Saving backup…") : t("نسخة احتياطية الآن", "Back up now")} icon="cloud-upload" tone="cyan" disabled={manualBackup === "working" || cloudBusy || cloudRenewing} onPress={requestManualBackup} />
             {manualBackup === "done" && <Text accessibilityLiveRegion="polite" style={[styles.cardCaption, { color: palette.cyan }]}>{t("النسخة الاحتياطية اتحفظت.", "Backup saved.")}</Text>}
+            {manualBackup === "recent" && <Text accessibilityLiveRegion="polite" style={[styles.cardCaption, { color: palette.cyan }]}>{t("آخر نسخة من أقل من دقيقة. مفيش تغييرات جديدة.", "Last backup was less than a minute ago. No new changes.")}</Text>}
             {manualBackup === "error" && <Text accessibilityRole="alert" style={[styles.cardCaption, { textAlign: "center" }]}>{t("النسخة الجديدة ما اتحفظتش. بيانات التليفون محفوظة.", "The new backup was not saved. Device data is kept.")}</Text>}
             <ActionButton label={t("تصدير نسخة محلية (JSON)", "Export local backup (JSON)")} icon="save-alt" onPress={() => {
               const snapshot = baseline.current;
@@ -2078,13 +2101,29 @@ export function OmniLifeCenter() {
               <TextInput accessibilityLabel={t("كلمة سر نفس الحساب", "Password for the same account")} placeholder={t("كلمة سر نفس الحساب", "Password for the same account")} placeholderTextColor={palette.muted} value={cloudPin} onChangeText={setCloudPin} editable={!cloudRenewing} secureTextEntry autoCapitalize="none" autoCorrect={false} style={[styles.composerInput, { maxWidth: 340, textAlign: isArabic ? "right" : "left" }]} onSubmitEditing={() => { void renewCloudSession(); }} />
               {cloudRenewing ? <ActivityIndicator color={palette.cyan} /> : <ActionButton label={t("تأكيد وتجديد الدخول", "Confirm and renew sign-in")} icon="check" onPress={() => { void renewCloudSession(); }} />}
             </>}
-            <View style={{ width: "100%", gap: 7, alignItems: "center" }}>
-              {backupList.status === "ready" && (backupList.rows.length ? backupList.rows.map((backup) => <ActionButton key={backup.id} label={t(`استرجاع ${backup.createdAt.toLocaleString("ar-EG")}`, `Restore ${backup.createdAt.toLocaleString()}`)} icon="restore" onPress={() => {
-                if (cloudBusy) return;
-                Alert.alert(t("ترجع النسخة دي؟", "Restore this backup?"), t("ده هيستبدل نسخة التليفون والسحابة. هيتحفظ احتياطي من النسختين الحاليتين.", "This replaces the device and cloud copies. Both current copies are backed up first."), [{ text: t("إلغاء", "Cancel"), style: "cancel" }, { text: t("استرجاع", "Restore"), onPress: () => { void restoreCloudCopy(backup); } }]);
-              }} />) : <Text style={styles.cardCaption}>{t("مفيش نسخ سابقة لسه", "No previous backups yet")}</Text>)}
-            </View>
-            <ActionButton label={t("إغلاق", "Close")} icon="close" onPress={closeCloudPanel} />
+            {latestBackup ? <View style={backupStyles.card}>
+              <View style={[backupStyles.cardLine, isArabic && backupStyles.rtl]}>
+                <View style={{ flex: 1, gap: 5, alignItems: isArabic ? "flex-end" : "flex-start" }}>
+                  <Text style={backupStyles.kicker}>{selectedBackup?.id === latestBackup.id ? t("أحدث نسخة", "Latest backup") : t("النسخة المختارة", "Selected backup")}</Text>
+                  <Text style={backupStyles.date}>{backupDate(selectedBackup ?? latestBackup)}</Text>
+                  <Text style={backupStyles.meta}>{backupTime(selectedBackup ?? latestBackup)}{backupSize(selectedBackup ?? latestBackup)}</Text>
+                </View>
+                <ActionButton label={t("استرجاع", "Restore")} icon="restore" compact={true} disabled={cloudBusy || manualBackup === "working"} onPress={() => { if (selectedBackup) confirmCloudRestore(selectedBackup); }} />
+              </View>
+              {backupRows.length > 1 && <>
+                <Pressable accessibilityRole="button" accessibilityState={{ expanded: backupHistoryOpen }} style={[backupStyles.historyToggle, isArabic && backupStyles.rtl]} onPress={() => { if (backupHistoryOpen) setSelectedBackupId(null); setBackupHistoryOpen(!backupHistoryOpen); }}>
+                  <Text style={backupStyles.historyLabel}>{t(`كل النسخ (${formatBackupNumber(backupRows.length)})`, `All backups (${formatBackupNumber(backupRows.length)})`)}</Text><Icon name={backupHistoryOpen ? "expand-less" : "expand-more"} size={21} color={palette.cyan} />
+                </Pressable>
+                {backupHistoryOpen && <View accessibilityRole="radiogroup" style={{ gap: 3 }}>
+                  {backupRows.map((row) => <Pressable key={row.id} accessibilityRole="radio" accessibilityState={{ checked: selectedBackup?.id === row.id }} style={[backupStyles.historyRow, isArabic && backupStyles.rtl, selectedBackup?.id === row.id && backupStyles.selected]} onPress={() => setSelectedBackupId(row.id)}>
+                    <Icon name={selectedBackup?.id === row.id ? "radio-button-checked" : "radio-button-unchecked"} size={17} color={selectedBackup?.id === row.id ? palette.cyan : palette.muted} />
+                    <Text style={backupStyles.historyDate}>{backupDate(row)} · {backupTime(row)}{backupSize(row)}</Text>
+                  </Pressable>)}
+                </View>}
+              </>}
+            </View> : backupList.status === "ready" ? <View style={backupStyles.card}><Text style={backupStyles.status}>{t("مفيش نسخ سابقة لسه", "No previous backups yet")}</Text></View> : null}
+            <ActionButton label={t("إغلاق", "Close")} icon="close" tone="ghost" onPress={closeCloudPanel} />
+          </View>
           </ScrollView>
           </KeyboardAvoidingView>
         </Modal>
@@ -2774,4 +2813,24 @@ const styles = StyleSheet.create({
   habitTrack: { height: 4, borderRadius: 3, backgroundColor: palette.track, overflow: "hidden" },
   habitFill: { height: "100%", borderRadius: 3, backgroundColor: palette.cyan },
   habitActions: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }, passButton: { flex: 1, minHeight: 31, paddingHorizontal: 7, borderRadius: 9, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)" }, passButtonActive: { backgroundColor: "rgba(63,156,147,0.12)", borderColor: "rgba(63,156,147,0.44)" }, passText: { color: palette.muted, fontSize: 9, fontWeight: "800" }, wheelHero: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, padding: 15, borderRadius: 18, flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 2 }, wheelScore: { width: 61, height: 61, borderRadius: 31, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: palette.cyan }, wheelRow: { backgroundColor: palette.card, borderRadius: 15, padding: 13, gap: 10, borderWidth: 1, borderColor: "rgba(255,255,255,0.06)" }, wheelLabelRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, wheelValue: { fontSize: 11, fontWeight: "900" }, wheelControl: { flexDirection: "row", alignItems: "center", gap: 9 }, wheelButton: { width: 27, height: 27, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: palette.raised }, zenCard: { backgroundColor: palette.card, borderRadius: 22, borderWidth: 1, borderColor: palette.border, padding: 20, alignItems: "center", minHeight: 470 }, zenRing: { width: 176, height: 176, borderRadius: 88, borderWidth: 4, borderColor: "rgba(255,255,255,0.15)", backgroundColor: "#0A1E31", alignItems: "center", justifyContent: "center", marginVertical: 26 }, zenTime: { color: palette.ink, fontSize: 36, lineHeight: 43, fontWeight: "900" }, zenActions: { flexDirection: "row", alignItems: "center", gap: 9 }, zenReset: { width: 43, height: 39, borderRadius: 11, borderWidth: 1, borderColor: "rgba(255,255,255,0.1)", alignItems: "center", justifyContent: "center" }, ambientText: { color: palette.muted, fontSize: 10, marginTop: 18 }, cashflowCard: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 19, padding: 16, marginTop: 2 }, cashflowNumber: { fontSize: 29, fontWeight: "900", marginVertical: 6 }, cashflowSplit: { flexDirection: "row", gap: 8, marginTop: 7 }, radarHeading: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 5 }, subscriptionCard: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 16, padding: 13, flexDirection: "row", alignItems: "center", gap: 9 }, subAmount: { fontSize: 15, fontWeight: "900" }, wasteChip: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, backgroundColor: palette.raised, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)" }, wasteChipActive: { backgroundColor: "rgba(239,83,80,0.12)", borderColor: "rgba(239,83,80,0.45)" }, wasteText: { color: palette.muted, fontSize: 9, fontWeight: "800" }, ideaCard: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, padding: 14, borderRadius: 17, gap: 8 }, ideaHead: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }, ideaActions: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 3 }, contactCard: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, paddingVertical: 16, paddingHorizontal: 14, borderRadius: 18, flexDirection: "row", alignItems: "center", gap: 12 }, contactAvatar: { width: 50, height: 50, borderRadius: 17, backgroundColor: "rgba(45,212,191,0.14)", borderWidth: 1, borderColor: "rgba(45,212,191,0.28)", alignItems: "center", justifyContent: "center" }, contactInitial: { color: palette.cyan, fontSize: 18, fontWeight: "900" }, advisorEmptyCard: { marginTop: 26, padding: 20, gap: 8, borderRadius: 20, alignItems: "center", backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(45,212,191,0.16)" }, advisorSuggCard: { marginTop: 16, padding: 16, gap: 10, borderRadius: 20, backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(45,212,191,0.16)" }, advisorSuggHead: { flexDirection: "row-reverse", alignItems: "center", gap: 8 }, advisorSuggRow: { minHeight: 46, flexDirection: "row-reverse", alignItems: "center", gap: 9, paddingHorizontal: 12, borderRadius: 13, backgroundColor: "rgba(45,212,191,0.07)", borderWidth: 1, borderColor: "rgba(45,212,191,0.18)" }, advisorSuggText: { flex: 1, color: palette.ink, fontSize: 11.5, fontWeight: "800", textAlign: "right" }, chatContent: { padding: 16, paddingBottom: 88, gap: 10 }, advisorHero: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 17, padding: 13, flexDirection: "row", gap: 10, alignItems: "center" }, advisorOrb: { width: 47, height: 47, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.13)" }, promptRow: { paddingVertical: 2, gap: 7 }, promptChip: { backgroundColor: palette.card, borderRadius: 10, borderWidth: 1, borderColor: palette.border, paddingHorizontal: 10, paddingVertical: 8 }, promptText: { color: palette.cyan, fontSize: 10, fontWeight: "700" }, messageRow: { flexDirection: "row", marginTop: 1 }, messageRowUser: { justifyContent: "flex-end" }, messageBubble: { maxWidth: "86%", borderRadius: 15, padding: 11, flexDirection: "row", alignItems: "flex-start", gap: 6 }, aiBubble: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border }, userBubble: { backgroundColor: palette.cyan }, messageText: { color: palette.ink, fontSize: 12, lineHeight: 18, flexShrink: 1 }, chatComposer: { position: "absolute", left: 12, right: 12, bottom: 10, flexDirection: "row", alignItems: "center", gap: 8, padding: 7, borderRadius: 16, backgroundColor: "#0E2438", borderWidth: 1, borderColor: palette.border }, chatInput: { flex: 1, color: palette.ink, fontSize: 12, minHeight: 38, paddingHorizontal: 8 }, sendButton: { width: 39, height: 39, borderRadius: 12, backgroundColor: palette.cyan, alignItems: "center", justifyContent: "center" }, notificationHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 2 }, pulseCard: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 16, padding: 13, flexDirection: "row", alignItems: "center", gap: 10, marginTop: 4 }, notificationCard: { backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.06)", borderRadius: 16, padding: 12, flexDirection: "row", alignItems: "center", gap: 10 }, notificationUnread: { borderColor: "rgba(45,212,191,0.40)", backgroundColor: "#0D2C42" }, notificationIcon: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center" }, notificationTime: { color: palette.cyan, fontSize: 9, fontWeight: "700", marginTop: 5 }, unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.cyan }, toast: { position: "absolute", left: 18, right: 18, bottom: 82, zIndex: 10, backgroundColor: "#0F2E32", borderWidth: 1, borderColor: "rgba(94,234,212,0.48)", paddingHorizontal: 12, paddingVertical: 11, borderRadius: 14, flexDirection: "row", alignItems: "center", gap: 8, shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 12, elevation: 6 }, toastText: { color: palette.ink, fontSize: 11, fontWeight: "700", flex: 1 }, modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.70)", alignItems: "center", justifyContent: "center", padding: 24 }, composerCard: { width: "100%", maxWidth: 410, backgroundColor: "#0E2438", borderRadius: 22, borderWidth: 1, borderColor: palette.border, padding: 18, alignItems: "center" }, composerGlyph: { width: 45, height: 45, borderRadius: 15, backgroundColor: "rgba(45,212,191,0.14)", alignItems: "center", justifyContent: "center" }, composerTitle: { color: palette.ink, fontSize: 18, fontWeight: "900", marginTop: 10 }, composerSub: { color: palette.muted, fontSize: 11, lineHeight: 16, textAlign: "center", marginTop: 5 }, composerInput: { color: palette.ink, width: "100%", minHeight: 46, borderRadius: 12, paddingHorizontal: 12, marginTop: 15, backgroundColor: palette.canvas, borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }, composerActions: { marginTop: 13, flexDirection: "row", justifyContent: "space-between", width: "100%" },
+});
+
+const backupStyles = StyleSheet.create({
+  shell: { width: "100%", maxWidth: 430, alignItems: "center", gap: 15 },
+  heading: { alignItems: "center", gap: 8, marginBottom: 4 },
+  glyph: { width: 50, height: 50, alignItems: "center", justifyContent: "center", borderRadius: 15, backgroundColor: "#0C2A3B", borderWidth: 1, borderColor: "#1B4853" },
+  title: { color: palette.ink, fontSize: 21, fontWeight: "800", textAlign: "center" },
+  account: { color: "#A9BECE", fontSize: 13, writingDirection: "ltr", textAlign: "center" },
+  status: { color: "#ACC1D1", fontSize: 14, lineHeight: 23, textAlign: "center" },
+  card: { width: "100%", gap: 8, borderRadius: 19, backgroundColor: "#10273C", borderWidth: 1, borderColor: "#25495E", padding: 15 },
+  cardLine: { flexDirection: "row", alignItems: "center", gap: 10 },
+  rtl: { flexDirection: "row-reverse" },
+  kicker: { color: palette.emerald, fontSize: 12, fontWeight: "800" },
+  date: { color: palette.ink, fontSize: 19, fontWeight: "800" },
+  meta: { color: "#A9BECE", fontSize: 13 },
+  historyToggle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderTopWidth: 1, borderColor: "#25495E", marginTop: 4, paddingTop: 9, minHeight: 38 },
+  historyLabel: { color: palette.cyan, fontSize: 13, fontWeight: "700" },
+  historyRow: { flexDirection: "row", alignItems: "center", gap: 10, padding: 9, borderRadius: 8 },
+  selected: { backgroundColor: "#153448" },
+  historyDate: { color: palette.ink, fontSize: 13 },
 });

@@ -681,6 +681,14 @@ export async function putUserDataSnapshot(input: { email: string; expectedRevisi
     }
     if (!payload || !validateLifeSnapshot(payload)) return { status: "invalid" as const };
     if (existing?.payload === payload && !input.checkpoint) return { status: "stored" as const, revision: existing.revision, payload };
+    if (existing && input.checkpoint && input.restoreId === undefined && existing.payload === payload) {
+      const [latest] = await tx.select({ payload: userDataBackups.payload, ageMs: sql<number>`TIMESTAMPDIFF(MICROSECOND, ${userDataBackups.createdAt}, CURRENT_TIMESTAMP(6)) / 1000`.mapWith(Number) })
+        .from(userDataBackups).where(eq(userDataBackups.email, email)).orderBy(desc(userDataBackups.id)).limit(1);
+      const age = latest?.ageMs ?? Infinity;
+      if (latest?.payload === payload && age >= 0 && age < 60_000) {
+        return { status: "stored" as const, revision: existing.revision, payload, recent: true as const };
+      }
+    }
     const revision = input.expectedRevision + 1;
     if (existing) {
       await tx.insert(userDataBackups).values({ email, payload: existing.payload, revision: existing.revision, clientUpdatedAt: existing.clientUpdatedAt, reason: input.restoreId === undefined ? "replace" : "before_restore" });
@@ -703,7 +711,7 @@ export async function putUserDataSnapshot(input: { email: string; expectedRevisi
 export async function listUserDataBackups(email: string) {
   const database = await getDb();
   if (!database) throw new Error("Database not available for user data sync");
-  return database.select({ id: userDataBackups.id, revision: userDataBackups.revision, createdAt: userDataBackups.createdAt })
+  return database.select({ id: userDataBackups.id, revision: userDataBackups.revision, createdAt: userDataBackups.createdAt, byteSize: sql<number>`OCTET_LENGTH(${userDataBackups.payload})`.mapWith(Number) })
     .from(userDataBackups).where(eq(userDataBackups.email, email.toLowerCase()))
     .orderBy(desc(userDataBackups.id)).limit(50);
 }

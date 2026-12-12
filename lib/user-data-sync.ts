@@ -53,8 +53,8 @@ export async function fetchServerSnapshot(scope: string, signal?: AbortSignal) {
   return { revision: row.revision, snapshot };
 }
 
-type WriteResult = { status: "stored"; revision: number; payload: string } | { status: "conflict" | "invalid" | "missing" };
-export type CloudBackup = { id: number; revision: number; createdAt: Date };
+type WriteResult = { status: "stored"; revision: number; payload: string; recent?: true } | { status: "conflict" | "invalid" | "missing" };
+export type CloudBackup = { id: number; revision: number; createdAt: Date; byteSize?: number };
 export const uploadCloudSnapshot = (scope: string, snapshot: OmniLifeDataSnapshot, expectedRevision: number, checkpoint = false) => call<WriteResult>(scope, "put", { payload: JSON.stringify(snapshot), expectedRevision, account: scope, checkpoint });
 export async function listCloudBackups(scope: string, signal?: AbortSignal) {
   const rows = await call<unknown>(scope, "backups", undefined, signal);
