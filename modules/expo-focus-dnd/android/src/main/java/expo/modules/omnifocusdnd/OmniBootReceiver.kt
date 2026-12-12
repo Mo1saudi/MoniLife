@@ -10,6 +10,7 @@ class OmniBootReceiver : BroadcastReceiver() {
       Intent.ACTION_BOOT_COMPLETED,
       Intent.ACTION_LOCKED_BOOT_COMPLETED,
       Intent.ACTION_MY_PACKAGE_REPLACED -> {
+        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) OmniReminderStore.removeLegacyFocusReminders(context)
         OmniReminderStore.rescheduleAfterBoot(context)
         // Repaint the home-screen widget right after an update or reboot so it never
         // sits on a stale snapshot.

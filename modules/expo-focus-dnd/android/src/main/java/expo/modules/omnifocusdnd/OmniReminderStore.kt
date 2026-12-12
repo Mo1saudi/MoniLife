@@ -96,6 +96,11 @@ object OmniReminderStore {
     return reminder.copy(atMillis = calendar.timeInMillis)
   }
 
+  fun removeLegacyFocusReminders(context: Context) {
+    read(context).filter { it.id.startsWith("omni-bg-task-") && (it.title.contains("انتهت جلسة التركيز") || it.title.contains("Focus session complete") || it.title.contains("انتهت الاستراحة") || it.title.contains("Break complete")) }
+      .forEach { cancel(context, it.id) }
+  }
+
   fun rescheduleAfterBoot(context: Context) {
     val future = read(context).filter { it.atMillis > System.currentTimeMillis() || it.repeat != "once" }.map { reminder -> if (reminder.repeat == "once") reminder else nextOccurrence(reminder, false) }
     write(context, future)

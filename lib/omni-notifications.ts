@@ -122,17 +122,18 @@ export async function sendInstantHighPriorityNotification(input: OmniNotificatio
   });
 }
 
-export async function scheduleHighPriorityNotification(input: OmniNotificationInput, scheduledAt: Date) {
+export async function scheduleHighPriorityNotification(input: OmniNotificationInput, scheduledAt: Date, stableIdentifier?: string) {
   const permission = await requestOmniNotificationPermissions();
   if (permission !== "granted") return null;
   if (scheduledAt.getTime() <= Date.now()) throw new Error("The notification time must be in the future.");
   if (Platform.OS === "android") {
-    const identifier = `omni-bg-${input.target.kind}-${input.target.id}-${scheduledAt.getTime()}`;
+    const identifier = stableIdentifier ?? `omni-bg-${input.target.kind}-${input.target.id}-${scheduledAt.getTime()}`;
     const persistent = await scheduleAndroidPersistentReminder({ id: identifier, title: input.title, body: input.body, at: scheduledAt, route: buildOmniNotificationRoute(input.target), channelId: getSoundChannel(notificationSection(input), scheduledAt, notificationSoundVariant(input, scheduledAt)) });
     if (persistent) return persistent;
   }
 
   return Notifications.scheduleNotificationAsync({
+    ...(stableIdentifier ? { identifier: stableIdentifier } : {}),
     content: notificationContent(input, scheduledAt),
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DATE,

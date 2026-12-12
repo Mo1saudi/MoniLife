@@ -5,7 +5,8 @@ import * as Haptics from "expo-haptics";
 
 import type { IfThenPlan } from "@/lib/behavioral-recovery";
 import { addPomodoroSession, createPomodoroState, finishPomodoroPhase, type PomodoroDurations, type PomodoroState } from "@/lib/pomodoro-engine";
-import { cancelScheduledOmniNotification, scheduleHighPriorityNotification } from "@/lib/omni-notifications";
+import { cancelScheduledOmniNotification, scheduleHighPriorityNotification, type OmniNotificationInput } from "@/lib/omni-notifications";
+import { createFocusAlertController } from "@/lib/focus-alert";
 import { startAmbientFocusAudio, stopAmbientFocusAudio } from "@/lib/ambient-audio-service";
 import { FOCUS_SOUNDSCAPES, getFocusSoundscape, type FocusSoundscapeId } from "@/lib/focus-soundscapes";
 
@@ -33,15 +34,25 @@ export function TunnelVisionScreen({ isArabic, task, durations, focusDndEnabled,
   const [ambientEnabled, setAmbientEnabled] = useState(true);
   const [soundscapeId, setSoundscapeId] = useState<FocusSoundscapeId>("rain-thunder");
   const [completionNotice, setCompletionNotice] = useState<"focus" | "break" | null>(null);
-  const scheduledNotificationId = useRef<string | null>(null);
+  const taskId = task?.id;
+  const [instance] = useState(() => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+  const phaseDeadline = useRef<number>(Date.now() + pomodoro.secondsRemaining * 1000);
+  const finished = useRef<string | null>(null);
+  const [setFocusAlert] = useState(() => createFocusAlertController<OmniNotificationInput>(
+    ({ id, deadline, input }) => scheduleHighPriorityNotification(input, new Date(deadline), id),
+    cancelScheduledOmniNotification,
+  ));
   const soundscape = getFocusSoundscape(soundscapeId);
 
-  useEffect(() => { setPomodoro(createPomodoroState(task?.estimatedPomodoros, task?.completedPomodoros, durations)); }, [durations, task?.completedPomodoros, task?.estimatedPomodoros, task?.id]);
   useEffect(() => {
-    if (!task || pomodoro.phase === "complete" || pomodoro.secondsRemaining <= 0) return;
-    const timer = setInterval(() => setPomodoro((current) => current.secondsRemaining > 0 ? { ...current, secondsRemaining: current.secondsRemaining - 1 } : current), 1000);
+    if (!taskId || pomodoro.phase === "complete") return;
+    const tick = () => {
+      const seconds = Math.max(0, Math.ceil((phaseDeadline.current - Date.now()) / 1000));
+      setPomodoro((current) => current.secondsRemaining === seconds ? current : { ...current, secondsRemaining: seconds });
+    };
+    const timer = setInterval(tick, 500);
     return () => clearInterval(timer);
-  }, [pomodoro.phase, pomodoro.secondsRemaining, task]);
+  }, [pomodoro.phase, taskId]);
 
   useEffect(() => {
     if (!task || pomodoro.phase !== "focus" || !ambientEnabled) { stopAmbientFocusAudio(); return; }
@@ -56,27 +67,38 @@ export function TunnelVisionScreen({ isArabic, task, durations, focusDndEnabled,
   }, [focusDndEnabled, onFocusDndChange, pomodoro.phase, task]);
 
   useEffect(() => {
-    if (!task || pomodoro.phase === "complete") return;
-    const endAt = new Date(Date.now() + pomodoro.secondsRemaining * 1000);
-    const isFocus = pomodoro.phase === "focus";
-    void scheduleHighPriorityNotification({
-      title: isFocus ? t("🍅 انتهت جلسة التركيز", "🍅 Focus session complete") : t("⚡ انتهت الاستراحة", "⚡ Break complete"),
-      body: isFocus ? t(`أحسنت! أنهيت الجلسة ${pomodoro.completed + 1} من ${pomodoro.estimated}. استرح قليلًا.`, `Great work! You completed session ${pomodoro.completed + 1} of ${pomodoro.estimated}. Take a short break.`) : t(`لنبدأ الجلسة ${pomodoro.completed + 1} من ${pomodoro.estimated} للمهمة: ${task.title}`, `Start session ${pomodoro.completed + 1} of ${pomodoro.estimated}: ${task.title}`),
-      target: { kind: "task", id: task.id }, section: "tasks",
-    }, endAt).then((id) => { scheduledNotificationId.current = id; }).catch(() => undefined);
-    return () => { if (scheduledNotificationId.current) { void cancelScheduledOmniNotification(scheduledNotificationId.current); scheduledNotificationId.current = null; } };
-  }, [isArabic, pomodoro.completed, pomodoro.estimated, pomodoro.phase, task, t]);
+    if (!taskId || pomodoro.phase === "complete") { void setFocusAlert(null).catch(() => undefined); return; }
+    const focus = pomodoro.phase === "focus";
+    void setFocusAlert({
+      id: `omni-focus-${instance}-${pomodoro.phase}-${pomodoro.completed}`,
+      deadline: phaseDeadline.current,
+      input: {
+        title: focus ? (isArabic ? "🍅 انتهت جلسة التركيز" : "🍅 Focus session complete") : (isArabic ? "⚡ انتهت الاستراحة" : "⚡ Break complete"),
+        body: focus ? (isArabic ? "أحسنت! خد استراحة قصيرة." : "Great work. Take a short break.") : (isArabic ? "جاهز للجلسة الجاية؟" : "Ready for the next session?"),
+        target: { kind: "task", id: taskId }, section: "tasks",
+      },
+    }).catch(() => undefined);
+  }, [instance, isArabic, pomodoro.completed, pomodoro.phase, setFocusAlert, taskId]);
+  useEffect(() => () => { void setFocusAlert(null).catch(() => undefined); }, [setFocusAlert]);
 
   useEffect(() => {
-    if (!task || pomodoro.secondsRemaining !== 0 || pomodoro.phase === "complete") return;
+    if (!taskId || pomodoro.secondsRemaining !== 0 || pomodoro.phase === "complete") return;
+    const phaseKey = `${pomodoro.phase}:${pomodoro.completed}`;
+    if (finished.current === phaseKey) return;
+    finished.current = phaseKey;
     const completedFocus = pomodoro.phase === "focus";
     setCompletionNotice(completedFocus ? "focus" : "break");
     if (Platform.OS !== "web") void Haptics.notificationAsync(completedFocus ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning);
-    const noticeTimer = setTimeout(() => setCompletionNotice(null), 5200);
-    if (completedFocus) onPomodoroComplete(task.id, pomodoro.completed + 1);
-    setPomodoro((current) => finishPomodoroPhase(current, durations));
-    return () => clearTimeout(noticeTimer);
-  }, [durations, onPomodoroComplete, pomodoro.phase, pomodoro.secondsRemaining, task]);
+    const next = finishPomodoroPhase(pomodoro, durations);
+    phaseDeadline.current = Date.now() + next.secondsRemaining * 1000;
+    setPomodoro(next);
+    if (completedFocus) onPomodoroComplete(taskId, next.completed);
+  }, [durations, onPomodoroComplete, pomodoro, taskId]);
+  useEffect(() => {
+    if (!completionNotice) return;
+    const timer = setTimeout(() => setCompletionNotice(null), 5200);
+    return () => clearTimeout(timer);
+  }, [completionNotice]);
 
   const time = `${String(Math.floor(pomodoro.secondsRemaining / 60)).padStart(2, "0")}:${String(pomodoro.secondsRemaining % 60).padStart(2, "0")}`;
   const phaseCopy = pomodoro.phase === "focus" ? t("تركيز عميق", "Deep focus") : pomodoro.phase === "short_break" ? t("استراحة قصيرة", "Short break") : pomodoro.phase === "long_break" ? t("استراحة طويلة", "Long break") : t("الجلسات المقدّرة اكتملت", "Estimated sessions complete");
@@ -84,7 +106,12 @@ export function TunnelVisionScreen({ isArabic, task, durations, focusDndEnabled,
 
   if (!task) return <View style={styles.empty}><View style={styles.emptyIcon}><MaterialIcons name="task-alt" size={30} color={colors.emerald} /></View><Text style={styles.emptyTitle}>{t("لا توجد مهام معلّقة الآن", "No pending tasks right now")}</Text><Text style={styles.emptyCopy}>{t("أنجزت ما يحتاج انتباهك. خذ لحظة هادئة أو أضف مهمة عند الحاجة.", "You cleared what needs your attention. Take a calm moment or add a task when needed.")}</Text><Pressable onPress={onExit} style={styles.exitButton}><Text style={styles.exitText}>{t("العودة للمهام", "Back to tasks")}</Text></Pressable></View>;
 
-  const extend = () => { setPomodoro((current) => addPomodoroSession(current, durations)); onExtend(task.id); };
+  const extend = () => {
+    const next = addPomodoroSession(pomodoro, durations);
+    if (pomodoro.phase === "complete") phaseDeadline.current = Date.now() + next.secondsRemaining * 1000;
+    setPomodoro(next);
+    onExtend(task.id);
+  };
   return <View style={styles.screen}>
     <View style={styles.top}><Pressable onPress={onExit} style={styles.back}><MaterialIcons name="close" size={21} color={colors.muted} /></Pressable><View style={styles.modePill}><MaterialIcons name="center-focus-strong" size={15} color={colors.cyan} /><Text style={styles.modeText}>{t("وضع الرؤية النفقية", "Tunnel Vision")}</Text></View><Text style={styles.remaining}>{remaining} {t("متبقية", "left")}</Text></View>
     <View style={styles.center}>
