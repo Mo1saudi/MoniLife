@@ -47,56 +47,57 @@ class OmniTaskWidgetProvider : AppWidgetProvider() {
       return action
     }
 
-    /** Small widgets get the compact layout; taller ones show up to five open tasks. */
+    /**
+     * Small widgets get the compact layout; taller ones list up to five open tasks.
+     * Every id touched here exists in both layouts, and the whole body is guarded so a
+     * single bad snapshot can never leave the launcher with an empty widget.
+     */
     private fun buildViews(context: Context, widgetId: Int, manager: AppWidgetManager?): RemoteViews {
       val options = manager?.getAppWidgetOptions(widgetId)
       val minHeightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0
       val compact = minHeightDp in 1..140
       val views = RemoteViews(context.packageName, if (compact) R.layout.omni_task_widget_compact else R.layout.omni_task_widget)
-      val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-      val raw = prefs.getString(KEY_TASKS, null)
-      val titles = ArrayList<String>()
+      val open = ArrayList<String>()
       var total = 0
-      if (!raw.isNullOrBlank()) {
-        try {
+      try {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_TASKS, null)
+        if (!raw.isNullOrBlank()) {
           val trimmedRaw = raw.trim()
-          if (trimmedRaw.startsWith("{")) {
+          val array = if (trimmedRaw.startsWith("{")) {
             val payload = JSONObject(trimmedRaw)
-            val array = payload.optJSONArray("tasks") ?: JSONArray()
-            total = payload.optInt("total", array.length())
-            for (index in 0 until minOf(array.length(), 5)) {
-              val title = array.optJSONObject(index)?.optString("title", "") ?: ""
-              if (title.isNotBlank()) titles.add(title)
-            }
-          } else {
-            val array = JSONArray(trimmedRaw)
-            total = array.length()
-            for (index in 0 until minOf(array.length(), 5)) {
-              val title = array.optJSONObject(index)?.optString("title", "") ?: ""
-              if (title.isNotBlank()) titles.add(title)
-            }
+            total = payload.optInt("total", 0)
+            payload.optJSONArray("tasks") ?: JSONArray()
+          } else JSONArray(trimmedRaw)
+          if (total == 0) total = array.length()
+          for (index in 0 until minOf(array.length(), 5)) {
+            val item = array.optJSONObject(index) ?: continue
+            val title = item.optString("title", "").trim()
+            if (title.isNotBlank()) open.add(title)
           }
-        } catch (_: Exception) {
-          // A malformed snapshot must never crash the launcher.
         }
+      } catch (_: Exception) {
+        // A malformed snapshot must never crash the launcher; fall through to the empty state.
       }
+      if (total < open.size) total = open.size
+      val emptyMessage = "مفيش مهام النهاردة · اضغط + مهمة"
       if (compact) {
         views.setTextViewText(R.id.omni_widget_count, total.toString())
-        views.setTextViewText(R.id.omni_widget_next, titles.firstOrNull()?.let { "•  $it" } ?: "لا توجد مهام مفتوحة")
-        views.setOnClickPendingIntent(R.id.omni_widget_root, pending(context, ACTION_OPEN_TASKS, 1))
-        return views
-      }
-      val slots = intArrayOf(R.id.omni_widget_task_1, R.id.omni_widget_task_2, R.id.omni_widget_task_3, R.id.omni_widget_task_4, R.id.omni_widget_task_5)
-      val visibleSlots = if (minHeightDp >= 220) 5 else 3
-      val overflow = (total - titles.size).coerceAtLeast(0)
-      val shownCount = if (overflow > 0) minOf(titles.size, visibleSlots - 1) else minOf(titles.size, visibleSlots)
-      for ((index, slot) in slots.withIndex()) {
-        val title = if (index < shownCount) titles.getOrNull(index) else null
-        views.setTextViewText(slot, if (title.isNullOrBlank()) { if (index == 0) "لا توجد مهام مفتوحة" else "" } else "•  $title")
-      }
-      if (overflow > 0) {
-        val remaining = total - shownCount
-        views.setTextViewText(slots[shownCount.coerceAtMost(visibleSlots - 1)], "و $remaining ${if (remaining == 1) "مهمة أخرى" else "مهام أخرى"} · افتح للتحديث")
+        views.setTextViewText(R.id.omni_widget_next, if (open.isEmpty()) emptyMessage else "☐  ${open.first()}")
+      } else {
+        val visibleSlots = if (minHeightDp >= 220) 5 else 3
+        val overflow = (total - open.size).coerceAtLeast(0)
+        val shownCount = if (overflow > 0) minOf(open.size, visibleSlots - 1) else minOf(open.size, visibleSlots)
+        val slots = intArrayOf(R.id.omni_widget_task_1, R.id.omni_widget_task_2, R.id.omni_widget_task_3, R.id.omni_widget_task_4, R.id.omni_widget_task_5)
+        for ((index, slot) in slots.withIndex()) {
+          val title = if (index < shownCount) open.getOrNull(index) else null
+          views.setTextViewText(slot, if (title.isNullOrBlank()) "" else "☐  $title")
+        }
+        if (overflow > 0) {
+          val remaining = total - shownCount
+          views.setTextViewText(slots[shownCount.coerceAtMost(visibleSlots - 1)], "و $remaining ${if (remaining == 1) "مهمة أخرى" else "مهام أخرى"} · افتح للتحديث")
+        }
+        views.setTextViewText(R.id.omni_widget_empty, if (open.isEmpty()) emptyMessage else "")
       }
       views.setOnClickPendingIntent(R.id.omni_widget_root, pending(context, ACTION_OPEN_TASKS, 1))
       views.setOnClickPendingIntent(R.id.omni_widget_add, pending(context, ACTION_ADD_TASK, 2))

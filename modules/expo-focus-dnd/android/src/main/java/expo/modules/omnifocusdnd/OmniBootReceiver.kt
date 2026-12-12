@@ -9,7 +9,13 @@ class OmniBootReceiver : BroadcastReceiver() {
     when (intent.action) {
       Intent.ACTION_BOOT_COMPLETED,
       Intent.ACTION_LOCKED_BOOT_COMPLETED,
-      Intent.ACTION_MY_PACKAGE_REPLACED -> OmniReminderStore.rescheduleAfterBoot(context)
+      Intent.ACTION_MY_PACKAGE_REPLACED -> {
+        OmniReminderStore.rescheduleAfterBoot(context)
+        // Repaint the home-screen widget right after an update or reboot so it never
+        // sits on a stale snapshot.
+        OmniTaskWidgetProvider.refresh(context)
+      }
+      else -> Unit
     }
   }
 }

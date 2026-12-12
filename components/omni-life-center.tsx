@@ -36,7 +36,7 @@ import { CommunityView } from "@/components/community-view";
 import { AdminDashboardView, type AdminRecentAddition } from "@/components/admin-dashboard-view";
 import { SubscriptionPaywall } from "@/components/premium/subscription-paywall";
 import { ManualAccessGate } from "@/components/manual-access-gate";
-import { consumeAndroidTaskWidgetAction, consumeAppShortcutRoute, updateAndroidTaskWidget } from "@/lib/task-widget";
+import { consumeAndroidTaskWidgetAction, consumeAppShortcutRoute, refreshAndroidTaskWidget, updateAndroidTaskWidget } from "@/lib/task-widget";
 import { BulkCaptureReview } from "@/components/bulk-capture-review";
 import { parseBulkCapture, type BulkCaptureDraft } from "@/lib/bulk-capture";
 import { TASK_PRIORITY_META, isHighPriority, legacyServerPriority, normalizeTaskPriority, sortTasksByPriority, type TaskPriority } from "@/lib/task-priority";
@@ -481,6 +481,10 @@ export function OmniLifeCenter() {
   useEffect(() => {
     void updateAndroidTaskWidget(tasks.map((task) => ({ id: task.id, title: task.title, done: task.done })));
   }, [tasks]);
+  // Repaint once on launch so a freshly installed or updated app never leaves the widget blank.
+  useEffect(() => {
+    void refreshAndroidTaskWidget();
+  }, []);
 
   // A widget tap opens the app; the pending action decides whether to jump to tasks or start a new one.
   const widgetActionHandled = useRef(false);
