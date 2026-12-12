@@ -4,16 +4,23 @@ import { getSessionToken } from "@/lib/_core/auth";
 import { loadManualProfile } from "@/lib/manual-session";
 import { parseOmniLifeDataSnapshot, type OmniLifeDataSnapshot } from "@/lib/life-data-storage";
 
+export type CloudSyncIssue = "session" | "timeout" | "network" | "service" | "response";
+export class CloudSyncError extends Error {
+  constructor(readonly issue: CloudSyncIssue) { super(`Cloud sync: ${issue}`); }
+}
+
 async function call<T>(scope: string, method: string, input?: unknown, signal?: AbortSignal): Promise<T> {
   const profile = await loadManualProfile();
   const manualToken = profile?.manualSessionToken ?? profile?.manualAdminToken;
-  if (profile && profile.email.trim().toLowerCase() !== scope) throw new Error("Account changed during load");
+  if (profile && profile.email.trim().toLowerCase() !== scope) throw new CloudSyncError("session");
+  if (profile && !manualToken) throw new CloudSyncError("session");
   const token = manualToken ? null : await getSessionToken();
   const controller = new AbortController();
   const abort = () => controller.abort();
   signal?.addEventListener("abort", abort, { once: true });
   if (signal?.aborted) abort();
-  const timeout = setTimeout(abort, 8_000);
+  let timedOut = false;
+  const timeout = setTimeout(() => { timedOut = true; abort(); }, 8_000);
   try {
     const response = await fetch(`${getApiBaseUrl()}/api/trpc/userData.${method}`, {
       method: input === undefined ? "GET" : "POST",
@@ -21,11 +28,15 @@ async function call<T>(scope: string, method: string, input?: unknown, signal?: 
       body: input === undefined ? undefined : superjson.stringify(input),
       credentials: "include",
       signal: controller.signal,
+    }).catch((error: unknown) => {
+      if (signal?.aborted) throw error;
+      throw new CloudSyncError(timedOut ? "timeout" : "network");
     });
-    if (!response.ok) throw new Error(`Cloud sync failed (${response.status})`);
-    const body = (await response.json()) as { result?: { data?: Parameters<typeof superjson.deserialize<T>>[0] } };
+    if (response.status === 401 || response.status === 403) throw new CloudSyncError("session");
+    if (!response.ok) throw new CloudSyncError("service");
+    const body = (await response.json().catch(() => { throw new CloudSyncError(timedOut ? "timeout" : "response"); })) as { result?: { data?: Parameters<typeof superjson.deserialize<T>>[0] } };
     const data = body.result?.data;
-    if (!data || !("json" in data)) throw new Error("Cloud response could not be verified");
+    if (!data || typeof data !== "object" || !("json" in data)) throw new CloudSyncError("response");
     return superjson.deserialize<T>(data);
   } finally {
     clearTimeout(timeout);
@@ -45,5 +56,9 @@ export async function fetchServerSnapshot(scope: string, signal?: AbortSignal) {
 type WriteResult = { status: "stored"; revision: number; payload: string } | { status: "conflict" | "invalid" | "missing" };
 export type CloudBackup = { id: number; revision: number; createdAt: Date };
 export const uploadCloudSnapshot = (scope: string, snapshot: OmniLifeDataSnapshot, expectedRevision: number, checkpoint = false) => call<WriteResult>(scope, "put", { payload: JSON.stringify(snapshot), expectedRevision, account: scope, checkpoint });
-export const listCloudBackups = (scope: string) => call<CloudBackup[]>(scope, "backups");
+export async function listCloudBackups(scope: string, signal?: AbortSignal) {
+  const rows = await call<unknown>(scope, "backups", undefined, signal);
+  if (!Array.isArray(rows) || rows.some((row) => !row || !Number.isSafeInteger(row.id) || row.id < 1 || !Number.isSafeInteger(row.revision) || row.revision < 1 || !(row.createdAt instanceof Date) || !Number.isFinite(row.createdAt.getTime()))) throw new CloudSyncError("response");
+  return rows as CloudBackup[];
+}
 export const restoreCloudBackup = (scope: string, id: number, expectedRevision: number) => call<WriteResult>(scope, "restore", { id, expectedRevision, account: scope });

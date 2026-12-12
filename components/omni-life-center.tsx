@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
   Image,
   Modal,
+  KeyboardAvoidingView,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -47,7 +48,7 @@ import { runSpendGuardian } from "@/lib/spend-guardian";
 import { loadOmniLifeData, parseOmniLifeDataSnapshot, saveOmniLifeData, readCloudRevision, saveCloudRevision, preserveLocalBeforeRestore, enqueueLifeSnapshot, readPendingLifeSnapshots, acknowledgeLifeSnapshot, clearPendingLifeSnapshots, type OmniLifeDataSnapshot } from "@/lib/life-data-storage";
 import { parseVoiceExpense } from "@/lib/voice-expense";
 import { exportTransactionsCsv } from "@/lib/account-data-export";
-import { fetchServerSnapshot, uploadCloudSnapshot, listCloudBackups, restoreCloudBackup, type CloudBackup } from "@/lib/user-data-sync";
+import { fetchServerSnapshot, uploadCloudSnapshot, listCloudBackups, restoreCloudBackup, CloudSyncError, type CloudSyncIssue, type CloudBackup } from "@/lib/user-data-sync";
 import { geminiTranscribe } from "@/lib/gemini";
 import { VoiceCaptureButton } from "@/components/voice-capture-button";
 import { SpendGuardianCard } from "@/components/spend-guardian-card";
@@ -220,7 +221,7 @@ function Tag({ label, color = palette.cyan }: { label: string; color?: string })
 function ActionButton({ label, icon, onPress, tone = "cyan", compact = false }: { label: string; icon: any; onPress: () => void; tone?: "cyan" | "emerald" | "coral" | "ghost"; compact?: boolean }) {
   const colors = tone === "emerald" ? [palette.emerald, "#062D26"] : tone === "coral" ? [palette.coral, "#401E2A"] : tone === "ghost" ? [palette.muted, palette.raised] : [palette.cyan, "#062C3A"];
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.actionButton, compact && styles.actionButtonCompact, { backgroundColor: colors[1], borderColor: `${colors[0]}AA` }, pressed && styles.pressed]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.actionButton, compact && styles.actionButtonCompact, { backgroundColor: colors[1], borderColor: `${colors[0]}AA` }, pressed && styles.pressed]}>
       <Icon name={icon} size={compact ? 16 : 18} color={colors[0]} />
       <Text style={[styles.actionLabel, compact && styles.actionLabelCompact, { color: colors[0] }]}>{label}</Text>
     </Pressable>
@@ -295,13 +296,18 @@ export function OmniLifeCenter() {
   const [snapshotErrorScope, setSnapshotErrorScope] = useState<string | null>(null);
   const [snapshotRetry, setSnapshotRetry] = useState(0);
   const baseline = useRef<{ scope: string; snapshot: OmniLifeDataSnapshot; serialized: string } | null>(null);
-  const [cloudState, setCloudState] = useState<"pending" | "syncing" | "synced" | "error" | "conflict">("pending");
+  const [cloudState, setCloudState] = useState<"pending" | "syncing" | "synced" | "error" | "conflict" | "session">("pending");
   const [cloudRetry, setCloudRetry] = useState(0);
-  const [cloudBackups, setCloudBackups] = useState<CloudBackup[] | null>(null);
+  const [backupList, setBackupList] = useState<{ status: "loading" } | { status: "ready"; rows: CloudBackup[] } | { status: "error"; issue: CloudSyncIssue }>({ status: "loading" });
+  const [backupListRetry, setBackupListRetry] = useState(0);
+  const [cloudPin, setCloudPin] = useState("");
+  const [cloudRenewing, setCloudRenewing] = useState(false);
+  const [cloudReauthOpen, setCloudReauthOpen] = useState(false);
   const [cloudPanel, setCloudPanel] = useState(false);
   const [cloudBusy, setCloudBusy] = useState(false);
-  const [cloudPanelError, setCloudPanelError] = useState(false);
+  const [cloudPanelError, setCloudPanelError] = useState<"restore" | "export" | "renew" | null>(null);
   const cloudInFlight = useRef(false);
+  const cloudRunAgain = useRef(false);
   const checkpointRequested = useRef(false);
   const currentScope = useRef(snapshotScope);
   currentScope.current = snapshotScope;
@@ -312,7 +318,9 @@ export function OmniLifeCenter() {
     setSnapshotErrorScope(null);
     setCloudPanel(false);
     checkpointRequested.current = false;
-    setCloudBackups(null);
+    setBackupList({ status: "loading" });
+    setCloudPin("");
+    setCloudReauthOpen(false);
     setCloudState("pending");
     void (async () => {
       const local = await loadOmniLifeData(snapshotScope);
@@ -365,23 +373,24 @@ export function OmniLifeCenter() {
     const serialized = JSON.stringify(payload);
     const changed = serialized !== base.serialized;
     if (changed) baseline.current = { scope: snapshotScope, snapshot: payload, serialized };
-    let cancelled = false;
-    const controller = new AbortController();
-    const show = (state: typeof cloudState) => { if (currentScope.current === snapshotScope && !cancelled) setCloudState(state); };
-    show("pending");
+    let superseded = false;
+    const stillSameAccount = () => currentScope.current === snapshotScope;
+    const show = (state: typeof cloudState) => { if (stillSameAccount()) setCloudState(state); };
     void enqueueLifeSnapshot(snapshotScope, payload, changed).then(async () => {
-      if (cancelled || cloudInFlight.current) return;
+      if (superseded || !stillSameAccount()) return;
+      if (cloudInFlight.current) { cloudRunAgain.current = true; return; }
       cloudInFlight.current = true;
       show("syncing");
       try {
-        let remote = await fetchServerSnapshot(snapshotScope, controller.signal);
+        let remote = await fetchServerSnapshot(snapshotScope);
         const queued = await readPendingLifeSnapshots(snapshotScope);
         const seen = await readCloudRevision(snapshotScope);
-        if (cancelled) return;
+        if (!stillSameAccount()) return;
         if (remote && remote.revision !== seen) {
           // Retry a response lost after the same queued change was committed.
           const first = queued[0];
-          if (first && remote.revision === (seen ?? 0) + 1 && JSON.stringify(remote.snapshot) === JSON.stringify(first.snapshot)) {
+          const normalized = first && parseOmniLifeDataSnapshot(JSON.stringify(first.snapshot));
+          if (normalized && remote.revision === (seen ?? 0) + 1 && JSON.stringify(remote.snapshot) === JSON.stringify(normalized)) {
             await acknowledgeLifeSnapshot(snapshotScope, first.id, remote.revision);
             queued.shift();
           } else if (!queued.length && JSON.stringify(remote.snapshot) === serialized) {
@@ -391,38 +400,42 @@ export function OmniLifeCenter() {
         if (!remote && (seen ?? 0) > 0) { show("conflict"); return; }
         // Upload each queued edit in order, rather than coalescing edits into one backup.
         for (const edit of queued) {
-          if (cancelled) return;
+          if (!stillSameAccount()) return;
           const result = await uploadCloudSnapshot(snapshotScope, edit.snapshot, remote?.revision ?? 0);
           if (result.status !== "stored") { show(result.status === "conflict" ? "conflict" : "error"); return; }
           await acknowledgeLifeSnapshot(snapshotScope, edit.id, result.revision);
           remote = { revision: result.revision, snapshot: edit.snapshot };
         }
-        if (!remote && !cancelled && !queued.length) {
+        if (!remote && stillSameAccount()) {
           const result = await uploadCloudSnapshot(snapshotScope, payload, 0);
           if (result.status !== "stored") { show(result.status === "conflict" ? "conflict" : "error"); return; }
           await saveCloudRevision(snapshotScope, result.revision);
+          remote = { revision: result.revision, snapshot: payload };
         }
-        if (checkpointRequested.current && !cancelled && currentScope.current === snapshotScope) {
-          const revision = await readCloudRevision(snapshotScope);
-          const local = await loadOmniLifeData(snapshotScope);
-          if (revision === null || !local || cancelled) { show("error"); return; }
-          const result = await uploadCloudSnapshot(snapshotScope, local, revision, true);
+        if (checkpointRequested.current && stillSameAccount() && remote) {
+          // Use the acknowledged version, never a newer local edit still in the queue.
+          const result = await uploadCloudSnapshot(snapshotScope, remote.snapshot, remote.revision, true);
           if (result.status !== "stored") { show(result.status === "conflict" ? "conflict" : "error"); return; }
           await saveCloudRevision(snapshotScope, result.revision);
-          checkpointRequested.current = false;
-          if (!cancelled) void listCloudBackups(snapshotScope).then((rows) => { if (currentScope.current === snapshotScope) setCloudBackups(rows); }).catch(() => undefined);
+          if (stillSameAccount()) {
+            checkpointRequested.current = false;
+            setBackupListRetry((value) => value + 1);
+          }
         }
-        show("synced");
-      } catch { show("error"); }
+        show(cloudRunAgain.current ? "pending" : "synced");
+      } catch (error) { show(error instanceof CloudSyncError && error.issue === "session" ? "session" : "error"); }
       finally {
         cloudInFlight.current = false;
-        if (cancelled && currentScope.current) setCloudRetry((value) => value + 1);
+        if (cloudRunAgain.current && currentScope.current) {
+          cloudRunAgain.current = false;
+          setCloudRetry((value) => value + 1);
+        }
       }
     }).catch(() => {
       if (baseline.current?.serialized === serialized) baseline.current = base;
       show("error");
     });
-    return () => { cancelled = true; controller.abort(); };
+    return () => { superseded = true; };
   }, [cloudRetry, contacts, dailyEnergy, dailyMood, habitCompletionCounts, habits, ideas, savingsGoals, snapshotReadyScope, snapshotScope, subs, tasks, wealthAccounts, wealthSnapshots]);
 
   useEffect(() => {
@@ -431,13 +444,28 @@ export function OmniLifeCenter() {
     return () => subscription.remove();
   }, [snapshotReadyScope, snapshotScope]);
 
-  const openCloudPanel = async () => {
+  useEffect(() => {
+    if (!cloudPanel || !snapshotScope) return;
+    const controller = new AbortController();
+    setBackupList({ status: "loading" });
+    void listCloudBackups(snapshotScope, controller.signal).then((rows) => {
+      if (!controller.signal.aborted && currentScope.current === snapshotScope) setBackupList({ status: "ready", rows });
+    }).catch((error: unknown) => {
+      if (!controller.signal.aborted && currentScope.current === snapshotScope) setBackupList({ status: "error", issue: error instanceof CloudSyncError ? error.issue : "response" });
+    });
+    return () => controller.abort();
+  }, [backupListRetry, cloudPanel, snapshotScope]);
+
+  const openCloudPanel = () => {
+    setBackupList({ status: "loading" });
+    setCloudPanelError(null);
     setCloudPanel(true);
-    setCloudPanelError(false);
-    try {
-      const rows = await listCloudBackups(snapshotScope);
-      if (currentScope.current === snapshotScope) setCloudBackups(rows);
-    } catch { if (currentScope.current === snapshotScope) setCloudPanelError(true); }
+  };
+  const closeCloudPanel = () => {
+    if (cloudBusy || cloudRenewing) return;
+    setCloudPin("");
+    setCloudReauthOpen(false);
+    setCloudPanel(false);
   };
   const restoreCloudCopy = async (backup: CloudBackup) => {
     if (cloudInFlight.current || cloudBusy) return;
@@ -461,8 +489,12 @@ export function OmniLifeCenter() {
         setCloudPanel(false);
         setSnapshotRetry((value) => value + 1);
       }
-    } catch { if (currentScope.current === snapshotScope) setCloudPanelError(true); }
-    finally { cloudInFlight.current = false; setCloudBusy(false); }
+    } catch { if (currentScope.current === snapshotScope) setCloudPanelError("restore"); }
+    finally {
+      cloudInFlight.current = false;
+      setCloudBusy(false);
+      if (cloudRunAgain.current && currentScope.current) { cloudRunAgain.current = false; setCloudRetry((value) => value + 1); }
+    }
   };
   const [isImportingContact, setIsImportingContact] = useState(false);
   const [recurringFinanceEditorVisible, setRecurringFinanceEditorVisible] = useState(false);
@@ -881,6 +913,27 @@ export function OmniLifeCenter() {
   const handleManualProfile = async (profile: ManualProfileSession) => {
     await saveManualProfile(profile);
     setManualProfile(profile);
+  };
+
+  const renewCloudSession = async () => {
+    const pin = cloudPin.trim();
+    if (!manualProfile || !pin || cloudRenewing) return;
+    setCloudPin("");
+    setCloudPanelError(null);
+    setCloudRenewing(true);
+    try {
+      const profile = await verifyManualProfileMutation.mutateAsync({ email: snapshotScope, pin });
+      if (currentScope.current !== snapshotScope) return;
+      if (profile.email.trim().toLowerCase() !== snapshotScope || !profile.manualSessionToken?.trim()) throw new Error("Session was not renewed");
+      await handleManualProfile(profile);
+      if (currentScope.current !== snapshotScope) return;
+      checkpointRequested.current = true;
+      setCloudReauthOpen(false);
+      setBackupListRetry((value) => value + 1);
+      setCloudRetry((value) => value + 1);
+    } catch {
+      if (currentScope.current === snapshotScope) setCloudPanelError("renew");
+    } finally { setCloudRenewing(false); }
   };
 
   const handleWelcomeSeen = () => {
@@ -1977,25 +2030,37 @@ export function OmniLifeCenter() {
         </View> : null}
 
         <SubscriptionPaywall visible={paywallVisible} isArabic={isArabic} onClose={() => setPaywallVisible(false)} onCheckout={(tier) => { setCheckoutPlan(tier); setPaywallVisible(false); setScreen("community"); }} />
-        <Modal visible={cloudPanel} transparent animationType="fade" onRequestClose={() => { if (!cloudBusy) setCloudPanel(false); }}>
-          <View style={[styles.app, styles.emptyState, { padding: 20, justifyContent: "center" }]}>
+        <Modal visible={cloudPanel} transparent animationType="fade" onRequestClose={closeCloudPanel}>
+          <KeyboardAvoidingView style={{ flex: 1, backgroundColor: palette.canvas }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, padding: 20, paddingTop: Math.max(24, insets.top), paddingBottom: Math.max(24, insets.bottom), alignItems: "center", justifyContent: "center", gap: 12 }}>
             <Text style={styles.emptyTitle}>{t("مزامنة الحساب والنسخ الاحتياطية", "Account sync and backups")}</Text>
             <Text style={styles.cardCaption}>{snapshotScope}</Text>
-            <Text style={styles.cardCaption}>{cloudState === "conflict" ? t("النسخة السحابية اتغيرت؛ بيانات تليفونك زي ما هي وما اترفعتش.", "The cloud copy changed. Your device copy was kept and was not uploaded.") : cloudState === "synced" ? t("بياناتك اترفعت للحساب.", "Your data is synced to your account.") : t("في بيانات لسه ما اترفعتش للحساب.", "Some data has not been uploaded to your account yet.")}</Text>
+            <Text style={styles.cardCaption}>{cloudState === "session" ? t("الجلسة انتهت. سجّل دخول بنفس الإيميل. بياناتك لسه على التليفون.", "Your session ended. Sign in with the same email. Your data is still on this device.") : cloudState === "conflict" ? t("النسخة السحابية اتغيرت؛ بيانات تليفونك زي ما هي وما اترفعتش.", "The cloud copy changed. Your device copy was kept and was not uploaded.") : cloudState === "synced" ? t("بياناتك اترفعت للحساب.", "Your data is synced to your account.") : t("في بيانات لسه ما اترفعتش للحساب.", "Some data has not been uploaded to your account yet.")}</Text>
             <ActionButton label={t("نسخة احتياطية الآن", "Back up now")} icon="cloud-upload" tone="cyan" onPress={() => { if (!cloudBusy) { checkpointRequested.current = true; setCloudRetry((value) => value + 1); } }} />
             <ActionButton label={t("تصدير نسخة محلية (JSON)", "Export local backup (JSON)")} icon="save-alt" onPress={() => {
               const snapshot = baseline.current;
-              if (snapshot?.scope === snapshotScope) void exportAccountData({ schemaVersion: 1, exportedAt: new Date().toISOString(), data: snapshot.snapshot }).catch(() => setCloudPanelError(true));
+              if (snapshot?.scope === snapshotScope) void exportAccountData({ schemaVersion: 1, exportedAt: new Date().toISOString(), data: snapshot.snapshot }).catch(() => setCloudPanelError("export"));
             }} />
-            {cloudPanelError ? <Text style={styles.cardCaption}>{t("تعذر تحميل النسخ أو استرجاعها. حاول تاني.", "Could not load or restore backups. Try again.")}</Text> : null}
-            <ScrollView style={{ maxHeight: 280, width: "100%" }} contentContainerStyle={{ gap: 7 }}>
-              {cloudBackups?.length ? cloudBackups.map((backup) => <ActionButton key={backup.id} label={t(`استرجاع ${backup.createdAt.toLocaleString("ar-EG")}`, `Restore ${backup.createdAt.toLocaleString()}`)} icon="restore" onPress={() => {
+            {cloudPanelError ? <Text accessibilityRole="alert" style={styles.cardCaption}>{cloudPanelError === "renew" ? t("تعذّر تجديد الجلسة. اتأكد من كلمة السر والإنترنت وحاول تاني. بيانات التليفون ما اتغيرتش.", "Could not renew the session. Check your password and connection. Your device data was not changed.") : cloudPanelError === "restore" ? t("تعذّر استرجاع النسخة. ما تعملش استرجاع تاني قبل مراجعة حالة المزامنة.", "Could not restore the backup. Check your sync status before trying again.") : t("تعذّر تصدير الملف المحلي. حاول تاني.", "Could not export the local file. Try again.")}</Text> : null}
+            {backupList.status === "loading" && <Text accessibilityLiveRegion="polite" style={styles.cardCaption}>{t("جاري تحميل النسخ…", "Loading backups…")}</Text>}
+            {backupList.status === "error" && <>
+              <Text accessibilityRole="alert" style={[styles.cardCaption, { textAlign: "center" }]}>{backupList.issue === "session" ? t("السيرفر ما قبلش جلسة الدخول. بيانات تليفونك لسه محفوظة.", "The server did not accept your sign-in. Your device data is still saved.") : backupList.issue === "timeout" ? t("سيرفر النسخ اتأخر في الرد. حاول تاني.", "The backup server took too long to respond. Try again.") : backupList.issue === "network" ? t("تعذّر الاتصال بسيرفر النسخ. اتأكد من الإنترنت.", "Could not connect to the backup server. Check your internet connection.") : backupList.issue === "response" ? t("ردّ سيرفر النسخ ما اتقراش. حاول تاني.", "Could not read the backup server response. Try again.") : t("خدمة النسخ مش متاحة دلوقتي. حاول تاني بعد شوية.", "The backup service is unavailable. Try again shortly.")}</Text>
+              <ActionButton label={t("إعادة تحميل النسخ", "Retry loading backups")} icon="refresh" onPress={() => { setBackupListRetry((value) => value + 1); setCloudRetry((value) => value + 1); }} />
+            </>}
+            {(cloudState === "session" || (backupList.status === "error" && backupList.issue === "session")) && manualProfile && !cloudReauthOpen && <ActionButton label={t("سجّل دخول بنفس الإيميل", "Sign in with the same email")} icon="lock-outline" onPress={() => setCloudReauthOpen(true)} />}
+            {cloudReauthOpen && <>
+              <TextInput accessibilityLabel={t("كلمة سر نفس الحساب", "Password for the same account")} placeholder={t("كلمة سر نفس الحساب", "Password for the same account")} placeholderTextColor={palette.muted} value={cloudPin} onChangeText={setCloudPin} editable={!cloudRenewing} secureTextEntry autoCapitalize="none" autoCorrect={false} style={[styles.composerInput, { maxWidth: 340, textAlign: isArabic ? "right" : "left" }]} onSubmitEditing={() => { void renewCloudSession(); }} />
+              {cloudRenewing ? <ActivityIndicator color={palette.cyan} /> : <ActionButton label={t("تأكيد وتجديد الدخول", "Confirm and renew sign-in")} icon="check" onPress={() => { void renewCloudSession(); }} />}
+            </>}
+            <View style={{ width: "100%", gap: 7, alignItems: "center" }}>
+              {backupList.status === "ready" && (backupList.rows.length ? backupList.rows.map((backup) => <ActionButton key={backup.id} label={t(`استرجاع ${backup.createdAt.toLocaleString("ar-EG")}`, `Restore ${backup.createdAt.toLocaleString()}`)} icon="restore" onPress={() => {
                 if (cloudBusy) return;
                 Alert.alert(t("ترجع النسخة دي؟", "Restore this backup?"), t("ده هيستبدل نسخة التليفون والسحابة. هيتحفظ احتياطي من النسختين الحاليتين.", "This replaces the device and cloud copies. Both current copies are backed up first."), [{ text: t("إلغاء", "Cancel"), style: "cancel" }, { text: t("استرجاع", "Restore"), onPress: () => { void restoreCloudCopy(backup); } }]);
-              }} />) : <Text style={styles.cardCaption}>{cloudBackups ? t("مفيش نسخ سابقة لسه", "No previous backups yet") : t("جاري تحميل النسخ…", "Loading backups…")}</Text>}
-            </ScrollView>
-            <ActionButton label={t("إغلاق", "Close")} icon="close" onPress={() => { if (!cloudBusy) setCloudPanel(false); }} />
-          </View>
+              }} />) : <Text style={styles.cardCaption}>{t("مفيش نسخ سابقة لسه", "No previous backups yet")}</Text>)}
+            </View>
+            <ActionButton label={t("إغلاق", "Close")} icon="close" onPress={closeCloudPanel} />
+          </ScrollView>
+          </KeyboardAvoidingView>
         </Modal>
         <TaskHabitEditor mode={plannerMode} isArabic={isArabic} isPremium={hasPlanningPremium} reminderTier={reminderTier} onClose={() => setPlannerMode(null)} onCreateTask={createPlannedTask} onCreateHabit={createPlannedHabit} onCaptureTaskLocation={captureTaskLocation} />
         <BulkCaptureReview drafts={bulkDrafts} isArabic={isArabic} onClose={() => setBulkDrafts(null)} onConfirm={(items) => { createQuickTasks(items, t("من الإضافة السريعة", "From quick add")); setBulkDrafts(null); }} />
