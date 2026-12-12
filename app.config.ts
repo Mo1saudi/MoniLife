@@ -114,6 +114,13 @@ const config: ExpoConfig = {
       },
     ],
     [
+      "expo-calendar",
+      {
+        calendarPermission: "يسمح OMNI LIFE بقراءة مواعيد النهاردة من تقويم تليفونك، وإضافة مهمة للتقويم لما تضغط الزرار بنفسك.",
+        remindersPermission: "يسمح OMNI LIFE بقراءة التذكيرات من تليفونك لعرضها في مكان واحد.",
+      },
+    ],
+    [
       "expo-notifications",
       {
         color: "#2DD4BF",

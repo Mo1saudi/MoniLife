@@ -69,8 +69,15 @@ object OmniReminderStore {
     if (remove) write(context, read(context).filter { it.id != id })
   }
 
-  fun markDelivered(context: Context, id: String) {
+  /** Re-arms the same reminder after a one-tap snooze from the notification. */
+  fun snooze(context: Context, id: String, minutes: Int) {
     val reminder = read(context).firstOrNull { it.id == id } ?: return
+    val now = System.currentTimeMillis()
+    val target = if (minutes >= 1440) maxOf(reminder.atMillis + 86_400_000L, now + 3_600_000L) else now + minutes * 60_000L
+    schedule(context, reminder.copy(atMillis = target))
+  }
+
+  fun markDelivered(context: Context, id: String) {    val reminder = read(context).firstOrNull { it.id == id } ?: return
     if (reminder.repeat == "once") { write(context, read(context).filter { it.id != id }); return }
     schedule(context, nextOccurrence(reminder, true))
   }

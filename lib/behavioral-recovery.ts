@@ -1,3 +1,5 @@
+import { taskPriorityWeight, type TaskPriority } from "@/lib/task-priority";
+
 export type IfThenPlan = {
   ifCondition: string;
   thenAction: string;
@@ -9,7 +11,7 @@ export type BehaviorTaskLike = {
   id: string;
   title: string;
   done: boolean;
-  priority: "high" | "medium";
+  priority: TaskPriority;
   scheduledAt?: string;
   reschedules: number;
   isMicroGoal?: boolean;
@@ -32,7 +34,7 @@ export function chooseTunnelTask<T extends BehaviorTaskLike>(tasks: T[]): T | nu
   return [...tasks]
     .filter((task) => !task.done)
     .sort((a, b) => {
-      const priority = (b.priority === "high" ? 1 : 0) - (a.priority === "high" ? 1 : 0);
+      const priority = taskPriorityWeight(b.priority) - taskPriorityWeight(a.priority);
       if (priority) return priority;
       const aDate = a.scheduledAt ? new Date(a.scheduledAt).getTime() : Number.MAX_SAFE_INTEGER;
       const bDate = b.scheduledAt ? new Date(b.scheduledAt).getTime() : Number.MAX_SAFE_INTEGER;

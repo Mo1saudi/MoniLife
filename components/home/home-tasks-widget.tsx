@@ -2,12 +2,14 @@ import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
+import { TASK_PRIORITY_META, normalizeTaskPriority, type TaskPriority } from "@/lib/task-priority";
+
 type HomeTask = {
   id: string;
   title: string;
   detail: string;
   energy: "high" | "medium" | "low";
-  priority: "high" | "medium";
+  priority: TaskPriority;
   done: boolean;
   reschedules: number;
   steps?: { id: string; title: string; done: boolean }[];
@@ -73,9 +75,9 @@ export function HomeTasksWidget({ tasks, isArabic, onAddTask, onToggleTask, onBr
               <Text style={styles.taskTitle} numberOfLines={1}>{task.title}</Text>
               {task.detail ? <Text style={styles.taskDetail} numberOfLines={1}>{task.detail}</Text> : null}
             </View>
-            <View style={[styles.pill, task.priority === "high" ? styles.pillHigh : styles.pillNormal]}>
-              <Text style={[styles.pillText, task.priority === "high" ? styles.pillTextHigh : styles.pillTextNormal]}>
-                {task.priority === "high" ? t("أولوية", "Priority") : t("عادية", "Normal")}
+            <View style={[styles.pill, { borderColor: TASK_PRIORITY_META[normalizeTaskPriority(task.priority)].color }]}>
+              <Text style={[styles.pillText, { color: TASK_PRIORITY_META[normalizeTaskPriority(task.priority)].color }]}>
+                {t(TASK_PRIORITY_META[normalizeTaskPriority(task.priority)].labelAr, TASK_PRIORITY_META[normalizeTaskPriority(task.priority)].labelEn)}
               </Text>
             </View>
             {!task.steps ? (

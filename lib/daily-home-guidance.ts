@@ -1,10 +1,12 @@
+import { isHighPriority, type TaskPriority } from "@/lib/task-priority";
+
 export type DailyEnergyLevel = "high" | "low";
 export type DailyMood = "good" | "low";
 
 export type PrioritizableTask = {
   id: string;
   energy: "high" | "medium" | "low";
-  priority: "high" | "medium";
+  priority: TaskPriority;
   done: boolean;
 };
 
@@ -36,9 +38,9 @@ export function getDailyEncouragement(date = new Date()) {
 export function prioritizeTasksForToday<T extends PrioritizableTask>(tasks: T[], energy: DailyEnergyLevel, mood: DailyMood) {
   const score = (task: T) => {
     if (task.done) return -100;
-    let value = task.priority === "high" ? 30 : 16;
+    let value = isHighPriority(task.priority) ? 30 : 16;
     value += energy === "high" ? task.energy === "high" ? 14 : task.energy === "medium" ? 7 : 2 : task.energy === "low" ? 14 : task.energy === "medium" ? 7 : 2;
-    value += mood === "good" ? task.priority === "high" ? 6 : 2 : task.energy === "low" ? 7 : -2;
+    value += mood === "good" ? isHighPriority(task.priority) ? 6 : 2 : task.energy === "low" ? 7 : -2;
     return value;
   };
   return [...tasks].sort((left, right) => score(right) - score(left));

@@ -6,6 +6,7 @@ import { HomeTasksWidget } from "@/components/home/home-tasks-widget";
 import { getDailyEncouragement, type DailyEnergyLevel, type DailyMood } from "@/lib/daily-home-guidance";
 import { XP_PER_LEVEL, type GamificationState } from "@/lib/gamification";
 import type { HomeGuidanceTip } from "@/lib/home-guidance";
+import type { TaskPriority } from "@/lib/task-priority";
 import { isSmallPhoneViewport } from "@/lib/responsive-layout";
 
 type Task = {
@@ -13,7 +14,7 @@ type Task = {
   title: string;
   detail: string;
   energy: "high" | "medium" | "low";
-  priority: "high" | "medium";
+  priority: TaskPriority;
   done: boolean;
   reschedules: number;
   steps?: { id: string; title: string; done: boolean }[];
@@ -36,6 +37,8 @@ type Props = {
   onOpenTasks: () => void;
   onOpenHabits: () => void;
   onOpenFinance: () => void;
+  onOpenWealth?: () => void;
+  netWorth?: number | null;
   onOpenIdeas: () => void;
   onOpenRelationships: () => void;
   onOpenAdvisor: () => void;
@@ -58,7 +61,7 @@ type Props = {
 
 const colors = { obsidian: "#070C1B", glass: "#0F172A", cyan: "#2DD4BF", emerald: "#5EEAD4", amber: "#F2C14E", purple: "#3F9C93", ink: "#EAF7F8", muted: "#7E96A8" };
 
-export function FocusedDashboard({ isArabic, isSyncing, tasks, habits, completedHabitIds, onSync, onQuickAddTask, onToggleTask, onBreakFriction, onCompleteHabit, onOpenTasks, onOpenHabits, onOpenFinance, onOpenIdeas, onOpenRelationships, onOpenAdvisor, onOpenCommunity, onOpenNotifications, onOpenSettings, isAdmin, onOpenAppControl, dailyEnergy, dailyMood, onDailyEnergyChange, onDailyMoodChange, gamification, focusTimeSummary, monthlySpend = 0, homeGuidanceTip, onHomeGuidanceAction, onDismissHomeGuidance }: Props) {
+export function FocusedDashboard({ isArabic, isSyncing, tasks, habits, completedHabitIds, onSync, onQuickAddTask, onToggleTask, onBreakFriction, onCompleteHabit, onOpenTasks, onOpenHabits, onOpenFinance, onOpenWealth, netWorth, onOpenIdeas, onOpenRelationships, onOpenAdvisor, onOpenCommunity, onOpenNotifications, onOpenSettings, isAdmin, onOpenAppControl, dailyEnergy, dailyMood, onDailyEnergyChange, onDailyMoodChange, gamification, focusTimeSummary, monthlySpend = 0, homeGuidanceTip, onHomeGuidanceAction, onDismissHomeGuidance }: Props) {
   const t = (ar: string, en: string) => (isArabic ? ar : en);
   const { width } = useWindowDimensions();
   const isCompact = isSmallPhoneViewport(width);
@@ -148,6 +151,7 @@ export function FocusedDashboard({ isArabic, isSyncing, tasks, habits, completed
           <SectionCard label={t("المهام", "Tasks")} hint={`${pending} ${t("متبقية", "pending")}`} icon="task-alt" color={colors.cyan} onPress={onOpenTasks} />
           <SectionCard label={t("العادات", "Habits")} hint={`${habits.length} ${t("عادة", "habits")}`} icon="local-fire-department" color={colors.amber} onPress={onOpenHabits} />
           <SectionCard label={t("المال", "Finance")} hint={t("التزاماتك", "Recurring entries")} icon="account-balance-wallet" color={colors.emerald} onPress={onOpenFinance} />
+          <SectionCard label={t("ثروتك", "Net worth")} hint={netWorth === null || netWorth === undefined ? t("ابدأ برصيد", "Add a balance") : `${netWorth.toLocaleString(isArabic ? "ar-EG" : "en-US")} ${t("ج.م", "EGP")}`} icon="savings" color={colors.cyan} onPress={onOpenWealth ?? onOpenFinance} />
           <SectionCard label={t("الأفكار", "Ideas")} hint={t("حوّلها لمهام", "Turn into tasks")} icon="lightbulb" color={colors.amber} onPress={onOpenIdeas} />
           <SectionCard label={t("العلاقات", "Relationships")} hint={t("جهاتك المهمة", "Your key contacts")} icon="groups" color={colors.purple} onPress={onOpenRelationships} />
           <SectionCard label={t("المستشار", "Advisor")} hint={t("خطوة عملية", "Next practical step")} icon="psychology" color={colors.cyan} onPress={onOpenAdvisor} />
