@@ -106,3 +106,27 @@ export function acknowledgeLifeSnapshot(scope: string, id: string, revision: num
   });
 }
 export const clearPendingLifeSnapshots = (scope: string) => serializedDisk(scope, () => AsyncStorage.setItem(outboxKey(scope), "[]"));
+
+/** Never replace a snapshot if anything was edited while a restore was in flight. */
+export function replaceCleanLocalSnapshot(scope: string, previous: OmniLifeDataSnapshot, replacement: OmniLifeDataSnapshot) {
+  return serializedDisk(scope, async () => {
+    if ((await loadOutbox(scope)).length || JSON.stringify(await loadOmniLifeData(scope)) !== JSON.stringify(previous)) return false;
+    await saveOmniLifeData(scope, replacement);
+    return true;
+  });
+}
+
+const undoKey = (scope: string) => `${omniLifeDataStorageKey(scope)}:undo-restore`;
+export async function rememberRestoreUndo(scope: string, previous: OmniLifeDataSnapshot, restored: OmniLifeDataSnapshot) {
+  await AsyncStorage.setItem(undoKey(scope), JSON.stringify({ previous, restored }));
+}
+export async function readRestoreUndo(scope: string) {
+  const raw = await AsyncStorage.getItem(undoKey(scope));
+  if (!raw) return null;
+  try {
+    const data = JSON.parse(raw);
+    const previous = parseOmniLifeDataSnapshot(JSON.stringify(data.previous));
+    const restored = parseOmniLifeDataSnapshot(JSON.stringify(data.restored));
+    return previous && restored ? { previous, restored } : null;
+  } catch { return null; }
+}

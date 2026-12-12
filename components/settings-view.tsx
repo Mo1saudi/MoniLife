@@ -1,3 +1,4 @@
+import { currentVersionName } from "@/lib/app-updater";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
@@ -7,9 +8,7 @@ import { AdminAdvertisingPanel, type InAppAdvertisement } from "@/components/adm
 import { AppUpdateCard } from "@/components/app-update-card";
 import { BankNotificationsCard } from "@/components/bank-notifications-card";
 import type { PomodoroDurations } from "@/lib/pomodoro-engine";
-import { trpc } from "@/lib/trpc";
 import { exportAccountData } from "@/lib/account-data-export";
-import { canConfirmAppDataClear } from "@/lib/account-reset-focus-guards";
 import { INFORMATION_PAGE_LABELS, type FAQItem, type InformationContent, type InformationPageKey } from "@/lib/information-content";
 import { sleepModeMinutesToDate, type SleepModePreferences } from "@/lib/sleep-mode";
 
@@ -66,9 +65,6 @@ type SettingsViewProps = {
   onSignIn: () => void;
   adminSummary: { activeTasks: number; habits: number; unreadAlerts: number };
   onLogout: () => void;
-  canResetAccount: boolean;
-  resetAccountBusy: boolean;
-  onResetAccount: (pin: string) => void;
   adminBusy: boolean;
   adminTasks: AdminTask[];
   adminHabits: AdminHabit[];
@@ -90,32 +86,10 @@ type SettingsViewProps = {
 
 const colors = { canvas: "#08182B", card: "#0A1D32", cyan: "#2DD4BF", emerald: "#5EEAD4", warning: "#F2C14E", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56" };
 
-export function SettingsView({ cloudSync, isArabic, hapticsEnabled, homeGuidanceEnabled, dailyBriefingEnabled, eveningClosureEnabled, eveningClosureAt, customNotificationSounds, sleepMode, pomodoroDurations, focusDndEnabled, backgroundReliability, t, onToggleLanguage, onToggleHaptics, onToggleHomeGuidance, onRestartHomeGuidance, onToggleDailyBriefing, onToggleEveningClosure, onChangeEveningClosureAt, onOpenEveningClosure, onToggleCustomNotificationSounds, onToggleSleepMode, onChangeSleepModeStart, onChangeSleepModeEnd, onPreviewNotificationSound, onChangePomodoroDurations, onToggleFocusDnd, onRequestFocusDndAccess, onRefreshBackgroundReliability, onOpenExactAlarmSettings, onOpenBatteryOptimizationSettings, onOpenNotifications, onOpenAdminDashboard, isAuthenticated, isAdmin, adminEmail, onSignIn, adminSummary, onLogout, canResetAccount, resetAccountBusy, onResetAccount, adminBusy, adminTasks, adminHabits, auditEntries, onAdminTaskAction, onAdminHabitAction, onAdminBulkAction, campaigns, campaignBusy, onCreateCampaign, inAppAds, inAppAdsBusy, onCreateInAppAd, onSetInAppAdActive, informationContent, onOpenInformationPage, onSaveInformationContent }: SettingsViewProps) {
-  const [resetOpen, setResetOpen] = useState(false);
-  const [resetPin, setResetPin] = useState("");
-  const [resetPhrase, setResetPhrase] = useState("");
+export function SettingsView({ cloudSync, isArabic, hapticsEnabled, homeGuidanceEnabled, dailyBriefingEnabled, eveningClosureEnabled, eveningClosureAt, customNotificationSounds, sleepMode, pomodoroDurations, focusDndEnabled, backgroundReliability, t, onToggleLanguage, onToggleHaptics, onToggleHomeGuidance, onRestartHomeGuidance, onToggleDailyBriefing, onToggleEveningClosure, onChangeEveningClosureAt, onOpenEveningClosure, onToggleCustomNotificationSounds, onToggleSleepMode, onChangeSleepModeStart, onChangeSleepModeEnd, onPreviewNotificationSound, onChangePomodoroDurations, onToggleFocusDnd, onRequestFocusDndAccess, onRefreshBackgroundReliability, onOpenExactAlarmSettings, onOpenBatteryOptimizationSettings, onOpenNotifications, onOpenAdminDashboard, isAuthenticated, isAdmin, adminEmail, onSignIn, adminSummary, onLogout, adminBusy, adminTasks, adminHabits, auditEntries, onAdminTaskAction, onAdminHabitAction, onAdminBulkAction, campaigns, campaignBusy, onCreateCampaign, inAppAds, inAppAdsBusy, onCreateInAppAd, onSetInAppAdActive, informationContent, onOpenInformationPage, onSaveInformationContent }: SettingsViewProps) {
   const [editingInformation, setEditingInformation] = useState<InformationContent>(informationContent);
   useEffect(() => setEditingInformation(informationContent), [informationContent]);
-  const resetConfirmed = canConfirmAppDataClear(resetPin, resetPhrase);
   const updateFaq = (id: string, patch: Partial<FAQItem>) => setEditingInformation((current) => ({ ...current, faq: current.faq.map((item) => item.id === id ? { ...item, ...patch } : item) }));
-  const accountExportMutation = trpc.manualAuth.exportData.useMutation();
-  const exportAccountBusy = accountExportMutation.isPending;
-  const handleExportAccountData = async () => {
-    if (!adminEmail || resetPin.length !== 6) return;
-    try {
-      const data = await accountExportMutation.mutateAsync({ email: adminEmail, pin: resetPin });
-      await exportAccountData({ exportedAt: new Date().toISOString(), app: "OMNI LIFE", data });
-    } catch {
-      // The reset panel remains open so the user can correct the password without any deletion action.
-    }
-  };
-  const submitReset = () => {
-    if (!resetConfirmed) return;
-    onResetAccount(resetPin);
-    setResetPin("");
-    setResetPhrase("");
-    setResetOpen(false);
-  };
   return <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
     <View style={styles.hero}><View style={styles.heroIcon}><MaterialIcons name="settings" size={23} color={colors.cyan} /></View><View style={{ flex: 1 }}><Text style={styles.title}>{t("إعدادات OMNI LIFE", "OMNI LIFE settings")}</Text><Text style={styles.subtitle}>{t("خصص الإيقاع والتنبيهات وتجربة OMNI LIFE.", "Personalize your rhythm, alerts, and OMNI LIFE experience.")}</Text></View></View>
 
@@ -154,8 +128,7 @@ export function SettingsView({ cloudSync, isArabic, hapticsEnabled, homeGuidance
     <View style={styles.infoLinks}>{(Object.keys(INFORMATION_PAGE_LABELS) as InformationPageKey[]).map((key) => <Pressable key={key} onPress={() => onOpenInformationPage(key)} style={({ pressed }) => [styles.infoLink, pressed && styles.pressed]}><View style={styles.infoLinkIcon}><MaterialIcons name={key === "privacy" ? "privacy-tip" : key === "about" ? "favorite" : "menu-book"} size={17} color={colors.cyan} /></View><Text style={styles.infoLinkText}>{isArabic ? INFORMATION_PAGE_LABELS[key].ar : INFORMATION_PAGE_LABELS[key].en}</Text><MaterialIcons name="chevron-left" size={18} color={colors.muted} /></Pressable>)}</View>
     {isAdmin ? <View style={styles.infoEditor}><View style={styles.infoEditorHead}><MaterialIcons name="edit-document" size={19} color={colors.emerald} /><View style={{ flex: 1 }}><Text style={styles.infoEditorTitle}>{t("تعديل محتوى الصفحات والأسئلة", "Edit pages and FAQ")}</Text><Text style={styles.infoEditorHint}>{t("يظهر المحتوى المحدث لجميع المستخدمين على هذا الجهاز.", "Updated content appears to users on this device.")}</Text></View></View>{(["privacy", "about", "howTo"] as const).map((key) => <View key={key} style={styles.infoField}><Text style={styles.infoFieldLabel}>{isArabic ? INFORMATION_PAGE_LABELS[key].ar : INFORMATION_PAGE_LABELS[key].en}</Text><TextInput multiline value={editingInformation[key]} onChangeText={(value) => setEditingInformation((current) => ({ ...current, [key]: value }))} placeholder={t("اكتب المحتوى هنا…", "Write content here…")} placeholderTextColor={colors.muted} style={styles.infoInput} textAlign={isArabic ? "right" : "left"} /></View>)}<View style={styles.faqEditor}><Text style={styles.infoEditorTitle}>{t("تحرير الأسئلة الشائعة", "Edit frequently asked questions")}</Text>{editingInformation.faq.map((item, index) => <View key={item.id} style={styles.faqEditorItem}><Text style={styles.infoFieldLabel}>{t(`السؤال ${index + 1} بالعربية`, `Question ${index + 1} in Arabic`)}</Text><TextInput value={item.questionAr} onChangeText={(value) => updateFaq(item.id, { questionAr: value })} style={styles.infoInput} textAlign={isArabic ? "right" : "left"} placeholderTextColor={colors.muted} /><Text style={styles.infoFieldLabel}>{t("الإجابة بالعربية", "Answer in Arabic")}</Text><TextInput multiline value={item.answerAr} onChangeText={(value) => updateFaq(item.id, { answerAr: value })} style={styles.infoInput} textAlign={isArabic ? "right" : "left"} placeholderTextColor={colors.muted} /><Text style={styles.infoFieldLabel}>{t(`السؤال ${index + 1} بالإنجليزية`, `Question ${index + 1} in English`)}</Text><TextInput value={item.questionEn} onChangeText={(value) => updateFaq(item.id, { questionEn: value })} style={styles.infoInput} textAlign="left" placeholderTextColor={colors.muted} /><Text style={styles.infoFieldLabel}>{t("الإجابة بالإنجليزية", "Answer in English")}</Text><TextInput multiline value={item.answerEn} onChangeText={(value) => updateFaq(item.id, { answerEn: value })} style={styles.infoInput} textAlign="left" placeholderTextColor={colors.muted} /></View>)}</View><Pressable onPress={() => { onSaveInformationContent(editingInformation); }} style={({ pressed }) => [styles.saveInfoButton, pressed && styles.pressed]}><MaterialIcons name="save" size={17} color={colors.canvas} /><Text style={styles.saveInfoText}>{t("حفظ محتوى الصفحات والأسئلة", "Save pages and FAQ")}</Text></Pressable></View> : null}
     <SectionTitle label={t("حول التطبيق", "About")} />
-    <View style={styles.aboutCard}><Text style={styles.aboutBrand}>OMNI LIFE</Text><Text style={styles.aboutText}>{t("منصة يومية هادئة للمهام والعادات والطاقة.", "A calm daily operating system for tasks, habits, and energy.")}</Text><Text style={styles.version}>v1.0.1</Text></View>
-    {canResetAccount ? <View style={accountResetStyles.card}><View style={accountResetStyles.head}><MaterialIcons name="restart-alt" size={20} color="#EF5350" /><View style={{ flex: 1 }}><Text style={accountResetStyles.title}>{t("مسح بيانات التطبيق", "Clear app data")}</Text><Text style={accountResetStyles.copy}>{t("امسح جميع بيانات التطبيق المحلية، مثل المهام والعادات والماليات، مع الإبقاء على حسابك مسجّلًا.", "Clear local app data such as tasks, habits, and Finance while keeping your account signed in.")}</Text></View></View>{resetOpen ? <View style={accountResetStyles.form}><TextInput value={resetPin} onChangeText={setResetPin} placeholder={t("كلمة السر المكوّنة من 6 أرقام", "6-digit password")} placeholderTextColor={colors.muted} secureTextEntry keyboardType="number-pad" maxLength={6} style={accountResetStyles.input} textAlign={isArabic ? "right" : "left"} /><TextInput value={resetPhrase} onChangeText={setResetPhrase} placeholder={t("اكتب CLEAR للتأكيد", "Type CLEAR to confirm")} placeholderTextColor={colors.muted} autoCapitalize="characters" maxLength={6} style={accountResetStyles.input} textAlign="left" /><Pressable disabled={exportAccountBusy || resetPin.length !== 6} onPress={() => { void handleExportAccountData(); }} style={({ pressed }) => [accountResetStyles.export, (pressed || exportAccountBusy || resetPin.length !== 6) && accountResetStyles.disabled]}><MaterialIcons name="file-download" size={16} color={colors.canvas} /><Text style={accountResetStyles.exportText}>{exportAccountBusy ? t("جارٍ التصدير…", "Exporting…") : t("تصدير بياناتي أولًا", "Export my data first")}</Text></Pressable><View style={accountResetStyles.actions}><Pressable disabled={resetAccountBusy} onPress={() => { setResetOpen(false); setResetPin(""); setResetPhrase(""); }} style={({ pressed }) => [accountResetStyles.cancel, pressed && styles.pressed]}><Text style={accountResetStyles.cancelText}>{t("إلغاء", "Cancel")}</Text></Pressable><Pressable disabled={resetAccountBusy || !resetConfirmed} onPress={submitReset} style={({ pressed }) => [accountResetStyles.confirm, (pressed || resetAccountBusy || !resetConfirmed) && accountResetStyles.disabled]}><Text style={accountResetStyles.confirmText}>{resetAccountBusy ? t("جارٍ المسح…", "Clearing…") : t("مسح البيانات", "Clear data")}</Text></Pressable></View></View> : <Pressable onPress={() => setResetOpen(true)} style={({ pressed }) => [accountResetStyles.open, pressed && styles.pressed]}><MaterialIcons name="warning-amber" size={17} color="#EF5350" /><Text style={accountResetStyles.openText}>{t("فتح مسح بيانات التطبيق", "Open app data clearing")}</Text></Pressable>}</View> : null}
+    <View style={styles.aboutCard}><Text style={styles.aboutBrand}>OMNI LIFE</Text><Text style={styles.aboutText}>{t("منصة يومية هادئة للمهام والعادات والطاقة.", "A calm daily operating system for tasks, habits, and energy.")}</Text><Text style={styles.version}>v{currentVersionName()}</Text></View>
     {isAuthenticated ? <Pressable onPress={onLogout} style={({ pressed }) => [styles.logoutButton, pressed && styles.pressed]}><MaterialIcons name="logout" size={19} color="#FFF4F4" /><Text style={styles.logoutText}>{t("تسجيل الخروج", "Sign out")}</Text></Pressable> : null}
   </ScrollView>;
 }
@@ -165,10 +138,6 @@ function SectionTitle({ label }: { label: string }) { return <Text style={styles
 function SettingsRow({ icon, title, description, action }: { icon: keyof typeof MaterialIcons.glyphMap; title: string; description: string; action: React.ReactNode }) {
   return <View style={styles.row}><View style={styles.rowIcon}><MaterialIcons name={icon} size={19} color={colors.cyan} /></View><View style={styles.rowCopy}><Text style={styles.rowTitle}>{title}</Text><Text style={styles.rowDescription}>{description}</Text></View>{action}</View>;
 }
-
-const accountResetStyles = StyleSheet.create({
-  card: { gap: 10, padding: 13, borderRadius: 16, backgroundColor: "rgba(239,83,80,0.08)", borderWidth: 1, borderColor: "rgba(239,83,80,0.34)" }, head: { flexDirection: "row", alignItems: "flex-start", gap: 9 }, title: { color: "#FFB0AD", fontSize: 12, fontWeight: "900", textAlign: "right" }, copy: { color: colors.muted, fontSize: 9, lineHeight: 14, marginTop: 3, textAlign: "right" }, open: { minHeight: 38, borderRadius: 10, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderWidth: 1, borderColor: "rgba(239,83,80,0.38)", backgroundColor: "rgba(239,83,80,0.07)" }, openText: { color: "#FFB0AD", fontSize: 10, fontWeight: "900" }, form: { gap: 8 }, input: { minHeight: 42, borderRadius: 10, paddingHorizontal: 10, color: colors.ink, fontSize: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.canvas }, export: { minHeight: 36, borderRadius: 9, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, backgroundColor: colors.cyan }, exportText: { color: colors.canvas, fontSize: 10, fontWeight: "900" }, actions: { flexDirection: "row", justifyContent: "flex-end", gap: 8 }, cancel: { minHeight: 34, paddingHorizontal: 11, borderRadius: 9, justifyContent: "center", backgroundColor: "rgba(255,255,255,0.06)" }, cancelText: { color: colors.muted, fontSize: 9, fontWeight: "900" }, confirm: { minHeight: 34, paddingHorizontal: 11, borderRadius: 9, justifyContent: "center", backgroundColor: "#D95856" }, confirmText: { color: "#FFF4F4", fontSize: 9, fontWeight: "900" }, disabled: { opacity: 0.45 },
-});
 
 function DurationStepper({ label, value, minimum, maximum, onChange, t }: { label: string; value: number; minimum: number; maximum: number; onChange: (next: number) => void; t: (ar: string, en: string) => string }) {
   return <View style={styles.durationRow}><Text style={styles.durationLabel}>{label}</Text><View style={styles.durationControls}><Pressable onPress={() => onChange(Math.max(minimum, value - 1))} style={({ pressed }) => [styles.durationButton, pressed && styles.pressed]}><MaterialIcons name="remove" size={16} color={colors.ink} /></Pressable><Text style={styles.durationValue}>{value} {t("د", "min")}</Text><Pressable onPress={() => onChange(Math.min(maximum, value + 1))} style={({ pressed }) => [styles.durationButton, pressed && styles.pressed]}><MaterialIcons name="add" size={16} color={colors.ink} /></Pressable></View></View>;

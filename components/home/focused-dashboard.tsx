@@ -54,6 +54,11 @@ type Props = {
   gamification: GamificationState;
   focusTimeSummary?: FocusTimeSummary;
   monthlySpend?: number;
+  todaySpend: number;
+  todayTasks: Task[];
+  onFirstTask: () => void;
+  onFirstHabit: () => void;
+  onImportBackup: () => void;
   homeGuidanceTip: HomeGuidanceTip | null;
   onHomeGuidanceAction: (target: HomeGuidanceTip["target"]) => void;
   onDismissHomeGuidance: () => void;
@@ -61,13 +66,14 @@ type Props = {
 
 const colors = { obsidian: "#070C1B", glass: "#0F172A", cyan: "#2DD4BF", emerald: "#5EEAD4", amber: "#F2C14E", purple: "#3F9C93", ink: "#EAF7F8", muted: "#7E96A8" };
 
-export function FocusedDashboard({ isArabic, isSyncing, tasks, habits, completedHabitIds, onSync, onQuickAddTask, onToggleTask, onBreakFriction, onCompleteHabit, onOpenTasks, onOpenHabits, onOpenFinance, onOpenWealth, netWorth, onOpenIdeas, onOpenRelationships, onOpenAdvisor, onOpenCommunity, onOpenNotifications, onOpenSettings, isAdmin, onOpenAppControl, dailyEnergy, dailyMood, onDailyEnergyChange, onDailyMoodChange, gamification, focusTimeSummary, monthlySpend = 0, homeGuidanceTip, onHomeGuidanceAction, onDismissHomeGuidance }: Props) {
+export function FocusedDashboard({ isArabic, isSyncing, tasks, habits, completedHabitIds, onSync, onQuickAddTask, onToggleTask, onBreakFriction, onCompleteHabit, onOpenTasks, onOpenHabits, onOpenFinance, onOpenWealth, netWorth, onOpenIdeas, onOpenRelationships, onOpenAdvisor, onOpenCommunity, onOpenNotifications, onOpenSettings, isAdmin, onOpenAppControl, dailyEnergy, dailyMood, onDailyEnergyChange, onDailyMoodChange, gamification, focusTimeSummary, monthlySpend = 0, todaySpend, todayTasks, onFirstTask, onFirstHabit, onImportBackup, homeGuidanceTip, onHomeGuidanceAction, onDismissHomeGuidance }: Props) {
   const t = (ar: string, en: string) => (isArabic ? ar : en);
   const { width } = useWindowDimensions();
   const isCompact = isSmallPhoneViewport(width);
   const pending = tasks.filter((task) => !task.done).length;
   const encouragement = getDailyEncouragement();
   const today = new Date().toLocaleDateString(isArabic ? "ar-EG" : "en-US", { weekday: "long", day: "numeric", month: "long" });
+  const format = (value: number) => new Intl.NumberFormat(isArabic ? "ar-EG" : "en", { maximumFractionDigits: 2 }).format(value);
   const levelProgress = (gamification.xp % XP_PER_LEVEL) / XP_PER_LEVEL;
 
   return (
@@ -75,19 +81,33 @@ export function FocusedDashboard({ isArabic, isSyncing, tasks, habits, completed
       <View style={styles.greetingRow}>
         <View>
           <Text style={styles.date}>{today}</Text>
-          <Text style={[styles.greeting, isCompact && styles.greetingCompact]}>{t("صباح إنتاجي وهادئ", "A focused, calm morning")}</Text>
+          <Text style={[styles.greeting, isCompact && styles.greetingCompact]}>{t("اليوم", "Today")}</Text>
         </View>
         <View style={[styles.avatar, isCompact && styles.avatarCompact]}><Text style={styles.avatarText}>م</Text></View>
       </View>
+
+      <View style={styles.todayCard}>
+        <Text style={styles.weeklyTitle}>{t("خطة اليوم", "Today’s plan")}</Text>
+        {todayTasks.length ? todayTasks.map((task, index) => <View key={task.id} style={[styles.todayLine, isArabic && { flexDirection: "row-reverse" }]}><Text style={styles.todayNumber}>{format(index + 1)}</Text><Text style={[styles.todayText, { textAlign: isArabic ? "right" : "left" }]} numberOfLines={2}>{task.title}</Text></View>) : <Text style={styles.todayEmpty}>{t("مفيش مهام لليوم. ابدأ بمهمة واحدة صغيرة.", "No tasks for today. Start with one small task.")}</Text>}
+        <Text style={styles.todayStats}>{t(`${format(habits.filter((habit) => completedHabitIds.includes(habit.id)).length)} من ${format(habits.length)} عادات اكتملت · ${format(todaySpend)} ج.م مصروف اليوم`, `${format(habits.filter((habit) => completedHabitIds.includes(habit.id)).length)} of ${format(habits.length)} habits done · ${format(todaySpend)} EGP spent today`)}</Text>
+      </View>
+      {!tasks.length && !habits.length && <View style={styles.todayCard}>
+        <Text style={styles.weeklyTitle}>{t("ابدأ بخطوة واحدة", "Start with one step")}</Text>
+        <View style={[styles.startChoices, isArabic && { flexDirection: "row-reverse" }]}>
+          <Pressable accessibilityRole="button" style={styles.startChoice} onPress={onFirstTask}><Text style={styles.startText}>{t("أضف مهمة", "Add a task")}</Text></Pressable>
+          <Pressable accessibilityRole="button" style={styles.startChoice} onPress={onFirstHabit}><Text style={styles.startText}>{t("أضف عادة", "Add a habit")}</Text></Pressable>
+          <Pressable accessibilityRole="button" style={styles.startChoice} onPress={onImportBackup}><Text style={styles.startText}>{t("استيراد بيانات", "Import data")}</Text></Pressable>
+        </View>
+      </View>}
 
       <HomeTasksWidget tasks={tasks} isArabic={isArabic} onAddTask={onQuickAddTask} onToggleTask={onToggleTask} onBreakFriction={onBreakFriction} onOpenTasks={onOpenTasks} />
       <HomeHabitsWidget habits={habits} completedIds={completedHabitIds} isArabic={isArabic} onCompleteHabit={onCompleteHabit} onOpenHabits={onOpenHabits} />
 
       <View style={styles.weeklyCard}>
-        <Text style={styles.weeklyTitle}>{t("ملخص الأسبوع", "Week summary")}</Text>
+        <Text style={styles.weeklyTitle}>{t("نظرة سريعة", "Quick summary")}</Text>
         <View style={[styles.weeklyGrid, isArabic && { flexDirection: "row-reverse" }]}>
           <View style={styles.weeklyItem}>
-            <Text style={styles.weeklyValue}>{Math.round(monthlySpend).toLocaleString("en-US")}</Text>
+            <Text style={styles.weeklyValue}>{format(Math.round(monthlySpend))}</Text>
             <Text style={styles.weeklyLabel}>{t("مصروف الشهر", "month spend")}</Text>
           </View>
           <View style={styles.weeklyItem}>
@@ -185,6 +205,10 @@ function Choice({ label, icon, selected, color, onPress }: { label: string; icon
 }
 
 const styles = StyleSheet.create({
+  todayCard: { backgroundColor: "#10273C", borderRadius: 19, borderColor: "#25495E", borderWidth: 1, padding: 14, gap: 9 },
+  todayLine: { flexDirection: "row", alignItems: "center", gap: 9 }, todayNumber: { color: colors.cyan, width: 23, fontWeight: "800", textAlign: "center" }, todayText: { flex: 1, color: colors.ink, fontWeight: "700", fontSize: 14 },
+  todayEmpty: { textAlign: "center", fontSize: 13, color: "#AEC4D5" }, todayStats: { color: "#AEC4D5", fontSize: 12, lineHeight: 19, textAlign: "center", marginTop: 3 },
+  startChoices: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 7 }, startChoice: { paddingHorizontal: 10, minHeight: 42, justifyContent: "center", borderRadius: 9, backgroundColor: "#0D3443" }, startText: { color: colors.cyan, fontSize: 12, fontWeight: "700" },
   weeklyCard: { backgroundColor: colors.glass, borderRadius: 20, borderWidth: 1, borderColor: "rgba(45,212,191,0.16)", padding: 15, gap: 12 },
   weeklyTitle: { color: colors.ink, fontSize: 16, fontWeight: "900", textAlign: "right" },
   weeklyGrid: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },

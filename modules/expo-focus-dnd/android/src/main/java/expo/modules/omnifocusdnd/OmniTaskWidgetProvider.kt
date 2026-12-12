@@ -84,10 +84,10 @@ class OmniTaskWidgetProvider : AppWidgetProvider() {
       views.setViewVisibility(R.id.omni_widget_tasks, if (isEmpty) android.view.View.GONE else android.view.View.VISIBLE)
       views.setViewVisibility(R.id.omni_widget_empty_block, if (isEmpty) android.view.View.VISIBLE else android.view.View.GONE)
       if (!isEmpty) {
-        val capacity = if (!compact && height >= 185) 5 else 3
+        val capacity = minOf(if (!compact && height >= 185) 5 else 3, groups.size * 2)
         val limits = groups.map { 1 }.toMutableList()
         repeat(capacity - groups.size) {
-          val next = groups.indices.firstOrNull { limits[it] < groups[it].third.size }
+          val next = groups.indices.firstOrNull { limits[it] < minOf(2, groups[it].third.size) }
           if (next != null) limits[next]++
         }
         val lines = groups.flatMapIndexed { group, (_, day, tasks) ->

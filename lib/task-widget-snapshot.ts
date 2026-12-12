@@ -21,8 +21,7 @@ export function buildTaskWidgetSnapshot(tasks: TaskWidgetSource[], now = new Dat
     const day = date ? dayKey(new Date(date)) : dayKey(now);
     days.get(day)?.push(task);
   }
-  return [...days].flatMap(([day, rows]) => rows
-    .sort((a, b) => taskPriorityWeight(b.priority) - taskPriorityWeight(a.priority))
+  return [...days].flatMap(([day, rows]) => rows.sort((a, b) => taskPriorityWeight(b.priority) - taskPriorityWeight(a.priority) || Number(Boolean(a.done)) - Number(Boolean(b.done)))
     .slice(0, 6)
     .map((task) => ({ id: task.id, title: task.title.trim().slice(0, 120), day, done: Boolean(task.done) })));
 }

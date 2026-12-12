@@ -1,3 +1,5 @@
+import * as DocumentPicker from "expo-document-picker";
+import * as FileSystem from "expo-file-system/legacy";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import * as Haptics from "expo-haptics";
 import * as Notifications from "expo-notifications";
@@ -45,8 +47,9 @@ import { describeTaskRepeat, nextTaskOccurrence, type TaskRepeat } from "@/lib/t
 import { isCashWithdrawal } from "@/lib/cash-withdrawal";
 import { addTaskToDeviceCalendar, loadTodayEvents, requestCalendarAccess, type CalendarAccess, type DeviceCalendarEvent } from "@/lib/device-calendar";
 import { runSpendGuardian } from "@/lib/spend-guardian";
-import { loadOmniLifeData, parseOmniLifeDataSnapshot, saveOmniLifeData, readCloudRevision, saveCloudRevision, preserveLocalBeforeRestore, enqueueLifeSnapshot, readPendingLifeSnapshots, acknowledgeLifeSnapshot, clearPendingLifeSnapshots, type OmniLifeDataSnapshot } from "@/lib/life-data-storage";
+import { loadOmniLifeData, parseOmniLifeDataSnapshot, saveOmniLifeData, replaceCleanLocalSnapshot, rememberRestoreUndo, readRestoreUndo, readCloudRevision, saveCloudRevision, preserveLocalBeforeRestore, enqueueLifeSnapshot, readPendingLifeSnapshots, acknowledgeLifeSnapshot, type OmniLifeDataSnapshot } from "@/lib/life-data-storage";
 import { parseVoiceExpense } from "@/lib/voice-expense";
+import { mergeImportRows, readImportRows, type ImportRows } from "@/lib/backup-import";
 import { exportTransactionsCsv } from "@/lib/account-data-export";
 import { fetchServerSnapshot, uploadCloudSnapshot, listCloudBackups, restoreCloudBackup, CloudSyncError, type CloudSyncIssue, type CloudBackup } from "@/lib/user-data-sync";
 import { geminiTranscribe } from "@/lib/gemini";
@@ -71,7 +74,7 @@ import { EnergyImpactFeedback } from "@/components/energy-impact-feedback";
 import { ZeroGuiltRecoveryModal } from "@/components/zero-guilt-recovery-modal";
 import { useAuth } from "@/hooks/use-auth";
 import { isAuthorizedOmniAdmin } from "@/lib/admin-access";
-import { clearManualProfile, clearOmniAppData, loadManualProfile, loadWelcomeCompletedAt, loadWelcomeSeen, markWelcomeSeen, saveManualProfile, type ManualProfileSession } from "@/lib/manual-session";
+import { clearManualProfile, loadManualProfile, loadWelcomeCompletedAt, loadWelcomeSeen, markWelcomeSeen, saveManualProfile, type ManualProfileSession } from "@/lib/manual-session";
 import { exportAccountData } from "@/lib/account-data-export";
 import { selectTaskForPomodoro } from "@/lib/account-reset-focus-guards";
 import { buildFrictionSteps, filterLifeTasks, getAdvisorResponse } from "@/lib/omni-life-center-utils";
@@ -273,7 +276,6 @@ export function OmniLifeCenter() {
   const [hapticsEnabled, setHapticsEnabled] = useState(true);
   const [dailyBriefingEnabled, setDailyBriefingEnabled] = useState(true);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [isResettingAppData, setIsResettingAppData] = useState(false);
   const water = 2100;
   const [tasks, setTasks] = useState<Task[]>([]);
   const [habits, setHabits] = useState<Habit[]>([]);
@@ -294,6 +296,7 @@ export function OmniLifeCenter() {
   const snapshotScope = (manualProfile?.email ?? user?.email ?? "").trim().toLowerCase();
   const [snapshotReadyScope, setSnapshotReadyScope] = useState<string | null>(null);
   const [snapshotErrorScope, setSnapshotErrorScope] = useState<string | null>(null);
+  const [snapshotIssue, setSnapshotIssue] = useState<CloudSyncIssue | "storage">("storage");
   const [snapshotRetry, setSnapshotRetry] = useState(0);
   const baseline = useRef<{ scope: string; snapshot: OmniLifeDataSnapshot; serialized: string } | null>(null);
   const [cloudState, setCloudState] = useState<"pending" | "syncing" | "synced" | "error" | "conflict" | "session">("pending");
@@ -303,6 +306,10 @@ export function OmniLifeCenter() {
   const [cloudPin, setCloudPin] = useState("");
   const [cloudRenewing, setCloudRenewing] = useState(false);
   const [cloudReauthOpen, setCloudReauthOpen] = useState(false);
+  const [cloudRestoreBlocked, setCloudRestoreBlocked] = useState(false);
+  const [hasRestoreUndo, setHasRestoreUndo] = useState(false);
+  const [importReview, setImportReview] = useState<{ scope: string; rows: ImportRows } | null>(null);
+  const [importStatus, setImportStatus] = useState<"idle" | "reading" | "invalid" | "done" | "nothing">("idle");
   const [backupHistoryOpen, setBackupHistoryOpen] = useState(false);
   const [selectedBackupId, setSelectedBackupId] = useState<number | null>(null);
   const [cloudPanel, setCloudPanel] = useState(false);
@@ -366,7 +373,7 @@ export function OmniLifeCenter() {
       const snapshot = { ...value, contacts: value.contacts ?? [], wealthAccounts: value.wealthAccounts ?? [], wealthSnapshots: value.wealthSnapshots ?? [], savingsGoals: value.savingsGoals ?? [] };
       baseline.current = { scope: snapshotScope, snapshot, serialized: JSON.stringify(snapshot) };
       setSnapshotReadyScope(snapshotScope);
-    })().catch(() => { if (!cancelled) setSnapshotErrorScope(snapshotScope); });
+    })().catch((error: unknown) => { if (!cancelled) { setSnapshotIssue(error instanceof CloudSyncError ? error.issue : "storage"); setSnapshotErrorScope(snapshotScope); } });
     return () => { cancelled = true; controller.abort(); };
   }, [manualReady, authLoading, manualProfile?.email, snapshotScope, snapshotRetry]);
 
@@ -477,16 +484,27 @@ export function OmniLifeCenter() {
 
   const requestManualBackup = () => {
     if (cloudBusy || cloudRenewing || manualBackupRequested.current) return;
+    setCloudRestoreBlocked(false);
     manualBackupRequested.current = true;
     checkpointRequested.current = true;
     setManualBackup("working");
     setCloudRetry((value) => value + 1);
   };
+  useEffect(() => {
+    if (!cloudPanel || !snapshotScope) return;
+    let cancelled = false;
+    setHasRestoreUndo(false);
+    void readRestoreUndo(snapshotScope).then((result) => { if (!cancelled) setHasRestoreUndo(Boolean(result)); }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [cloudPanel, snapshotScope]);
   const openCloudPanel = () => {
     setBackupList({ status: "loading" });
     setBackupHistoryOpen(false);
     setSelectedBackupId(null);
     setCloudPanelError(null);
+    setCloudRestoreBlocked(false);
+    setImportReview(null);
+    setImportStatus("idle");
     setCloudPanel(true);
   };
   const closeCloudPanel = () => {
@@ -496,20 +514,27 @@ export function OmniLifeCenter() {
     setCloudPanel(false);
   };
   const restoreCloudCopy = async (backup: CloudBackup) => {
-    if (cloudInFlight.current || cloudBusy) return;
+    if (cloudInFlight.current || cloudBusy) { setCloudRestoreBlocked(true); return; }
     cloudInFlight.current = true;
     setCloudBusy(true);
+    const active = baseline.current;
     try {
       const current = await fetchServerSnapshot(snapshotScope);
       const local = await loadOmniLifeData(snapshotScope);
+      const queued = await readPendingLifeSnapshots(snapshotScope);
+      const seen = await readCloudRevision(snapshotScope);
       if (!current || !local || currentScope.current !== snapshotScope) throw new Error("No verified snapshot");
-      await preserveLocalBeforeRestore(snapshotScope, baseline.current?.scope === snapshotScope ? baseline.current.snapshot : local);
+      if (queued.length || baseline.current !== active || active?.scope !== snapshotScope || seen !== current.revision) { setCloudRestoreBlocked(true); return; }
+      await preserveLocalBeforeRestore(snapshotScope, local);
       const result = await restoreCloudBackup(snapshotScope, backup.id, current.revision);
       if (result.status !== "stored") throw new Error("Restore conflict");
       const restored = parseOmniLifeDataSnapshot(result.payload);
       if (!restored) throw new Error("Invalid restored payload");
-      await saveOmniLifeData(snapshotScope, restored);
-      await clearPendingLifeSnapshots(snapshotScope);
+      // A device edit may have arrived during the request. Keep its local copy and outbox.
+      if ((await readPendingLifeSnapshots(snapshotScope)).length || baseline.current !== active || currentScope.current !== snapshotScope) { setCloudRestoreBlocked(true); return; }
+      await rememberRestoreUndo(snapshotScope, local, restored);
+      const saved = await replaceCleanLocalSnapshot(snapshotScope, local, restored);
+      if (!saved) { setCloudRestoreBlocked(true); return; }
       await saveCloudRevision(snapshotScope, result.revision);
       if (currentScope.current === snapshotScope) {
         baseline.current = null;
@@ -523,6 +548,70 @@ export function OmniLifeCenter() {
       setCloudBusy(false);
       if (cloudRunAgain.current && currentScope.current) { cloudRunAgain.current = false; setCloudRetry((value) => value + 1); }
     }
+  };
+  const applyMergedData = (value: OmniLifeDataSnapshot) => {
+    setTasks(value.tasks as Task[]); setHabits(value.habits as Habit[]); setIdeas(value.ideas as Idea[]);
+    setSubs(value.subscriptions as Subscription[]); setContacts((value.contacts ?? []) as Contact[]);
+    setWealthAccounts((value.wealthAccounts ?? []) as WealthAccount[]); setSavingsGoals((value.savingsGoals ?? []) as SavingsGoal[]);
+    setWealthSnapshots((value.wealthSnapshots ?? []) as WealthSnapshot[]);
+    setHabitCompletionCounts(value.habitCompletionCounts);
+    setDailyEnergy(value.dailyEnergy as DailyEnergyLevel); setDailyMood(value.dailyMood as DailyMood);
+  };
+  const undoCloudRestore = async () => {
+    const active = baseline.current;
+    if (cloudBusy || cloudInFlight.current || active?.scope !== snapshotScope) { setCloudRestoreBlocked(true); return; }
+    setCloudBusy(true);
+    try {
+      const undo = await readRestoreUndo(snapshotScope);
+      const pending = await readPendingLifeSnapshots(snapshotScope);
+      const fingerprint = (value: OmniLifeDataSnapshot) => JSON.stringify(parseOmniLifeDataSnapshot(JSON.stringify(value)));
+      if (!undo || pending.length || fingerprint(active.snapshot) !== fingerprint(undo.restored) || currentScope.current !== snapshotScope || baseline.current !== active) { setCloudRestoreBlocked(true); return; }
+      await preserveLocalBeforeRestore(snapshotScope, active.snapshot);
+      if (currentScope.current !== snapshotScope || baseline.current !== active) { setCloudRestoreBlocked(true); return; }
+      // The regular outbox uploads this as a new edit, using revision checks.
+      applyMergedData(undo.previous);
+      setHasRestoreUndo(false);
+    } catch { setCloudPanelError("restore"); }
+    finally { setCloudBusy(false); }
+  };
+  const importWebInput = useRef<HTMLInputElement | null>(null);
+  const showImportPreview = (raw: string) => {
+    if (currentScope.current !== snapshotScope) return;
+    const rows = readImportRows(raw);
+    setImportReview({ scope: snapshotScope, rows });
+    setImportStatus("idle");
+  };
+  const chooseImport = async () => {
+    if (importStatus === "reading" || cloudBusy) return;
+    setImportReview(null);
+    if (Platform.OS === "web") { importWebInput.current?.click(); return; }
+    try {
+      const pick = await DocumentPicker.getDocumentAsync({ type: ["application/json", "text/plain"], copyToCacheDirectory: true, multiple: false });
+      if (pick.canceled || currentScope.current !== snapshotScope) return;
+      setImportStatus("reading");
+      const file = pick.assets[0];
+      if (!file || (file.size ?? 0) > 4_000_000) throw new Error("large");
+      const raw = file.file ? await file.file.text() : await FileSystem.readAsStringAsync(file.uri);
+      showImportPreview(raw);
+    } catch { if (currentScope.current === snapshotScope) setImportStatus("invalid"); }
+  };
+  const importPreview = importReview?.scope === snapshotScope && baseline.current?.scope === snapshotScope ? mergeImportRows(baseline.current.snapshot, importReview.rows) : null;
+  const confirmImport = async () => {
+    const current = baseline.current;
+    if (importReview?.scope !== snapshotScope || current?.scope !== snapshotScope || cloudBusy) return;
+    const { merged, total } = mergeImportRows(current.snapshot, importReview.rows);
+    if (!total) { setImportStatus("nothing"); setImportReview(null); return; }
+    setImportStatus("reading");
+    try {
+      await preserveLocalBeforeRestore(snapshotScope, current.snapshot);
+      if (currentScope.current !== snapshotScope || baseline.current !== current) { setImportStatus("idle"); return; }
+      await enqueueLifeSnapshot(snapshotScope, merged, true);
+      if (currentScope.current !== snapshotScope || baseline.current !== current) { setImportStatus("idle"); return; }
+      baseline.current = { scope: snapshotScope, snapshot: merged, serialized: JSON.stringify(merged) };
+      applyMergedData(merged);
+      setCloudRetry((value) => value + 1);
+      setImportReview(null); setImportStatus("done");
+    } catch { setImportStatus("invalid"); }
   };
   const confirmCloudRestore = (backup: CloudBackup) => {
     if (cloudBusy || cloudRenewing || manualBackupRequested.current) return;
@@ -922,28 +1011,6 @@ export function OmniLifeCenter() {
     setToast(t("تم تسجيل الخروج بنجاح.", "You have been signed out."));
   };
 
-  const handleAccountReset = async (_pin: string) => {
-    if (!manualProfile?.email || isAdmin || isResettingAppData) return;
-    setIsResettingAppData(true);
-    try {
-      await verifyManualProfileMutation.mutateAsync({ email: manualProfile.email, pin: _pin });
-      await Promise.all([
-        Notifications.cancelAllScheduledNotificationsAsync().catch(() => undefined),
-        Notifications.dismissAllNotificationsAsync().catch(() => undefined),
-        clearOmniAppData(),
-      ]);
-      setTasks([]); setHabits([]); setIdeas([]); setSubs([]); setContacts([]); setNotifications([]); setPromotionInbox([]); setHabitCompletionCounts({}); setCategoryBudgets({}); setBudgetAlertKeys({}); setGamification({ xp: 0, level: 1, badges: [], completedTasks: 0, habitDays: 0, financeDays: 0 }); setSelectedContactId(null); setTaskToSchedule(null); setSelectedFocusTaskId(null); setRecoveryTaskId(null); setRecoveryHabitId(null); setEnergyFeedbackTaskId(null); setRecurringFinanceEditorVisible(false); setEditingRecurringEntryId(null); setComposer(null); setPlannerMode(null); setDraft(""); setExpenseAmount(""); setExpenseCategory(""); setCategoryTargetId(null); setChatInput(""); setChat([{ id: "a1", from: "ai", text: "مرحبًا بك في Omni Life Center. أستطيع مساعدتك في كسر التسويف، تنظيم الطاقة، أو مراجعة توازن يومك." }]); setScreen("dashboard");
-      setToast(t("تم مسح بيانات التطبيق. حسابك لا يزال مسجّلًا.", "App data cleared. Your account is still signed in."));
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "";
-      setToast(message.toLowerCase().includes("password") || message.toLowerCase().includes("invalid")
-        ? t("كلمة السر غير صحيحة. لم تُمسح أي بيانات.", "The password is incorrect. No data was cleared.")
-        : t("تعذر مسح بيانات التطبيق الآن. حسابك وجلسة الدخول لم يتأثرا.", "App data could not be cleared. Your account and signed-in session were not affected."));
-    } finally {
-      setIsResettingAppData(false);
-    }
-  };
-
   const startTaskPomodoro = (id: string) => {
     const task = tasks.find((item) => item.id === id);
     const selectedId = task ? selectTaskForPomodoro(task.id, task.done) : null;
@@ -969,7 +1036,8 @@ export function OmniLifeCenter() {
       if (profile.email.trim().toLowerCase() !== snapshotScope || !profile.manualSessionToken?.trim()) throw new Error("Session was not renewed");
       await handleManualProfile(profile);
       if (currentScope.current !== snapshotScope) return;
-      checkpointRequested.current = true;
+      if (snapshotReadyScope !== snapshotScope) setSnapshotRetry((value) => value + 1);
+      else checkpointRequested.current = true;
       setCloudReauthOpen(false);
       setBackupListRetry((value) => value + 1);
       setCloudRetry((value) => value + 1);
@@ -1408,13 +1476,15 @@ export function OmniLifeCenter() {
     });
   };
 
-  const triggerSync = () => {
+  const triggerSync = async () => {
     if (isSyncing) return;
     setIsSyncing(true);
-    setTimeout(() => {
-      setIsSyncing(false);
-      setToast(t("تمت مزامنة المؤشرات وحساب طاقة اليوم.", "Vitals synchronized and energy updated."));
-    }, 1100);
+    setCloudRetry((value) => value + 1);
+    try {
+      const results = await Promise.all([gamificationQuery.refetch(), focusTimeSummaryQuery.refetch()]);
+      setToast(results.some((result) => result.isError) ? t("تعذّر تحديث المؤشرات. جرّب تاني.", "Could not refresh dashboard stats. Try again.") : t("اتحدّثت مؤشرات اليوم.", "Today’s stats were refreshed."));
+    } catch { setToast(t("تعذّر تحديث المؤشرات. جرّب تاني.", "Could not refresh dashboard stats. Try again.")); }
+    finally { setIsSyncing(false); }
   };
 
   const breakFriction = (id: string) => {
@@ -1936,7 +2006,7 @@ export function OmniLifeCenter() {
     <FocusedDashboard
       isArabic={isArabic}
       isSyncing={isSyncing}
-      onSync={triggerSync}
+      onSync={() => { void triggerSync(); }}
       tasks={prioritizedHomeTasks}
       habits={habits}
       completedHabitIds={completedHabitIds}
@@ -1957,7 +2027,12 @@ export function OmniLifeCenter() {
       onOpenSettings={() => setScreen("settings")}
       isAdmin={isAdmin}
       onOpenAppControl={() => setScreen("admin")}
-      monthlySpend={expenseSubs.reduce((total, sub) => total + (Number(sub.amount) || 0), 0)}
+      monthlySpend={monthlyCategoryReport.reduce((sum, row) => sum + row.amount, 0)}
+      todaySpend={dailyExpenseEgp}
+      todayTasks={prioritizedHomeTasks.filter((task) => !task.done && (!task.scheduledAt || isRecordedOnDate(task.scheduledAt, new Date()))).slice(0, 3)}
+      onFirstTask={() => setPlannerMode("task")}
+      onFirstHabit={() => setPlannerMode("habit")}
+      onImportBackup={openCloudPanel}
       dailyEnergy={dailyEnergy}
       dailyMood={dailyMood}
       onDailyEnergyChange={setDailyEnergy}
@@ -1974,7 +2049,21 @@ export function OmniLifeCenter() {
   if (!manualProfile && !isAuthenticated) return <ManualAccessGate welcomeSeen={welcomeSeen} onWelcomeSeen={handleWelcomeSeen} onAuthenticated={(profile) => { void handleManualProfile(profile); }} />;
 
   if (snapshotReadyScope !== snapshotScope || snapshotErrorScope === snapshotScope) {
-    return <View style={[styles.app, styles.emptyState]}><Text style={styles.emptyTitle}>{snapshotErrorScope === snapshotScope ? t("تعذر تحميل أو حفظ البيانات", "Could not load or save your data") : t("جاري تحميل بياناتك…", "Loading your data…")}</Text>{snapshotErrorScope === snapshotScope ? <ActionButton label={t("حاول تاني", "Try again")} icon="refresh" tone="cyan" onPress={() => { setSnapshotReadyScope(null); setSnapshotRetry((pending) => pending + 1); }} /> : null}</View>;
+    const failed = snapshotErrorScope === snapshotScope;
+    return <View style={[styles.app, styles.emptyState, { padding: 22, justifyContent: "center", gap: 14 }]}>
+      <Icon name="cloud-sync" size={31} color={palette.cyan} />
+      <Text style={backupStyles.title}>{failed ? t("بياناتك لسه ما اتحمّلتش", "Your data hasn’t loaded yet") : t("جاري تحميل بياناتك…", "Loading your data…")}</Text>
+      {failed && <>
+        <Text style={backupStyles.status}>{snapshotIssue === "session" ? t("الجلسة انتهت. سجّل دخول بنفس الإيميل.", "Your session ended. Sign in with the same email.") : snapshotIssue === "storage" ? t("النسخة المحلية ما اتقرتش. ما مسحناش أي بيانات.", "The device copy could not be read. Nothing was cleared.") : t("تعذّر الاتصال بنسخة الحساب. استنى الاتصال يرجع وحاول تاني.", "Your account copy couldn’t be reached. Reconnect and try again.")}</Text>
+        {snapshotIssue === "session" && manualProfile && (cloudReauthOpen ? <>
+          <TextInput placeholder={t("كلمة سر نفس الحساب", "Password for the same account")} placeholderTextColor={palette.muted} value={cloudPin} onChangeText={setCloudPin} secureTextEntry autoCapitalize="none" keyboardType="number-pad" maxLength={6} style={styles.composerInput} />
+          <ActionButton label={t("تأكيد وتجديد الدخول", "Confirm and renew sign-in")} icon="lock-outline" disabled={cloudRenewing} onPress={() => { void renewCloudSession(); }} />
+          {cloudPanelError === "renew" && <Text style={backupStyles.status}>{t("تعذّر تجديد الجلسة. جرّب تاني.", "Could not renew the session. Try again.")}</Text>}
+        </> : <ActionButton label={t("سجّل دخول بنفس الإيميل", "Sign in with the same email")} icon="lock-outline" onPress={() => setCloudReauthOpen(true)} />)}
+        <ActionButton label={t("حاول تاني", "Try again")} icon="refresh" onPress={() => setSnapshotRetry((pending) => pending + 1)} />
+        <ActionButton label={t("رجوع لتسجيل الدخول", "Back to sign-in")} icon="arrow-back" tone="ghost" onPress={() => { void handleLogout(); }} />
+      </>}
+    </View>;
   }
 
   let content = screen === "dashboard" ? dashboard
@@ -1993,7 +2082,7 @@ export function OmniLifeCenter() {
     : screen === "weeklyReport" ? <WeeklyReportView t={t} report={weeklyReportQuery.data ?? null} preview={weeklyPreview} persona={weeklyPersona} onPersonaChange={setWeeklyPersona} loading={weeklyReportQuery.isLoading} />
     : screen === "admin" ? (isAdmin ? <AdminDashboardView isArabic={isArabic} onToast={setToast} recentItems={recentAdminItems} onQuickEdit={handleAdminQuickEdit} /> : <View style={styles.emptyState}><Text style={styles.emptyTitle}>{t("هذه الصفحة مخصصة للمدير.", "This screen is restricted to the administrator.")}</Text></View>)
     : screen === "information" ? <InformationPagesView isArabic={isArabic} page={informationPage} content={informationContent} onPageChange={setInformationPage} onBack={() => setScreen("settings")} />
-    : screen === "settings" ? <SettingsView cloudSync={{ status: cloudState, email: snapshotScope, onPress: () => { void openCloudPanel(); } }} isArabic={isArabic} hapticsEnabled={hapticsEnabled} homeGuidanceEnabled={homeGuidanceProgress?.enabled ?? Boolean(welcomeCompletedAt)} dailyBriefingEnabled={dailyBriefingEnabled} eveningClosureEnabled={eveningClosureEnabled} eveningClosureAt={eveningClosureAt} customNotificationSounds={soundPreferences.useCustomSounds} sleepMode={soundPreferences.sleepMode} pomodoroDurations={pomodoroDurations} focusDndEnabled={focusDndEnabled} backgroundReliability={backgroundReliability} t={t} onToggleLanguage={() => setIsArabic((value) => !value)} onToggleHaptics={setHapticsEnabled} onToggleHomeGuidance={toggleHomeGuidance} onRestartHomeGuidance={restartInteractiveGuidance} onToggleDailyBriefing={setDailyBriefingEnabled} onToggleEveningClosure={setEveningClosureEnabled} onChangeEveningClosureAt={setEveningClosureAt} onOpenEveningClosure={() => setBrainDumpVisible(true)} onToggleCustomNotificationSounds={(value) => updateSoundPreferences({ ...soundPreferences, useCustomSounds: value })} onToggleSleepMode={(enabled) => updateSoundPreferences({ ...soundPreferences, sleepMode: { ...soundPreferences.sleepMode, enabled } })} onChangeSleepModeStart={(startsAtMinutes) => updateSoundPreferences({ ...soundPreferences, sleepMode: { ...soundPreferences.sleepMode, startsAtMinutes } })} onChangeSleepModeEnd={(endsAtMinutes) => updateSoundPreferences({ ...soundPreferences, sleepMode: { ...soundPreferences.sleepMode, endsAtMinutes } })} onPreviewNotificationSound={(section: NotificationSoundSection) => { void previewNotificationSound(section); }} onChangePomodoroDurations={(next) => setPomodoroDurations(normalizePomodoroDurations(next))} onToggleFocusDnd={setFocusDndEnabled} onRequestFocusDndAccess={openFocusDndAccess} onRefreshBackgroundReliability={refreshBackgroundReliability} onOpenExactAlarmSettings={openExactAlarmAccess} onOpenBatteryOptimizationSettings={openBatteryOptimizationAccess} onOpenNotifications={() => setScreen("notifications")} onOpenAdminDashboard={() => setScreen("admin")} isAuthenticated={isAuthenticated || Boolean(manualProfile)} isAdmin={isAdmin} adminEmail={adminEmail} onSignIn={() => { void startOAuthLogin(); }} onLogout={() => { void handleLogout(); }} canResetAccount={Boolean(manualProfile) && !isAdmin} resetAccountBusy={isResettingAppData} onResetAccount={(pin) => { void handleAccountReset(pin); }} adminBusy={recordAuditMutation.isPending} adminTasks={tasks.map((task) => ({ id: task.id, title: task.title, done: task.done }))} adminHabits={habits.map((habit) => ({ id: habit.id, title: habit.title, complete: completedHabitIds.includes(habit.id) }))} auditEntries={auditQuery.data ?? []} campaigns={campaignQuery.data ?? []} campaignBusy={createCampaignMutation.isPending} onCreateCampaign={(input) => { void handleCreateCampaign(input); }} inAppAds={inAppAdsQuery.data ?? []} inAppAdsBusy={createInAppAdMutation.isPending || setInAppAdActiveMutation.isPending} onCreateInAppAd={(input) => { void handleCreateInAppAd(input); }} onSetInAppAdActive={(id, active) => { void handleSetInAppAdActive(id, active); }} onAdminTaskAction={(id, action) => { void handleAdminTaskAction(id, action); }} onAdminHabitAction={(id, action) => { void handleAdminHabitAction(id, action); }} onAdminBulkAction={(action) => { void handleAdminBulkAction(action); }} informationContent={informationContent} onOpenInformationPage={openInformationPage} onSaveInformationContent={saveEditableInformation} adminSummary={{ activeTasks: tasks.filter((task) => !task.done).length, habits: habits.length, unreadAlerts: unreadCount }} />
+    : screen === "settings" ? <SettingsView cloudSync={{ status: cloudState, email: snapshotScope, onPress: () => { void openCloudPanel(); } }} isArabic={isArabic} hapticsEnabled={hapticsEnabled} homeGuidanceEnabled={homeGuidanceProgress?.enabled ?? Boolean(welcomeCompletedAt)} dailyBriefingEnabled={dailyBriefingEnabled} eveningClosureEnabled={eveningClosureEnabled} eveningClosureAt={eveningClosureAt} customNotificationSounds={soundPreferences.useCustomSounds} sleepMode={soundPreferences.sleepMode} pomodoroDurations={pomodoroDurations} focusDndEnabled={focusDndEnabled} backgroundReliability={backgroundReliability} t={t} onToggleLanguage={() => setIsArabic((value) => !value)} onToggleHaptics={setHapticsEnabled} onToggleHomeGuidance={toggleHomeGuidance} onRestartHomeGuidance={restartInteractiveGuidance} onToggleDailyBriefing={setDailyBriefingEnabled} onToggleEveningClosure={setEveningClosureEnabled} onChangeEveningClosureAt={setEveningClosureAt} onOpenEveningClosure={() => setBrainDumpVisible(true)} onToggleCustomNotificationSounds={(value) => updateSoundPreferences({ ...soundPreferences, useCustomSounds: value })} onToggleSleepMode={(enabled) => updateSoundPreferences({ ...soundPreferences, sleepMode: { ...soundPreferences.sleepMode, enabled } })} onChangeSleepModeStart={(startsAtMinutes) => updateSoundPreferences({ ...soundPreferences, sleepMode: { ...soundPreferences.sleepMode, startsAtMinutes } })} onChangeSleepModeEnd={(endsAtMinutes) => updateSoundPreferences({ ...soundPreferences, sleepMode: { ...soundPreferences.sleepMode, endsAtMinutes } })} onPreviewNotificationSound={(section: NotificationSoundSection) => { void previewNotificationSound(section); }} onChangePomodoroDurations={(next) => setPomodoroDurations(normalizePomodoroDurations(next))} onToggleFocusDnd={setFocusDndEnabled} onRequestFocusDndAccess={openFocusDndAccess} onRefreshBackgroundReliability={refreshBackgroundReliability} onOpenExactAlarmSettings={openExactAlarmAccess} onOpenBatteryOptimizationSettings={openBatteryOptimizationAccess} onOpenNotifications={() => setScreen("notifications")} onOpenAdminDashboard={() => setScreen("admin")} isAuthenticated={isAuthenticated || Boolean(manualProfile)} isAdmin={isAdmin} adminEmail={adminEmail} onSignIn={() => { void startOAuthLogin(); }} onLogout={() => { void handleLogout(); }} adminBusy={recordAuditMutation.isPending} adminTasks={tasks.map((task) => ({ id: task.id, title: task.title, done: task.done }))} adminHabits={habits.map((habit) => ({ id: habit.id, title: habit.title, complete: completedHabitIds.includes(habit.id) }))} auditEntries={auditQuery.data ?? []} campaigns={campaignQuery.data ?? []} campaignBusy={createCampaignMutation.isPending} onCreateCampaign={(input) => { void handleCreateCampaign(input); }} inAppAds={inAppAdsQuery.data ?? []} inAppAdsBusy={createInAppAdMutation.isPending || setInAppAdActiveMutation.isPending} onCreateInAppAd={(input) => { void handleCreateInAppAd(input); }} onSetInAppAdActive={(id, active) => { void handleSetInAppAdActive(id, active); }} onAdminTaskAction={(id, action) => { void handleAdminTaskAction(id, action); }} onAdminHabitAction={(id, action) => { void handleAdminHabitAction(id, action); }} onAdminBulkAction={(action) => { void handleAdminBulkAction(action); }} informationContent={informationContent} onOpenInformationPage={openInformationPage} onSaveInformationContent={saveEditableInformation} adminSummary={{ activeTasks: tasks.filter((task) => !task.done).length, habits: habits.length, unreadAlerts: unreadCount }} />
     : <NotificationsView t={t} isArabic={isArabic} notifications={notifications} promotions={promotionInbox} onBack={() => setScreen("dashboard")} onMarkAll={() => { setNotifications((current) => current.map((item) => ({ ...item, read: true }))); setPromotionInbox((current) => markPromotionInboxRead(current)); setToast(t("تم تعليم الإشعارات كمقروءة.", "Notifications marked as read.")); }} onToggle={(id) => setNotifications((current) => current.map((item) => item.id === id ? { ...item, read: !item.read } : item))} onRemovePromotion={(campaignId) => { setPromotionInbox((current) => removePromotionInboxItem(current, campaignId)); setToast(t("تم حذف الإشعار الترويجي.", "Promotional alert deleted.")); }} />;
 
   if (screen === "finance") content = <FinanceCashflowV2 navCard={<FinanceSectionNav t={t} onOpenWealth={() => setScreen("wealth")} onOpenAsk={() => setScreen("askMoney")} onOpenReport={() => setScreen("monthlyReport")} />}
@@ -2020,7 +2109,7 @@ export function OmniLifeCenter() {
   const navItems: { key: Exclude<Screen, "notifications" | "admin" | "tunnel">; label: string; icon: any }[] = [
     { key: "tasks", label: t("المهام", "Tasks"), icon: "task-alt" },
     { key: "habits", label: t("العادات", "Habits"), icon: "local-fire-department" },
-    { key: "dashboard", label: t("الرئيسية", "Home"), icon: "dashboard" },
+    { key: "dashboard", label: t("اليوم", "Today"), icon: "dashboard" },
     { key: "finance", label: t("المال", "Money"), icon: "account-balance-wallet" },
     { key: "community", label: t("مجتمع", "Community"), icon: "forum" },
     { key: "settings", label: t("إعدادات", "Settings"), icon: "settings" },
@@ -2090,6 +2179,28 @@ export function OmniLifeCenter() {
               const snapshot = baseline.current;
               if (snapshot?.scope === snapshotScope) void exportAccountData({ schemaVersion: 1, exportedAt: new Date().toISOString(), data: snapshot.snapshot }).catch(() => setCloudPanelError("export"));
             }} />
+            <ActionButton label={t("استيراد نسخة محلية (JSON)", "Import local backup (JSON)")} icon="file-upload" tone="ghost" disabled={cloudBusy || importStatus === "reading"} onPress={() => { void chooseImport(); }} />
+            {Platform.OS === "web" && <input ref={importWebInput} type="file" accept=".json,application/json" aria-label={t("ملف النسخة المحلية", "Local backup file")} style={{ display: "none" }} onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = "";
+              if (!file) return;
+              setImportStatus("reading");
+              if (file.size > 4_000_000) { setImportStatus("invalid"); return; }
+              void file.text().then(showImportPreview).catch(() => { if (currentScope.current === snapshotScope) setImportStatus("invalid"); });
+            }} />}
+            {importStatus === "reading" && <Text style={backupStyles.status}>{t("جاري تجهيز الملف…", "Preparing the file…")}</Text>}
+            {importStatus === "invalid" && <Text accessibilityRole="alert" style={backupStyles.status}>{t("الملف ما اتفتحش. اختار نسخة JSON من OMNI LIFE أقل من ٤ ميجابايت. ما اتغيرش أي شيء.", "Choose an OMNI LIFE JSON backup under 4 MB. Nothing was changed.")}</Text>}
+            {importStatus === "done" && <Text accessibilityLiveRegion="polite" style={backupStyles.status}>{t("البيانات الجديدة اتضافت، والسجلات الموجودة زي ما هي.", "New records were added. Existing records were kept.")}</Text>}
+            {importStatus === "nothing" && <Text style={backupStyles.status}>{t("الملف مفيهوش سجلات جديدة.", "There are no new records in this file.")}</Text>}
+            {importPreview && <View style={backupStyles.card}>
+              <Text style={backupStyles.title}>{t("معاينة الاستيراد", "Import preview")}</Text>
+              <Text style={backupStyles.status}>{t(`${formatBackupNumber(importPreview.counts.tasks)} مهام · ${formatBackupNumber(importPreview.counts.habits)} عادات · ${formatBackupNumber(importPreview.counts.subscriptions)} بنود مالية`, `${importPreview.counts.tasks} tasks · ${importPreview.counts.habits} habits · ${importPreview.counts.subscriptions} money entries`)}</Text>
+              <Text style={backupStyles.status}>{t(`${formatBackupNumber(importPreview.total)} سجل جديد. الموجود عندك مش هيتبدّل.`, `${importPreview.total} new records. Existing records won’t be replaced.`)}</Text>
+              <ActionButton label={t("إضافة البيانات الجديدة", "Add new records")} icon="check" disabled={importStatus === "reading"} onPress={() => { void confirmImport(); }} />
+              <ActionButton label={t("إلغاء الاستيراد", "Cancel import")} icon="close" tone="ghost" onPress={() => { setImportReview(null); setImportStatus("idle"); }} />
+            </View>}
+            {hasRestoreUndo && <ActionButton label={t("تراجع عن آخر استرجاع", "Undo last restore")} icon="undo" tone="ghost" disabled={cloudBusy || manualBackup === "working"} onPress={() => { void undoCloudRestore(); }} />}
+            {cloudRestoreBlocked && <Text accessibilityRole="alert" style={backupStyles.status}>{t("الاسترجاع اتوقف لحماية التغييرات اللي لسه على التليفون. استنى المزامنة أو صدّر نسخة محلية الأول.", "Restore stopped to protect changes on this device. Wait for sync or export a local copy first.")}</Text>}
             {cloudPanelError ? <Text accessibilityRole="alert" style={styles.cardCaption}>{cloudPanelError === "renew" ? t("تعذّر تجديد الجلسة. اتأكد من كلمة السر والإنترنت وحاول تاني. بيانات التليفون ما اتغيرتش.", "Could not renew the session. Check your password and connection. Your device data was not changed.") : cloudPanelError === "restore" ? t("تعذّر استرجاع النسخة. ما تعملش استرجاع تاني قبل مراجعة حالة المزامنة.", "Could not restore the backup. Check your sync status before trying again.") : t("تعذّر تصدير الملف المحلي. حاول تاني.", "Could not export the local file. Try again.")}</Text> : null}
             {backupList.status === "loading" && <Text accessibilityLiveRegion="polite" style={styles.cardCaption}>{t("جاري تحميل النسخ…", "Loading backups…")}</Text>}
             {backupList.status === "error" && <>
@@ -2285,7 +2396,7 @@ function TasksView({ t, tasks, filter, setFilter, generatingTaskId, onToggle, on
     <CalendarTodayCard calendar={calendar} t={t} />
     <Pressable onPress={onOpenTunnel} style={({ pressed }) => [behaviorStyles.tunnelEntry, pressed && styles.pressed]}><View style={behaviorStyles.tunnelEntryIcon}><Icon name="center-focus-strong" size={20} color={palette.cyan} /></View><View style={{ flex: 1 }}><Text style={behaviorStyles.tunnelEntryTitle}>{t("وضع الرؤية النفقية", "Tunnel Vision mode")}</Text><Text style={behaviorStyles.tunnelEntryCopy}>{t("مهمة واحدة فقط، بلا قائمة ولا تشتيت.", "One task only, with no list and no distraction.")}</Text></View><Icon name="arrow-back" size={18} color={palette.cyan} /></Pressable>
     <View style={styles.schedulerCard}><View style={styles.schedulerHead}><Icon name="bolt" color={palette.emerald} size={20} /><Text style={styles.schedulerTitle}>{t("مجدول الطاقة الحيوية", "Energy-aware task balancer")}</Text><Switch value onValueChange={() => undefined} trackColor={{ false: palette.track, true: "#235E51" }} thumbColor={palette.emerald} /></View><Text style={styles.cardCaption}>{t("طاقة عالية: المهمة الاستراتيجية تظهر أولًا، والمهام الخفيفة تنتظر الوقت الأقل نشاطًا.", "High energy: strategic work rises first, light tasks wait for a lower-energy window.")}</Text></View>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>{filters.map(([key, label]) => <Pressable key={key} onPress={() => setFilter(key)} style={({ pressed }) => [styles.filterChip, filter === key && styles.filterChipActive, pressed && styles.pressed]}><Text style={[styles.filterText, filter === key && styles.filterTextActive]}>{label}</Text></Pressable>)}</ScrollView>
+    <View style={[styles.filterRow, { flexWrap: "wrap", flexDirection: t("ar", "en") === "ar" ? "row-reverse" : "row" }]}>{filters.map(([key, label]) => <Pressable key={key} onPress={() => setFilter(key)} style={({ pressed }) => [styles.filterChip, filter === key && styles.filterChipActive, pressed && styles.pressed]}><Text style={[styles.filterText, filter === key && styles.filterTextActive]}>{label}</Text></Pressable>)}</View>
   </>} renderItem={({ item }) => <TaskCard task={item} t={t} isGenerating={generatingTaskId === item.id} onToggle={onToggle} onBreak={onBreak} onApplyFallback={onApplyFallback} onToggleStep={onToggleStep} onReschedule={onReschedule} onDelete={onDelete} onStartFocus={onStartFocus} onAddToCalendar={onAddToCalendar} />} ListEmptyComponent={<View style={styles.emptyState}><Icon name="task-alt" size={40} color={palette.muted} /><Text style={styles.emptyTitle}>{t("لا توجد مهام هنا", "No tasks here")}</Text><Text style={styles.cardCaption}>{t("جرّب فلترًا مختلفًا أو أضف مهمة جديدة.", "Try another filter or add a task.")}</Text><ActionButton label={t("أضف مهمة", "Add a task")} icon="add-task" tone="cyan" compact onPress={onAdd} /></View>} ListFooterComponent={<QuickSummary t={t} stats={[{ label: t("متبقية", "pending"), value: `${pending}`, color: palette.cyan }, { label: t("منجزة", "done"), value: `${tasks.filter((task) => task.done).length}`, color: palette.emerald }, { label: t("مؤجلة", "rescheduled"), value: `${tasks.filter((task) => task.reschedules > 0).length}`, color: palette.amber }]} actions={[{ label: t("مهمة جديدة", "New task"), icon: "add-task", onPress: onAdd }, { label: t("وضع التركيز", "Focus mode"), icon: "center-focus-strong", onPress: onOpenTunnel }]} />} />;
 }
 
