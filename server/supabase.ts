@@ -295,46 +295,6 @@ async function createProfile(userId: string, input: ManualRegistrationInput) {
   return data as ProfileRow;
 }
 
-async function getAuthUserByEmail(email: string) {
-  const { data, error } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1000 });
-  if (error) throw new Error("Unable to verify the Supabase account.");
-  return data.users.find((user) => user.email?.toLowerCase() === normalizeEmail(email)) ?? null;
-}
-
-async function ensureOmniAdminAccount() {
-  const adminPassword = process.env.OMNI_ADMIN_PASSWORD;
-  if (!adminPassword) throw new Error("Administrator password configuration is unavailable.");
-  let user = await getAuthUserByEmail(OMNI_ADMIN_EMAIL);
-  if (!user) {
-    const { data, error } = await supabase.auth.admin.createUser({
-      email: OMNI_ADMIN_EMAIL,
-      password: adminPassword,
-      email_confirm: true,
-      user_metadata: { full_name: "OMNI LIFE Administrator", role: "admin" },
-    });
-    if (error || !data.user) throw new Error("Unable to provision the administrator account.");
-    user = data.user;
-  } else {
-    const { error } = await supabase.auth.admin.updateUserById(user.id, {
-      password: adminPassword,
-      email_confirm: true,
-      user_metadata: { full_name: "OMNI LIFE Administrator", role: "admin" },
-    });
-    if (error) throw new Error("Unable to update the administrator account.");
-  }
-
-  const existingProfile = await findProfileByAuthUserId(user.id);
-  if (!existingProfile) {
-    await createProfile(user.id, {
-      fullName: "OMNI LIFE Administrator",
-      birthDate: "",
-      email: OMNI_ADMIN_EMAIL,
-      phone: "",
-      pin: adminPassword,
-    });
-  }
-}
-
 export async function registerSupabaseManualProfile(input: ManualRegistrationInput) {
   const normalizedInput = normalizeManualRegistrationInput(input);
   const email = normalizedInput.email;
@@ -362,56 +322,31 @@ export async function registerSupabaseManualProfile(input: ManualRegistrationInp
   }
 }
 
+export class ManualSignInError extends Error {
+  constructor(readonly reason: "credentials" | "verification" | "service" | "profile" | "restricted") {
+    super(reason);
+  }
+}
+
 export async function loginSupabaseManualProfile(emailInput: string, pin: string) {
   const email = normalizeEmail(emailInput);
-  const configuredAdminPassword = process.env.OMNI_ADMIN_PASSWORD;
-  if (email === OMNI_ADMIN_EMAIL && configuredAdminPassword && normalizeNumericInput(pin) === normalizeNumericInput(configuredAdminPassword)) {
-    // The administrator must remain able to enter the control center even when
-    // Supabase Auth is temporarily unreachable. The signed admin token is still
-    // generated with the server-only JWT secret and is never exposed as a PIN.
-    try {
-      await ensureOmniAdminAccount();
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password: pin });
-      if (!error && data.user) {
-        const profile = await findProfileByAuthUserId(data.user.id);
-        if (profile) {
-          return {
-            ...toPublicProfile(profile),
-            manualSessionToken: createManualSessionToken(email),
-            manualAdminToken: createManualAdminSessionToken(email),
-          };
-        }
-      }
-    } catch (error) {
-      console.warn("[ManualAuth] Supabase administrator sync unavailable; using signed admin fallback", error);
-    }
-    return {
-      id: `admin:${email}`,
-      fullName: "OMNI LIFE Administrator",
-      birthDate: "",
-      email: OMNI_ADMIN_EMAIL,
-      phone: "",
-      secondaryContact: null,
-      telegramLinked: false,
-      isCompedFree: true,
-      manualSessionToken: createManualSessionToken(email),
-      manualAdminToken: createManualAdminSessionToken(email),
-    } satisfies PublicSupabaseProfile;
-  }
-  if (email === OMNI_ADMIN_EMAIL) await ensureOmniAdminAccount();
+  // Sign-in must not provision users, reset credentials, or grant admin access
+  // on the strength of a deployment variable. The existing provider owns credentials.
   const { data, error } = await supabase.auth.signInWithPassword({ email, password: pin });
-  if (error || !data.user) throw new Error("Invalid email or password.");
+  if (error) {
+    if (error.code === "invalid_credentials") throw new ManualSignInError("credentials");
+    if (error.code === "email_not_confirmed") throw new ManualSignInError("verification");
+    throw new ManualSignInError("service");
+  }
+  if (!data.user?.email || normalizeEmail(data.user.email) !== email) throw new ManualSignInError("service");
   const profile = await findProfileByAuthUserId(data.user.id);
-  if (!profile) throw new Error("The profile is not available.");
+  if (!profile?.email || normalizeEmail(profile.email) !== email) throw new ManualSignInError("profile");
   const access = await db.getUserAccessControl(email);
-  if (access.blocked && email !== OMNI_ADMIN_EMAIL) throw new Error("This account is currently restricted by the administrator.");
+  if (access.blocked && email !== OMNI_ADMIN_EMAIL) throw new ManualSignInError("restricted");
   return {
     ...toPublicProfile(profile),
-    // Authenticated manual-account calls (including push-device registration) use this scoped token.
     manualSessionToken: createManualSessionToken(email),
-    ...(email === OMNI_ADMIN_EMAIL
-      ? { manualAdminToken: createManualAdminSessionToken(email) }
-      : {}),
+    ...(email === OMNI_ADMIN_EMAIL ? { manualAdminToken: createManualAdminSessionToken(email) } : {}),
   };
 }
 

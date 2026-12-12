@@ -262,14 +262,22 @@ export const appRouter = router({
     login: publicProcedure.input(manualLoginSchema).mutation(async ({ input }) => {
       try {
         return await supabase.loginSupabaseManualProfile(input.email, input.pin);
-      } catch {
-        try {
-          const migrated = await migrateVerifiedLegacyManualProfile(input.email, input.pin);
-          if (migrated) return migrated;
-        } catch (migrationError) {
-          console.error("[ManualAuth] Legacy profile migration failed", migrationError);
+      } catch (error) {
+        const reason = error instanceof supabase.ManualSignInError ? error.reason : "service";
+        if (reason === "credentials") {
+          if (!isAuthorizedOmniAdmin(input.email)) {
+            try {
+              const migrated = await migrateVerifiedLegacyManualProfile(input.email, input.pin);
+              if (migrated) return migrated;
+            } catch {
+              throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "The account service is temporarily unavailable." });
+            }
+          }
+          throw new TRPCError({ code: "UNAUTHORIZED", message: "Invalid email or password." });
         }
-        throw new TRPCError({ code: "UNAUTHORIZED", message: "Invalid email or password." });
+        if (reason === "verification" || reason === "restricted") throw new TRPCError({ code: "FORBIDDEN", message: reason === "verification" ? "Confirm your account email before signing in." : "This account is currently restricted by the administrator." });
+        if (reason === "profile") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Your password was accepted, but the account profile is not ready. Contact support." });
+        throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "The account service is temporarily unavailable." });
       }
     }),
     deleteAccount: publicProcedure.input(manualAccountDeletionSchema).mutation(async ({ input }) => {
