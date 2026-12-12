@@ -159,6 +159,28 @@ export const appRouter = router({
       return { ok: true };
     }),
   }),
+  userData: router({
+    get: publicProcedure.query(async ({ ctx }) => {
+      const identity = requireSignedInIdentity(ctx);
+      const snapshot = await db.getUserDataSnapshot(identity.email);
+      return snapshot;
+    }),
+    put: publicProcedure
+      .input(z.object({
+        payload: z.string().min(2).max(4_000_000),
+        clientUpdatedAt: z.string().datetime().optional(),
+        deviceId: z.string().trim().max(128).optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const identity = requireSignedInIdentity(ctx);
+        return db.putUserDataSnapshot({
+          email: identity.email,
+          payload: input.payload,
+          clientUpdatedAt: input.clientUpdatedAt ? new Date(input.clientUpdatedAt) : null,
+          deviceId: input.deviceId ?? null,
+        });
+      }),
+  }),
   auth: router({
     me: publicProcedure.query((opts) => opts.ctx.user),
     logout: publicProcedure.mutation(({ ctx }) => {
@@ -341,7 +363,7 @@ export const appRouter = router({
     }),
     submit: publicProcedure.input(subscriptionInputSchema).mutation(async ({ ctx, input }) => {
       const identity = requireSignedInIdentity(ctx);
-      const expectedAmount = input.plan === "pro_monthly" ? 150 : input.plan === "pro_annual" ? 1200 : 3000;
+      const expectedAmount = input.plan === "pro_monthly" ? 99 : input.plan === "pro_annual" ? 799 : 1999;
       if (input.amountEgp !== expectedAmount) throw new TRPCError({ code: "BAD_REQUEST", message: "The entered amount does not match the selected plan." });
       const imageBytes = Buffer.from(input.receiptBase64.replace(/^data:image\/[a-zA-Z+]+;base64,/, ""), "base64");
       if (imageBytes.length < 512 || imageBytes.length > 5 * 1024 * 1024) throw new TRPCError({ code: "BAD_REQUEST", message: "Receipt image must be between 512 bytes and 5 MB." });
@@ -438,6 +460,17 @@ export const appRouter = router({
         await db.createAdminAuditLog({ actorUserId, action: "delete_support_link", targetType: "support_link", targetId: String(link.id), details: link.type });
         return { success: true } as const;
       }),
+      setAccountBlocked: omniAdminProcedure.input(z.object({ email: z.string().trim().email().max(320), blocked: z.boolean(), reason: z.string().trim().max(255).optional() })).mutation(async ({ ctx, input }) => {
+        const actorUserId = ctx.user?.id ?? ctx.manualUserId;
+        if (!actorUserId) throw new TRPCError({ code: "UNAUTHORIZED", message: "Administrator identity is unavailable." });
+        const email = input.email.toLowerCase();
+        if (email === OMNI_ADMIN_EMAIL.toLowerCase()) throw new TRPCError({ code: "FORBIDDEN", message: "The administrator account cannot be suspended." });
+        const result = await db.setAccountRestriction({ email, blocked: input.blocked, reason: input.reason ?? null, updatedBy: ctx.user?.email ?? null });
+        await db.createAdminAuditLog({ actorUserId, action: input.blocked ? "suspend_manual_account" : "restore_manual_account", targetType: "user", targetId: email, details: input.reason ?? null });
+        return result;
+      }),
+      accessControl: omniAdminProcedure.input(z.object({ email: z.string().trim().email().max(320) })).query(({ input }) => db.getUserAccessControl(input.email)),
+      accountRestrictions: omniAdminProcedure.query(() => db.listAccountRestrictions()),
       users: omniAdminProcedure.input(z.object({ limit: z.number().int().min(1).max(250).optional() }).optional()).query(({ input }) => supabase.listManualProfilesForAdministrator(input?.limit ?? 250)),
       deleteAccounts: omniAdminProcedure.input(z.object({ emails: z.array(z.string().trim().email().max(320)).min(1).max(50) })).mutation(async ({ ctx, input }) => {
         const actorUserId = ctx.user?.id ?? ctx.manualUserId;

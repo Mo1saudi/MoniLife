@@ -4,7 +4,7 @@ import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 
 import { INFORMATION_PAGE_LABELS, type InformationContent, type InformationPageKey } from "@/lib/information-content";
 
-const colors = { canvas: "#07111F", card: "#101F33", cyan: "#38D8FF", ink: "#F2F7FC", muted: "#91A4B9", border: "#1C3B56" };
+const colors = { canvas: "#08182B", card: "#0A1D32", cyan: "#2DD4BF", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56" };
 
 type Props = {
   isArabic: boolean;
@@ -66,11 +66,11 @@ const styles = StyleSheet.create({
   title: { color: colors.ink, fontSize: 25, fontWeight: "900", textAlign: "right", marginTop: 3 },
   tabs: { flexDirection: "row", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" },
   tab: { paddingHorizontal: 13, paddingVertical: 10, borderRadius: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
-  tabActive: { backgroundColor: "rgba(56,216,255,0.16)", borderColor: colors.cyan },
+  tabActive: { backgroundColor: "rgba(45,212,191,0.16)", borderColor: colors.cyan },
   tabText: { color: colors.muted, fontSize: 12, fontWeight: "800" },
   tabTextActive: { color: colors.cyan },
   card: { backgroundColor: colors.card, borderRadius: 24, borderWidth: 1, borderColor: colors.border, padding: 22, gap: 14 },
-  cardIcon: { width: 48, height: 48, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(56,216,255,0.13)", alignSelf: "flex-end" },
+  cardIcon: { width: 48, height: 48, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.13)", alignSelf: "flex-end" },
   cardTitle: { color: colors.ink, fontSize: 20, fontWeight: "900", textAlign: "right" },
   paragraph: { color: "#D0DCE8", fontSize: 16, lineHeight: 29, textAlign: "right" },
   faqList: { gap: 12 },

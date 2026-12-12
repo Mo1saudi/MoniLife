@@ -23,14 +23,14 @@ type HomeTasksWidgetProps = {
 };
 
 const colors = {
-  obsidian: "#070C1B",
-  glass: "#0F172A",
-  cyan: "#38D8FF",
-  emerald: "#4FE1A8",
-  coral: "#FF7A76",
-  amber: "#FFC36B",
-  ink: "#F2F7FC",
-  muted: "#91A4B9",
+  obsidian: "#08182B",
+  glass: "#0A1D32",
+  cyan: "#2DD4BF",
+  emerald: "#5EEAD4",
+  coral: "#EF5350",
+  amber: "#F2C14E",
+  ink: "#EAF7F8",
+  muted: "#7E96A8",
 };
 
 export function HomeTasksWidget({ tasks, isArabic, onAddTask, onToggleTask, onBreakFriction, onOpenTasks }: HomeTasksWidgetProps) {
@@ -51,77 +51,89 @@ export function HomeTasksWidget({ tasks, isArabic, onAddTask, onToggleTask, onBr
   return (
     <View style={styles.card}>
       <View style={styles.titleRow}>
-        <View>
-          <Text style={styles.title}>{t("مهام اليوم ⚡", "Today’s tasks ⚡")}</Text>
-          <Text style={styles.subtitle}>{t(`${completedCount}/${tasks.length} منجزة حتى الآن`, `${completedCount}/${tasks.length} completed so far`)}</Text>
-        </View>
+        <Text style={styles.title}>{t("مهام اليوم", "Today’s tasks")}</Text>
         <Pressable onPress={onOpenTasks} style={({ pressed }) => [styles.allButton, pressed && styles.pressed]}>
           <Text style={styles.allButtonText}>{t("عرض الكل", "View all")}</Text>
-          <MaterialIcons name="arrow-back" size={15} color={colors.cyan} />
-        </Pressable>
-      </View>
-
-      <View style={styles.quickAdd}>
-        <TextInput
-          value={quickTitle}
-          onChangeText={setQuickTitle}
-          placeholder={t("أضف مهمة بكلمة واحدة…", "Add a task in one line…")}
-          placeholderTextColor={colors.muted}
-          style={styles.input}
-          textAlign={isArabic ? "right" : "left"}
-          onSubmitEditing={submitQuickTask}
-          returnKeyType="done"
-        />
-        <Pressable onPress={submitQuickTask} style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}>
-          <MaterialIcons name="add" size={21} color={colors.obsidian} />
+          <MaterialIcons name="arrow-back" size={14} color={colors.cyan} />
         </Pressable>
       </View>
 
       <View style={styles.list}>
-        {displayedTasks.length ? displayedTasks.map((task) => {
-          const energyColor = task.energy === "high" ? colors.coral : colors.amber;
-          return (
-            <View key={task.id} style={styles.taskRow}>
-              <Pressable onPress={() => onToggleTask(task.id)} style={({ pressed }) => [styles.checkbox, pressed && styles.pressed]}>
-                <MaterialIcons name="radio-button-unchecked" size={21} color={colors.cyan} />
-              </Pressable>
-              <View style={styles.taskCopy}>
-                <Text style={styles.taskTitle} numberOfLines={1}>{task.title}</Text>
-                <Text style={styles.taskDetail} numberOfLines={1}>{task.detail}</Text>
-              </View>
-              <View style={[styles.energyDot, { backgroundColor: energyColor }]} />
-              {!task.steps ? <Pressable onPress={() => onBreakFriction(task.id)} style={({ pressed }) => [styles.frictionButton, pressed && styles.pressed]}>
-                <MaterialIcons name="auto-awesome" size={15} color={colors.cyan} />
-                <Text style={styles.frictionText}>{t("فكّك", "Break")}</Text>
-              </Pressable> : <MaterialIcons name="checklist" size={18} color={colors.emerald} />}
+        {displayedTasks.length ? displayedTasks.map((task) => (
+          <View key={task.id} style={styles.taskRow}>
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: false }}
+              onPress={() => onToggleTask(task.id)}
+              style={({ pressed }) => [styles.checkbox, pressed && styles.pressed]}
+            >
+              <MaterialIcons name="check" size={15} color={colors.cyan} />
+            </Pressable>
+            <View style={styles.taskCopy}>
+              <Text style={styles.taskTitle} numberOfLines={1}>{task.title}</Text>
+              {task.detail ? <Text style={styles.taskDetail} numberOfLines={1}>{task.detail}</Text> : null}
             </View>
-          );
-        }) : <View style={styles.empty}><MaterialIcons name="task-alt" size={22} color={colors.emerald} /><Text style={styles.emptyText}>{t("كل المهام الحرجة تحت السيطرة.", "Your critical tasks are under control.")}</Text></View>}
+            <View style={[styles.pill, task.priority === "high" ? styles.pillHigh : styles.pillNormal]}>
+              <Text style={[styles.pillText, task.priority === "high" ? styles.pillTextHigh : styles.pillTextNormal]}>
+                {task.priority === "high" ? t("أولوية", "Priority") : t("عادية", "Normal")}
+              </Text>
+            </View>
+            {!task.steps ? (
+              <Pressable onPress={() => onBreakFriction(task.id)} style={({ pressed }) => [styles.frictionButton, pressed && styles.pressed]}>
+                <MaterialIcons name="auto-awesome" size={14} color={colors.cyan} />
+              </Pressable>
+            ) : null}
+          </View>
+        )) : <View style={styles.empty}><MaterialIcons name="task-alt" size={22} color={colors.emerald} /><Text style={styles.emptyText}>{t("كل المهام الحرجة تحت السيطرة.", "Your critical tasks are under control.")}</Text></View>}
+      </View>
+
+      <View style={styles.footerRow}>
+        <View style={styles.quickAdd}>
+          <TextInput
+            value={quickTitle}
+            onChangeText={setQuickTitle}
+            placeholder={t("أضف مهمة سريعة…", "Quick add a task…")}
+            placeholderTextColor={colors.muted}
+            style={styles.input}
+            textAlign={isArabic ? "right" : "left"}
+            onSubmitEditing={submitQuickTask}
+            returnKeyType="done"
+          />
+          <Pressable onPress={submitQuickTask} style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}>
+            <MaterialIcons name="add" size={19} color={colors.obsidian} />
+          </Pressable>
+        </View>
+        <Text style={styles.counter}>{t(`${completedCount}/${tasks.length} خلصت`, `${completedCount}/${tasks.length} done`)}</Text>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.glass, borderRadius: 22, borderWidth: 1, borderColor: "rgba(56,216,255,0.20)", padding: 15, gap: 13 },
+  card: { backgroundColor: colors.glass, borderRadius: 20, borderWidth: 1, borderColor: "rgba(45,212,191,0.16)", padding: 14, gap: 11 },
   titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
-  title: { color: colors.ink, fontSize: 18, fontWeight: "900" },
-  subtitle: { color: colors.muted, fontSize: 10, marginTop: 3 },
-  allButton: { flexDirection: "row", alignItems: "center", gap: 2, paddingHorizontal: 7, paddingVertical: 6, borderRadius: 9, backgroundColor: "rgba(56,216,255,0.10)" },
+  title: { color: colors.ink, fontSize: 16, fontWeight: "900" },
+  allButton: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 9, backgroundColor: "rgba(45,212,191,0.10)" },
   allButtonText: { color: colors.cyan, fontSize: 10, fontWeight: "800" },
-  quickAdd: { flexDirection: "row", alignItems: "center", gap: 8, padding: 6, borderRadius: 14, backgroundColor: colors.obsidian, borderWidth: 1, borderColor: "rgba(255,255,255,0.10)" },
-  input: { flex: 1, minHeight: 34, paddingHorizontal: 8, color: colors.ink, fontSize: 12 },
-  addButton: { width: 36, height: 36, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: colors.cyan },
-  list: { gap: 8 },
-  taskRow: { minHeight: 54, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 9, paddingVertical: 8, borderRadius: 14, backgroundColor: "rgba(255,255,255,0.035)" },
-  checkbox: { width: 25, height: 25, alignItems: "center", justifyContent: "center" },
-  taskCopy: { flex: 1, minWidth: 0 },
-  taskTitle: { color: colors.ink, fontSize: 12, fontWeight: "800" },
-  taskDetail: { color: colors.muted, fontSize: 9, marginTop: 2 },
-  energyDot: { width: 6, height: 24, borderRadius: 5 },
-  frictionButton: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 7, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: "rgba(56,216,255,0.38)" },
-  frictionText: { color: colors.cyan, fontSize: 9, fontWeight: "900" },
+  list: { gap: 7 },
+  taskRow: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 9, paddingHorizontal: 10, paddingVertical: 9, borderRadius: 14, backgroundColor: "rgba(255,255,255,0.035)", borderWidth: 1, borderColor: "rgba(255,255,255,0.05)" },
+  checkbox: { width: 22, height: 22, borderRadius: 7, borderWidth: 1.5, borderColor: colors.cyan, alignItems: "center", justifyContent: "center", backgroundColor: "transparent" },
+  taskCopy: { flex: 1, minWidth: 0, alignItems: "flex-end" },
+  taskTitle: { color: colors.ink, fontSize: 12.5, fontWeight: "800", textAlign: "right" },
+  taskDetail: { color: colors.muted, fontSize: 9.5, marginTop: 3, textAlign: "right" },
+  pill: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, borderWidth: 1 },
+  pillHigh: { backgroundColor: "rgba(242,193,78,0.12)", borderColor: "rgba(242,193,78,0.32)" },
+  pillNormal: { backgroundColor: "rgba(255,255,255,0.04)", borderColor: "rgba(255,255,255,0.08)" },
+  pillText: { fontSize: 9, fontWeight: "800" },
+  pillTextHigh: { color: colors.amber },
+  pillTextNormal: { color: colors.muted },
+  frictionButton: { width: 26, height: 26, borderRadius: 8, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(45,212,191,0.30)" },
   empty: { minHeight: 62, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7 },
   emptyText: { color: colors.muted, fontSize: 11, fontWeight: "700" },
+  footerRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  quickAdd: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, padding: 5, borderRadius: 13, backgroundColor: "rgba(4,14,26,0.72)", borderWidth: 1, borderColor: "rgba(255,255,255,0.07)" },
+  input: { flex: 1, minHeight: 32, paddingHorizontal: 8, color: colors.ink, fontSize: 11.5 },
+  addButton: { width: 32, height: 32, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: colors.cyan },
+  counter: { color: colors.muted, fontSize: 9.5, fontWeight: "700" },
   pressed: { opacity: 0.72, transform: [{ scale: 0.98 }] },
 });

@@ -17,7 +17,7 @@ export const FREE_DAILY_TRANSACTION_LIMIT = 3;
 export type DailyTransactionRecord = {
   kind?: string;
   recordedAt?: string;
-  source?: "manual" | "sms";
+  source?: "manual" | "sms" | "notification";
 };
 
 export function countDailyManualTransactions(entries: DailyTransactionRecord[], date: Date) {

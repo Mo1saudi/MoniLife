@@ -1,0 +1,17 @@
+{
+  "soundSetVersion": "v2",
+  "files": {
+    "sound_admin_sleep_v2.wav": "8b6e8be855a4f09b1b700c71b7b41257",
+    "sound_admin_v2.wav": "5f14f110320e5502deaf616582f5e2f6",
+    "sound_evening_sleep_v2.wav": "99c2d55e5cdb5beae8791facc02c7ae4",
+    "sound_evening_v2.wav": "5c74dd9b91ce8799d015bf5e42d5f5d1",
+    "sound_finance_sleep_v2.wav": "08c90a397c13208ca9b93516ae8e3150",
+    "sound_finance_v2.wav": "cf857d0d7b53464df2b843da6a607c4e",
+    "sound_habits_sleep_v2.wav": "8d47aaaf526d8f0b9ad006c17302c2c9",
+    "sound_habits_v2.wav": "7dffb2a1028921d79002172a86bea6c7",
+    "sound_persona_sleep_v2.wav": "326ed6291ef03aab3f98f17956c33349",
+    "sound_persona_v2.wav": "95f2088e52852e9baa767a1a736c93f0",
+    "sound_tasks_sleep_v2.wav": "cee550f0da8317c6fc2ed7de80b692d3",
+    "sound_tasks_v2.wav": "01fbaf8fdaac8540e39a60ff634f042d"
+  }
+}

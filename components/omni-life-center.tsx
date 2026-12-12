@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FlatList,
   Alert,
+  AppState,
   ActivityIndicator,
   Image,
   Modal,
@@ -35,10 +36,23 @@ import { CommunityView } from "@/components/community-view";
 import { AdminDashboardView, type AdminRecentAddition } from "@/components/admin-dashboard-view";
 import { SubscriptionPaywall } from "@/components/premium/subscription-paywall";
 import { ManualAccessGate } from "@/components/manual-access-gate";
+import { consumeAndroidTaskWidgetAction, updateAndroidTaskWidget } from "@/lib/task-widget";
+import { runSpendGuardian } from "@/lib/spend-guardian";
+import { loadOmniLifeData, saveOmniLifeData } from "@/lib/life-data-storage";
+import { parseVoiceExpense } from "@/lib/voice-expense";
+import { exportTransactionsCsv } from "@/lib/account-data-export";
+import { syncWithServer, pushSnapshotToServer } from "@/lib/user-data-sync";
+import { geminiTranscribe } from "@/lib/gemini";
+import { VoiceCaptureButton } from "@/components/voice-capture-button";
+import { SpendGuardianCard } from "@/components/spend-guardian-card";
 import { NotificationControlPanel } from "@/components/notification-control-panel";
 import { OmniNotificationRoutingBridge } from "@/components/omni-notification-routing-bridge";
 import { promotionInboxStyles } from "@/components/promotion-inbox-styles";
 import { SettingsView } from "@/components/settings-view";
+import { FinanceQaView } from "@/components/finance-qa-view";
+import { PendingBankNotificationsCard, type PendingResolution } from "@/components/pending-bank-notifications-card";
+import { consumeBankNotifications, isDuplicateOfExisting } from "@/lib/bank-notifications";
+import { loadInbox, mergeDrafts, saveInbox, type InboxItem } from "@/lib/bank-notification-store";
 import { InformationPagesView } from "@/components/information-pages-view";
 import type { AdminBulkAction, AdminHabitAction, AdminTaskAction } from "@/components/settings-view";
 import { TunnelVisionScreen } from "@/components/tunnel-vision-screen";
@@ -60,7 +74,7 @@ import { prioritizeTasksForToday, type DailyEnergyLevel, type DailyMood } from "
 import { canAddRecurringFinanceEntry, FREE_RECURRING_FINANCE_LIMIT, type RecurringFinanceReminderFrequency } from "@/lib/recurring-finance-rules";
 import { canAddDailyManualTransaction, FREE_DAILY_TRANSACTION_LIMIT, isRecordedOnDate, parsePositiveEgpAmount } from "@/lib/daily-expense-rules";
 import { cancelRecurringFinanceReminders, scheduleRecurringFinanceReminder } from "@/lib/recurring-finance-reminders";
-import { scanRecentBankSms } from "@/lib/bank-sms-tracker";
+import { consumeLiveBankSms, scanRecentBankSms, setLiveSmsReceiverEnabled } from "@/lib/bank-sms-tracker";
 import { getBankSmsCategoryLabel } from "@/lib/bank-sms-parser";
 import { isSmallPhoneViewport } from "@/lib/responsive-layout";
 import { assessOverspending, DEFAULT_DAILY_SPENDING_LIMIT_EGP } from "@/lib/overspending-rules";
@@ -84,7 +98,7 @@ import { DEFAULT_INFORMATION_CONTENT, loadInformationContent, saveInformationCon
 import { createHomeGuidanceProgress, dismissHomeGuidanceTip, getActiveHomeGuidanceTip, loadHomeGuidanceProgress, restartHomeGuidance, saveHomeGuidanceProgress, setHomeGuidanceEnabled, type HomeGuidanceProgress, type HomeGuidanceTarget } from "@/lib/home-guidance";
 import { trpc } from "@/lib/trpc";
 
-type Screen = "dashboard" | "tasks" | "habits" | "finance" | "ideas" | "relationships" | "advisor" | "community" | "settings" | "notifications" | "admin" | "weeklyReport" | "tunnel" | "information";
+type Screen = "dashboard" | "tasks" | "habits" | "finance" | "ideas" | "relationships" | "advisor" | "community" | "settings" | "notifications" | "admin" | "weeklyReport" | "tunnel" | "information" | "search" | "monthlyReport" | "askMoney";
 type Energy = "high" | "medium" | "low";
 type ComposerType = "task" | "habit" | "idea" | "contact" | "expense" | "category" | null;
 
@@ -113,7 +127,7 @@ type Task = {
 
 type Habit = { id: string; title: string; category: string; detail: string; frequency: HabitFrequency; reminderTimes: string[]; reminderNotificationIds?: string[]; streak: number; emergency: boolean; ifThenPlan?: IfThenPlan; isMicroGoal?: boolean; lastCompletedAt?: string; createdAt?: string };
 type Idea = { id: string; title: string; detail: string; old: boolean; archived: boolean; createdAt?: string };
-type Subscription = { id: string; title: string; amount: number; category: string; wasteful: boolean; kind?: "installment" | "savings_circle" | "subscription" | "daily_expense"; recordedAt?: string; reminderFrequency?: RecurringFinanceReminderFrequency; reminderAt?: string; reminderNotificationIds?: string[]; reminderEnabled?: boolean; endsAt?: string; earlyReminderMinutes?: number; source?: "manual" | "sms"; smsFingerprint?: string; transactionDirection?: "expense" | "income" };
+type Subscription = { id: string; title: string; amount: number; category: string; wasteful: boolean; kind?: "installment" | "savings_circle" | "subscription" | "daily_expense"; recordedAt?: string; reminderFrequency?: RecurringFinanceReminderFrequency; reminderAt?: string; reminderNotificationIds?: string[]; reminderEnabled?: boolean; endsAt?: string; earlyReminderMinutes?: number; source?: "manual" | "sms" | "notification"; smsFingerprint?: string; transactionDirection?: "expense" | "income"; installmentMonths?: number };
 type Contact = { id: string; name: string; phone: string; relation: string; note: string; reminder?: ContactRelationshipReminder };
 type ChatMessage = { id: string; from: "ai" | "user"; text: string };
 
@@ -127,18 +141,18 @@ const CONTACTS_STORAGE_KEY = "omni-life:relationships:v1";
 const AI_ROUTINE_COPY_STORAGE_PREFIX = "omni-life:ai-routine-copy:v1";
 
 const palette = {
-  canvas: "#07111F",
-  card: "#101F33",
-  raised: "#172A42",
-  cyan: "#38D8FF",
-  emerald: "#4FE1A8",
-  amber: "#FFC36B",
-  coral: "#FF7A76",
-  purple: "#B59CFF",
-  ink: "#F2F7FC",
-  muted: "#91A4B9",
-  border: "rgba(56,216,255,0.22)",
-  track: "#233851",
+  canvas: "#08182B",
+  card: "#0A1D32",
+  raised: "#0E2740",
+  cyan: "#2DD4BF",
+  emerald: "#5EEAD4",
+  amber: "#F2C14E",
+  coral: "#EF5350",
+  purple: "#3F9C93",
+  ink: "#EAF7F8",
+  muted: "#7E96A8",
+  border: "rgba(45,212,191,0.22)",
+  track: "#123049",
 };
 
 const initialTasks: Task[] = [
@@ -258,9 +272,77 @@ export function OmniLifeCenter() {
   const [habitCompletionCounts, setHabitCompletionCounts] = useState<Record<string, number>>({});
   const [ideas, setIdeas] = useState<Idea[]>(initialIdeas);
   const [subs, setSubs] = useState<Subscription[]>(initialSubs);
+  const [bankInbox, setBankInbox] = useState<InboxItem[]>([]);
   const [contacts, setContacts] = useState<Contact[]>(initialContacts);
   const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
   const [contactReminderEditorId, setContactReminderEditorId] = useState<string | null>(null);
+
+  // Durable local snapshot: every change is written to device storage and restored on boot, so an
+  // app update, a restart, or a cold start never loses the user's data.
+  const snapshotScope = (manualProfile?.email ?? user?.email ?? "local").trim().toLowerCase();
+  const snapshotHydrated = useRef(false);
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const stored = await loadOmniLifeData(snapshotScope);
+      if (!cancelled && stored) {
+        setTasks((current) => (current.length ? current : (stored.tasks as typeof current)));
+        setHabits((current) => (current.length ? current : (stored.habits as typeof current)));
+        setIdeas((current) => (current.length ? current : (stored.ideas as typeof current)));
+        setSubs((current) => (current.length ? current : (stored.subscriptions as typeof current)));
+        setContacts((current) => (current.length ? current : ((stored.contacts ?? []) as typeof current)));
+        setHabitCompletionCounts((current) => (Object.keys(current).length ? current : stored.habitCompletionCounts));
+        if (stored.dailyEnergy) setDailyEnergy(stored.dailyEnergy as typeof dailyEnergy);
+        if (stored.dailyMood) setDailyMood(stored.dailyMood as typeof dailyMood);
+      }
+      snapshotHydrated.current = true;
+    })();
+    return () => { cancelled = true; };
+  }, [snapshotScope]);
+  const syncIdentity = (manualProfile?.email ?? user?.email ?? null)?.trim().toLowerCase() ?? null;
+  // Cross-device sync: on the first signed-in load this uploads the local snapshot when the
+  // account has none yet, and adopts the account snapshot when that one is newer.
+  useEffect(() => {
+    if (!syncIdentity) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const local = await loadOmniLifeData(snapshotScope);
+        const result = await syncWithServer(snapshotScope, local);
+        if (cancelled || !result.adoptedFromServer || !result.snapshot) return;
+        const remote = result.snapshot;
+        if (Array.isArray(remote.tasks) && remote.tasks.length) setTasks(remote.tasks as typeof tasks);
+        if (Array.isArray(remote.habits) && remote.habits.length) setHabits(remote.habits as typeof habits);
+        if (Array.isArray(remote.ideas) && remote.ideas.length) setIdeas(remote.ideas as typeof ideas);
+        if (Array.isArray(remote.subscriptions) && remote.subscriptions.length) setSubs(remote.subscriptions as typeof subs);
+        if (Array.isArray(remote.contacts) && remote.contacts.length) setContacts(remote.contacts as typeof contacts);
+        if (remote.habitCompletionCounts) setHabitCompletionCounts(remote.habitCompletionCounts);
+        if (remote.dailyEnergy) setDailyEnergy(remote.dailyEnergy as typeof dailyEnergy);
+        if (remote.dailyMood) setDailyMood(remote.dailyMood as typeof dailyMood);
+      } catch {
+        // Offline or signed out: local storage keeps working on its own.
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [syncIdentity, snapshotScope]);
+  useEffect(() => {
+    if (!snapshotHydrated.current) return;
+    const timer = setTimeout(() => {
+      const payload = {
+        tasks,
+        habits,
+        ideas,
+        subscriptions: subs,
+        contacts,
+        habitCompletionCounts,
+        dailyEnergy,
+        dailyMood,
+      };
+      void saveOmniLifeData(snapshotScope, payload).catch(() => undefined);
+      if (syncIdentity) void pushSnapshotToServer(payload).catch(() => undefined);
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [contacts, dailyEnergy, dailyMood, habitCompletionCounts, habits, ideas, snapshotScope, subs, syncIdentity, tasks]);
   const [contactsHydrated, setContactsHydrated] = useState(false);
   const [isImportingContact, setIsImportingContact] = useState(false);
   const [recurringFinanceEditorVisible, setRecurringFinanceEditorVisible] = useState(false);
@@ -280,6 +362,8 @@ export function OmniLifeCenter() {
   const [expenseCategory, setExpenseCategory] = useState("");
   const [categoryTargetId, setCategoryTargetId] = useState<string | null>(null);
   const [smsTrackerEnabled, setSmsTrackerEnabled] = useState(false);
+  const [smsScanSummary, setSmsScanSummary] = useState<{ scanned: number; imported: number; at: number } | null>(null);
+  const [globalSearch, setGlobalSearch] = useState("");
   const [smsDailyLimit, setSmsDailyLimit] = useState(DEFAULT_DAILY_SPENDING_LIMIT_EGP);
   const [isSmsScanRunning, setIsSmsScanRunning] = useState(false);
   const [isGeneratingFrictionTaskId, setIsGeneratingFrictionTaskId] = useState<string | null>(null);
@@ -374,6 +458,23 @@ export function OmniLifeCenter() {
   useEffect(() => { refreshBackgroundReliability(); }, [refreshBackgroundReliability]);
   const unreadCount = notifications.filter((item) => !item.read).length + promotionInbox.filter((item) => !item.read).length;
   const adminEmail = user?.email ?? manualProfile?.email ?? null;
+  // Keeps the Android home-screen widget in sync with the three newest open tasks.
+  useEffect(() => {
+    void updateAndroidTaskWidget(tasks.map((task) => ({ id: task.id, title: task.title, done: task.done })));
+  }, [tasks]);
+
+  // A widget tap opens the app; the pending action decides whether to jump to tasks or start a new one.
+  const widgetActionHandled = useRef(false);
+  useEffect(() => {
+    if (widgetActionHandled.current) return;
+    widgetActionHandled.current = true;
+    void (async () => {
+      const action = await consumeAndroidTaskWidgetAction();
+      if (action === "omni.widget.ADD_TASK") setPlannerMode("task");
+      else if (action === "omni.widget.OPEN_TASKS") setScreen("tasks");
+    })();
+  }, []);
+
   const isAdmin = isAuthorizedOmniAdmin(adminEmail);
   const hasReadyIdentity = manualReady && Boolean(manualProfile?.email ?? user?.email);
   const isAdminDataScreen = isAdmin && (screen === "settings" || screen === "admin");
@@ -408,6 +509,29 @@ export function OmniLifeCenter() {
     setCheckoutPlan("pro_monthly");
     setPaywallVisible(true);
     setToast(t(`الخطة المجانية تتيح ${FREE_DAILY_TRANSACTION_LIMIT} معاملات يدوية يوميًا. اشترك لإضافة معاملات بلا حد.`, `The Free plan allows ${FREE_DAILY_TRANSACTION_LIMIT} manual daily transactions. Subscribe for unlimited entries.`));
+  };
+  const handleVoiceCapture = async ({ base64, mimeType }: { base64: string; mimeType: string }) => {
+    const heard = await geminiTranscribe(
+      base64,
+      mimeType,
+      "فرّغ الكلام ده بالعربي بالظبط زي ما اتقال، ولو فيه مبلغ أو مهمة أو موعد سيبه زي ما هو. رجّع النص بس من غير أي شرح أو تعليق.",
+    );
+    if (!heard) {
+      setToast(t("عشان أحوّل صوتك لنص، ضيف مفتاح Gemini من كارت حارس الصرف في شاشة المال.", "Add your Gemini key from the Spend guardian card in Finance so voice can be turned into text."));
+      return;
+    }
+    const spokenExpense = parseVoiceExpense(heard, isArabic);
+    if (spokenExpense) {
+      setExpenseAmount(String(spokenExpense.amount));
+      setExpenseCategory(spokenExpense.category);
+      setDraft(heard.trim());
+      setComposer("expense");
+      setToast(t(`مصروف بالصوت: ${spokenExpense.amount} ج.م · ${spokenExpense.category}`, `Voice expense: ${spokenExpense.amount} EGP · ${spokenExpense.category}`));
+      return;
+    }
+    setDraft(heard.trim());
+    setComposer("task");
+    setToast(t(`سمعتك: ${heard.trim()}`, `Heard: ${heard.trim()}`));
   };
   const openDailyExpenseComposer = () => {
     if (!canAddDailyManualTransaction(subs, hasPlanningPremium, new Date())) {
@@ -743,6 +867,12 @@ export function OmniLifeCenter() {
     void AsyncStorage.setItem("omni-life-bank-sms-settings", JSON.stringify({ enabled: smsTrackerEnabled, dailyLimit: smsDailyLimit }));
   }, [smsDailyLimit, smsSettingsHydrated, smsTrackerEnabled]);
 
+  // Mirrors the saved opt-in into the native receiver so live SMS capture matches the toggle.
+  useEffect(() => {
+    if (!smsSettingsHydrated) return;
+    void setLiveSmsReceiverEnabled(smsTrackerEnabled);
+  }, [smsSettingsHydrated, smsTrackerEnabled]);
+
   useEffect(() => {
     void AsyncStorage.getItem(CONTACTS_STORAGE_KEY).then((stored) => {
       if (!stored) return;
@@ -875,13 +1005,30 @@ export function OmniLifeCenter() {
   }, [isAdmin]);
 
   useEffect(() => {
+    const month = new Date();
+    const nearLimit = categoryBudgetStatuses.filter((status) => status.nearLimit);
     const exceeded = categoryBudgetStatuses.filter((status) => status.exceeded);
-    const fresh = exceeded.filter((status) => !budgetAlertKeys[buildCategoryBudgetAlertKey(new Date(), status.category)]);
-    if (!fresh.length) return;
-    const nextKeys = { ...budgetAlertKeys, ...Object.fromEntries(fresh.map((status) => [buildCategoryBudgetAlertKey(new Date(), status.category), true as const])) };
+    const keyFor = (category: string, level: "80" | "100") => `${buildCategoryBudgetAlertKey(month, category)}:${level}`;
+    const freshNear = nearLimit.filter((status) => !budgetAlertKeys[keyFor(status.category, "80") as keyof typeof budgetAlertKeys]);
+    const freshOver = exceeded.filter((status) => !budgetAlertKeys[keyFor(status.category, "100") as keyof typeof budgetAlertKeys]);
+    if (!freshNear.length && !freshOver.length) return;
+    const nextKeys = {
+      ...budgetAlertKeys,
+      ...Object.fromEntries(freshNear.map((status) => [keyFor(status.category, "80"), true as const])),
+      ...Object.fromEntries(freshOver.map((status) => [keyFor(status.category, "100"), true as const])),
+    };
     setBudgetAlertKeys(nextKeys);
     void AsyncStorage.setItem(CATEGORY_BUDGET_ALERTS_STORAGE_KEY, JSON.stringify(nextKeys));
-    fresh.forEach((status) => {
+    freshNear.forEach((status) => {
+      void sendInstantHighPriorityNotification({
+        title: isArabic ? "🔔 اقتربت من ميزانية التصنيف" : "🔔 Close to your category budget",
+        body: isArabic
+          ? `صرفت ${Math.round(status.ratio * 100)}% من ميزانية ${status.category}. فاضل ${Math.max(0, status.remaining).toLocaleString("ar-EG")} ج.م بس.`
+          : `You have used ${Math.round(status.ratio * 100)}% of your ${status.category} budget. Only ${Math.max(0, status.remaining).toLocaleString("en-US")} EGP left.`,
+        target: { kind: "finance", id: "category-budget" },
+      }).catch(() => undefined);
+    });
+    freshOver.forEach((status) => {
       void sendInstantHighPriorityNotification({
         title: isArabic ? "⚠️ تجاوزت ميزانية التصنيف" : "⚠️ Category budget exceeded",
         body: isArabic ? `تجاوزت مصروفات ${status.category} الحد الشهري بمقدار ${Math.abs(status.remaining).toLocaleString("ar-EG")} ج.م.` : `${status.category} is over its monthly budget by ${Math.abs(status.remaining).toLocaleString("en-US")} EGP.`,
@@ -1143,7 +1290,7 @@ export function OmniLifeCenter() {
   const createRecurringFinance = (draft: RecurringFinanceDraft) => {
     const existing = editingRecurringEntryId ? subs.find((item) => item.id === editingRecurringEntryId) : undefined;
     const id = existing?.id ?? `recurring-${Date.now()}`;
-    const entry: Subscription = { id, title: draft.title, amount: draft.amount, category: draft.kind === "installment" ? t("قسط", "Installment") : draft.kind === "savings_circle" ? t("جمعية", "Savings circle") : t("اشتراك", "Subscription"), wasteful: existing?.wasteful ?? false, kind: draft.kind, recordedAt: existing?.recordedAt ?? new Date().toISOString(), reminderFrequency: draft.reminderFrequency, reminderAt: draft.reminderAt, endsAt: draft.endsAt, earlyReminderMinutes: draft.earlyReminderMinutes, reminderEnabled: existing?.reminderEnabled ?? true, reminderNotificationIds: [] };
+    const entry: Subscription = { id, title: draft.title, amount: draft.amount, installmentMonths: draft.kind === "installment" ? draft.months : undefined, category: draft.kind === "installment" ? t("قسط", "Installment") : draft.kind === "savings_circle" ? t("جمعية", "Savings circle") : t("اشتراك", "Subscription"), wasteful: existing?.wasteful ?? false, kind: draft.kind, recordedAt: existing?.recordedAt ?? new Date().toISOString(), reminderFrequency: draft.reminderFrequency, reminderAt: draft.reminderAt, endsAt: draft.endsAt, earlyReminderMinutes: draft.earlyReminderMinutes, reminderEnabled: existing?.reminderEnabled ?? true, reminderNotificationIds: [] };
     if (existing) {
       void cancelRecurringFinanceReminders(existing.reminderNotificationIds);
       setSubs((current) => current.map((item) => item.id === id ? entry : item));
@@ -1200,12 +1347,16 @@ export function OmniLifeCenter() {
         setToast(t("تعذر فحص الرسائل البنكية محليًا. تأكد من بناء Android المخصص ثم أعد المحاولة.", "Local bank-SMS scan failed. Verify the custom Android build, then try again."));
         return;
       }
+      // Messages captured live by the native receiver are merged with the inbox scan.
+      const liveTransactions = await consumeLiveBankSms();
       const existingFingerprints = new Set(subs.map((entry) => entry.smsFingerprint).filter((value): value is string => Boolean(value)));
-      const newTransactions = result.transactions.filter((transaction) => !existingFingerprints.has(transaction.fingerprint));
+      const newTransactions = [...result.transactions, ...liveTransactions].filter((transaction) => !existingFingerprints.has(transaction.fingerprint));
       if (newTransactions.length === 0) {
+        setSmsScanSummary({ scanned: result.scanned, imported: 0, at: Date.now() });
         setToast(t("لا توجد معاملات بنكية جديدة قابلة للاستيراد.", "No new bank transactions were available to import."));
         return;
       }
+      setSmsScanSummary({ scanned: result.scanned, imported: newTransactions.length, at: Date.now() });
       const importedExpenses: Subscription[] = newTransactions.map((transaction) => ({ id: `sms-${transaction.fingerprint}`, title: transaction.merchant, amount: transaction.amount, category: getBankSmsCategoryLabel(transaction.category, isArabic), wasteful: false, kind: "daily_expense", recordedAt: transaction.occurredAt, source: "sms", smsFingerprint: transaction.fingerprint, transactionDirection: transaction.direction }));
       setSubs((current) => [...importedExpenses, ...current]);
       setToast(t(`تمت إضافة ${importedExpenses.length} معاملة تلقائيًا من الرسائل البنكية.`, `${importedExpenses.length} bank transactions were added automatically.`));
@@ -1229,6 +1380,7 @@ export function OmniLifeCenter() {
   };
 
   const toggleBankSmsTracker = (enabled: boolean) => {
+    void setLiveSmsReceiverEnabled(enabled);
     if (!enabled) {
       setSmsTrackerEnabled(false);
       setToast(t("تم إيقاف تتبع الرسائل البنكية. لن يفحص التطبيق رسائل جديدة.", "Bank SMS tracking is paused. The app will not scan new messages."));
@@ -1382,9 +1534,21 @@ export function OmniLifeCenter() {
         setToast(t("أدخل مبلغًا صحيحًا أكبر من صفر بالجنيه المصري.", "Enter a valid EGP amount greater than zero."));
         return;
       }
-      setSubs((current) => [{ id, title: text, amount, category: expenseCategory || t("مصروف يومي", "Daily expense"), wasteful: false, kind: "daily_expense", recordedAt: new Date().toISOString(), source: "manual", transactionDirection: "expense" }, ...current]);
+      const expenseCategoryLabel = expenseCategory || t("مصروف يومي", "Daily expense");
+      setSubs((current) => [{ id, title: text, amount, category: expenseCategoryLabel, wasteful: false, kind: "daily_expense", recordedAt: new Date().toISOString(), source: "manual", transactionDirection: "expense" }, ...current]);
       awardXp("expense");
       setToast(t("تم تسجيل المصروف اليومي وإضافته إلى إجمالي اليوم.", "Daily expense recorded and added to today’s total."));
+      const monthStart = new Date();
+      monthStart.setDate(1);
+      monthStart.setHours(0, 0, 0, 0);
+      const monthSpendBefore = subs.reduce((total, entry) => entry.kind === "daily_expense" && entry.transactionDirection !== "income" && entry.recordedAt && new Date(entry.recordedAt).getTime() >= monthStart.getTime() ? total + entry.amount : total, 0);
+      void runSpendGuardian({
+        amount,
+        todayTotal: dailyExpenseEgp + amount,
+        monthTotal: monthSpendBefore + amount,
+        category: expenseCategoryLabel,
+        isArabic,
+      }).then((alert) => { if (alert) setToast(alert.body); }).catch(() => undefined);
       setComposer(null);
       setDraft("");
       setExpenseAmount("");
@@ -1418,6 +1582,70 @@ export function OmniLifeCenter() {
     }
   };
 
+  // Bank notifications captured on the device: confident ones land in the finance list, unclear
+  // ones stay in the inbox until the user confirms or corrects them.
+  useEffect(() => {
+    let cancelled = false;
+    const pull = async () => {
+      const drafts = await consumeBankNotifications();
+      if (cancelled || drafts.length === 0) return;
+      const confident = drafts.filter((draft) => draft.confidence === "confident" && draft.amount !== null);
+      setBankInbox((current) => {
+        const merged = mergeDrafts(current, drafts);
+        const addedIds = new Set(confident.map((draft) => draft.id));
+        const withStatus = merged.map((item) => addedIds.has(item.id) && item.status === "pending" ? { ...item, status: "added" as const } : item);
+        void saveInbox(withStatus);
+        return withStatus;
+      });
+      if (confident.length > 0) {
+        setSubs((current) => {
+          const additions = confident
+            .filter((draft) => !isDuplicateOfExisting(draft, current))
+            .map((draft) => ({
+              id: draft.id,
+              title: draft.merchant,
+              amount: draft.amount as number,
+              category: getBankSmsCategoryLabel(draft.category, isArabic),
+              wasteful: false,
+              kind: "daily_expense" as const,
+              recordedAt: draft.occurredAt,
+              source: "notification" as const,
+              smsFingerprint: draft.fingerprint,
+              transactionDirection: draft.direction ?? ("expense" as const),
+            }));
+          return additions.length > 0 ? [...additions, ...current] : current;
+        });
+      }
+    };
+    void loadInbox().then((items) => { if (!cancelled && items.length > 0) setBankInbox(items); });
+    void pull();
+    const subscription = AppState.addEventListener("change", (state: string) => { if (state === "active") void pull(); });
+    return () => { cancelled = true; subscription.remove(); };
+  }, [isArabic]);
+
+  const resolveBankNotification = (item: InboxItem, resolution: PendingResolution) => {
+    if (resolution.action === "add" && resolution.amount && resolution.amount > 0) {
+      setSubs((current) => [{
+        id: `${item.id}-manual`,
+        title: item.merchant || t("عملية بنكية", "Bank transaction"),
+        amount: resolution.amount as number,
+        category: resolution.category ?? t("أخرى", "Other"),
+        wasteful: false,
+        kind: "daily_expense",
+        recordedAt: item.occurredAt,
+        source: "notification",
+        smsFingerprint: item.fingerprint,
+        transactionDirection: resolution.direction ?? "expense",
+      }, ...current]);
+    }
+    setBankInbox((current) => {
+      const next = current.map((entry) => entry.id === item.id ? { ...entry, status: resolution.action === "add" ? ("added" as const) : ("ignored" as const) } : entry);
+      void saveInbox(next);
+      return next;
+    });
+    setToast(resolution.action === "add" ? t("اتسجلت العملية في المال.", "Added to finance.") : t("اتجاهلت الإشعار.", "Notification ignored."));
+  };
+
   const dashboard = (
     <FocusedDashboard
       isArabic={isArabic}
@@ -1441,6 +1669,7 @@ export function OmniLifeCenter() {
       onOpenSettings={() => setScreen("settings")}
       isAdmin={isAdmin}
       onOpenAppControl={() => setScreen("admin")}
+      monthlySpend={subs.reduce((total, sub) => total + (Number(sub.amount) || 0), 0)}
       dailyEnergy={dailyEnergy}
       dailyMood={dailyMood}
       onDailyEnergyChange={setDailyEnergy}
@@ -1460,11 +1689,14 @@ export function OmniLifeCenter() {
     : screen === "tasks" ? <TasksView t={t} tasks={tasks} filter={taskFilter} setFilter={setTaskFilter} generatingTaskId={isGeneratingFrictionTaskId} onToggle={toggleTask} onBreak={breakFriction} onApplyFallback={applyTaskFallback} onToggleStep={toggleStep} onReschedule={openTaskSchedule} onDelete={(id) => setTasks((current) => current.filter((task) => task.id !== id))} onAdd={() => setPlannerMode("task")} onOpenTunnel={() => { setSelectedFocusTaskId(null); setScreen("tunnel"); }} onStartFocus={startTaskPomodoro} />
     : screen === "tunnel" ? <TunnelVisionScreen isArabic={isArabic} task={tunnelTask} durations={pomodoroDurations} focusDndEnabled={focusDndEnabled} onFocusDndChange={handleFocusDndChange} remaining={tasks.filter((task) => !task.done).length} onComplete={toggleTask} onPomodoroComplete={completePomodoroSession} onExtend={extendPomodoroTask} onDefer={deferTunnelTask} onExit={() => { setSelectedFocusTaskId(null); setScreen("tasks"); }} />
     : screen === "habits" ? <HabitsView t={t} section={habitSection} setSection={setHabitSection} habits={habits} completionCounts={habitCompletionCounts} isPremium={hasPlanningPremium} wheel={wheel} setWheel={setWheel} average={wheelAverage} zenRunning={zenRunning} zenSeconds={zenSeconds} onToggleZen={() => setZenRunning((running) => !running)} onResetZen={() => { setZenRunning(false); setZenSeconds(25 * 60); }} onComplete={completeHabit} onEmergency={(id) => setHabits((current) => current.map((habit) => habit.id === id ? { ...habit, emergency: !habit.emergency } : habit))} onDelete={confirmHabitDeletion} onAdd={() => setPlannerMode("habit")} />
-    : screen === "finance" ? <FinanceView t={t} tab="cashflow" setTab={() => undefined} subs={subs} ideas={ideas} contacts={contacts} onOpenIdeas={() => setScreen("ideas")} onOpenRelationships={() => setScreen("relationships")} onImportContact={() => { void handleImportContact(); }} importingContact={isImportingContact} onToggleWaste={(id) => setSubs((current) => current.map((sub) => sub.id === id ? { ...sub, wasteful: !sub.wasteful } : sub))} onDelete={confirmRecurringFinanceDeletion} onAddRecurring={openRecurringFinanceEditor} onEditRecurring={editRecurringFinance} onToggleRecurringReminder={toggleRecurringFinanceReminder} onConvert={(idea) => { setTasks((current) => [{ id: `task-${Date.now()}`, title: idea.title, detail: idea.detail, energy: "medium", priority: "high", done: false, reschedules: 0 }, ...current]); setIdeas((current) => current.map((item) => item.id === idea.id ? { ...item, archived: true } : item)); setToast(t("تحولت الفكرة إلى مهمة في قائمة العمل.", "Idea converted to a task.")); }} onArchive={(id) => setIdeas((current) => current.map((idea) => idea.id === id ? { ...idea, archived: true } : idea))} onAdd={openDailyExpenseComposer} smsTracker={{ enabled: smsTrackerEnabled, dailyLimit: smsDailyLimit, scanning: isSmsScanRunning, onToggle: toggleBankSmsTracker, onDailyLimitChange: setSmsDailyLimit, onScan: () => { void importBankSmsTransactions(); } }} />
+    : screen === "finance" ? <FinanceView t={t} tab="cashflow" setTab={() => undefined} pendingCard={<PendingBankNotificationsCard t={t} money={(amount: number) => t(`${amount.toLocaleString("ar-EG")} ج.م`, `${amount.toLocaleString("en-US")} EGP`)} onResolve={resolveBankNotification} />} subs={subs} ideas={ideas} contacts={contacts} onOpenIdeas={() => setScreen("ideas")} onOpenRelationships={() => setScreen("relationships")} onImportContact={() => { void handleImportContact(); }} importingContact={isImportingContact} onToggleWaste={(id) => setSubs((current) => current.map((sub) => sub.id === id ? { ...sub, wasteful: !sub.wasteful } : sub))} onDelete={confirmRecurringFinanceDeletion} onAddRecurring={openRecurringFinanceEditor} onEditRecurring={editRecurringFinance} onToggleRecurringReminder={toggleRecurringFinanceReminder} onConvert={(idea) => { setTasks((current) => [{ id: `task-${Date.now()}`, title: idea.title, detail: idea.detail, energy: "medium", priority: "high", done: false, reschedules: 0 }, ...current]); setIdeas((current) => current.map((item) => item.id === idea.id ? { ...item, archived: true } : item)); setToast(t("تحولت الفكرة إلى مهمة في قائمة العمل.", "Idea converted to a task.")); }} onArchive={(id) => setIdeas((current) => current.map((idea) => idea.id === id ? { ...idea, archived: true } : idea))} onAdd={openDailyExpenseComposer} smsTracker={{ enabled: smsTrackerEnabled, dailyLimit: smsDailyLimit, scanning: isSmsScanRunning, onToggle: toggleBankSmsTracker, onDailyLimitChange: setSmsDailyLimit, onScan: () => { void importBankSmsTransactions(); }, summary: smsScanSummary }} />
     : screen === "ideas" ? <FinanceView t={t} tab="ideas" setTab={() => undefined} subs={subs} ideas={ideas} contacts={contacts} onOpenIdeas={() => undefined} onOpenRelationships={() => setScreen("relationships")} onImportContact={() => { void handleImportContact(); }} importingContact={isImportingContact} onToggleWaste={(id) => setSubs((current) => current.map((sub) => sub.id === id ? { ...sub, wasteful: !sub.wasteful } : sub))} onDelete={confirmRecurringFinanceDeletion} onAddRecurring={openRecurringFinanceEditor} onConvert={(idea) => { setTasks((current) => [{ id: `task-${Date.now()}`, title: idea.title, detail: idea.detail, energy: "medium", priority: "high", done: false, reschedules: 0 }, ...current]); setIdeas((current) => current.map((item) => item.id === idea.id ? { ...item, archived: true } : item)); setToast(t("تحولت الفكرة إلى مهمة في قائمة العمل.", "Idea converted to a task.")); }} onArchive={(id) => setIdeas((current) => current.map((idea) => idea.id === id ? { ...idea, archived: true } : idea))} onAdd={() => setComposer("idea")} />
     : screen === "relationships" ? <FinanceView t={t} tab="contacts" setTab={() => undefined} subs={subs} ideas={ideas} contacts={contacts} selectedContactId={selectedContactId} onSelectContact={selectSavedContact} onDeleteContact={confirmContactDeletion} onOpenContactReminder={(id) => setContactReminderEditorId(id)} onToggleContactReminder={(id, enabled) => { void toggleContactRelationshipReminder(id, enabled); }} onOpenIdeas={() => setScreen("ideas")} onOpenRelationships={() => undefined} onImportContact={() => { void handleImportContact(); }} importingContact={isImportingContact} onToggleWaste={(id) => setSubs((current) => current.map((sub) => sub.id === id ? { ...sub, wasteful: !sub.wasteful } : sub))} onDelete={confirmRecurringFinanceDeletion} onAddRecurring={openRecurringFinanceEditor} onConvert={(idea) => { setTasks((current) => [{ id: `task-${Date.now()}`, title: idea.title, detail: idea.detail, energy: "medium", priority: "high", done: false, reschedules: 0 }, ...current]); setIdeas((current) => current.map((item) => item.id === idea.id ? { ...item, archived: true } : item)); setToast(t("تحولت الفكرة إلى مهمة في قائمة العمل.", "Idea converted to a task.")); }} onArchive={(id) => setIdeas((current) => current.map((idea) => idea.id === id ? { ...idea, archived: true } : idea))} onAdd={() => setComposer("contact")} />
     : screen === "advisor" ? <AdvisorView t={t} messages={chat} input={chatInput} setInput={setChatInput} onSend={() => { void sendAdvice(); }} onPrompt={(prompt) => { void sendAdvice(prompt); }} isLoading={productivityCoachMutation.isPending} />
     : screen === "community" ? <CommunityView userName={manualProfile?.fullName ?? user?.name ?? "OMNI LIFE user"} email={manualProfile?.email ?? user?.email ?? ""} isArabic={isArabic} initialPlan={checkoutPlan} onToast={setToast} />
+    : screen === "monthlyReport" ? <MonthlyReportView t={t} entries={subs} money={(amount: number) => t(`${amount.toLocaleString("ar-EG")} ج.م`, `${amount.toLocaleString("en-US")} EGP`)} onOpenFinance={() => setScreen("finance")} />
+    : screen === "askMoney" ? <FinanceQaView t={t} entries={subs.map((entry) => ({ amount: entry.amount, category: entry.category, kind: entry.kind, recordedAt: entry.recordedAt, transactionDirection: entry.transactionDirection }))} money={(amount: number) => t(`${amount.toLocaleString("ar-EG")} ج.م`, `${amount.toLocaleString("en-US")} EGP`)} />
+    : screen === "search" ? <SearchView t={t} query={globalSearch} setQuery={setGlobalSearch} tasks={tasks} habits={habits} contacts={contacts} finance={subs} onOpen={(target) => setScreen(target)} />
     : screen === "weeklyReport" ? <WeeklyReportView t={t} report={weeklyReportQuery.data ?? null} preview={weeklyPreview} persona={weeklyPersona} onPersonaChange={setWeeklyPersona} loading={weeklyReportQuery.isLoading} />
     : screen === "admin" ? (isAdmin ? <AdminDashboardView isArabic={isArabic} onToast={setToast} recentItems={recentAdminItems} onQuickEdit={handleAdminQuickEdit} /> : <View style={styles.emptyState}><Text style={styles.emptyTitle}>{t("هذه الصفحة مخصصة للمدير.", "This screen is restricted to the administrator.")}</Text></View>)
     : screen === "information" ? <InformationPagesView isArabic={isArabic} page={informationPage} content={informationContent} onPageChange={setInformationPage} onBack={() => setScreen("settings")} />
@@ -1472,7 +1704,8 @@ export function OmniLifeCenter() {
     : <NotificationsView t={t} isArabic={isArabic} notifications={notifications} promotions={promotionInbox} onBack={() => setScreen("dashboard")} onMarkAll={() => { setNotifications((current) => current.map((item) => ({ ...item, read: true }))); setPromotionInbox((current) => markPromotionInboxRead(current)); setToast(t("تم تعليم الإشعارات كمقروءة.", "Notifications marked as read.")); }} onToggle={(id) => setNotifications((current) => current.map((item) => item.id === id ? { ...item, read: !item.read } : item))} onRemovePromotion={(campaignId) => { setPromotionInbox((current) => removePromotionInboxItem(current, campaignId)); setToast(t("تم حذف الإشعار الترويجي.", "Promotional alert deleted.")); }} />;
 
   if (screen === "finance") content = <FinanceCashflowV2
-    t={t}
+ pendingCard={<PendingBankNotificationsCard t={t} money={(amount: number) => t(`${amount.toLocaleString("ar-EG")} ج.م`, `${amount.toLocaleString("en-US")} EGP`)} onResolve={resolveBankNotification} />}
+          t={t}
     subs={subs}
     onDelete={confirmRecurringFinanceDeletion}
     onAddExpense={openDailyExpenseComposer}
@@ -1488,7 +1721,7 @@ export function OmniLifeCenter() {
     }}
     budgets={categoryBudgets}
     onBudgetChange={updateCategoryBudget}
-    smsTracker={{ enabled: smsTrackerEnabled, dailyLimit: smsDailyLimit, scanning: isSmsScanRunning, onToggle: toggleBankSmsTracker, onDailyLimitChange: setSmsDailyLimit, onScan: () => { void importBankSmsTransactions(); } }}
+    smsTracker={{ enabled: smsTrackerEnabled, dailyLimit: smsDailyLimit, scanning: isSmsScanRunning, onToggle: toggleBankSmsTracker, onDailyLimitChange: setSmsDailyLimit, onScan: () => { void importBankSmsTransactions(); }, summary: smsScanSummary }}
   />;
 
   const navItems: { key: Exclude<Screen, "notifications" | "admin" | "tunnel">; label: string; icon: any }[] = [
@@ -1505,22 +1738,23 @@ export function OmniLifeCenter() {
     <ScreenContainer edges={["top", "left", "right"]} containerClassName="bg-background" safeAreaClassName="bg-background">
       <OmniNotificationRoutingBridge onTarget={routeFromNotification} onCampaignLinkClick={trackCampaignLinkClick} onPromotionBadge={markPromotionBadge} />
       <View style={[styles.app, isWebDesktop && websiteStyles.app]}>
-        <View style={[styles.header, isSmallPhone && compactShellStyles.header, isWebDesktop && websiteStyles.header]}>
+        <View style={[styles.header, isSmallPhone && compactShellStyles.header, isWebDesktop && websiteStyles.header, isArabic && { flexDirection: "row-reverse" }]}>
           <Pressable onPress={() => setScreen("dashboard")} style={({ pressed }) => [styles.brand, pressed && styles.pressed]}>
             <Image source={require("@/assets/images/icon.png")} style={styles.avatar} resizeMode="cover" />
             <View>
               <Text style={styles.brandTitle}>OMNI LIFE</Text>
               {!isSmallPhone ? <Text style={styles.brandSub}>CENTER · LIFE OS</Text> : null}
             </View>
+            <View style={styles.brandBadge}><Icon name="check" size={13} color={palette.canvas} /></View>
           </Pressable>
           <View style={[styles.headerActions, isSmallPhone && compactShellStyles.headerActions]}>
-            <View style={[gamificationStyles.xpPill, isSmallPhone && compactShellStyles.xpPill]}><Icon name="military-tech" size={15} color={palette.amber} /><Text style={gamificationStyles.xpText}>{isSmallPhone ? `Lv.${gamification.level}` : `Lv.${gamification.level} · ${gamification.xp % XP_PER_LEVEL}/${XP_PER_LEVEL}`}</Text></View>
+            <View style={[gamificationStyles.xpPill, isSmallPhone && compactShellStyles.xpPill]}><Icon name="military-tech" size={15} color={palette.amber} /><Text style={gamificationStyles.xpText}>{`Lv.${gamification.level}`}</Text></View>
             <Pressable onPress={() => setIsArabic((value) => !value)} style={({ pressed }) => [styles.languageButton, pressed && styles.pressed]}><Text style={styles.languageText}>{isArabic ? "EN" : "ع"}</Text></Pressable>
             <Pressable onPress={() => { setPromotionInbox((current) => markPromotionInboxRead(current)); setScreen("notifications"); }} style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
               <Icon name="notifications-none" size={21} color={palette.ink} />
               {unreadCount > 0 ? <View style={styles.badge}><Text style={styles.badgeText}>{unreadCount}</Text></View> : null}
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={t("المراجعة الأسبوعية", "Weekly review")} accessibilityHint={t("افتح ملخص إنجازاتك الأسبوعي", "Open your weekly progress summary")} onPress={() => setScreen("weeklyReport")} style={({ pressed }) => [styles.iconButton, weeklyReviewButtonStyles.button, pressed && styles.pressed]}><Icon name="insights" size={24} color="#E2DAFF" /><View pointerEvents="none" style={weeklyReviewButtonStyles.dot} /></Pressable>
+            {screen === "finance" ? <Pressable accessibilityRole="button" accessibilityLabel={t("اسأل عن فلوسك", "Ask about your money")} accessibilityHint={t("اسأل عن مصروفك في فترة أو تصنيف", "Ask about spending in a period or category")} onPress={() => setScreen("askMoney")} style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}><Icon name="query-stats" size={22} color="#EAF7F8" /></Pressable> : null}{screen === "finance" ? <Pressable accessibilityRole="button" accessibilityLabel={t("التقرير الشهري", "Monthly report")} accessibilityHint={t("افتح ملخص الشهر وتوزيع المصروفات", "Open this month summary and spending breakdown")} onPress={() => setScreen("monthlyReport")} style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}><Icon name="insights" size={23} color="#EAF7F8" /></Pressable> : null}<Pressable accessibilityRole="button" accessibilityLabel={t("البحث في كل شيء", "Search everything")} accessibilityHint={t("ابحث في المهام والعادات وجهات الاتصال والمصروفات", "Search tasks, habits, contacts and expenses")} onPress={() => setScreen("search")} style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}><Icon name="search" size={23} color="#EAF7F8" /></Pressable><Pressable accessibilityRole="button" accessibilityLabel={t("المراجعة الأسبوعية", "Weekly review")} accessibilityHint={t("افتح ملخص إنجازاتك الأسبوعي", "Open your weekly progress summary")} onPress={() => setScreen("weeklyReport")} style={({ pressed }) => [styles.iconButton, weeklyReviewButtonStyles.button, pressed && styles.pressed]}><Icon name="insights" size={24} color="#E2DAFF" /><View pointerEvents="none" style={weeklyReviewButtonStyles.dot} /></Pressable>
           </View>
         </View>
 
@@ -1532,8 +1766,8 @@ export function OmniLifeCenter() {
           </View>
         </View>
 
-        {screen !== "dashboard" ? <FixedBackControl isArabic={isArabic} showAboveTabs={screen !== "notifications"} label={t("رجوع", "Back")} onPress={() => setScreen("dashboard")} /> : null}
 
+        {screen === "dashboard" ? <VoiceCaptureButton isArabic={isArabic} onCapture={handleVoiceCapture} /> : null}
         {!isWebDesktop && screen !== "notifications" ? <View style={[styles.tabBar, isSmallPhone && compactShellStyles.tabBar, { paddingBottom: tabBottomInset, minHeight: 59 + tabBottomInset }]}>
           {(isArabic ? [...navItems].reverse() : navItems).map((item) => {
             const active = screen === item.key;
@@ -1663,16 +1897,46 @@ function TinyStat({ label, value, color }: { label: string; value: string; color
   return <View style={styles.tinyStat}><Text style={styles.tinyLabel}>{label}</Text><Text style={[styles.tinyValue, { color }]}>{value}</Text></View>;
 }
 
+
+
+function ltrText(value: string) {
+  return `\u2066${value}\u2069`;
+}
+
+function QuickSummary({ t, stats, actions }: { t: (ar: string, en: string) => string; stats: { label: string; value: string; color?: string }[]; actions: { label: string; icon: keyof typeof MaterialIcons.glyphMap; onPress: () => void }[] }) {
+  return (
+    <View style={styles.quickSummaryCard}>
+      <Text style={styles.quickSummaryTitle}>{t("ملخص سريع", "Quick summary")}</Text>
+      <View style={[styles.quickSummaryStats, { flexDirection: "row-reverse" }]}>
+        {stats.map((stat) => (
+          <View key={stat.label} style={styles.quickSummaryStat}>
+            <Text style={[styles.quickSummaryValue, stat.color ? { color: stat.color } : null]}>{stat.value}</Text>
+            <Text style={styles.quickSummaryLabel}>{stat.label}</Text>
+          </View>
+        ))}
+      </View>
+      <View style={styles.quickSummaryActions}>
+        {actions.map((action) => (
+          <Pressable key={action.label} onPress={action.onPress} style={({ pressed }) => [styles.quickSummaryAction, pressed && styles.pressed]}>
+            <MaterialIcons name={action.icon} size={16} color={palette.cyan} />
+            <Text style={styles.quickSummaryActionText}>{action.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 function TasksView({ t, tasks, filter, setFilter, generatingTaskId, onToggle, onBreak, onApplyFallback, onToggleStep, onReschedule, onDelete, onAdd, onOpenTunnel, onStartFocus }: { t: (ar: string, en: string) => string; tasks: Task[]; filter: string; setFilter: (filter: string) => void; generatingTaskId: string | null; onToggle: (id: string) => void; onBreak: (id: string) => void; onApplyFallback: (id: string) => void; onToggleStep: (taskId: string, stepId: string) => void; onReschedule: (id: string) => void; onDelete: (id: string) => void; onAdd: () => void; onOpenTunnel: () => void; onStartFocus: (id: string) => void }) {
   const filtered = useMemo(() => filterLifeTasks(tasks, filter), [tasks, filter]);
   const pending = tasks.filter((task) => !task.done).length;
   const filters = [["all", t("الكل", "All")], ["pending", t("قيد التنفيذ", "Pending")], ["high", t("طاقة عالية", "High energy")], ["low", t("طاقة خفيفة", "Low energy")], ["done", t("المكتملة", "Done")]];
   return <FlatList data={filtered} keyExtractor={(item) => item.id} contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false} ListHeaderComponent={<>
-    <ScreenTitle title={t("المهام ومفكك التسويف", "Tasks & friction breaker")} subtitle={t(`${pending} مهام متبقية · ${tasks.length - pending} منجزة`, `${pending} pending · ${tasks.length - pending} complete`)} action={<Pressable onPress={onAdd} style={({ pressed }) => [styles.fab, pressed && styles.pressed]}><Icon name="add" size={23} color={palette.canvas} /></Pressable>} />
+    <ScreenTitle title={t("المهام", "Tasks")} subtitle={t(`${pending} مهام متبقية · ${tasks.length - pending} منجزة`, `${pending} pending · ${tasks.length - pending} complete`)} action={<Pressable onPress={onAdd} style={({ pressed }) => [styles.fab, pressed && styles.pressed]}><Icon name="add" size={23} color={palette.canvas} /></Pressable>} />
     <Pressable onPress={onOpenTunnel} style={({ pressed }) => [behaviorStyles.tunnelEntry, pressed && styles.pressed]}><View style={behaviorStyles.tunnelEntryIcon}><Icon name="center-focus-strong" size={20} color={palette.cyan} /></View><View style={{ flex: 1 }}><Text style={behaviorStyles.tunnelEntryTitle}>{t("وضع الرؤية النفقية", "Tunnel Vision mode")}</Text><Text style={behaviorStyles.tunnelEntryCopy}>{t("مهمة واحدة فقط، بلا قائمة ولا تشتيت.", "One task only, with no list and no distraction.")}</Text></View><Icon name="arrow-back" size={18} color={palette.cyan} /></Pressable>
     <View style={styles.schedulerCard}><View style={styles.schedulerHead}><Icon name="bolt" color={palette.emerald} size={20} /><Text style={styles.schedulerTitle}>{t("مجدول الطاقة الحيوية", "Energy-aware task balancer")}</Text><Switch value onValueChange={() => undefined} trackColor={{ false: palette.track, true: "#235E51" }} thumbColor={palette.emerald} /></View><Text style={styles.cardCaption}>{t("طاقة عالية: المهمة الاستراتيجية تظهر أولًا، والمهام الخفيفة تنتظر الوقت الأقل نشاطًا.", "High energy: strategic work rises first, light tasks wait for a lower-energy window.")}</Text></View>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>{filters.map(([key, label]) => <Pressable key={key} onPress={() => setFilter(key)} style={({ pressed }) => [styles.filterChip, filter === key && styles.filterChipActive, pressed && styles.pressed]}><Text style={[styles.filterText, filter === key && styles.filterTextActive]}>{label}</Text></Pressable>)}</ScrollView>
-  </>} renderItem={({ item }) => <TaskCard task={item} t={t} isGenerating={generatingTaskId === item.id} onToggle={onToggle} onBreak={onBreak} onApplyFallback={onApplyFallback} onToggleStep={onToggleStep} onReschedule={onReschedule} onDelete={onDelete} onStartFocus={onStartFocus} />} ListEmptyComponent={<View style={styles.emptyState}><Icon name="task-alt" size={40} color={palette.muted} /><Text style={styles.emptyTitle}>{t("لا توجد مهام هنا", "No tasks here")}</Text><Text style={styles.cardCaption}>{t("جرّب فلترًا مختلفًا أو أضف مهمة جديدة.", "Try another filter or add a task.")}</Text></View>} />;
+  </>} renderItem={({ item }) => <TaskCard task={item} t={t} isGenerating={generatingTaskId === item.id} onToggle={onToggle} onBreak={onBreak} onApplyFallback={onApplyFallback} onToggleStep={onToggleStep} onReschedule={onReschedule} onDelete={onDelete} onStartFocus={onStartFocus} />} ListEmptyComponent={<View style={styles.emptyState}><Icon name="task-alt" size={40} color={palette.muted} /><Text style={styles.emptyTitle}>{t("لا توجد مهام هنا", "No tasks here")}</Text><Text style={styles.cardCaption}>{t("جرّب فلترًا مختلفًا أو أضف مهمة جديدة.", "Try another filter or add a task.")}</Text><ActionButton label={t("أضف مهمة", "Add a task")} icon="add-task" tone="cyan" compact onPress={onAdd} /></View>} ListFooterComponent={<QuickSummary t={t} stats={[{ label: t("متبقية", "pending"), value: `${pending}`, color: palette.cyan }, { label: t("منجزة", "done"), value: `${tasks.filter((task) => task.done).length}`, color: palette.emerald }, { label: t("مؤجلة", "rescheduled"), value: `${tasks.filter((task) => task.reschedules > 0).length}`, color: palette.amber }]} actions={[{ label: t("مهمة جديدة", "New task"), icon: "add-task", onPress: onAdd }, { label: t("وضع التركيز", "Focus mode"), icon: "center-focus-strong", onPress: onOpenTunnel }]} />} />;
 }
 
 function TaskCard({ task, t, isGenerating, onToggle, onBreak, onApplyFallback, onToggleStep, onReschedule, onDelete, onStartFocus }: { task: Task; t: (ar: string, en: string) => string; isGenerating: boolean; onToggle: (id: string) => void; onBreak: (id: string) => void; onApplyFallback: (id: string) => void; onToggleStep: (taskId: string, stepId: string) => void; onReschedule: (id: string) => void; onDelete: (id: string) => void; onStartFocus: (id: string) => void }) {
@@ -1680,30 +1944,30 @@ function TaskCard({ task, t, isGenerating, onToggle, onBreak, onApplyFallback, o
   const energyLabel = task.energy === "high" ? t("طاقة عالية", "High energy") : task.energy === "low" ? t("طاقة خفيفة", "Low energy") : t("طاقة متوسطة", "Medium energy");
   const scheduledLabel = task.scheduledAt ? new Date(task.scheduledAt).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" }) : null;
   const reminderLabel = task.reminderOffsets?.length ? task.reminderOffsets.map((offset) => TASK_REMINDER_OPTIONS.find((option) => option.id === offset)?.labelAr).filter(Boolean).join(" · ") : null;
-  return <View style={[styles.taskCard, task.done && styles.taskDone]}><View style={styles.taskTop}><Pressable onPress={() => onToggle(task.id)} style={({ pressed }) => [styles.checkBox, task.done && styles.checkBoxDone, pressed && styles.pressed]}><Icon name={task.done ? "check" : ""} size={17} color={palette.canvas} /></Pressable><View style={styles.taskBody}><Text style={[styles.taskTitle, task.done && styles.strike]}>{task.title}</Text><Text style={styles.taskDetail}>{task.detail}</Text>{task.project ? <Text style={[styles.taskDetail, { color: palette.purple, fontWeight: "800" }]}>▣ {task.project}</Text> : null}{task.tags?.length ? <Text style={[styles.taskDetail, { color: palette.cyan }]}>{task.tags.map((tag) => `#${tag}`).join(" · ")}</Text> : null}{scheduledLabel ? <Text style={styles.taskDetail}>{t(`الموعد: ${scheduledLabel}`, `Scheduled: ${scheduledLabel}`)}</Text> : null}{reminderLabel ? <Text style={[styles.taskDetail, { color: palette.cyan }]}>{t(`تذكير: ${reminderLabel}`, `Reminders: ${reminderLabel}`)}</Text> : null}<Text style={[styles.taskDetail, { color: palette.coral, fontWeight: "900" }]}>🍅 {Math.min(task.completedPomodoros ?? 0, task.estimatedPomodoros ?? 1)}/{task.estimatedPomodoros ?? 1} {t("جلسات مكتملة", "sessions complete")}</Text></View><Tag label={energyLabel} color={energyColor} /></View>
+  return <View style={[styles.taskCard, task.done && styles.taskDone]}><View style={styles.taskTop}><Pressable onPress={() => onToggle(task.id)} hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: task.done }} accessibilityLabel={task.title} accessibilityHint={t("علّم المهمة كمنجزة أو أرجعها", "Mark the task done or reopen it")} style={({ pressed }) => [styles.checkBox, task.done && styles.checkBoxDone, pressed && styles.pressed]}><Icon name={task.done ? "check" : ""} size={17} color={palette.canvas} /></Pressable><Pressable onLongPress={() => onToggle(task.id)} delayLongPress={350} accessibilityRole="button" accessibilityLabel={task.title} accessibilityHint={t("اضغط مطولًا لتعليم المهمة كمنجزة", "Long press to mark the task done")} style={styles.taskBody}><Text style={[styles.taskTitle, task.done && styles.strike]}>{task.title}</Text><Text style={styles.taskDetail}>{task.detail}</Text>{task.project ? <Text style={[styles.taskDetail, { color: palette.purple, fontWeight: "800" }]}>▣ {task.project}</Text> : null}{task.tags?.length ? <Text style={[styles.taskDetail, { color: palette.cyan }]}>{task.tags.map((tag) => `#${tag}`).join(" · ")}</Text> : null}{scheduledLabel ? <Text style={styles.taskDetail}>{t(`الموعد: ${scheduledLabel}`, `Scheduled: ${scheduledLabel}`)}</Text> : null}{reminderLabel ? <Text style={[styles.taskDetail, { color: palette.cyan }]}>{t(`تذكير: ${reminderLabel}`, `Reminders: ${reminderLabel}`)}</Text> : null}<Text style={[styles.taskDetail, { color: palette.coral, fontWeight: "900" }]}>🍅 {Math.min(task.completedPomodoros ?? 0, task.estimatedPomodoros ?? 1)}/{task.estimatedPomodoros ?? 1} {t("جلسات مكتملة", "sessions complete")}</Text></Pressable><Tag label={energyLabel} color={energyColor} /></View>
     {task.ifThenPlan && !task.done ? <View style={behaviorStyles.fallbackCard}><Icon name="shield" size={15} color={palette.amber} /><Text style={behaviorStyles.fallbackCopy}>{t(`إذا ${task.ifThenPlan.ifCondition}، ${task.ifThenPlan.thenAction}`, `If ${task.ifThenPlan.ifCondition}, ${task.ifThenPlan.thenAction}`)}</Text></View> : null}
     {task.steps && !task.done ? <View style={styles.microCard}><View style={styles.microHead}><Icon name="bolt" size={16} color={palette.cyan} /><Text style={styles.microTitle}>{t("خطوات كسر التسويف", "Friction-breaker steps")}</Text></View>{isGenerating ? <View style={frictionLoadingStyles.container}><ActivityIndicator size="small" color={palette.cyan} /><Text style={frictionLoadingStyles.text}>{t("الذكاء الاصطناعي يخصص الخطوات لهذه المهمة…", "AI is tailoring these steps to this task…")}</Text></View> : null}{task.steps.map((step) => <Pressable key={step.id} onPress={() => onToggleStep(task.id, step.id)} style={({ pressed }) => [styles.microStep, pressed && styles.pressed]}><Icon name={step.done ? "check-circle" : "radio-button-unchecked"} size={17} color={step.done ? palette.emerald : palette.muted} /><Text style={[styles.microCopy, step.done && styles.strike]}>{step.title}</Text></Pressable>)}</View> : null}
-    <View style={styles.taskActions}>{!task.done ? <ActionButton label={t("ابدأ بومودورو", "Start Pomodoro")} icon="timer" tone="cyan" onPress={() => onStartFocus(task.id)} compact /> : <View />}{!task.done && !task.steps ? <ActionButton label={t("فكّك التسويف", "Break friction")} icon="auto-awesome" onPress={() => onBreak(task.id)} compact /> : null}{task.ifThenPlan && !task.done ? <ActionButton label={t("نفّذ البديل", "Use fallback")} icon="shield" tone="emerald" onPress={() => onApplyFallback(task.id)} compact /> : null}{task.reschedules ? <Tag label={t(`مؤجلة ${task.reschedules}×`, `rescheduled ${task.reschedules}×`)} color={palette.amber} /> : null}<View style={styles.taskIcons}><Pressable onPress={() => onReschedule(task.id)} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name="update" size={18} color={palette.amber} /></Pressable><Pressable onPress={() => onDelete(task.id)} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name="delete-outline" size={18} color={palette.coral} /></Pressable></View></View>
+    <View style={styles.taskActions}>{!task.done ? <ActionButton label={t("ابدأ بومودورو", "Start Pomodoro")} icon="timer" tone="cyan" onPress={() => onStartFocus(task.id)} compact /> : <View />}{!task.done && !task.steps ? <ActionButton label={t("فكّك التسويف", "Break friction")} icon="auto-awesome" onPress={() => onBreak(task.id)} compact /> : null}{task.ifThenPlan && !task.done ? <ActionButton label={t("نفّذ البديل", "Use fallback")} icon="shield" tone="emerald" onPress={() => onApplyFallback(task.id)} compact /> : null}{task.reschedules ? <Tag label={t(`مؤجلة ${task.reschedules}×`, `rescheduled ${task.reschedules}×`)} color={palette.amber} /> : null}<View style={styles.taskIcons}><Pressable onPress={() => onReschedule(task.id)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("تأجيل المهمة", "Reschedule task")} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name="update" size={18} color={palette.amber} /></Pressable><Pressable onPress={() => onDelete(task.id)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("حذف المهمة", "Delete task")} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name="delete-outline" size={18} color={palette.coral} /></Pressable></View></View>
   </View>;
 }
 
 function HabitsView({ t, section, setSection, habits, completionCounts, isPremium, wheel, setWheel, average, zenRunning, zenSeconds, onToggleZen, onResetZen, onComplete, onEmergency, onDelete, onAdd }: { t: (ar: string, en: string) => string; section: "streaks" | "wheel" | "zen"; setSection: (section: "streaks" | "wheel" | "zen") => void; habits: Habit[]; completionCounts: Record<string, number>; isPremium: boolean; wheel: Record<string, number>; setWheel: (value: Record<string, number>) => void; average: number; zenRunning: boolean; zenSeconds: number; onToggleZen: () => void; onResetZen: () => void; onComplete: (id: string) => void; onEmergency: (id: string) => void; onDelete: (id: string) => void; onAdd: () => void }) {
   const labels = { streaks: t("السلاسل", "Streaks"), wheel: t("عجلة الحياة", "Life wheel"), zen: t("وضع Zen", "Zen mode") };
   const time = `${String(Math.floor(zenSeconds / 60)).padStart(2, "0")}:${String(zenSeconds % 60).padStart(2, "0")}`;
-  if (section === "wheel") return <FlatList data={Object.entries(wheel)} keyExtractor={([key]) => key} contentContainerStyle={styles.listContent} ListHeaderComponent={<><ScreenTitle title={t("عجلة الحياة المتوازنة", "Wheel of life")} subtitle={t("اضبط البوصلة عبر ستة أبعاد أساسية.", "Tune the compass across six essential dimensions.")} /><View style={styles.wheelHero}><View><Text style={styles.cardHeading}>{t("مؤشر التوازن الشامل", "Whole-life balance")}</Text><Text style={styles.cardCaption}>{t("التقييم المحلي لمعادلة أيامك.", "A local check-in for your days.")}</Text></View><View style={styles.wheelScore}><Text style={styles.scoreNumber}>{average}%</Text></View></View></>} renderItem={({ item: [key, value] }) => <View style={styles.wheelRow}><View style={styles.wheelLabelRow}><Text style={styles.taskTitle}>{key}</Text><Text style={[styles.wheelValue, { color: palette.cyan }]}>{value}/100</Text></View><View style={styles.wheelControl}><Pressable onPress={() => setWheel({ ...wheel, [key]: Math.max(0, value - 5) })} style={styles.wheelButton}><Icon name="remove" size={17} color={palette.muted} /></Pressable><View style={{ flex: 1 }}><ProgressBar value={value} color={palette.cyan} /></View><Pressable onPress={() => setWheel({ ...wheel, [key]: Math.min(100, value + 5) })} style={styles.wheelButton}><Icon name="add" size={17} color={palette.cyan} /></Pressable></View></View>} ListFooterComponent={<HabitSectionTabs labels={labels} section={section} setSection={setSection} />} />;
+  if (section === "wheel") return <FlatList data={Object.entries(wheel)} keyExtractor={([key]) => key} contentContainerStyle={styles.listContent} ListHeaderComponent={<><ScreenTitle title={t("عجلة الحياة المتوازنة", "Wheel of life")} subtitle={t("اضبط البوصلة عبر ستة أبعاد أساسية.", "Tune the compass across six essential dimensions.")} /><View style={styles.wheelHero}><View><Text style={styles.cardHeading}>{t("مؤشر التوازن الشامل", "Whole-life balance")}</Text><Text style={styles.cardCaption}>{t("التقييم المحلي لمعادلة أيامك.", "A local check-in for your days.")}</Text></View><View style={styles.wheelScore}><Text style={styles.scoreNumber}>{average}%</Text></View></View></>} renderItem={({ item: [key, value] }) => <View style={styles.wheelRow}><View style={styles.wheelLabelRow}><Text style={styles.taskTitle}>{key}</Text><Text style={[styles.wheelValue, { color: palette.cyan }]}>{value}/100</Text></View><View style={styles.wheelControl}><Pressable onPress={() => setWheel({ ...wheel, [key]: Math.max(0, value - 5) })} hitSlop={8} accessibilityRole="button" accessibilityLabel={t(`تقليل ${key}`, `Decrease ${key}`)} style={styles.wheelButton}><Icon name="remove" size={17} color={palette.muted} /></Pressable><View style={{ flex: 1 }}><ProgressBar value={value} color={palette.cyan} /></View><Pressable onPress={() => setWheel({ ...wheel, [key]: Math.min(100, value + 5) })} hitSlop={8} accessibilityRole="button" accessibilityLabel={t(`زيادة ${key}`, `Increase ${key}`)} style={styles.wheelButton}><Icon name="add" size={17} color={palette.cyan} /></Pressable></View></View>} ListFooterComponent={<><HabitSectionTabs labels={labels} section={section} setSection={setSection} /><QuickSummary t={t} stats={[{ label: t("عادات نشطة", "active"), value: `${habits.length}`, color: palette.cyan }, { label: t("أطول سلسلة", "best streak"), value: `${Math.max(0, ...habits.map((habit) => habit.streak))}`, color: palette.amber }, { label: t("أيام طوارئ", "passes"), value: `${habits.filter((habit) => habit.emergency).length}`, color: palette.purple }]} actions={[{ label: t("عادة جديدة", "New habit"), icon: "add-circle-outline", onPress: onAdd }, { label: t("جلسة تركيز", "Focus session"), icon: "self-improvement", onPress: () => setSection("zen") }]} /></>} />;
   if (section === "zen") return <ScrollView contentContainerStyle={styles.scrollContent}><HabitSectionTabs labels={labels} section={section} setSection={setSection} /><View style={styles.zenCard}><Tag label={t("مساحة بلا مقاطعات", "Distraction-free space")} color={palette.purple} /><Text style={[styles.screenTitle, { textAlign: "center", marginTop: 14 }]}>{t("جلسة تركيز عميق", "Deep focus session")}</Text><Text style={[styles.cardCaption, { textAlign: "center" }]}>{t("اختر مهمة واحدة واترك الباقي لوقت لاحق.", "Choose one task and release the rest for later.")}</Text><View style={[styles.zenRing, zenRunning && { borderColor: palette.cyan }]}><Text style={[styles.zenTime, zenRunning && { color: palette.cyan }]}>{time}</Text><Text style={styles.cardCaption}>{zenRunning ? t("جلسة نشطة", "Session active") : t("جاهز للانطلاق", "Ready when you are")}</Text></View><View style={styles.zenActions}><ActionButton label={zenRunning ? t("إيقاف مؤقت", "Pause") : t("بدء 25 دقيقة", "Start 25 min")} icon={zenRunning ? "pause" : "play-arrow"} onPress={onToggleZen} tone={zenRunning ? "coral" : "cyan"} /><Pressable onPress={onResetZen} style={({ pressed }) => [styles.zenReset, pressed && styles.pressed]}><Icon name="restart-alt" size={20} color={palette.muted} /></Pressable></View><Text style={styles.ambientText}>{t("الصوت المحيط: أمطار خفيفة", "Ambient: light rain")}</Text></View></ScrollView>;
-  return <FlatList data={habits} keyExtractor={(item) => item.id} contentContainerStyle={styles.listContent} ListHeaderComponent={<><ScreenTitle title={t("العادات وسلاسل الالتزام", "Habits & streaks")} subtitle={t("يوم الطوارئ يحمي سلسلتك عند الحاجة.", "Emergency Pass protects a streak when needed.")} action={<Pressable onPress={onAdd} style={({ pressed }) => [styles.fab, pressed && styles.pressed]}><Icon name="add" size={23} color={palette.canvas} /></Pressable>} /><HabitSectionTabs labels={labels} section={section} setSection={setSection} /></>} renderItem={({ item }) => { const target = habitDailyTarget(item.reminderTimes, isPremium); const completed = completionCounts[item.id] ?? 0; const recurrence = item.frequency === "daily" ? t("يومي", "Daily") : item.frequency === "weekly" ? t("أسبوعي", "Weekly") : item.frequency === "monthly" ? t("شهري", "Monthly") : t("سنوي", "Yearly"); return <View style={styles.habitCard}><View style={styles.habitHead}><View style={{ flex: 1 }}><Text style={styles.taskTitle}>{item.title}</Text><Text style={styles.taskDetail}>{item.detail}</Text><Text style={[styles.taskDetail, { color: palette.cyan }]}>{recurrence} · {completed}/{target} {t("اليوم", "today")}</Text></View><View style={styles.streakPill}><Icon name="local-fire-department" size={17} color={palette.amber} /><Text style={styles.streakText}>{item.streak} {t("يومًا", "days")}</Text></View></View><View style={styles.habitActions}><Pressable onPress={() => onEmergency(item.id)} style={({ pressed }) => [styles.passButton, item.emergency && styles.passButtonActive, pressed && styles.pressed]}><Icon name="shield" size={16} color={item.emergency ? palette.purple : palette.muted} /><Text style={[styles.passText, item.emergency && { color: palette.purple }]}>{item.emergency ? t("يوم طوارئ مُفعّل", "Pass active") : t("تفعيل يوم طوارئ", "Use emergency pass")}</Text></Pressable><ActionButton label={completed >= target ? t("اكتملت", "Complete") : t("تسجيل مرة", "Log once")} icon="check" tone="emerald" compact onPress={() => onComplete(item.id)} /><Pressable onPress={() => onDelete(item.id)} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name="delete-outline" size={18} color={palette.coral} /></Pressable></View></View>; }} />;
+  return <FlatList data={habits} keyExtractor={(item) => item.id} contentContainerStyle={styles.listContent} ListHeaderComponent={<><ScreenTitle title={t("العادات وسلاسل الالتزام", "Habits & streaks")} subtitle={t("يوم الطوارئ يحمي سلسلتك عند الحاجة.", "Emergency Pass protects a streak when needed.")} action={<Pressable onPress={onAdd} style={({ pressed }) => [styles.fab, pressed && styles.pressed]}><Icon name="add" size={23} color={palette.canvas} /></Pressable>} /><HabitSectionTabs labels={labels} section={section} setSection={setSection} /></>} renderItem={({ item }) => { const target = habitDailyTarget(item.reminderTimes, isPremium); const completed = completionCounts[item.id] ?? 0; const recurrence = item.frequency === "daily" ? t("يومي", "Daily") : item.frequency === "weekly" ? t("أسبوعي", "Weekly") : item.frequency === "monthly" ? t("شهري", "Monthly") : t("سنوي", "Yearly"); return <View style={styles.habitCard}><View style={styles.habitHead}><View style={{ flex: 1 }}><Text style={styles.taskTitle}>{item.title}</Text><Text style={styles.taskDetail}>{item.detail}</Text><Text style={[styles.taskDetail, { color: palette.cyan }]}>{recurrence} · {completed}/{target} {t("اليوم", "today")}</Text></View><View style={styles.streakPill}><Icon name="local-fire-department" size={17} color={palette.amber} /><Text style={styles.streakText}>{item.streak} {t("يومًا", "days")}</Text></View></View><View style={styles.habitDotsRow}><View style={styles.habitDots}>{Array.from({ length: 7 }).map((_, index) => <View key={index} style={[styles.habitDot, index < Math.min(7, Math.max(completed, item.streak)) && styles.habitDotFilled]} />)}</View><View style={styles.habitTrack}><View style={[styles.habitFill, { width: `${Math.round((Math.min(7, item.streak) / 7) * 100)}%` }]} /></View></View><View style={styles.habitActions}><Pressable onPress={() => onEmergency(item.id)} accessibilityRole="button" accessibilityLabel={t("يوم طوارئ", "Emergency pass")} accessibilityState={{ selected: item.emergency }} style={({ pressed }) => [styles.passButton, item.emergency && styles.passButtonActive, pressed && styles.pressed]}><Icon name="shield" size={16} color={item.emergency ? palette.purple : palette.muted} /><Text style={[styles.passText, item.emergency && { color: palette.purple }]}>{item.emergency ? t("يوم طوارئ مُفعّل", "Pass active") : t("تفعيل يوم طوارئ", "Use emergency pass")}</Text></Pressable><ActionButton label={completed >= target ? t("اكتملت", "Complete") : t("تسجيل مرة", "Log once")} icon="check" tone="emerald" compact onPress={() => onComplete(item.id)} /><Pressable onPress={() => onDelete(item.id)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("حذف العادة", "Delete habit")} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name="delete-outline" size={18} color={palette.coral} /></Pressable></View></View>; }} ListEmptyComponent={<View style={styles.emptyState}><Icon name="local-fire-department" size={40} color={palette.muted} /><Text style={styles.emptyTitle}>{t("لا توجد عادات بعد", "No habits yet")}</Text><Text style={styles.cardCaption}>{t("ابدأ بعادة واحدة صغيرة تكملها كل يوم.", "Start with one small habit you can finish daily.")}</Text><ActionButton label={t("أضف عادة", "Add a habit")} icon="add-circle-outline" tone="cyan" compact onPress={onAdd} /></View>}ListFooterComponent={<QuickSummary t={t} stats={[{ label: t("عادات نشطة", "active"), value: `${habits.length}`, color: palette.cyan }, { label: t("أطول سلسلة", "best streak"), value: `${Math.max(0, ...habits.map((habit) => habit.streak))}`, color: palette.amber }, { label: t("أيام طوارئ", "passes"), value: `${habits.filter((habit) => habit.emergency).length}`, color: palette.purple }]} actions={[{ label: t("عادة جديدة", "New habit"), icon: "add-circle-outline", onPress: onAdd }, { label: t("جلسة تركيز", "Focus session"), icon: "self-improvement", onPress: () => setSection("zen") }]} />} />;
 }
 
 function HabitSectionTabs({ labels, section, setSection }: { labels: Record<"streaks" | "wheel" | "zen", string>; section: "streaks" | "wheel" | "zen"; setSection: (section: "streaks" | "wheel" | "zen") => void }) {
   return <View style={styles.segmented}>{(["streaks", "wheel", "zen"] as const).map((key) => <Pressable key={key} onPress={() => setSection(key)} style={({ pressed }) => [styles.segment, section === key && styles.segmentActive, pressed && styles.pressed]}><Text style={[styles.segmentText, section === key && styles.segmentTextActive]}>{labels[key]}</Text></Pressable>)}</View>;
 }
 
-function BankSmsTrackerPanel({ t, enabled, dailyLimit, scanning, onToggle, onDailyLimitChange, onScan }: { t: (ar: string, en: string) => string; enabled: boolean; dailyLimit: number; scanning: boolean; onToggle: (value: boolean) => void; onDailyLimitChange: (value: number) => void; onScan: () => void }) {
-  return <View style={financeStyles.smsCard}><View style={financeStyles.smsHead}><View style={financeStyles.smsIcon}><Icon name="sms" size={19} color={palette.cyan} /></View><View style={{ flex: 1 }}><Text style={styles.taskTitle}>{t("تتبع المصروفات التلقائي عبر الرسائل البنكية", "Automatic bank SMS expense tracker")}</Text><Text style={styles.taskDetail}>{t("تحليل محلي للرسائل البنكية فقط، دون إرسال أو حذف رسائل.", "Local parsing of bank messages only; no messages are sent or deleted.")}</Text></View><Switch value={enabled} onValueChange={onToggle} trackColor={{ false: palette.track, true: "#2B9FBA" }} thumbColor={enabled ? palette.cyan : palette.muted} /></View>{enabled ? <><View style={financeStyles.smsControls}><View style={{ flex: 1 }}><Text style={styles.cardCaption}>{t("حد الإنفاق اليومي", "Daily spending limit")}</Text><TextInput value={String(dailyLimit)} onChangeText={(value) => { const amount = parsePositiveEgpAmount(value); if (amount !== null) onDailyLimitChange(amount); }} keyboardType="number-pad" style={financeStyles.smsLimitInput} placeholder="1000" placeholderTextColor={palette.muted} textAlign="right" /></View><ActionButton label={scanning ? t("جارٍ الفحص…", "Scanning…") : t("فحص الآن", "Scan now")} icon={scanning ? "hourglass-top" : "sync"} tone="cyan" compact onPress={onScan} /></View><Text style={financeStyles.smsPrivacy}>{t("يتطلب نسخة Android مخصّصة وموافقة صريحة على إذن قراءة الرسائل.", "Requires a custom Android build and explicit SMS-read permission.")}</Text></> : <Text style={financeStyles.smsPrivacy}>{t("فعّل الميزة لطلب إذن Android وبدء فحص محلي للرسائل البنكية الحديثة.", "Turn this on to request Android permission and locally scan recent bank messages.")}</Text>}</View>;
+function BankSmsTrackerPanel({ t, enabled, dailyLimit, scanning, summary, onToggle, onDailyLimitChange, onScan }: { t: (ar: string, en: string) => string; enabled: boolean; dailyLimit: number; scanning: boolean; summary?: { scanned: number; imported: number; at: number } | null; onToggle: (value: boolean) => void; onDailyLimitChange: (value: number) => void; onScan: () => void }) {
+  return <View style={financeStyles.smsCard}><View style={financeStyles.smsHead}><View style={financeStyles.smsIcon}><Icon name="sms" size={19} color={palette.cyan} /></View><View style={{ flex: 1 }}><Text style={styles.taskTitle}>{t("تتبع المصروفات التلقائي عبر الرسائل البنكية", "Automatic bank SMS expense tracker")}</Text><Text style={styles.taskDetail}>{t("تحليل محلي للرسائل البنكية فقط، دون إرسال أو حذف رسائل.", "Local parsing of bank messages only; no messages are sent or deleted.")}</Text></View><Switch value={enabled} onValueChange={onToggle} trackColor={{ false: palette.track, true: "#2B9FBA" }} thumbColor={enabled ? palette.cyan : palette.muted} /></View>{enabled ? <><View style={financeStyles.smsControls}><View style={{ flex: 1 }}><Text style={styles.cardCaption}>{t("حد الإنفاق اليومي", "Daily spending limit")}</Text><TextInput value={String(dailyLimit)} onChangeText={(value) => { const amount = parsePositiveEgpAmount(value); if (amount !== null) onDailyLimitChange(amount); }} keyboardType="number-pad" style={financeStyles.smsLimitInput} placeholder="1000" placeholderTextColor={palette.muted} textAlign="right" /></View><ActionButton label={scanning ? t("جارٍ الفحص…", "Scanning…") : t("فحص الآن", "Scan now")} icon={scanning ? "hourglass-top" : "sync"} tone="cyan" compact onPress={onScan} /></View>{summary ? <Text style={financeStyles.smsPrivacy}>{t(`آخر فحص: قرأ ${summary.scanned} رسالة بنكية واستورد ${summary.imported} معاملة · ${new Date(summary.at).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}`, `Last scan: ${summary.scanned} bank messages read, ${summary.imported} imported · ${new Date(summary.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`)}</Text> : null}<Text style={financeStyles.smsPrivacy}>{t("يتطلب نسخة Android مخصّصة وموافقة صريحة على إذن قراءة الرسائل.", "Requires a custom Android build and explicit SMS-read permission.")}</Text></> : <Text style={financeStyles.smsPrivacy}>{t("فعّل الميزة لطلب إذن Android وبدء فحص محلي للرسائل البنكية الحديثة.", "Turn this on to request Android permission and locally scan recent bank messages.")}</Text>}</View>;
 }
 
-function FinanceCashflow({ t, subs, onDelete, onAddExpense, onAddRecurring, onEditRecurring, onToggleRecurringReminder, smsTracker }: { t: (ar: string, en: string) => string; subs: Subscription[]; onDelete: (id: string) => void; onAddExpense: () => void; onAddRecurring: () => void; onEditRecurring: (id: string) => void; onToggleRecurringReminder: (id: string) => void; smsTracker?: { enabled: boolean; dailyLimit: number; scanning: boolean; onToggle: (value: boolean) => void; onDailyLimitChange: (value: number) => void; onScan: () => void } }) {
+function FinanceCashflow({ t, subs, onDelete, onAddExpense, onAddRecurring, onEditRecurring, onToggleRecurringReminder, smsTracker, pendingCard }: { t: (ar: string, en: string) => string; subs: Subscription[]; pendingCard?: React.ReactNode; onDelete: (id: string) => void; onAddExpense: () => void; onAddRecurring: () => void; onEditRecurring: (id: string) => void; onToggleRecurringReminder: (id: string) => void; smsTracker?: { enabled: boolean; dailyLimit: number; scanning: boolean; onToggle: (value: boolean) => void; onDailyLimitChange: (value: number) => void; onScan: () => void; summary?: { scanned: number; imported: number; at: number } | null } }) {
   const today = new Date();
   const money = (amount: number) => t(`${amount.toLocaleString("ar-EG")} ج.م`, `${amount.toLocaleString("en-US")} EGP`);
   const dailyExpenses = subs.filter((entry) => entry.kind === "daily_expense" && isRecordedOnDate(entry.recordedAt, today));
@@ -1715,6 +1979,17 @@ function FinanceCashflow({ t, subs, onDelete, onAddExpense, onAddRecurring, onEd
     if (entry.reminderFrequency === "daily") return t(`يوميًا · ${time}`, `Daily · ${time}`);
     if (entry.reminderFrequency === "monthly") return t(`شهريًا يوم ${date.getDate()} · ${time}`, `Monthly on day ${date.getDate()} · ${time}`);
     return t(`سنويًا ${date.getDate()}/${date.getMonth() + 1} · ${time}`, `Yearly ${date.getDate()}/${date.getMonth() + 1} · ${time}`);
+  };
+  const installmentText = (entry: Subscription) => {
+    if (entry.kind !== "installment" || !entry.installmentMonths) return "";
+    const start = new Date(entry.recordedAt ?? new Date().toISOString());
+    const now = new Date();
+    const elapsed = Math.max(0, (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth()));
+    const paid = Math.min(entry.installmentMonths, elapsed);
+    const remaining = Math.max(0, entry.installmentMonths - paid);
+    return remaining > 0
+      ? t(`قسط ${paid} من ${entry.installmentMonths} · فاضل ${remaining}`, `Installment ${paid} of ${entry.installmentMonths} · ${remaining} left`)
+      : t(`آخر قسط · مكتمل ${entry.installmentMonths}/${entry.installmentMonths}`, `Final installment · ${entry.installmentMonths}/${entry.installmentMonths} paid`);
   };
   const lifecycleText = (entry: Subscription) => {
     const labels = [];
@@ -1731,7 +2006,7 @@ function FinanceCashflow({ t, subs, onDelete, onAddExpense, onAddRecurring, onEd
   const activeRecurringEntries = recurringEntries.filter((entry) => !entry.endsAt || new Date(entry.endsAt).getTime() >= today.getTime());
   const monthlyUpcomingTotal = activeRecurringEntries.reduce((total, entry) => total + entry.amount, 0);
 
-  return <FlatList data={data} keyExtractor={(item) => `${item.type}-${item.entry.id}`} contentContainerStyle={styles.listContent} ListHeaderComponent={<><ScreenTitle title={t("المال", "Finance")} subtitle={t("سجّل مصروفاتك اليومية أولًا، ثم تابع التزاماتك الدورية.", "Record daily expenses first, then track recurring commitments.")} />{smsTracker ? <BankSmsTrackerPanel t={t} enabled={smsTracker.enabled} dailyLimit={smsTracker.dailyLimit} scanning={smsTracker.scanning} onToggle={smsTracker.onToggle} onDailyLimitChange={smsTracker.onDailyLimitChange} onScan={smsTracker.onScan} /> : null}<View style={financeStyles.todayCard}><View style={financeStyles.todayHead}><View style={financeStyles.todayIcon}><Icon name="receipt-long" size={20} color={palette.coral} /></View><View style={{ flex: 1 }}><Text style={styles.cardCaption}>{t("إجمالي مصروفات اليوم", "Today’s expenses")}</Text><Text style={financeStyles.todayTotal}>{money(todayTotal)}</Text></View></View><ActionButton label={t("إضافة مصروف يومي", "Add daily expense")} icon="add" tone="coral" onPress={onAddExpense} /></View><View style={financeStyles.monthlyCard}><View><Text style={styles.cardCaption}>{t("الالتزامات النشطة هذا الشهر", "Active commitments this month")}</Text><Text style={financeStyles.monthlyTotal}>{money(monthlyUpcomingTotal)}</Text></View><View style={financeStyles.monthlyCount}><Text style={financeStyles.monthlyCountText}>{t(`${activeRecurringEntries.length} التزامات`, `${activeRecurringEntries.length} active`)}</Text></View></View><View style={financeStyles.sectionHead}><Icon name="receipt" size={18} color={palette.coral} /><Text style={styles.sectionTitle}>{t("معاملات اليوم", "Today’s transactions")}</Text><View style={{ flex: 1 }} /><Text style={financeStyles.countLabel}>{t(`${dailyExpenses.length} عملية`, `${dailyExpenses.length} entries`)}</Text></View></>} ListEmptyComponent={<Empty text={t("لا توجد مصروفات يومية أو التزامات مسجّلة بعد.", "No daily expenses or recurring commitments recorded yet.")} />} ListFooterComponent={<View style={financeStyles.recurringFooter}><View style={financeStyles.sectionHead}><Icon name="autorenew" size={18} color={palette.amber} /><Text style={styles.sectionTitle}>{t("الالتزامات الدورية", "Recurring commitments")}</Text></View><Text style={styles.cardCaption}>{t("أضف الأقساط والجمعيات والاشتراكات بشكل مستقل عن مصروفاتك اليومية.", "Keep installments, savings circles, and subscriptions separate from daily expenses.")}</Text><ActionButton label={t("إضافة التزام دوري", "Add recurring entry")} icon="add-card" tone="ghost" compact onPress={onAddRecurring} /></View>} renderItem={({ item }) => item.type === "expense" ? <View style={financeStyles.expenseRow}><View style={financeStyles.expenseIcon}><Icon name={item.entry.transactionDirection === "income" ? "south-west" : "shopping-bag"} size={17} color={item.entry.transactionDirection === "income" ? palette.emerald : palette.coral} /></View><View style={{ flex: 1 }}><Text style={styles.taskTitle}>{item.entry.title}</Text><Text style={styles.taskDetail}>{item.entry.source === "sms" ? t(item.entry.transactionDirection === "income" ? "دخل تلقائي عبر SMS" : "مصروف تلقائي عبر SMS", item.entry.transactionDirection === "income" ? "Automatic SMS income" : "Automatic SMS expense") : t("مصروف يومي", "Daily expense")}</Text></View><Text style={[styles.subAmount, { color: item.entry.transactionDirection === "income" ? palette.emerald : palette.coral }]}>{money(item.entry.amount)}</Text><Pressable onPress={() => onDelete(item.entry.id)} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name="delete-outline" size={17} color={palette.coral} /></Pressable></View> : <View style={financeStyles.recurringRow}><View style={{ flex: 1 }}><Text style={styles.taskTitle}>{item.entry.title}</Text><Text style={styles.taskDetail}>{item.entry.category} · {reminderText(item.entry)}</Text>{lifecycleText(item.entry) ? <Text style={[styles.taskDetail, { color: item.entry.reminderEnabled === false ? palette.amber : palette.cyan }]}>{lifecycleText(item.entry)}</Text> : null}</View><View style={financeStyles.recurringActions}><Text style={[styles.subAmount, { color: palette.amber }]}>{money(item.entry.amount)}</Text><View style={financeStyles.recurringActionRow}>{item.entry.endsAt && new Date(item.entry.endsAt).getTime() < today.getTime() ? <Pressable onPress={() => onEditRecurring(item.entry.id)} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name="restart-alt" size={16} color={palette.amber} /></Pressable> : null}<Pressable onPress={() => onEditRecurring(item.entry.id)} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name="edit" size={16} color={palette.cyan} /></Pressable><Pressable onPress={() => onToggleRecurringReminder(item.entry.id)} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name={item.entry.reminderEnabled === false ? "notifications-off" : "notifications-active"} size={16} color={item.entry.reminderEnabled === false ? palette.amber : palette.emerald} /></Pressable><Pressable onPress={() => onDelete(item.entry.id)} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name="delete-outline" size={16} color={palette.coral} /></Pressable></View></View></View>} />;
+  return <FlatList data={data} keyExtractor={(item) => `${item.type}-${item.entry.id}`} contentContainerStyle={styles.listContent} ListHeaderComponent={<><ScreenTitle title={t("المال", "Finance")} subtitle={t("سجّل مصروفاتك اليومية أولًا، ثم تابع التزاماتك الدورية.", "Record daily expenses first, then track recurring commitments.")} />{pendingCard}<WeekSpendChart t={t} expenses={subs} limit={smsTracker?.dailyLimit ?? DEFAULT_DAILY_SPENDING_LIMIT_EGP} money={money} /><SpendGuardianCard t={t} />{smsTracker ? <BankSmsTrackerPanel t={t} summary={smsTracker.summary} enabled={smsTracker.enabled} dailyLimit={smsTracker.dailyLimit} scanning={smsTracker.scanning} onToggle={smsTracker.onToggle} onDailyLimitChange={smsTracker.onDailyLimitChange} onScan={smsTracker.onScan} /> : null}<View style={financeStyles.todayCard}><View style={financeStyles.todayHead}><View style={financeStyles.todayIcon}><Icon name="receipt-long" size={20} color={palette.cyan} /></View><View style={{ flex: 1 }}><Text style={styles.cardCaption}>{t("إجمالي مصروفات اليوم", "Today’s expenses")}</Text><Text style={financeStyles.todayTotal}>{money(todayTotal)}</Text></View></View><ActionButton label={t("إضافة مصروف يومي", "Add daily expense")} icon="add" tone="cyan" onPress={onAddExpense} /></View><View style={financeStyles.monthlyCard}><View><Text style={styles.cardCaption}>{t("الالتزامات النشطة هذا الشهر", "Active commitments this month")}</Text><Text style={financeStyles.monthlyTotal}>{money(monthlyUpcomingTotal)}</Text></View><View style={financeStyles.monthlyCount}><Text style={financeStyles.monthlyCountText}>{t(`${activeRecurringEntries.length} التزامات`, `${activeRecurringEntries.length} active`)}</Text></View></View><View style={financeStyles.sectionHead}><Icon name="receipt" size={18} color={palette.coral} /><Text style={styles.sectionTitle}>{t("معاملات اليوم", "Today’s transactions")}</Text><View style={{ flex: 1 }} /><Text style={financeStyles.countLabel}>{t(`${dailyExpenses.length} عملية`, `${dailyExpenses.length} entries`)}</Text></View></>} ListEmptyComponent={<Empty text={t("لا توجد مصروفات يومية أو التزامات مسجّلة بعد.", "No daily expenses or recurring commitments recorded yet.")} actionLabel={t("أضف أول مصروف", "Add your first expense")} onAction={onAddExpense} />} ListFooterComponent={<View style={financeStyles.recurringFooter}><View style={financeStyles.sectionHead}><Icon name="autorenew" size={18} color={palette.amber} /><Text style={styles.sectionTitle}>{t("الالتزامات الدورية", "Recurring commitments")}</Text></View><Text style={styles.cardCaption}>{t("أضف الأقساط والجمعيات والاشتراكات بشكل مستقل عن مصروفاتك اليومية.", "Keep installments, savings circles, and subscriptions separate from daily expenses.")}</Text><View style={{ flexDirection: "row", gap: 8 }}><ActionButton label={t("إضافة التزام دوري", "Add recurring entry")} icon="add-card" tone="ghost" compact onPress={onAddRecurring} /><ActionButton label={t("تصدير CSV", "Export CSV")} icon="file-download" tone="ghost" compact onPress={() => { void exportTransactionsCsv(subs.map((entry) => ({ date: (entry.recordedAt ?? new Date().toISOString()).slice(0, 10), title: entry.title, category: entry.category, amount: entry.amount, direction: entry.transactionDirection === "income" ? "income" : "expense", source: entry.source === "sms" ? "SMS" : entry.kind ?? "manual" }))); }} /></View></View>} renderItem={({ item }) => item.type === "expense" ? <View style={financeStyles.expenseRow}><View style={financeStyles.expenseIcon}><Icon name={item.entry.transactionDirection === "income" ? "south-west" : "shopping-bag"} size={17} color={item.entry.transactionDirection === "income" ? palette.emerald : palette.coral} /></View><View style={{ flex: 1 }}><Text style={styles.taskTitle}>{item.entry.title}</Text><Text style={styles.taskDetail}>{item.entry.source === "sms" ? t(item.entry.transactionDirection === "income" ? "دخل تلقائي عبر SMS" : "مصروف تلقائي عبر SMS", item.entry.transactionDirection === "income" ? "Automatic SMS income" : "Automatic SMS expense") : t("مصروف يومي", "Daily expense")}</Text></View><Text style={[styles.subAmount, { color: item.entry.transactionDirection === "income" ? palette.emerald : palette.coral }]}>{money(item.entry.amount)}</Text><Pressable onPress={() => onDelete(item.entry.id)} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name="delete-outline" size={17} color={palette.coral} /></Pressable></View> : <View style={financeStyles.recurringRow}><View style={{ flex: 1 }}><Text style={styles.taskTitle}>{item.entry.title}</Text><Text style={styles.taskDetail}>{item.entry.category} · {reminderText(item.entry)}</Text>{installmentText(item.entry) ? <Text style={[styles.taskDetail, { color: palette.cyan }]}>{installmentText(item.entry)}</Text> : null}{lifecycleText(item.entry) ? <Text style={[styles.taskDetail, { color: item.entry.reminderEnabled === false ? palette.amber : palette.cyan }]}>{lifecycleText(item.entry)}</Text> : null}</View><View style={financeStyles.recurringActions}><Text style={[styles.subAmount, { color: palette.amber }]}>{money(item.entry.amount)}</Text><View style={financeStyles.recurringActionRow}>{item.entry.endsAt && new Date(item.entry.endsAt).getTime() < today.getTime() ? <Pressable onPress={() => onEditRecurring(item.entry.id)} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name="restart-alt" size={16} color={palette.amber} /></Pressable> : null}<Pressable onPress={() => onEditRecurring(item.entry.id)} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name="edit" size={16} color={palette.cyan} /></Pressable><Pressable onPress={() => onToggleRecurringReminder(item.entry.id)} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name={item.entry.reminderEnabled === false ? "notifications-off" : "notifications-active"} size={16} color={item.entry.reminderEnabled === false ? palette.amber : palette.emerald} /></Pressable><Pressable onPress={() => onDelete(item.entry.id)} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name="delete-outline" size={16} color={palette.coral} /></Pressable></View></View></View>} />;
 }
 
 function MonthlyCategoryReport({ t, report, money }: { t: (ar: string, en: string) => string; report: ReturnType<typeof buildMonthlyCategoryReport>; money: (amount: number) => string }) {
@@ -1746,7 +2021,7 @@ function FinanceBudgetPanel({ t, report, budgets, money, onChange }: { t: (ar: s
   return <View style={financeStyles.budgetPanel}><Pressable onPress={() => setExpanded((value) => !value)} accessibilityRole="button" accessibilityState={{ expanded }} style={({ pressed }) => [financeStyles.budgetHead, pressed && styles.pressed]}><View style={{ flex: 1 }}><Text style={styles.cardHeading}>{t("ميزانيات التصنيفات", "Category budgets")}</Text><Text style={styles.cardCaption}>{expanded ? t("اضغط مرة أخرى لإخفاء قائمة الميزانيات.", "Tap again to hide category budgets.") : t("اضغط لعرض ميزانية كل تصنيف وتعديلها.", "Tap to view and edit each category budget.")}</Text></View><View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><Icon name="account-balance-wallet" size={22} color={palette.cyan} /><Icon name={expanded ? "keyboard-arrow-up" : "keyboard-arrow-down"} size={20} color={palette.muted} /></View></Pressable>{expanded ? <View style={financeStyles.budgetGrid}>{categories.map((category) => { const status = statusByCategory.get(category); const exceeded = Boolean(status?.exceeded); return <View key={category} style={[financeStyles.budgetItem, exceeded && financeStyles.budgetItemExceeded]}><Text style={financeStyles.budgetCategory}>{category}</Text><TextInput value={budgets[category] ? String(budgets[category]) : ""} onChangeText={(value) => { const parsed = parsePositiveEgpAmount(value); onChange(category, value.trim() ? parsed ?? 0 : 0); }} placeholder={t("حد ج.م", "EGP limit")} placeholderTextColor={palette.muted} keyboardType="decimal-pad" style={financeStyles.budgetInput} textAlign="right" />{status?.budget ? <Text style={[financeStyles.budgetStatus, exceeded && { color: palette.coral }]}>{exceeded ? t(`تجاوزت بـ ${money(Math.abs(status.remaining))}`, `Over by ${money(Math.abs(status.remaining))}`) : t(`المتبقي ${money(status.remaining)}`, `${money(status.remaining)} left`)}</Text> : <Text style={financeStyles.budgetStatus}>{t("بدون حد", "No limit")}</Text>}</View>; })}</View> : null}</View>;
 }
 
-function FinanceCashflowV2({ t, subs, onDelete, onAddExpense, onAddRecurring, onEditRecurring, onToggleRecurringReminder, onEditCategory, budgets, onBudgetChange, smsTracker }: { t: (ar: string, en: string) => string; subs: Subscription[]; onDelete: (id: string) => void; onAddExpense: () => void; onAddRecurring: () => void; onEditRecurring: (id: string) => void; onToggleRecurringReminder: (id: string) => void; onEditCategory: (id: string) => void; budgets: Record<string, number>; onBudgetChange: (category: string, amount: number) => void; smsTracker?: { enabled: boolean; dailyLimit: number; scanning: boolean; onToggle: (value: boolean) => void; onDailyLimitChange: (value: number) => void; onScan: () => void } }) {
+function FinanceCashflowV2({ t, subs, onDelete, onAddExpense, onAddRecurring, onEditRecurring, onToggleRecurringReminder, onEditCategory, budgets, onBudgetChange, smsTracker, pendingCard }: { t: (ar: string, en: string) => string; subs: Subscription[]; pendingCard?: React.ReactNode; onDelete: (id: string) => void; onAddExpense: () => void; onAddRecurring: () => void; onEditRecurring: (id: string) => void; onToggleRecurringReminder: (id: string) => void; onEditCategory: (id: string) => void; budgets: Record<string, number>; onBudgetChange: (category: string, amount: number) => void; smsTracker?: { enabled: boolean; dailyLimit: number; scanning: boolean; onToggle: (value: boolean) => void; onDailyLimitChange: (value: number) => void; onScan: () => void; summary?: { scanned: number; imported: number; at: number } | null } }) {
   const today = new Date();
   const money = (amount: number) => t(`${amount.toLocaleString("ar-EG")} ج.م`, `${amount.toLocaleString("en-US")} EGP`);
   const dailyExpenses = subs.filter((entry) => entry.kind === "daily_expense").sort((left, right) => Date.parse(right.recordedAt ?? "") - Date.parse(left.recordedAt ?? ""));
@@ -1757,7 +2032,7 @@ function FinanceCashflowV2({ t, subs, onDelete, onAddExpense, onAddRecurring, on
   const monthlyUpcomingTotal = activeRecurringEntries.reduce((total, entry) => total + entry.amount, 0);
   const data: ({ type: "expense"; entry: Subscription } | { type: "recurring"; entry: Subscription })[] = [...dailyExpenses.map((entry) => ({ type: "expense" as const, entry })), ...recurringEntries.map((entry) => ({ type: "recurring" as const, entry }))];
   return <FlatList data={data} keyExtractor={(item) => `${item.type}-${item.entry.id}`} contentContainerStyle={styles.listContent}
-    ListHeaderComponent={<><ScreenTitle title={t("المال", "Finance")} subtitle={t("سجّل مصروفاتك اليومية ثم صحّح تصنيفها وراجع ملخص الشهر.", "Record daily expenses, correct their categories, and review the month.")} />{smsTracker ? <BankSmsTrackerPanel t={t} enabled={smsTracker.enabled} dailyLimit={smsTracker.dailyLimit} scanning={smsTracker.scanning} onToggle={smsTracker.onToggle} onDailyLimitChange={smsTracker.onDailyLimitChange} onScan={smsTracker.onScan} /> : null}<View style={financeStyles.todayCard}><View style={financeStyles.todayHead}><View style={financeStyles.todayIcon}><Icon name="receipt-long" size={20} color={palette.coral} /></View><View style={{ flex: 1 }}><Text style={styles.cardCaption}>{t("إجمالي مصروفات اليوم", "Today’s expenses")}</Text><Text style={financeStyles.todayTotal}>{money(todayTotal)}</Text></View></View><ActionButton label={t("إضافة مصروف يومي", "Add daily expense")} icon="add" tone="coral" onPress={onAddExpense} /></View><MonthlyCategoryReport t={t} report={monthlyReport} money={money} /><FinanceBudgetPanel t={t} report={monthlyReport} budgets={budgets} money={money} onChange={onBudgetChange} /><View style={financeStyles.monthlyCard}><View><Text style={styles.cardCaption}>{t("الالتزامات النشطة هذا الشهر", "Active commitments this month")}</Text><Text style={financeStyles.monthlyTotal}>{money(monthlyUpcomingTotal)}</Text></View><View style={financeStyles.monthlyCount}><Text style={financeStyles.monthlyCountText}>{t(`${activeRecurringEntries.length} التزامات`, `${activeRecurringEntries.length} active`)}</Text></View></View><View style={financeStyles.sectionHead}><Icon name="receipt" size={18} color={palette.coral} /><Text style={styles.sectionTitle}>{t("معاملات اليوم", "Today’s transactions")}</Text><View style={{ flex: 1 }} /><Text style={financeStyles.countLabel}>{t(`${dailyExpenses.length} عملية`, `${dailyExpenses.length} entries`)}</Text></View></>}
+    ListHeaderComponent={<><ScreenTitle title={t("المال", "Finance")} subtitle={t("سجّل مصروفاتك اليومية ثم صحّح تصنيفها وراجع ملخص الشهر.", "Record daily expenses, correct their categories, and review the month.")} />{pendingCard}<WeekSpendChart t={t} expenses={subs} limit={smsTracker?.dailyLimit ?? DEFAULT_DAILY_SPENDING_LIMIT_EGP} money={money} /><SpendGuardianCard t={t} />{smsTracker ? <BankSmsTrackerPanel t={t} summary={smsTracker.summary} enabled={smsTracker.enabled} dailyLimit={smsTracker.dailyLimit} scanning={smsTracker.scanning} onToggle={smsTracker.onToggle} onDailyLimitChange={smsTracker.onDailyLimitChange} onScan={smsTracker.onScan} /> : null}<View style={financeStyles.todayCard}><View style={financeStyles.todayHead}><View style={financeStyles.todayIcon}><Icon name="receipt-long" size={20} color={palette.cyan} /></View><View style={{ flex: 1 }}><Text style={styles.cardCaption}>{t("إجمالي مصروفات اليوم", "Today’s expenses")}</Text><Text style={financeStyles.todayTotal}>{money(todayTotal)}</Text></View></View><ActionButton label={t("إضافة مصروف يومي", "Add daily expense")} icon="add" tone="cyan" onPress={onAddExpense} /></View><MonthlyCategoryReport t={t} report={monthlyReport} money={money} /><FinanceBudgetPanel t={t} report={monthlyReport} budgets={budgets} money={money} onChange={onBudgetChange} /><View style={financeStyles.monthlyCard}><View><Text style={styles.cardCaption}>{t("الالتزامات النشطة هذا الشهر", "Active commitments this month")}</Text><Text style={financeStyles.monthlyTotal}>{money(monthlyUpcomingTotal)}</Text></View><View style={financeStyles.monthlyCount}><Text style={financeStyles.monthlyCountText}>{t(`${activeRecurringEntries.length} التزامات`, `${activeRecurringEntries.length} active`)}</Text></View></View><View style={financeStyles.sectionHead}><Icon name="receipt" size={18} color={palette.coral} /><Text style={styles.sectionTitle}>{t("معاملات اليوم", "Today’s transactions")}</Text><View style={{ flex: 1 }} /><Text style={financeStyles.countLabel}>{t(`${dailyExpenses.length} عملية`, `${dailyExpenses.length} entries`)}</Text></View></>}
     ListEmptyComponent={<Empty text={t("لا توجد مصروفات يومية أو التزامات مسجّلة بعد.", "No daily expenses or recurring commitments recorded yet.")} />}
     ListFooterComponent={<View style={financeStyles.recurringFooter}><View style={financeStyles.sectionHead}><Icon name="autorenew" size={18} color={palette.amber} /><Text style={styles.sectionTitle}>{t("الالتزامات الدورية", "Recurring commitments")}</Text></View><Text style={styles.cardCaption}>{t("أضف الأقساط والجمعيات والاشتراكات بشكل مستقل عن مصروفاتك اليومية.", "Keep installments, savings circles, and subscriptions separate from daily expenses.")}</Text><ActionButton label={t("إضافة التزام دوري", "Add recurring entry")} icon="add-card" tone="ghost" compact onPress={onAddRecurring} /></View>}
     renderItem={({ item }) => {
@@ -1774,8 +2049,60 @@ function FinanceCashflowV2({ t, subs, onDelete, onAddExpense, onAddRecurring, on
   />;
 }
 
-function FinanceView({ t, tab, setTab, subs, ideas, contacts, selectedContactId = null, onSelectContact, onDeleteContact, onOpenContactReminder, onToggleContactReminder, onOpenIdeas, onOpenRelationships, onImportContact, importingContact, onToggleWaste, onDelete, onAddRecurring, onEditRecurring, onToggleRecurringReminder, onConvert, onArchive, onAdd, smsTracker }: { t: (ar: string, en: string) => string; tab: "cashflow" | "ideas" | "contacts"; setTab: (tab: "cashflow" | "ideas" | "contacts") => void; subs: Subscription[]; ideas: Idea[]; contacts: Contact[]; selectedContactId?: string | null; onSelectContact?: (id: string) => void; onDeleteContact?: (id: string) => void; onOpenContactReminder?: (id: string) => void; onToggleContactReminder?: (id: string, enabled: boolean) => void; onOpenIdeas: () => void; onOpenRelationships: () => void; onImportContact: () => void; importingContact: boolean; onToggleWaste: (id: string) => void; onDelete: (id: string) => void; onAddRecurring: () => void; onEditRecurring?: (id: string) => void; onToggleRecurringReminder?: (id: string) => void; onConvert: (idea: Idea) => void; onArchive: (id: string) => void; onAdd: () => void; smsTracker?: { enabled: boolean; dailyLimit: number; scanning: boolean; onToggle: (value: boolean) => void; onDailyLimitChange: (value: number) => void; onScan: () => void } }) {
-  if (tab === "cashflow") return <FinanceCashflow t={t} subs={subs} onDelete={onDelete} onAddExpense={onAdd} onAddRecurring={onAddRecurring} onEditRecurring={onEditRecurring ?? (() => undefined)} onToggleRecurringReminder={onToggleRecurringReminder ?? (() => undefined)} smsTracker={smsTracker} />;
+
+function WeekSpendChart({ t, expenses, limit, money }: { t: (ar: string, en: string) => string; expenses: Subscription[]; limit: number; money: (amount: number) => string }) {
+  const days = Array.from({ length: 7 }).map((_, index) => {
+    const day = new Date();
+    day.setDate(day.getDate() - (6 - index));
+    const key = day.toDateString();
+    const total = expenses
+      .filter((entry) => entry.recordedAt && new Date(entry.recordedAt).toDateString() === key && entry.transactionDirection !== "income")
+      .reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0);
+    return { label: day.toLocaleDateString("ar-EG", { weekday: "short" }), total };
+  });
+  const peak = Math.max(limit, ...days.map((day) => day.total), 1);
+  const weekTotal = days.reduce((sum, day) => sum + day.total, 0);
+  return (
+    <View style={financeStyles.weekChartCard}>
+      <View style={financeStyles.weekChartHead}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.cardHeading}>{t("إنفاق الأسبوع مقابل الحد", "This week vs your limit")}</Text>
+          <Text style={styles.cardCaption}>{t("الأعمدة هي الإنفاق الفعلي، والخط الذهبي هو الحد اليومي.", "Bars are actual spend; the gold line is your daily limit.")}</Text>
+        </View>
+        <View style={financeStyles.weekChartBadge}><Text style={financeStyles.weekChartBadgeText}>{money(weekTotal)}</Text><Text style={financeStyles.weekChartBadgeLabel}>{t("هذا الأسبوع", "this week")}</Text></View>
+      </View>
+      {weekTotal === 0 ? (
+        <View style={financeStyles.weekEmpty}>
+          <Icon name="insights" size={26} color={palette.muted} />
+          <Text style={financeStyles.weekEmptyText}>{t("مفيش مصروفات مسجّلة الأسبوع ده. أول معاملة هتظهر هنا كعمود.", "No spending recorded this week yet. Your first transaction appears here.")}</Text>
+        </View>
+      ) : (
+      <View style={financeStyles.weekBarsArea}>
+        <View style={[financeStyles.weekLimitLine, { bottom: `${Math.min(96, Math.round((limit / peak) * 100))}%` }]} />
+        <View style={[financeStyles.weekBars, { flexDirection: "row-reverse" }]}>
+          {days.map((day, index) => {
+            const over = day.total > limit;
+            return (
+              <View key={index} style={financeStyles.weekBarSlot}>
+                <View style={[financeStyles.weekBar, { height: `${Math.max(4, Math.round((day.total / peak) * 100))}%` }, over ? { backgroundColor: palette.coral } : null]} />
+                <Text style={financeStyles.weekBarLabel}>{day.label}</Text>
+              </View>
+            );
+          })}
+        </View>
+      </View>
+      )}
+      <View style={financeStyles.weekLegend}>
+        <View style={financeStyles.weekLegendItem}><View style={[financeStyles.weekLegendDot, { backgroundColor: palette.cyan }]} /><Text style={financeStyles.weekLegendText}>{t("داخل الحد", "Within limit")}</Text></View>
+        <View style={financeStyles.weekLegendItem}><View style={[financeStyles.weekLegendDot, { backgroundColor: palette.coral }]} /><Text style={financeStyles.weekLegendText}>{t("تجاوز الحد", "Over limit")}</Text></View>
+        <View style={financeStyles.weekLegendItem}><View style={[financeStyles.weekLegendDot, { backgroundColor: palette.amber }]} /><Text style={financeStyles.weekLegendText}>{t("الحد اليومي", "Daily limit")}</Text></View>
+      </View>
+    </View>
+  );
+}
+
+function FinanceView({ t, tab, setTab, subs, ideas, contacts, pendingCard, selectedContactId = null, onSelectContact, onDeleteContact, onOpenContactReminder, onToggleContactReminder, onOpenIdeas, onOpenRelationships, onImportContact, importingContact, onToggleWaste, onDelete, onAddRecurring, onEditRecurring, onToggleRecurringReminder, onConvert, onArchive, onAdd, smsTracker }: { t: (ar: string, en: string) => string; tab: "cashflow" | "ideas" | "contacts"; setTab: (tab: "cashflow" | "ideas" | "contacts") => void; subs: Subscription[]; ideas: Idea[]; contacts: Contact[]; selectedContactId?: string | null; onSelectContact?: (id: string) => void; onDeleteContact?: (id: string) => void; onOpenContactReminder?: (id: string) => void; onToggleContactReminder?: (id: string, enabled: boolean) => void; onOpenIdeas: () => void; onOpenRelationships: () => void; onImportContact: () => void; importingContact: boolean; onToggleWaste: (id: string) => void; onDelete: (id: string) => void; onAddRecurring: () => void; onEditRecurring?: (id: string) => void; onToggleRecurringReminder?: (id: string) => void; onConvert: (idea: Idea) => void; onArchive: (id: string) => void; onAdd: () => void; pendingCard?: React.ReactNode; smsTracker?: { enabled: boolean; dailyLimit: number; scanning: boolean; onToggle: (value: boolean) => void; onDailyLimitChange: (value: number) => void; onScan: () => void; summary?: { scanned: number; imported: number; at: number } | null } }) {
+  if (tab === "cashflow") return <FinanceCashflow t={t} subs={subs} pendingCard={pendingCard} onDelete={onDelete} onAddExpense={onAdd} onAddRecurring={onAddRecurring} onEditRecurring={onEditRecurring ?? (() => undefined)} onToggleRecurringReminder={onToggleRecurringReminder ?? (() => undefined)} smsTracker={smsTracker} />;
   const income = 2250; const expenses = subs.reduce((sum, sub) => sum + sub.amount, 0) + 840; const cashflow = income - expenses;
   const money = (amount: number) => t(`${amount.toLocaleString("ar-EG")} ج.م`, `${amount.toLocaleString("en-US")} EGP`);
   const remainingTab = tab as "cashflow" | "ideas" | "contacts";
@@ -1790,7 +2117,7 @@ function FinanceView({ t, tab, setTab, subs, ideas, contacts, selectedContactId 
       contentContainerStyle={styles.listContent}
       ListHeaderComponent={<>
         {header}
-        <View style={[styles.contactCard, { backgroundColor: "rgba(56,216,255,0.08)", borderColor: "rgba(56,216,255,0.32)" }]}>
+        <View style={[styles.contactCard, { backgroundColor: "rgba(45,212,191,0.08)", borderColor: "rgba(45,212,191,0.32)" }]}>
           <View style={{ flex: 1 }}>
             <Text style={styles.taskTitle}>{t("اختيار من جهات اتصال الهاتف", "Pick from phone contacts")}</Text>
             <Text style={styles.taskDetail}>{t("اختر شخصًا واحدًا فقط؛ لا ننسخ دفتر الهاتف كاملًا.", "Pick one person only; OMNI LIFE never copies your whole address book.")}</Text>
@@ -1798,16 +2125,17 @@ function FinanceView({ t, tab, setTab, subs, ideas, contacts, selectedContactId 
           <ActionButton label={importingContact ? t("جارٍ الفتح…", "Opening…") : t("اختيار", "Pick")} icon="contacts" tone="cyan" compact onPress={onImportContact} />
         </View>
       </>}
+      ListFooterComponent={<><QuickSummary t={t} stats={[{ label: t("جهات محفوظة", "contacts"), value: `${contacts.length}`, color: palette.cyan }, { label: t("فيها تذكير", "with reminder"), value: `${contacts.filter((contact) => contact.reminder).length}`, color: palette.emerald }, { label: t("بدون تذكير", "no reminder"), value: `${contacts.filter((contact) => !contact.reminder).length}`, color: palette.amber }]} actions={[{ label: t("استيراد جهة", "Import contact"), icon: "person-add", onPress: onImportContact }]} /></>}
       renderItem={({ item }) => {
         const selected = selectedContactId === item.id;
         return (
-          <View style={[styles.contactCard, selected && { borderColor: palette.cyan, backgroundColor: "rgba(56,216,255,0.08)" }]}>
-            <View style={[styles.contactAvatar, selected && { backgroundColor: "rgba(56,216,255,0.26)" }]}><Text style={styles.contactInitial}>{item.name.slice(0, 1)}</Text></View>
+          <View style={[styles.contactCard, selected && { borderColor: palette.cyan, backgroundColor: "rgba(45,212,191,0.08)" }]}>
+            <View style={[styles.contactAvatar, selected && { backgroundColor: "rgba(45,212,191,0.26)" }]}><Text style={styles.contactInitial}>{item.name.slice(0, 1)}</Text></View>
             <View style={{ flex: 1 }}>
               <Text style={styles.taskTitle}>{item.name}</Text>
-              <Text style={[styles.cardCaption, { color: palette.cyan }]}>{item.phone} · {item.relation}</Text>
-              <Text style={styles.taskDetail}>{item.note}</Text>
-              {selected ? <View style={relationshipReminderStyles.summary}><View style={relationshipReminderStyles.copy}><Icon name={item.reminder?.enabled ? "notifications-active" : "notifications-none"} size={15} color={item.reminder?.enabled ? palette.emerald : palette.muted} /><View style={{ flex: 1 }}><Text style={relationshipReminderStyles.title}>{item.reminder ? (item.reminder.enabled ? t("تذكير التواصل مفعّل", "Connection reminder active") : t("تذكير التواصل متوقف", "Connection reminder paused")) : t("لا يوجد تذكير للتواصل", "No connection reminder")}</Text><Text style={relationshipReminderStyles.detail}>{item.reminder ? `${item.reminder.purpose} · ${item.reminder.cadence === "daily" ? t("يوميًا", "Daily") : item.reminder.cadence === "weekly" ? t("أسبوعيًا", "Weekly") : t("شهريًا", "Monthly")}` : t("أضف سبب التواصل وموعدًا مناسبًا.", "Add a purpose and a suitable time.")}</Text></View></View><View style={relationshipReminderStyles.actions}><Pressable onPress={() => onOpenContactReminder?.(item.id)} style={({ pressed }) => [relationshipReminderStyles.button, pressed && styles.pressed]}><Icon name={item.reminder ? "edit-notifications" : "add-alert"} size={16} color={palette.cyan} /><Text style={relationshipReminderStyles.buttonText}>{item.reminder ? t("تعديل", "Edit") : t("ضبط", "Set")}</Text></Pressable>{item.reminder ? <Pressable onPress={() => onToggleContactReminder?.(item.id, !item.reminder?.enabled)} style={({ pressed }) => [relationshipReminderStyles.button, pressed && styles.pressed]}><Icon name={item.reminder.enabled ? "pause-circle-outline" : "play-circle-outline"} size={16} color={item.reminder.enabled ? palette.amber : palette.emerald} /><Text style={[relationshipReminderStyles.buttonText, { color: item.reminder.enabled ? palette.amber : palette.emerald }]}>{item.reminder.enabled ? t("إيقاف", "Pause") : t("تشغيل", "Resume")}</Text></Pressable> : null}</View></View> : null}
+              <Text style={[styles.cardCaption, { color: palette.cyan }]}>{ltrText(item.phone)} · {item.relation}</Text>
+              <Text style={styles.taskDetail}>{item.note}</Text><Text style={[styles.taskDetail, { color: item.reminder?.enabled ? palette.emerald : palette.amber, fontWeight: "800" }]}>{item.reminder?.enabled ? t(`تذكير ${(item.reminder.cadence === "once" ? t("مرة واحدة", "One time") : item.reminder.cadence === "daily" ? t("يومي", "Daily") : item.reminder.cadence === "weekly" ? t("أسبوعي", "Weekly") : t("شهري", "Monthly"))} مفعّل`, "Reminder on") : t("بدون تذكير", "No reminder")}</Text>
+              {selected ? <View style={relationshipReminderStyles.summary}><View style={relationshipReminderStyles.copy}><Icon name={item.reminder?.enabled ? "notifications-active" : "notifications-none"} size={15} color={item.reminder?.enabled ? palette.emerald : palette.muted} /><View style={{ flex: 1 }}><Text style={relationshipReminderStyles.title}>{item.reminder ? (item.reminder.enabled ? t("تذكير التواصل مفعّل", "Connection reminder active") : t("تذكير التواصل متوقف", "Connection reminder paused")) : t("لا يوجد تذكير للتواصل", "No connection reminder")}</Text><Text style={relationshipReminderStyles.detail}>{item.reminder ? `${item.reminder.purpose} · ${(item.reminder.cadence === "once" ? t("مرة واحدة", "One time") : item.reminder.cadence === "daily" ? t("يومي", "Daily") : item.reminder.cadence === "weekly" ? t("أسبوعي", "Weekly") : t("شهري", "Monthly"))}` : t("أضف سبب التواصل وموعدًا مناسبًا.", "Add a purpose and a suitable time.")}</Text></View></View><View style={relationshipReminderStyles.actions}><Pressable onPress={() => onOpenContactReminder?.(item.id)} style={({ pressed }) => [relationshipReminderStyles.button, pressed && styles.pressed]}><Icon name={item.reminder ? "edit-notifications" : "add-alert"} size={16} color={palette.cyan} /><Text style={relationshipReminderStyles.buttonText}>{item.reminder ? t("تعديل", "Edit") : t("ضبط", "Set")}</Text></Pressable>{item.reminder ? <Pressable onPress={() => onToggleContactReminder?.(item.id, !item.reminder?.enabled)} style={({ pressed }) => [relationshipReminderStyles.button, pressed && styles.pressed]}><Icon name={item.reminder.enabled ? "pause-circle-outline" : "play-circle-outline"} size={16} color={item.reminder.enabled ? palette.amber : palette.emerald} /><Text style={[relationshipReminderStyles.buttonText, { color: item.reminder.enabled ? palette.amber : palette.emerald }]}>{item.reminder.enabled ? t("إيقاف", "Pause") : t("تشغيل", "Resume")}</Text></Pressable> : null}</View></View> : null}
             </View>
             <View style={{ alignItems: "flex-end", gap: 6 }}>
               <ActionButton label={selected ? t("مُختار", "Selected") : t("اختيار", "Select")} icon={selected ? "check" : "person"} tone={selected ? "emerald" : "ghost"} compact onPress={() => onSelectContact?.(item.id)} />
@@ -1823,18 +2151,116 @@ function FinanceView({ t, tab, setTab, subs, ideas, contacts, selectedContactId 
 }
 
 const relationshipReminderStyles = StyleSheet.create({
-  summary: { marginTop: 9, gap: 7, padding: 9, borderRadius: 10, backgroundColor: "rgba(56,216,255,0.07)", borderWidth: 1, borderColor: "rgba(56,216,255,0.18)" },
+  summary: { marginTop: 9, gap: 7, padding: 9, borderRadius: 10, backgroundColor: "rgba(45,212,191,0.07)", borderWidth: 1, borderColor: "rgba(45,212,191,0.18)" },
   copy: { flexDirection: "row", alignItems: "flex-start", gap: 6 },
   title: { color: palette.ink, fontSize: 9, fontWeight: "900", textAlign: "right" },
   detail: { color: palette.muted, fontSize: 8, lineHeight: 12, marginTop: 2, textAlign: "right" },
   actions: { flexDirection: "row", justifyContent: "flex-end", gap: 6 },
-  button: { minHeight: 29, paddingHorizontal: 7, borderRadius: 8, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 3, backgroundColor: "rgba(7,17,31,0.56)", borderWidth: 1, borderColor: "rgba(56,216,255,0.20)" },
+  button: { minHeight: 29, paddingHorizontal: 7, borderRadius: 8, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 3, backgroundColor: "rgba(7,17,31,0.56)", borderWidth: 1, borderColor: "rgba(45,212,191,0.20)" },
   buttonText: { color: palette.cyan, fontSize: 8, fontWeight: "900" },
+});
+
+function MonthlyReportView({ t, entries, money, onOpenFinance }: { t: (ar: string, en: string) => string; entries: Subscription[]; money: (amount: number) => string; onOpenFinance: () => void }) {
+  const now = new Date();
+  const monthEntries = entries.filter((entry) => {
+    const recorded = new Date(entry.recordedAt ?? now.toISOString());
+    return recorded.getMonth() === now.getMonth() && recorded.getFullYear() === now.getFullYear();
+  });
+  const expenses = monthEntries.filter((entry) => entry.transactionDirection !== "income");
+  const income = monthEntries.filter((entry) => entry.transactionDirection === "income");
+  const spent = expenses.reduce((total, entry) => total + entry.amount, 0);
+  const earned = income.reduce((total, entry) => total + entry.amount, 0);
+  const report = buildMonthlyCategoryReport(expenses, now);
+  const monthLabel = now.toLocaleDateString(t("ar-EG", "en-GB"), { month: "long", year: "numeric" });
+  const daysSoFar = Math.max(1, now.getDate());
+  return (
+    <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScreenTitle title={t("التقرير الشهري", "Monthly report")} subtitle={monthLabel} />
+      <View style={monthlyReportStyles.hero}>
+        <View>
+          <Text style={styles.cardCaption}>{t("إجمالي مصروفات الشهر", "Spent this month")}</Text>
+          <Text style={monthlyReportStyles.total}>{money(spent)}</Text>
+        </View>
+        <View style={monthlyReportStyles.side}>
+          <Text style={styles.cardCaption}>{t("متوسط اليوم", "Per day")}</Text>
+          <Text style={monthlyReportStyles.sideValue}>{money(Math.round(spent / daysSoFar))}</Text>
+        </View>
+      </View>
+      <QuickSummary t={t} stats={[{ label: t("عمليات", "entries"), value: `${expenses.length}`, color: palette.cyan }, { label: t("دخل", "income"), value: money(earned), color: palette.emerald }, { label: t("صافي", "net"), value: money(earned - spent), color: earned - spent >= 0 ? palette.emerald : palette.coral }]} actions={[{ label: t("افتح المال", "Open finance"), icon: "account-balance-wallet", onPress: onOpenFinance }]} />
+      {report.length ? report.map((item) => (
+        <View key={item.category} style={monthlyReportStyles.row}>
+          <View style={{ flex: 1 }}>
+            <View style={monthlyReportStyles.rowHead}>
+              <Text style={styles.taskTitle}>{item.category}</Text>
+              <Text style={monthlyReportStyles.share}>{item.share}%</Text>
+            </View>
+            <ProgressBar value={item.share} color={palette.cyan} />
+          </View>
+          <Text style={monthlyReportStyles.amount}>{money(item.amount)}</Text>
+        </View>
+      )) : <Empty text={t("مفيش مصروفات مسجّلة الشهر ده.", "No expenses recorded this month.")} actionLabel={t("أضف مصروف", "Add an expense")} onAction={onOpenFinance} />}
+    </ScrollView>
+  );
+}
+
+const monthlyReportStyles = StyleSheet.create({
+  hero: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: palette.card, borderRadius: 22, borderWidth: 1, borderColor: palette.border, padding: 18 },
+  total: { color: palette.cyan, fontSize: 26, fontWeight: "900", marginTop: 6 },
+  side: { alignItems: "flex-end" },
+  sideValue: { color: palette.ink, fontSize: 16, fontWeight: "800", marginTop: 6 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: palette.card, borderRadius: 18, borderWidth: 1, borderColor: palette.border, padding: 14, marginTop: 10 },
+  rowHead: { flexDirection: "row", justifyContent: "space-between", marginBottom: 8 },
+  share: { color: palette.muted, fontSize: 12, fontWeight: "700" },
+  amount: { color: palette.ink, fontSize: 14, fontWeight: "800" },
+});
+
+function SearchView({ t, query, setQuery, tasks, habits, contacts, finance, onOpen }: { t: (ar: string, en: string) => string; query: string; setQuery: (value: string) => void; tasks: Task[]; habits: Habit[]; contacts: Contact[]; finance: Subscription[]; onOpen: (screen: "tasks" | "habits" | "relationships" | "finance") => void }) {
+  const needle = query.trim().toLowerCase();
+  const match = (value: string | undefined) => Boolean(needle) && (value ?? "").toLowerCase().includes(needle);
+  const taskHits = needle ? tasks.filter((task) => match(task.title) || match(task.detail)).slice(0, 8) : [];
+  const habitHits = needle ? habits.filter((habit) => match(habit.title) || match(habit.detail)).slice(0, 8) : [];
+  const contactHits = needle ? contacts.filter((contact) => match(contact.name) || match(contact.relation) || match(contact.note) || match(contact.phone)).slice(0, 8) : [];
+  const financeHits = needle ? finance.filter((entry) => match(entry.title) || match(entry.category)).slice(0, 8) : [];
+  const total = taskHits.length + habitHits.length + contactHits.length + financeHits.length;
+  return (
+    <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScreenTitle title={t("البحث الموحّد", "Unified search")} subtitle={t("ابحث في المهام والعادات وجهات الاتصال والمصروفات من مكان واحد.", "Search tasks, habits, contacts and expenses in one place.")} />
+      <View style={searchStyles.bar}>
+        <Icon name="search" size={20} color={palette.muted} />
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder={t("اكتب كلمة…", "Type a word…")}
+          placeholderTextColor={palette.muted}
+          style={searchStyles.input}
+          textAlign={t("ar", "en") === "ar" ? "right" : "left"}
+          accessibilityLabel={t("خانة البحث", "Search field")}
+          autoCorrect={false}
+        />
+        {query ? <Pressable accessibilityRole="button" accessibilityLabel={t("مسح البحث", "Clear search")} onPress={() => setQuery("")} style={({ pressed }) => [searchStyles.clear, pressed && styles.pressed]}><Icon name="close" size={18} color={palette.muted} /></Pressable> : null}
+      </View>
+      {!needle ? <Text style={styles.cardCaption}>{t("اكتب حرفين على الأقل للبحث.", "Type at least two characters to search.")}</Text> : null}
+      {needle && total === 0 ? <Empty text={t("مفيش نتائج مطابقة.", "No matching results.")} /> : null}
+      {taskHits.length ? <><Text style={styles.sectionTitle}>{t("المهام", "Tasks")}</Text>{taskHits.map((task) => <Pressable key={task.id} accessibilityRole="button" accessibilityLabel={task.title} onPress={() => onOpen("tasks")} style={({ pressed }) => [searchStyles.row, pressed && styles.pressed]}><Icon name="task-alt" size={18} color={palette.cyan} /><Text style={searchStyles.rowText} numberOfLines={2}>{task.title}</Text></Pressable>)}</> : null}
+      {habitHits.length ? <><Text style={styles.sectionTitle}>{t("العادات", "Habits")}</Text>{habitHits.map((habit) => <Pressable key={habit.id} accessibilityRole="button" accessibilityLabel={habit.title} onPress={() => onOpen("habits")} style={({ pressed }) => [searchStyles.row, pressed && styles.pressed]}><Icon name="local-fire-department" size={18} color={palette.amber} /><Text style={searchStyles.rowText} numberOfLines={2}>{habit.title}</Text></Pressable>)}</> : null}
+      {contactHits.length ? <><Text style={styles.sectionTitle}>{t("جهات الاتصال", "Contacts")}</Text>{contactHits.map((contact) => <Pressable key={contact.id} accessibilityRole="button" accessibilityLabel={contact.name} onPress={() => onOpen("relationships")} style={({ pressed }) => [searchStyles.row, pressed && styles.pressed]}><Icon name="person" size={18} color={palette.purple} /><Text style={searchStyles.rowText} numberOfLines={2}>{contact.name}</Text></Pressable>)}</> : null}
+      {financeHits.length ? <><Text style={styles.sectionTitle}>{t("المال", "Money")}</Text>{financeHits.map((entry) => <Pressable key={entry.id} accessibilityRole="button" accessibilityLabel={entry.title} onPress={() => onOpen("finance")} style={({ pressed }) => [searchStyles.row, pressed && styles.pressed]}><Icon name="payments" size={18} color={palette.emerald} /><Text style={searchStyles.rowText} numberOfLines={2}>{entry.title}</Text><Text style={searchStyles.rowAmount}>{entry.amount.toLocaleString(t("ar-EG", "en-US"))}</Text></Pressable>)}</> : null}
+    </ScrollView>
+  );
+}
+
+const searchStyles = StyleSheet.create({
+  bar: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: palette.raised, borderRadius: 18, borderWidth: 1, borderColor: palette.border, paddingHorizontal: 14, minHeight: 52 },
+  input: { flex: 1, color: palette.ink, fontSize: 15, minHeight: 48 },
+  clear: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+  row: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: palette.card, borderRadius: 16, borderWidth: 1, borderColor: palette.border, paddingHorizontal: 14, minHeight: 52, marginTop: 8 },
+  rowText: { flex: 1, color: palette.ink, fontSize: 14, fontWeight: "600" },
+  rowAmount: { color: palette.cyan, fontSize: 13, fontWeight: "800" },
 });
 
 function AdvisorView({ t, messages, input, setInput, onSend, onPrompt, isLoading }: { t: (ar: string, en: string) => string; messages: ChatMessage[]; input: string; setInput: (value: string) => void; onSend: () => void; onPrompt: (text: string) => void; isLoading: boolean }) {
   const prompts = [t("ساعدني على كسر التسويف", "Help me break procrastination"), t("كيف أرتب طاقتي اليوم؟", "How should I manage my energy?"), t("راجع رادار المال", "Review my money radar")];
-  return <View style={{ flex: 1 }}><FlatList data={messages} keyExtractor={(item) => item.id} contentContainerStyle={styles.chatContent} showsVerticalScrollIndicator={false} ListHeaderComponent={<><ScreenTitle title={t("المستشار الذكي", "AI advisor")} subtitle={t("نصيحة عملية قصيرة لخطوتك التالية.", "A short, practical next-step insight.")} /><View style={styles.advisorHero}><View style={styles.advisorOrb}><Icon name="psychology" size={27} color={palette.cyan} /></View><View style={{ flex: 1 }}><Text style={styles.cardHeading}>{t("مرحبًا، أنا Omni Advisor", "Welcome, I’m Omni Advisor")}</Text><Text style={styles.cardCaption}>{t("أقرأ سياقك الحالي وأساعدك على اختيار أقل خطوة مقاومة.", "I read your context and help you choose the least-resistant next step.")}</Text></View></View><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.promptRow}>{prompts.map((prompt) => <Pressable key={prompt} disabled={isLoading} onPress={() => onPrompt(prompt)} style={({ pressed }) => [styles.promptChip, isLoading && { opacity: 0.5 }, pressed && styles.pressed]}><Text style={styles.promptText}>{prompt}</Text></Pressable>)}</ScrollView></>} renderItem={({ item }) => <View style={[styles.messageRow, item.from === "user" && styles.messageRowUser]}><View style={[styles.messageBubble, item.from === "user" ? styles.userBubble : styles.aiBubble]}>{item.from === "ai" ? <Icon name="auto-awesome" size={15} color={palette.cyan} /> : null}<Text style={[styles.messageText, item.from === "user" && { color: palette.canvas }]}>{item.text}</Text></View></View>} />
+  return <View style={{ flex: 1 }}><FlatList data={messages} keyExtractor={(item) => item.id} contentContainerStyle={[styles.chatContent, { flexGrow: 1 }]} showsVerticalScrollIndicator={false} ListEmptyComponent={<View style={styles.advisorEmptyCard}><Icon name="forum" size={24} color={palette.cyan} /><Text style={styles.cardHeading}>{t("مفيش رسائل لسه", "No messages yet")}</Text><Text style={[styles.cardCaption, { textAlign: "center" }]}>{t("اختار سؤال من الاقتراحات فوق أو اكتب سؤالك تحت، وأنا أجاوبك بخطوة واحدة عملية.", "Pick a prompt above or type your question below, and I will answer with one practical step.")}</Text></View>} ListHeaderComponent={<><ScreenTitle title={t("المستشار الذكي", "AI advisor")} subtitle={t("نصيحة عملية قصيرة لخطوتك التالية.", "A short, practical next-step insight.")} /><View style={styles.advisorHero}><View style={styles.advisorOrb}><Icon name="psychology" size={27} color={palette.cyan} /></View><View style={{ flex: 1 }}><Text style={styles.cardHeading}>{t("مرحبًا، أنا Omni Advisor", "Welcome, I’m Omni Advisor")}</Text><Text style={styles.cardCaption}>{t("أقرأ سياقك الحالي وأساعدك على اختيار أقل خطوة مقاومة.", "I read your context and help you choose the least-resistant next step.")}</Text></View></View><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.promptRow}>{prompts.map((prompt) => <Pressable key={prompt} disabled={isLoading} onPress={() => onPrompt(prompt)} style={({ pressed }) => [styles.promptChip, isLoading && { opacity: 0.5 }, pressed && styles.pressed]}><Text style={styles.promptText}>{prompt}</Text></Pressable>)}</ScrollView></>} ListFooterComponent={<View style={styles.advisorSuggCard}><View style={styles.advisorSuggHead}><Icon name="tips-and-updates" size={18} color={palette.cyan} /><Text style={styles.cardHeading}>{t("ابدأ من هنا", "Start here")}</Text></View>{prompts.map((prompt) => <Pressable key={prompt} disabled={isLoading} onPress={() => onPrompt(prompt)} style={({ pressed }) => [styles.advisorSuggRow, pressed && styles.pressed]}><Icon name="auto-awesome" size={15} color={palette.cyan} /><Text style={styles.advisorSuggText}>{prompt}</Text><Icon name="chevron-left" size={17} color={palette.muted} /></Pressable>)}<Text style={styles.cardCaption}>{t("كل إجابة جاية من بياناتك المحفوظة على الجهاز.", "Every answer comes from data saved on your device.")}</Text></View>} renderItem={({ item }) => <View style={[styles.messageRow, item.from === "user" && styles.messageRowUser]}><View style={[styles.messageBubble, item.from === "user" ? styles.userBubble : styles.aiBubble]}>{item.from === "ai" ? <Icon name="auto-awesome" size={15} color={palette.cyan} /> : null}<Text style={[styles.messageText, item.from === "user" && { color: palette.canvas }]}>{item.text}</Text></View></View>} />
     <View style={styles.chatComposer}><TextInput editable={!isLoading} style={styles.chatInput} value={input} onChangeText={setInput} placeholder={isLoading ? t("المساعد يفكر…", "The assistant is thinking…") : t("اكتب سؤالك…", "Ask your question…")} placeholderTextColor={palette.muted} textAlign="right" onSubmitEditing={onSend} returnKeyType="send" /><Pressable disabled={isLoading} onPress={onSend} style={({ pressed }) => [styles.sendButton, isLoading && { opacity: 0.55 }, pressed && styles.pressed]}><Icon name={isLoading ? "hourglass-top" : "arrow-upward"} size={20} color={palette.canvas} /></Pressable></View>
   </View>;
 }
@@ -1844,10 +2270,10 @@ function NotificationsView({ t, isArabic, notifications, promotions, onBack, onM
   return <FlatList data={notifications} keyExtractor={(item) => item.id} contentContainerStyle={styles.listContent} ListHeaderComponent={<><View style={styles.notificationHeader}><Pressable onPress={onBack} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name="arrow-forward" size={21} color={palette.ink} /></Pressable><View style={{ flex: 1 }}><Text style={styles.screenTitle}>{t("الإشعارات الذكية", "Smart alerts")}</Text><Text style={styles.screenSubtitle}>{t("رسائل تحافظ على إيقاع يومك.", "Messages that protect your rhythm.")}</Text></View><ActionButton label={t("قراءة الكل", "Read all")} icon="done-all" compact onPress={onMarkAll} /></View><NotificationControlPanel t={t} onStatus={setNotificationStatus} />{notificationStatus ? <Text style={styles.cardCaption}>{notificationStatus}</Text> : null}<View style={styles.pulseCard}><Icon name="notifications-active" size={22} color={palette.cyan} /><View style={{ flex: 1 }}><Text style={styles.cardHeading}>{t("نبضات الانتباه اليومية", "Daily engagement pulses")}</Text><Text style={styles.cardCaption}>{t("تنبيهات التركيز والترطيب مفعّلة محليًا.", "Focus and hydration alerts are locally enabled.")}</Text></View></View>{promotions.length > 0 ? <View style={promotionInboxStyles.section}><View style={promotionInboxStyles.heading}><Icon name="campaign" size={19} color={palette.amber} /><View style={{ flex: 1 }}><Text style={styles.cardHeading}>{t("العروض والتنبيهات الترويجية", "Promotional alerts")}</Text><Text style={styles.cardCaption}>{t("أحدث 3 عروض فقط، دون فتح أي صفحة.", "Only the latest 3 offers, with no screen navigation.")}</Text></View></View>{promotions.map((promotion) => <View key={promotion.campaignId} style={[styles.notificationCard, promotionInboxStyles.card, !promotion.read && styles.notificationUnread]}><View style={[styles.notificationIcon, { backgroundColor: palette.amber + "22" }]}><Icon name="campaign" size={20} color={palette.amber} /></View><View style={{ flex: 1 }}><Text style={[styles.taskTitle, promotion.read && { color: palette.muted }]}>{promotion.title}</Text>{promotion.body ? <Text style={styles.taskDetail}>{promotion.body}</Text> : null}<Text style={styles.notificationTime}>{`${t("وصل", "Received")} · ${formatPromotionReceivedAt(promotion.receivedAt, isArabic)}`}</Text></View><View style={promotionInboxStyles.actions}>{!promotion.read ? <View style={[styles.unreadDot, { backgroundColor: palette.amber }]} /> : null}<Pressable accessibilityRole="button" accessibilityLabel={t("حذف الإشعار الترويجي", "Delete promotional alert")} onPress={() => onRemovePromotion(promotion.campaignId)} style={({ pressed }) => [promotionInboxStyles.deleteButton, pressed && styles.pressed]}><Icon name="close" size={17} color={palette.coral} /></Pressable></View></View>)}</View> : null}</>} renderItem={({ item }) => <Pressable onPress={() => onToggle(item.id)} style={({ pressed }) => [styles.notificationCard, !item.read && styles.notificationUnread, pressed && styles.pressed]}><View style={[styles.notificationIcon, { backgroundColor: item.read ? palette.raised : palette.cyan + "22" }]}><Icon name={item.icon} size={20} color={item.read ? palette.muted : palette.cyan} /></View><View style={{ flex: 1 }}><Text style={[styles.taskTitle, item.read && { color: palette.muted }]}>{item.title}</Text><Text style={styles.taskDetail}>{item.body}</Text><Text style={styles.notificationTime}>{item.read ? t("تمت القراءة", "Read") : t("اضغط للتعليم كمقروء", "Tap to mark read")}</Text></View>{!item.read ? <View style={styles.unreadDot} /> : null}</Pressable>} />;
 }
 
-function Empty({ text }: { text: string }) { return <View style={styles.emptyState}><Icon name="check-circle-outline" size={40} color={palette.muted} /><Text style={styles.emptyTitle}>{text}</Text></View>; }
+function Empty({ text, actionLabel, onAction }: { text: string; actionLabel?: string; onAction?: () => void }) { return <View style={styles.emptyState}><Icon name="check-circle-outline" size={40} color={palette.muted} /><Text style={styles.emptyTitle}>{text}</Text>{actionLabel && onAction ? <ActionButton label={actionLabel} icon="add" tone="cyan" compact onPress={onAction} /> : null}</View>; }
 
 const taskScheduleStyles = StyleSheet.create({
-  card: { width: "100%", maxWidth: 410, gap: 13, backgroundColor: "#10233A", borderRadius: 22, borderWidth: 1, borderColor: palette.border, padding: 18, alignItems: "center" },
+  card: { width: "100%", maxWidth: 410, gap: 13, backgroundColor: "#0E2438", borderRadius: 22, borderWidth: 1, borderColor: palette.border, padding: 18, alignItems: "center" },
 });
 
 const financeShortcutStyles = StyleSheet.create({
@@ -1855,23 +2281,40 @@ const financeShortcutStyles = StyleSheet.create({
 });
 
 const financeStyles = StyleSheet.create({
-  todayCard: { backgroundColor: "rgba(255,122,118,0.09)", borderWidth: 1, borderColor: "rgba(255,122,118,0.40)", borderRadius: 18, padding: 14, gap: 12, marginTop: 2 },
+  weekEmpty: { alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 26, borderRadius: 14, borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(45,212,191,0.22)", backgroundColor: "rgba(4,14,26,0.35)" },
+  weekEmptyText: { color: palette.muted, fontSize: 10.5, textAlign: "center", lineHeight: 16, maxWidth: 250 },
+  weekChartCard: { backgroundColor: palette.card, borderRadius: 20, borderWidth: 1, borderColor: "rgba(45,212,191,0.16)", padding: 15, gap: 12 },
+  weekChartHead: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  weekChartBadge: { alignItems: "center", paddingHorizontal: 10, paddingVertical: 7, borderRadius: 11, backgroundColor: "rgba(45,212,191,0.10)", borderWidth: 1, borderColor: "rgba(45,212,191,0.24)" },
+  weekChartBadgeText: { color: palette.cyan, fontSize: 12, fontWeight: "900" },
+  weekChartBadgeLabel: { color: palette.muted, fontSize: 8.5, marginTop: 2 },
+  weekBarsArea: { height: 150, justifyContent: "flex-end", position: "relative", marginTop: 4 },
+  weekLimitLine: { position: "absolute", left: 0, right: 0, height: 1, backgroundColor: palette.amber, opacity: 0.75 },
+  weekBars: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", height: "100%", gap: 8 },
+  weekBarSlot: { flex: 1, alignItems: "center", justifyContent: "flex-end", height: "100%", gap: 6 },
+  weekBar: { width: "78%", borderRadius: 7, backgroundColor: palette.cyan },
+  weekBarLabel: { color: palette.muted, fontSize: 9, fontWeight: "700" },
+  weekLegend: { flexDirection: "row", justifyContent: "flex-end", gap: 12, marginTop: 2 },
+  weekLegendItem: { flexDirection: "row", alignItems: "center", gap: 4 },
+  weekLegendDot: { width: 8, height: 8, borderRadius: 4 },
+  weekLegendText: { color: palette.muted, fontSize: 9 },
+  todayCard: { backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(45,212,191,0.16)", borderRadius: 18, padding: 14, gap: 12, marginTop: 2 },
   todayHead: { flexDirection: "row", alignItems: "center", gap: 10 },
-  todayIcon: { width: 39, height: 39, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,122,118,0.16)" },
-  todayTotal: { color: palette.coral, fontSize: 25, lineHeight: 31, fontWeight: "900", marginTop: 2 },
+  todayIcon: { width: 39, height: 39, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.13)" },
+  todayTotal: { color: palette.ink, fontSize: 25, lineHeight: 31, fontWeight: "900", marginTop: 2 },
   sectionHead: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 5 },
   countLabel: { color: palette.muted, fontSize: 9, fontWeight: "800" },
-  expenseRow: { backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(255,122,118,0.24)", borderRadius: 16, padding: 12, flexDirection: "row", alignItems: "center", gap: 9 },
-  expenseIcon: { width: 32, height: 32, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,122,118,0.13)" },
+  expenseRow: { backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(239,83,80,0.24)", borderRadius: 16, padding: 12, flexDirection: "row", alignItems: "center", gap: 9 },
+  expenseIcon: { width: 32, height: 32, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(239,83,80,0.13)" },
   recurringRow: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 16, padding: 12, flexDirection: "row", alignItems: "center", gap: 9 },
   recurringActions: { alignItems: "flex-end", gap: 7 },
   recurringActionRow: { flexDirection: "row", gap: 3 },
-  recurringFooter: { marginTop: 4, gap: 8, backgroundColor: "rgba(255,195,107,0.06)", borderWidth: 1, borderColor: "rgba(255,195,107,0.22)", borderRadius: 16, padding: 12 },
-  monthlyCard: { backgroundColor: "rgba(79,225,168,0.08)", borderWidth: 1, borderColor: "rgba(79,225,168,0.30)", borderRadius: 16, padding: 13, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  recurringFooter: { marginTop: 4, gap: 8, backgroundColor: "rgba(242,193,78,0.06)", borderWidth: 1, borderColor: "rgba(242,193,78,0.22)", borderRadius: 16, padding: 12 },
+  monthlyCard: { backgroundColor: "rgba(94,234,212,0.08)", borderWidth: 1, borderColor: "rgba(94,234,212,0.30)", borderRadius: 16, padding: 13, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   monthlyTotal: { color: palette.emerald, fontSize: 20, lineHeight: 26, fontWeight: "900", marginTop: 2 },
-  monthlyCount: { paddingHorizontal: 8, paddingVertical: 6, borderRadius: 9, backgroundColor: "rgba(79,225,168,0.14)" },
+  monthlyCount: { paddingHorizontal: 8, paddingVertical: 6, borderRadius: 9, backgroundColor: "rgba(94,234,212,0.14)" },
   monthlyCountText: { color: palette.emerald, fontSize: 9, fontWeight: "900" },
-  reportCard: { backgroundColor: "rgba(181,156,255,0.08)", borderWidth: 1, borderColor: "rgba(181,156,255,0.34)", borderRadius: 16, padding: 13, gap: 10 },
+  reportCard: { backgroundColor: "rgba(63,156,147,0.08)", borderWidth: 1, borderColor: "rgba(63,156,147,0.34)", borderRadius: 16, padding: 13, gap: 10 },
   reportHead: { flexDirection: "row", alignItems: "center", gap: 9 },
   reportRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   reportLabelRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 5 },
@@ -1879,17 +2322,17 @@ const financeStyles = StyleSheet.create({
   reportShare: { color: palette.purple, fontSize: 9, fontWeight: "900" },
   reportAmount: { color: palette.ink, fontSize: 11, fontWeight: "900" },
   expenseActions: { alignItems: "flex-end", gap: 5 },
-  smsCard: { backgroundColor: "rgba(56,216,255,0.07)", borderWidth: 1, borderColor: "rgba(56,216,255,0.34)", borderRadius: 16, padding: 12, gap: 9 },
+  smsCard: { backgroundColor: "rgba(45,212,191,0.07)", borderWidth: 1, borderColor: "rgba(45,212,191,0.34)", borderRadius: 16, padding: 12, gap: 9 },
   smsHead: { flexDirection: "row", alignItems: "center", gap: 9 },
-  smsIcon: { width: 34, height: 34, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(56,216,255,0.13)" },
+  smsIcon: { width: 34, height: 34, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.13)" },
   smsControls: { flexDirection: "row", alignItems: "flex-end", gap: 9 },
   smsLimitInput: { minHeight: 36, marginTop: 4, borderRadius: 9, paddingHorizontal: 9, color: palette.ink, fontSize: 11, backgroundColor: palette.canvas, borderWidth: 1, borderColor: palette.border },
   smsPrivacy: { color: palette.muted, fontSize: 9, lineHeight: 14 },
-  budgetPanel: { backgroundColor: "rgba(56,216,255,0.07)", borderWidth: 1, borderColor: "rgba(56,216,255,0.30)", borderRadius: 16, padding: 12, gap: 10 },
+  budgetPanel: { backgroundColor: "rgba(45,212,191,0.07)", borderWidth: 1, borderColor: "rgba(45,212,191,0.30)", borderRadius: 16, padding: 12, gap: 10 },
   budgetHead: { flexDirection: "row", alignItems: "center", gap: 8 },
   budgetGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   budgetItem: { width: "48.5%", flexGrow: 1, backgroundColor: palette.canvas, borderWidth: 1, borderColor: palette.border, borderRadius: 11, padding: 9, gap: 5 },
-  budgetItemExceeded: { borderColor: "rgba(255,122,118,0.72)", backgroundColor: "rgba(255,122,118,0.08)" },
+  budgetItemExceeded: { borderColor: "rgba(239,83,80,0.72)", backgroundColor: "rgba(239,83,80,0.08)" },
   budgetCategory: { color: palette.ink, fontSize: 9, fontWeight: "800" },
   budgetInput: { minHeight: 33, color: palette.ink, fontSize: 11, borderWidth: 1, borderColor: "rgba(255,255,255,0.10)", borderRadius: 8, paddingHorizontal: 8, backgroundColor: palette.card },
   budgetStatus: { color: palette.emerald, fontSize: 8, fontWeight: "800", lineHeight: 12 },
@@ -1898,29 +2341,29 @@ const financeStyles = StyleSheet.create({
 const expenseComposerStyles = StyleSheet.create({
   categories: { width: "100%", flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 6, marginTop: 10 },
   category: { minHeight: 30, paddingHorizontal: 9, borderRadius: 9, justifyContent: "center", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)", backgroundColor: "rgba(255,255,255,0.03)" },
-  categoryActive: { borderColor: "rgba(56,216,255,0.65)", backgroundColor: "rgba(56,216,255,0.14)" },
+  categoryActive: { borderColor: "rgba(45,212,191,0.65)", backgroundColor: "rgba(45,212,191,0.14)" },
   categoryText: { color: palette.muted, fontSize: 9, fontWeight: "800" },
   categoryTextActive: { color: palette.cyan },
 });
 
 const gamificationStyles = StyleSheet.create({
-  xpPill: { minHeight: 32, paddingHorizontal: 8, borderRadius: 10, borderWidth: 1, borderColor: "rgba(255,195,107,0.38)", backgroundColor: "rgba(255,195,107,0.10)", flexDirection: "row", alignItems: "center", gap: 4 },
+  xpPill: { minHeight: 32, paddingHorizontal: 8, borderRadius: 10, borderWidth: 1, borderColor: "rgba(242,193,78,0.38)", backgroundColor: "rgba(242,193,78,0.10)", flexDirection: "row", alignItems: "center", gap: 4 },
   xpText: { color: palette.amber, fontSize: 9, fontWeight: "900" },
 });
 
 const behaviorStyles = StyleSheet.create({
-  tunnelEntry: { minHeight: 69, marginTop: 10, marginBottom: 2, padding: 11, gap: 9, borderRadius: 16, flexDirection: "row", alignItems: "center", backgroundColor: "rgba(56,216,255,0.08)", borderWidth: 1, borderColor: "rgba(56,216,255,0.31)" },
-  tunnelEntryIcon: { width: 37, height: 37, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(56,216,255,0.13)" },
+  tunnelEntry: { minHeight: 69, marginTop: 10, marginBottom: 2, padding: 11, gap: 9, borderRadius: 16, flexDirection: "row", alignItems: "center", backgroundColor: "rgba(45,212,191,0.08)", borderWidth: 1, borderColor: "rgba(45,212,191,0.31)" },
+  tunnelEntryIcon: { width: 37, height: 37, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.13)" },
   tunnelEntryTitle: { color: palette.ink, fontSize: 12, fontWeight: "900", textAlign: "right" },
   tunnelEntryCopy: { color: palette.muted, fontSize: 9, marginTop: 2, textAlign: "right" },
-  fallbackCard: { marginTop: 9, padding: 9, gap: 6, flexDirection: "row", alignItems: "flex-start", borderRadius: 11, backgroundColor: "rgba(255,195,107,0.07)", borderWidth: 1, borderColor: "rgba(255,195,107,0.22)" },
+  fallbackCard: { marginTop: 9, padding: 9, gap: 6, flexDirection: "row", alignItems: "flex-start", borderRadius: 11, backgroundColor: "rgba(242,193,78,0.07)", borderWidth: 1, borderColor: "rgba(242,193,78,0.22)" },
   fallbackCopy: { flex: 1, color: palette.ink, fontSize: 9, lineHeight: 14, textAlign: "right" },
 });
 
 const energyMatrixStyles = StyleSheet.create({
-  card: { padding: 13, gap: 10, borderRadius: 18, backgroundColor: "rgba(255,195,107,0.07)", borderWidth: 1, borderColor: "rgba(255,195,107,0.30)" },
+  card: { padding: 13, gap: 10, borderRadius: 18, backgroundColor: "rgba(242,193,78,0.07)", borderWidth: 1, borderColor: "rgba(242,193,78,0.30)" },
   head: { flexDirection: "row", alignItems: "center", gap: 9 },
-  icon: { width: 37, height: 37, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,195,107,0.13)" },
+  icon: { width: 37, height: 37, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(242,193,78,0.13)" },
   title: { color: palette.ink, fontSize: 12, fontWeight: "900", textAlign: "right" },
   subtitle: { color: palette.muted, fontSize: 9, marginTop: 2, textAlign: "right" },
   row: { gap: 5 },
@@ -1932,16 +2375,16 @@ const energyMatrixStyles = StyleSheet.create({
 });
 
 const weeklyReportStyles = StyleSheet.create({
-  hero: { backgroundColor: "rgba(181,156,255,0.14)", borderWidth: 1, borderColor: "rgba(181,156,255,0.45)", borderRadius: 20, padding: 18, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  hero: { backgroundColor: "rgba(63,156,147,0.14)", borderWidth: 1, borderColor: "rgba(63,156,147,0.45)", borderRadius: 20, padding: 18, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   eyebrow: { color: palette.muted, fontSize: 11, fontWeight: "800" },
   score: { color: palette.ink, fontSize: 42, lineHeight: 50, fontWeight: "900" },
   scoreSuffix: { color: palette.muted, fontSize: 14 },
-  scoreRing: { width: 56, height: 56, borderRadius: 28, backgroundColor: "rgba(181,156,255,0.18)", alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(181,156,255,0.55)" },
+  scoreRing: { width: 56, height: 56, borderRadius: 28, backgroundColor: "rgba(63,156,147,0.18)", alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(63,156,147,0.55)" },
   personaRow: { flexDirection: "row", gap: 8 },
-  persona: { flex: 1, minHeight: 42, borderRadius: 12, paddingHorizontal: 10, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6, borderWidth: 1, borderColor: "rgba(181,156,255,0.34)", backgroundColor: "rgba(255,255,255,0.03)" },
+  persona: { flex: 1, minHeight: 42, borderRadius: 12, paddingHorizontal: 10, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6, borderWidth: 1, borderColor: "rgba(63,156,147,0.34)", backgroundColor: "rgba(255,255,255,0.03)" },
   personaActive: { backgroundColor: palette.purple, borderColor: palette.purple },
   personaText: { color: palette.purple, fontSize: 10, fontWeight: "900" },
-  summary: { backgroundColor: "rgba(56,216,255,0.08)", borderRadius: 16, borderWidth: 1, borderColor: "rgba(56,216,255,0.25)", padding: 14, flexDirection: "row", gap: 10, alignItems: "flex-start" },
+  summary: { backgroundColor: "rgba(45,212,191,0.08)", borderRadius: 16, borderWidth: 1, borderColor: "rgba(45,212,191,0.25)", padding: 14, flexDirection: "row", gap: 10, alignItems: "flex-start" },
   summaryText: { flex: 1, color: palette.ink, fontSize: 12, lineHeight: 20, textAlign: "right" },
   metricGrid: { flexDirection: "row", flexWrap: "wrap", gap: 9 },
   metric: { width: "48.5%", minHeight: 90, backgroundColor: "rgba(255,255,255,0.035)", borderWidth: 1, borderColor: "rgba(255,255,255,0.10)", borderRadius: 15, padding: 12, gap: 5 },
@@ -1951,21 +2394,28 @@ const weeklyReportStyles = StyleSheet.create({
 });
 
 const websiteStyles = StyleSheet.create({
-  app: { width: "100%", maxWidth: 1440, alignSelf: "center", backgroundColor: palette.canvas, borderLeftWidth: 1, borderRightWidth: 1, borderColor: "rgba(56,216,255,0.08)" },
+  app: { width: "100%", maxWidth: 1440, alignSelf: "center", backgroundColor: palette.canvas, borderLeftWidth: 1, borderRightWidth: 1, borderColor: "rgba(45,212,191,0.08)" },
   header: { paddingHorizontal: 28, minHeight: 76 },
   content: { flex: 1, minHeight: 0 },
   contentDesktop: { flexDirection: "row", paddingHorizontal: 18, paddingBottom: 18, gap: 16 },
-  sidebar: { width: 220, flexShrink: 0, backgroundColor: "#0A1727", borderWidth: 1, borderColor: "rgba(56,216,255,0.14)", borderRadius: 20, padding: 12, gap: 6, alignSelf: "stretch" },
+  sidebar: { width: 220, flexShrink: 0, backgroundColor: "#071522", borderWidth: 1, borderColor: "rgba(45,212,191,0.14)", borderRadius: 20, padding: 12, gap: 6, alignSelf: "stretch" },
   sidebarLabel: { color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 0.8, paddingHorizontal: 8, paddingVertical: 8, textAlign: "right" },
   sidebarItem: { minHeight: 44, borderRadius: 12, paddingHorizontal: 11, flexDirection: "row", alignItems: "center", gap: 10 },
-  sidebarItemActive: { backgroundColor: "rgba(56,216,255,0.12)", borderWidth: 1, borderColor: "rgba(56,216,255,0.16)" },
+  sidebarItemActive: { backgroundColor: "rgba(45,212,191,0.12)", borderWidth: 1, borderColor: "rgba(45,212,191,0.16)" },
   sidebarText: { color: palette.muted, fontSize: 12, fontWeight: "800", textAlign: "right", flex: 1 },
   sidebarTextActive: { color: palette.cyan },
-  sidebarNote: { marginTop: "auto", borderRadius: 12, padding: 10, backgroundColor: "rgba(181,156,255,0.1)", flexDirection: "row", alignItems: "center", gap: 7 },
+  sidebarNote: { marginTop: "auto", borderRadius: 12, padding: 10, backgroundColor: "rgba(63,156,147,0.1)", flexDirection: "row", alignItems: "center", gap: 7 },
   sidebarNoteText: { flex: 1, color: "#D4C7FF", fontSize: 9, fontWeight: "800", textAlign: "right" },
   main: { flex: 1, minWidth: 0, borderRadius: 20, overflow: "hidden", backgroundColor: palette.canvas, borderWidth: 1, borderColor: "rgba(255,255,255,0.04)" },
 });
 
 const styles = StyleSheet.create({
-  app: { flex: 1, backgroundColor: palette.canvas }, main: { flex: 1 }, header: { minHeight: 66, paddingHorizontal: 18, paddingVertical: 10, flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: palette.canvas, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.05)" }, brand: { flexDirection: "row", alignItems: "center", gap: 9 }, brandMark: { width: 34, height: 34, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: palette.cyan }, brandMarkText: { color: palette.canvas, fontSize: 22, lineHeight: 26, fontWeight: "900" }, brandTitle: { color: palette.ink, fontSize: 12, letterSpacing: 1.25, fontWeight: "900" }, brandSub: { color: palette.muted, fontSize: 8, letterSpacing: 1.1, marginTop: 1 }, headerActions: { flexDirection: "row", alignItems: "center", gap: 8 }, languageButton: { width: 35, height: 33, alignItems: "center", justifyContent: "center", borderRadius: 10, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card }, languageText: { color: palette.cyan, fontWeight: "800", fontSize: 12 }, iconButton: { width: 37, height: 35, alignItems: "center", justifyContent: "center", borderRadius: 10, backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border }, badge: { position: "absolute", right: 4, top: 3, minWidth: 15, height: 15, paddingHorizontal: 3, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: palette.coral }, badgeText: { color: palette.canvas, fontSize: 9, fontWeight: "900" }, tabBar: { minHeight: 68, paddingHorizontal: 9, paddingTop: 7, paddingBottom: 9, flexDirection: "row", backgroundColor: "#0A1727", borderTopWidth: 1, borderTopColor: "rgba(56,216,255,0.12)", justifyContent: "space-between" }, navItem: { flex: 1, alignItems: "center", justifyContent: "center", borderRadius: 12, minHeight: 49, gap: 3 }, navItemActive: { backgroundColor: "rgba(56,216,255,0.10)" }, navLabel: { color: palette.muted, fontSize: 10, fontWeight: "700" }, pressed: { opacity: 0.72, transform: [{ scale: 0.98 }] }, scrollContent: { padding: 16, paddingBottom: 22, gap: 14 }, listContent: { padding: 16, paddingBottom: 22, gap: 11 }, greetingRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 2 }, eyebrow: { color: palette.muted, fontSize: 12, fontWeight: "600" }, heroTitle: { color: palette.ink, fontSize: 24, fontWeight: "800", marginTop: 5, lineHeight: 30 }, avatar: { width: 42, height: 42, borderRadius: 15, backgroundColor: palette.raised, borderWidth: 1, borderColor: palette.border, alignItems: "center", justifyContent: "center" }, avatarText: { color: palette.cyan, fontWeight: "800", fontSize: 17 }, engineCard: { backgroundColor: palette.card, padding: 15, borderRadius: 20, borderWidth: 1, gap: 13 }, engineTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }, engineIdentity: { flexDirection: "row", alignItems: "center", gap: 9, flex: 1 }, engineBolt: { width: 38, height: 38, borderRadius: 13, alignItems: "center", justifyContent: "center" }, cardHeading: { color: palette.ink, fontWeight: "800", fontSize: 14, lineHeight: 19 }, cardCaption: { color: palette.muted, fontSize: 11, lineHeight: 16, marginTop: 3 }, engineStats: { flexDirection: "row", gap: 7 }, tinyStat: { flex: 1, backgroundColor: "rgba(255,255,255,0.035)", paddingVertical: 9, paddingHorizontal: 6, alignItems: "center", borderRadius: 11 }, tinyLabel: { color: palette.muted, fontSize: 9, fontWeight: "700" }, tinyValue: { fontSize: 13, fontWeight: "900", marginTop: 3 }, engineHint: { color: "#D8E6F2", fontSize: 11, lineHeight: 17 }, actionButton: { minHeight: 37, paddingHorizontal: 11, borderWidth: 1, borderRadius: 10, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 }, actionButtonCompact: { minHeight: 31, paddingHorizontal: 8, borderRadius: 9 }, actionLabel: { fontSize: 11, fontWeight: "800" }, actionLabelCompact: { fontSize: 10 }, vitalityCard: { backgroundColor: "#11283A", borderRadius: 20, padding: 16, flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderColor: "rgba(79,225,168,0.35)" }, tag: { alignSelf: "flex-start", borderWidth: 1, borderRadius: 7, paddingHorizontal: 7, paddingVertical: 4 }, tagText: { fontSize: 9, fontWeight: "800" }, scoreRing: { width: 78, height: 78, borderRadius: 39, borderWidth: 6, borderColor: palette.emerald, alignItems: "center", justifyContent: "center", backgroundColor: palette.canvas }, scoreNumber: { color: palette.ink, fontSize: 18, fontWeight: "900" }, scoreLabel: { color: palette.muted, fontSize: 9, fontWeight: "700" }, alertBanner: { backgroundColor: "rgba(56,216,255,0.10)", borderWidth: 1, borderColor: "rgba(56,216,255,0.30)", padding: 13, borderRadius: 16, flexDirection: "row", alignItems: "center", gap: 10 }, alertIcon: { width: 34, height: 34, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(56,216,255,0.14)" }, alertTitle: { color: palette.ink, fontWeight: "800", fontSize: 12 }, alertCopy: { color: palette.muted, fontSize: 10, lineHeight: 15, marginTop: 2 }, sectionRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 2 }, sectionTitle: { color: palette.ink, fontSize: 15, fontWeight: "800" }, linkText: { color: palette.cyan, fontSize: 11, fontWeight: "800" }, metricGrid: { flexDirection: "row", flexWrap: "wrap", gap: 9 }, metricCard: { width: "48.5%", flexGrow: 1, backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.06)", borderRadius: 16, padding: 12, gap: 4 }, metricHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, metricIcon: { width: 30, height: 30, alignItems: "center", justifyContent: "center", borderRadius: 9 }, metricPercent: { fontSize: 10, fontWeight: "900" }, metricValue: { color: palette.ink, fontSize: 16, fontWeight: "900", marginTop: 4 }, metricLabel: { color: palette.muted, fontSize: 9, minHeight: 15 }, progressTrack: { width: "100%", height: 5, overflow: "hidden", borderRadius: 4, backgroundColor: palette.track, marginTop: 6 }, progressFill: { height: "100%", borderRadius: 4 }, twoCol: { flexDirection: "row", gap: 10 }, lifestyleCard: { flex: 1, backgroundColor: palette.card, borderRadius: 16, borderWidth: 1, borderColor: "rgba(255,255,255,0.06)", padding: 12, gap: 8 }, lifestyleTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, lifestyleValue: { fontSize: 10, fontWeight: "800" }, lifestyleTitle: { color: palette.ink, fontWeight: "800", fontSize: 12 }, quickCard: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 18, padding: 14 }, quickActions: { flexDirection: "row", flexWrap: "wrap", gap: 7, marginTop: 12 }, titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 2, gap: 9 }, screenTitle: { color: palette.ink, fontSize: 21, lineHeight: 27, fontWeight: "900" }, screenSubtitle: { color: palette.muted, fontSize: 11, marginTop: 3, lineHeight: 16 }, fab: { width: 42, height: 42, borderRadius: 14, backgroundColor: palette.cyan, alignItems: "center", justifyContent: "center" }, schedulerCard: { backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(79,225,168,0.42)", padding: 13, borderRadius: 16 }, schedulerHead: { flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 5 }, schedulerTitle: { flex: 1, color: palette.ink, fontSize: 12, fontWeight: "800" }, filterRow: { gap: 7, paddingVertical: 2 }, filterChip: { paddingHorizontal: 11, paddingVertical: 8, borderWidth: 1, borderColor: "rgba(255,255,255,0.10)", backgroundColor: palette.card, borderRadius: 10 }, filterChipActive: { borderColor: palette.cyan, backgroundColor: "rgba(56,216,255,0.13)" }, filterText: { color: palette.muted, fontSize: 10, fontWeight: "700" }, filterTextActive: { color: palette.cyan }, taskCard: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 17, padding: 13, gap: 11 }, taskDone: { borderColor: "rgba(255,255,255,0.07)", opacity: 0.78 }, taskTop: { flexDirection: "row", alignItems: "flex-start", gap: 9 }, checkBox: { width: 24, height: 24, borderRadius: 8, borderWidth: 1.5, borderColor: palette.cyan, alignItems: "center", justifyContent: "center", backgroundColor: palette.canvas }, checkBoxDone: { backgroundColor: palette.emerald, borderColor: palette.emerald }, taskBody: { flex: 1, gap: 2 }, taskTitle: { color: palette.ink, fontSize: 13, fontWeight: "800", lineHeight: 19 }, taskDetail: { color: palette.muted, fontSize: 10, lineHeight: 15, marginTop: 2 }, strike: { textDecorationLine: "line-through", color: palette.muted }, microCard: { backgroundColor: "#0A192B", padding: 10, borderRadius: 12, gap: 7 }, microHead: { flexDirection: "row", alignItems: "center", gap: 6 }, microTitle: { color: palette.cyan, fontSize: 10, fontWeight: "800" }, microStep: { flexDirection: "row", alignItems: "center", gap: 7 }, microCopy: { color: palette.ink, fontSize: 10, flex: 1 }, taskActions: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, paddingTop: 1 }, taskIcons: { flexDirection: "row", gap: 3, marginLeft: "auto" }, smallIcon: { width: 32, height: 32, alignItems: "center", justifyContent: "center", borderRadius: 10, backgroundColor: "rgba(255,255,255,0.04)" }, emptyState: { alignItems: "center", paddingVertical: 55, gap: 8 }, emptyTitle: { color: palette.ink, fontSize: 14, fontWeight: "800" }, segmented: { flexDirection: "row", padding: 4, gap: 4, backgroundColor: palette.card, borderRadius: 14, borderWidth: 1, borderColor: palette.border, marginBottom: 2 }, segment: { flex: 1, minHeight: 35, alignItems: "center", justifyContent: "center", borderRadius: 10, paddingHorizontal: 5 }, segmentActive: { backgroundColor: "rgba(56,216,255,0.14)" }, segmentText: { color: palette.muted, fontSize: 10, fontWeight: "700" }, segmentTextActive: { color: palette.cyan, fontWeight: "900" }, habitCard: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 17, padding: 14, gap: 13 }, habitHead: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }, streakPill: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "rgba(255,195,107,0.13)", paddingHorizontal: 8, paddingVertical: 5, borderRadius: 9 }, streakText: { color: palette.amber, fontSize: 10, fontWeight: "900" }, habitActions: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }, passButton: { flex: 1, minHeight: 31, paddingHorizontal: 7, borderRadius: 9, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)" }, passButtonActive: { backgroundColor: "rgba(181,156,255,0.12)", borderColor: "rgba(181,156,255,0.44)" }, passText: { color: palette.muted, fontSize: 9, fontWeight: "800" }, wheelHero: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, padding: 15, borderRadius: 18, flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 2 }, wheelScore: { width: 61, height: 61, borderRadius: 31, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: palette.cyan }, wheelRow: { backgroundColor: palette.card, borderRadius: 15, padding: 13, gap: 10, borderWidth: 1, borderColor: "rgba(255,255,255,0.06)" }, wheelLabelRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, wheelValue: { fontSize: 11, fontWeight: "900" }, wheelControl: { flexDirection: "row", alignItems: "center", gap: 9 }, wheelButton: { width: 27, height: 27, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: palette.raised }, zenCard: { backgroundColor: palette.card, borderRadius: 22, borderWidth: 1, borderColor: palette.border, padding: 20, alignItems: "center", minHeight: 470 }, zenRing: { width: 176, height: 176, borderRadius: 88, borderWidth: 4, borderColor: "rgba(255,255,255,0.15)", backgroundColor: "#0B192A", alignItems: "center", justifyContent: "center", marginVertical: 26 }, zenTime: { color: palette.ink, fontSize: 36, lineHeight: 43, fontWeight: "900" }, zenActions: { flexDirection: "row", alignItems: "center", gap: 9 }, zenReset: { width: 43, height: 39, borderRadius: 11, borderWidth: 1, borderColor: "rgba(255,255,255,0.1)", alignItems: "center", justifyContent: "center" }, ambientText: { color: palette.muted, fontSize: 10, marginTop: 18 }, cashflowCard: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 19, padding: 16, marginTop: 2 }, cashflowNumber: { fontSize: 29, fontWeight: "900", marginVertical: 6 }, cashflowSplit: { flexDirection: "row", gap: 8, marginTop: 7 }, radarHeading: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 5 }, subscriptionCard: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 16, padding: 13, flexDirection: "row", alignItems: "center", gap: 9 }, subAmount: { fontSize: 15, fontWeight: "900" }, wasteChip: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, backgroundColor: palette.raised, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)" }, wasteChipActive: { backgroundColor: "rgba(255,122,118,0.12)", borderColor: "rgba(255,122,118,0.45)" }, wasteText: { color: palette.muted, fontSize: 9, fontWeight: "800" }, ideaCard: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, padding: 14, borderRadius: 17, gap: 8 }, ideaHead: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }, ideaActions: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 3 }, contactCard: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, padding: 12, borderRadius: 16, flexDirection: "row", alignItems: "center", gap: 10 }, contactAvatar: { width: 39, height: 39, borderRadius: 13, backgroundColor: "rgba(56,216,255,0.14)", alignItems: "center", justifyContent: "center" }, contactInitial: { color: palette.cyan, fontSize: 15, fontWeight: "900" }, chatContent: { padding: 16, paddingBottom: 88, gap: 10 }, advisorHero: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 17, padding: 13, flexDirection: "row", gap: 10, alignItems: "center" }, advisorOrb: { width: 47, height: 47, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(56,216,255,0.13)" }, promptRow: { paddingVertical: 2, gap: 7 }, promptChip: { backgroundColor: palette.card, borderRadius: 10, borderWidth: 1, borderColor: palette.border, paddingHorizontal: 10, paddingVertical: 8 }, promptText: { color: palette.cyan, fontSize: 10, fontWeight: "700" }, messageRow: { flexDirection: "row", marginTop: 1 }, messageRowUser: { justifyContent: "flex-end" }, messageBubble: { maxWidth: "86%", borderRadius: 15, padding: 11, flexDirection: "row", alignItems: "flex-start", gap: 6 }, aiBubble: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border }, userBubble: { backgroundColor: palette.cyan }, messageText: { color: palette.ink, fontSize: 12, lineHeight: 18, flexShrink: 1 }, chatComposer: { position: "absolute", left: 12, right: 12, bottom: 10, flexDirection: "row", alignItems: "center", gap: 8, padding: 7, borderRadius: 16, backgroundColor: "#11233A", borderWidth: 1, borderColor: palette.border }, chatInput: { flex: 1, color: palette.ink, fontSize: 12, minHeight: 38, paddingHorizontal: 8 }, sendButton: { width: 39, height: 39, borderRadius: 12, backgroundColor: palette.cyan, alignItems: "center", justifyContent: "center" }, notificationHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 2 }, pulseCard: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 16, padding: 13, flexDirection: "row", alignItems: "center", gap: 10, marginTop: 4 }, notificationCard: { backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.06)", borderRadius: 16, padding: 12, flexDirection: "row", alignItems: "center", gap: 10 }, notificationUnread: { borderColor: "rgba(56,216,255,0.40)", backgroundColor: "#10263B" }, notificationIcon: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center" }, notificationTime: { color: palette.cyan, fontSize: 9, fontWeight: "700", marginTop: 5 }, unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.cyan }, toast: { position: "absolute", left: 18, right: 18, bottom: 82, zIndex: 10, backgroundColor: "#122C30", borderWidth: 1, borderColor: "rgba(79,225,168,0.48)", paddingHorizontal: 12, paddingVertical: 11, borderRadius: 14, flexDirection: "row", alignItems: "center", gap: 8, shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 12, elevation: 6 }, toastText: { color: palette.ink, fontSize: 11, fontWeight: "700", flex: 1 }, modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.70)", alignItems: "center", justifyContent: "center", padding: 24 }, composerCard: { width: "100%", maxWidth: 410, backgroundColor: "#10233A", borderRadius: 22, borderWidth: 1, borderColor: palette.border, padding: 18, alignItems: "center" }, composerGlyph: { width: 45, height: 45, borderRadius: 15, backgroundColor: "rgba(56,216,255,0.14)", alignItems: "center", justifyContent: "center" }, composerTitle: { color: palette.ink, fontSize: 18, fontWeight: "900", marginTop: 10 }, composerSub: { color: palette.muted, fontSize: 11, lineHeight: 16, textAlign: "center", marginTop: 5 }, composerInput: { color: palette.ink, width: "100%", minHeight: 46, borderRadius: 12, paddingHorizontal: 12, marginTop: 15, backgroundColor: palette.canvas, borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }, composerActions: { marginTop: 13, flexDirection: "row", justifyContent: "space-between", width: "100%" },
+  app: { flex: 1, backgroundColor: palette.canvas }, main: { flex: 1 }, header: { minHeight: 62, paddingHorizontal: 18, paddingVertical: 10, flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: palette.canvas, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.05)" }, brand: { flexDirection: "row", alignItems: "center", gap: 9 },
+  brandBadge: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: palette.cyan, alignItems: "center", justifyContent: "center" }, brandMark: { width: 34, height: 34, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: palette.cyan }, brandMarkText: { color: palette.canvas, fontSize: 22, lineHeight: 26, fontWeight: "900" }, brandTitle: { color: palette.ink, fontSize: 15, letterSpacing: 1.5, fontWeight: "900" }, brandSub: { color: palette.muted, fontSize: 8, letterSpacing: 1.1, marginTop: 1 }, headerActions: { flexDirection: "row", alignItems: "center", gap: 8 }, languageButton: { width: 35, height: 33, alignItems: "center", justifyContent: "center", borderRadius: 10, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card }, languageText: { color: palette.cyan, fontWeight: "800", fontSize: 12 }, iconButton: { width: 37, height: 35, alignItems: "center", justifyContent: "center", borderRadius: 10, backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border }, badge: { position: "absolute", right: 4, top: 3, minWidth: 15, height: 15, paddingHorizontal: 3, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: palette.coral }, badgeText: { color: palette.canvas, fontSize: 9, fontWeight: "900" }, tabBar: { minHeight: 68, paddingHorizontal: 9, paddingTop: 7, paddingBottom: 9, flexDirection: "row", backgroundColor: "#071522", borderTopWidth: 1, borderTopColor: "rgba(45,212,191,0.12)", justifyContent: "space-between" }, navItem: { flex: 1, alignItems: "center", justifyContent: "center", borderRadius: 12, minHeight: 49, gap: 3 }, navItemActive: { backgroundColor: "rgba(45,212,191,0.10)" }, navLabel: { color: palette.muted, fontSize: 9.5, fontWeight: "800" }, pressed: { opacity: 0.72, transform: [{ scale: 0.98 }] }, scrollContent: { padding: 16, paddingBottom: 104, gap: 14 }, listContent: { padding: 16, paddingBottom: 118, gap: 11, flexGrow: 1 }, greetingRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 2 }, eyebrow: { color: palette.muted, fontSize: 12, fontWeight: "600" }, heroTitle: { color: palette.ink, fontSize: 24, fontWeight: "800", marginTop: 5, lineHeight: 30 }, avatar: { width: 42, height: 42, borderRadius: 15, backgroundColor: palette.raised, borderWidth: 1, borderColor: palette.border, alignItems: "center", justifyContent: "center" }, avatarText: { color: palette.cyan, fontWeight: "800", fontSize: 17 }, engineCard: { backgroundColor: palette.card, padding: 15, borderRadius: 20, borderWidth: 1, gap: 13 }, engineTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }, engineIdentity: { flexDirection: "row", alignItems: "center", gap: 9, flex: 1 }, engineBolt: { width: 38, height: 38, borderRadius: 13, alignItems: "center", justifyContent: "center" }, cardHeading: { color: palette.ink, fontWeight: "800", fontSize: 14, lineHeight: 19 }, cardCaption: { color: palette.muted, fontSize: 11, lineHeight: 16, marginTop: 3 }, engineStats: { flexDirection: "row", gap: 7 }, tinyStat: { flex: 1, backgroundColor: "rgba(255,255,255,0.035)", paddingVertical: 9, paddingHorizontal: 6, alignItems: "center", borderRadius: 11 }, tinyLabel: { color: palette.muted, fontSize: 9, fontWeight: "700" }, tinyValue: { fontSize: 13, fontWeight: "900", marginTop: 3 }, engineHint: { color: "#D8E6F2", fontSize: 11, lineHeight: 17 }, actionButton: { minHeight: 37, paddingHorizontal: 11, borderWidth: 1, borderRadius: 10, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 }, actionButtonCompact: { minHeight: 31, paddingHorizontal: 8, borderRadius: 9 }, actionLabel: { fontSize: 11, fontWeight: "800" }, actionLabelCompact: { fontSize: 10 }, vitalityCard: { backgroundColor: "#0D2A3F", borderRadius: 20, padding: 16, flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderColor: "rgba(94,234,212,0.35)" }, tag: { alignSelf: "flex-start", borderWidth: 1, borderRadius: 7, paddingHorizontal: 7, paddingVertical: 4 }, tagText: { fontSize: 9, fontWeight: "800" }, scoreRing: { width: 78, height: 78, borderRadius: 39, borderWidth: 6, borderColor: palette.emerald, alignItems: "center", justifyContent: "center", backgroundColor: palette.canvas }, scoreNumber: { color: palette.ink, fontSize: 18, fontWeight: "900" }, scoreLabel: { color: palette.muted, fontSize: 9, fontWeight: "700" }, alertBanner: { backgroundColor: "rgba(45,212,191,0.10)", borderWidth: 1, borderColor: "rgba(45,212,191,0.30)", padding: 13, borderRadius: 16, flexDirection: "row", alignItems: "center", gap: 10 }, alertIcon: { width: 34, height: 34, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.14)" }, alertTitle: { color: palette.ink, fontWeight: "800", fontSize: 12 }, alertCopy: { color: palette.muted, fontSize: 10, lineHeight: 15, marginTop: 2 }, sectionRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 2 }, sectionTitle: { color: palette.ink, fontSize: 15, fontWeight: "800" }, linkText: { color: palette.cyan, fontSize: 11, fontWeight: "800" }, metricGrid: { flexDirection: "row", flexWrap: "wrap", gap: 9 }, metricCard: { width: "48.5%", flexGrow: 1, backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.06)", borderRadius: 16, padding: 12, gap: 4 }, metricHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, metricIcon: { width: 30, height: 30, alignItems: "center", justifyContent: "center", borderRadius: 9 }, metricPercent: { fontSize: 10, fontWeight: "900" }, metricValue: { color: palette.ink, fontSize: 16, fontWeight: "900", marginTop: 4 }, metricLabel: { color: palette.muted, fontSize: 9, minHeight: 15 }, progressTrack: { width: "100%", height: 5, overflow: "hidden", borderRadius: 4, backgroundColor: palette.track, marginTop: 6 }, progressFill: { height: "100%", borderRadius: 4 }, twoCol: { flexDirection: "row", gap: 10 }, lifestyleCard: { flex: 1, backgroundColor: palette.card, borderRadius: 16, borderWidth: 1, borderColor: "rgba(255,255,255,0.06)", padding: 12, gap: 8 }, lifestyleTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, lifestyleValue: { fontSize: 10, fontWeight: "800" }, lifestyleTitle: { color: palette.ink, fontWeight: "800", fontSize: 12 }, quickCard: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 18, padding: 14 }, quickActions: { flexDirection: "row", flexWrap: "wrap", gap: 7, marginTop: 12 }, titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 2, gap: 9 }, screenTitle: { color: palette.ink, fontSize: 21, lineHeight: 27, fontWeight: "900" }, screenSubtitle: { color: palette.muted, fontSize: 11, marginTop: 3, lineHeight: 16 }, fab: { width: 42, height: 42, borderRadius: 14, backgroundColor: palette.cyan, alignItems: "center", justifyContent: "center" }, schedulerCard: { backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(94,234,212,0.42)", padding: 13, borderRadius: 16 }, schedulerHead: { flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 5 }, schedulerTitle: { flex: 1, color: palette.ink, fontSize: 12, fontWeight: "800" }, filterRow: { gap: 7, paddingVertical: 2, paddingHorizontal: 2 }, filterChip: { paddingHorizontal: 11, paddingVertical: 8, borderWidth: 1, borderColor: "rgba(255,255,255,0.10)", backgroundColor: palette.card, borderRadius: 10 }, filterChipActive: { borderColor: palette.cyan, backgroundColor: "rgba(45,212,191,0.13)" }, filterText: { color: palette.muted, fontSize: 10, fontWeight: "700" }, filterTextActive: { color: palette.cyan }, taskCard: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 17, padding: 13, gap: 11 }, taskDone: { borderColor: "rgba(255,255,255,0.07)", opacity: 0.78 }, taskTop: { flexDirection: "row", alignItems: "flex-start", gap: 9 }, checkBox: { width: 24, height: 24, borderRadius: 8, borderWidth: 1.5, borderColor: palette.cyan, alignItems: "center", justifyContent: "center", backgroundColor: palette.canvas }, checkBoxDone: { backgroundColor: palette.emerald, borderColor: palette.emerald }, taskBody: { flex: 1, gap: 2 }, taskTitle: { color: palette.ink, fontSize: 13, fontWeight: "800", lineHeight: 19 }, taskDetail: { color: palette.muted, fontSize: 10, lineHeight: 15, marginTop: 2 }, strike: { textDecorationLine: "line-through", color: palette.muted }, microCard: { backgroundColor: "#0B2136", padding: 10, borderRadius: 12, gap: 7 }, microHead: { flexDirection: "row", alignItems: "center", gap: 6 }, microTitle: { color: palette.cyan, fontSize: 10, fontWeight: "800" }, microStep: { flexDirection: "row", alignItems: "center", gap: 7 }, microCopy: { color: palette.ink, fontSize: 10, flex: 1 }, taskActions: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, paddingTop: 1 }, taskIcons: { flexDirection: "row", gap: 3, marginLeft: "auto" }, smallIcon: { width: 32, height: 32, alignItems: "center", justifyContent: "center", borderRadius: 10, backgroundColor: "rgba(255,255,255,0.04)" }, quickSummaryCard: { backgroundColor: palette.card, borderRadius: 20, borderWidth: 1, borderColor: "rgba(45,212,191,0.16)", padding: 18, gap: 16, marginTop: 6 }, quickSummaryTitle: { color: palette.ink, fontSize: 15, fontWeight: "900", textAlign: "right" }, quickSummaryStats: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" }, quickSummaryStat: { flex: 1, alignItems: "center", gap: 6 }, quickSummaryValue: { color: palette.cyan, fontSize: 26, fontWeight: "900" }, quickSummaryLabel: { color: palette.muted, fontSize: 11, fontWeight: "700" }, quickSummaryActions: { flexDirection: "row", gap: 8 }, quickSummaryAction: { flex: 1, minHeight: 46, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 12, borderWidth: 1, borderColor: "rgba(45,212,191,0.28)", backgroundColor: "rgba(45,212,191,0.08)" }, quickSummaryActionText: { color: palette.cyan, fontSize: 12, fontWeight: "800" }, emptyState: { alignItems: "center", paddingVertical: 55, gap: 8 }, emptyTitle: { color: palette.ink, fontSize: 14, fontWeight: "800" }, segmented: { flexDirection: "row", padding: 4, gap: 4, backgroundColor: palette.card, borderRadius: 14, borderWidth: 1, borderColor: palette.border, marginBottom: 2 }, segment: { flex: 1, minHeight: 34, alignItems: "center", justifyContent: "center", borderRadius: 10, paddingHorizontal: 3 }, segmentActive: { backgroundColor: "rgba(45,212,191,0.14)" }, segmentText: { color: palette.muted, fontSize: 9.5, fontWeight: "800" }, segmentTextActive: { color: palette.cyan, fontWeight: "900" }, habitCard: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 17, padding: 14, gap: 13 }, habitHead: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }, streakPill: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "rgba(242,193,78,0.13)", paddingHorizontal: 8, paddingVertical: 5, borderRadius: 9 }, streakText: { color: palette.amber, fontSize: 10, fontWeight: "900" }, habitDotsRow: { gap: 7, marginTop: 2 },
+  habitDots: { flexDirection: "row", gap: 4, justifyContent: "flex-end" },
+  habitDot: { width: 9, height: 9, borderRadius: 4.5, backgroundColor: palette.track },
+  habitDotFilled: { backgroundColor: palette.cyan },
+  habitTrack: { height: 4, borderRadius: 3, backgroundColor: palette.track, overflow: "hidden" },
+  habitFill: { height: "100%", borderRadius: 3, backgroundColor: palette.cyan },
+  habitActions: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }, passButton: { flex: 1, minHeight: 31, paddingHorizontal: 7, borderRadius: 9, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)" }, passButtonActive: { backgroundColor: "rgba(63,156,147,0.12)", borderColor: "rgba(63,156,147,0.44)" }, passText: { color: palette.muted, fontSize: 9, fontWeight: "800" }, wheelHero: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, padding: 15, borderRadius: 18, flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 2 }, wheelScore: { width: 61, height: 61, borderRadius: 31, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: palette.cyan }, wheelRow: { backgroundColor: palette.card, borderRadius: 15, padding: 13, gap: 10, borderWidth: 1, borderColor: "rgba(255,255,255,0.06)" }, wheelLabelRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, wheelValue: { fontSize: 11, fontWeight: "900" }, wheelControl: { flexDirection: "row", alignItems: "center", gap: 9 }, wheelButton: { width: 27, height: 27, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: palette.raised }, zenCard: { backgroundColor: palette.card, borderRadius: 22, borderWidth: 1, borderColor: palette.border, padding: 20, alignItems: "center", minHeight: 470 }, zenRing: { width: 176, height: 176, borderRadius: 88, borderWidth: 4, borderColor: "rgba(255,255,255,0.15)", backgroundColor: "#0A1E31", alignItems: "center", justifyContent: "center", marginVertical: 26 }, zenTime: { color: palette.ink, fontSize: 36, lineHeight: 43, fontWeight: "900" }, zenActions: { flexDirection: "row", alignItems: "center", gap: 9 }, zenReset: { width: 43, height: 39, borderRadius: 11, borderWidth: 1, borderColor: "rgba(255,255,255,0.1)", alignItems: "center", justifyContent: "center" }, ambientText: { color: palette.muted, fontSize: 10, marginTop: 18 }, cashflowCard: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 19, padding: 16, marginTop: 2 }, cashflowNumber: { fontSize: 29, fontWeight: "900", marginVertical: 6 }, cashflowSplit: { flexDirection: "row", gap: 8, marginTop: 7 }, radarHeading: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 5 }, subscriptionCard: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 16, padding: 13, flexDirection: "row", alignItems: "center", gap: 9 }, subAmount: { fontSize: 15, fontWeight: "900" }, wasteChip: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, backgroundColor: palette.raised, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)" }, wasteChipActive: { backgroundColor: "rgba(239,83,80,0.12)", borderColor: "rgba(239,83,80,0.45)" }, wasteText: { color: palette.muted, fontSize: 9, fontWeight: "800" }, ideaCard: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, padding: 14, borderRadius: 17, gap: 8 }, ideaHead: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }, ideaActions: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 3 }, contactCard: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, paddingVertical: 16, paddingHorizontal: 14, borderRadius: 18, flexDirection: "row", alignItems: "center", gap: 12 }, contactAvatar: { width: 50, height: 50, borderRadius: 17, backgroundColor: "rgba(45,212,191,0.14)", borderWidth: 1, borderColor: "rgba(45,212,191,0.28)", alignItems: "center", justifyContent: "center" }, contactInitial: { color: palette.cyan, fontSize: 18, fontWeight: "900" }, advisorEmptyCard: { marginTop: 26, padding: 20, gap: 8, borderRadius: 20, alignItems: "center", backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(45,212,191,0.16)" }, advisorSuggCard: { marginTop: 16, padding: 16, gap: 10, borderRadius: 20, backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(45,212,191,0.16)" }, advisorSuggHead: { flexDirection: "row-reverse", alignItems: "center", gap: 8 }, advisorSuggRow: { minHeight: 46, flexDirection: "row-reverse", alignItems: "center", gap: 9, paddingHorizontal: 12, borderRadius: 13, backgroundColor: "rgba(45,212,191,0.07)", borderWidth: 1, borderColor: "rgba(45,212,191,0.18)" }, advisorSuggText: { flex: 1, color: palette.ink, fontSize: 11.5, fontWeight: "800", textAlign: "right" }, chatContent: { padding: 16, paddingBottom: 88, gap: 10 }, advisorHero: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 17, padding: 13, flexDirection: "row", gap: 10, alignItems: "center" }, advisorOrb: { width: 47, height: 47, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.13)" }, promptRow: { paddingVertical: 2, gap: 7 }, promptChip: { backgroundColor: palette.card, borderRadius: 10, borderWidth: 1, borderColor: palette.border, paddingHorizontal: 10, paddingVertical: 8 }, promptText: { color: palette.cyan, fontSize: 10, fontWeight: "700" }, messageRow: { flexDirection: "row", marginTop: 1 }, messageRowUser: { justifyContent: "flex-end" }, messageBubble: { maxWidth: "86%", borderRadius: 15, padding: 11, flexDirection: "row", alignItems: "flex-start", gap: 6 }, aiBubble: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border }, userBubble: { backgroundColor: palette.cyan }, messageText: { color: palette.ink, fontSize: 12, lineHeight: 18, flexShrink: 1 }, chatComposer: { position: "absolute", left: 12, right: 12, bottom: 10, flexDirection: "row", alignItems: "center", gap: 8, padding: 7, borderRadius: 16, backgroundColor: "#0E2438", borderWidth: 1, borderColor: palette.border }, chatInput: { flex: 1, color: palette.ink, fontSize: 12, minHeight: 38, paddingHorizontal: 8 }, sendButton: { width: 39, height: 39, borderRadius: 12, backgroundColor: palette.cyan, alignItems: "center", justifyContent: "center" }, notificationHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 2 }, pulseCard: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 16, padding: 13, flexDirection: "row", alignItems: "center", gap: 10, marginTop: 4 }, notificationCard: { backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.06)", borderRadius: 16, padding: 12, flexDirection: "row", alignItems: "center", gap: 10 }, notificationUnread: { borderColor: "rgba(45,212,191,0.40)", backgroundColor: "#0D2C42" }, notificationIcon: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center" }, notificationTime: { color: palette.cyan, fontSize: 9, fontWeight: "700", marginTop: 5 }, unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.cyan }, toast: { position: "absolute", left: 18, right: 18, bottom: 82, zIndex: 10, backgroundColor: "#0F2E32", borderWidth: 1, borderColor: "rgba(94,234,212,0.48)", paddingHorizontal: 12, paddingVertical: 11, borderRadius: 14, flexDirection: "row", alignItems: "center", gap: 8, shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 12, elevation: 6 }, toastText: { color: palette.ink, fontSize: 11, fontWeight: "700", flex: 1 }, modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.70)", alignItems: "center", justifyContent: "center", padding: 24 }, composerCard: { width: "100%", maxWidth: 410, backgroundColor: "#0E2438", borderRadius: 22, borderWidth: 1, borderColor: palette.border, padding: 18, alignItems: "center" }, composerGlyph: { width: 45, height: 45, borderRadius: 15, backgroundColor: "rgba(45,212,191,0.14)", alignItems: "center", justifyContent: "center" }, composerTitle: { color: palette.ink, fontSize: 18, fontWeight: "900", marginTop: 10 }, composerSub: { color: palette.muted, fontSize: 11, lineHeight: 16, textAlign: "center", marginTop: 5 }, composerInput: { color: palette.ink, width: "100%", minHeight: 46, borderRadius: 12, paddingHorizontal: 12, marginTop: 15, backgroundColor: palette.canvas, borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }, composerActions: { marginTop: 13, flexDirection: "row", justifyContent: "space-between", width: "100%" },
 });

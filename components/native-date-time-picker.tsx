@@ -16,7 +16,7 @@ type Props = {
   placeholder?: string;
 };
 
-const colors = { canvas: "#07111F", card: "#101F33", ink: "#F2F7FC", muted: "#91A4B9", cyan: "#38D8FF", border: "#1C3B56" };
+const colors = { canvas: "#08182B", card: "#0A1D32", ink: "#EAF7F8", muted: "#7E96A8", cyan: "#2DD4BF", border: "#1C3B56" };
 
 function formatValue(value: Date | null, mode: PickerMode, isArabic: boolean, placeholder?: string) {
   if (!value) return placeholder ?? (isArabic ? "اختر" : "Select");
@@ -73,14 +73,14 @@ export function NativeDateTimePicker({ label, value, mode, onChange, minimumDate
 const styles = StyleSheet.create({
   field: { gap: 6 },
   label: { color: colors.ink, fontSize: 11, fontWeight: "800", textAlign: "right" },
-  trigger: { minHeight: 48, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: "#0A1727", flexDirection: "row", alignItems: "center", gap: 9 },
+  trigger: { minHeight: 48, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: "#071522", flexDirection: "row", alignItems: "center", gap: 9 },
   value: { flex: 1, color: colors.ink, fontSize: 13, fontWeight: "700", textAlign: "right" },
   placeholder: { color: colors.muted, fontWeight: "500" },
   backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.58)" },
   sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 18, paddingBottom: 30, backgroundColor: colors.card },
   sheetHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 },
   sheetTitle: { color: colors.ink, fontSize: 16, fontWeight: "900" },
-  done: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: "rgba(56,216,255,0.12)" },
+  done: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: "rgba(45,212,191,0.12)" },
   doneText: { color: colors.cyan, fontWeight: "900" },
   pressed: { opacity: 0.72, transform: [{ scale: 0.98 }] },
 });

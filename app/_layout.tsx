@@ -1,4 +1,9 @@
 import "@/global.css";
+import { installCairoTypography } from "@/lib/cairo-typography";
+import { useCairoFonts } from "@/lib/fonts";
+
+// Runs before the screens below register their styles, so every text style gets Cairo.
+installCairoTypography();
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -27,6 +32,7 @@ export const unstable_settings = {
 };
 
 export default function RootLayout() {
+  const { fontsLoaded } = useCairoFonts();
   const initialInsets = initialWindowMetrics?.insets ?? DEFAULT_WEB_INSETS;
   const initialFrame = initialWindowMetrics?.frame ?? DEFAULT_WEB_FRAME;
 
@@ -110,6 +116,8 @@ export default function RootLayout() {
       </ThemeProvider>
     );
   }
+
+  if (!fontsLoaded) return null;
 
   return (
     <ThemeProvider>

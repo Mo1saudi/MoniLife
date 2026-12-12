@@ -70,3 +70,5 @@ Thumbs.db
 # Local service configuration and temporary build artifacts
 google-services.json
 _tmp_*
+.vercel
+.env*

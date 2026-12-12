@@ -26,3 +26,34 @@ export async function exportAccountData(payload: AccountExportPayload) {
   }
   return filename;
 }
+
+/** CSV of the user's transactions for spreadsheets (Excel, Google Sheets). */
+export function buildTransactionsCsv(entries: Array<{ date: string; title: string; category: string; amount: number; direction: "expense" | "income"; source: string }>) {
+  const escape = (value: string) => `"${value.replace(/"/g, '""')}"`;
+  const header = ["التاريخ", "الوصف", "التصنيف", "المبلغ", "النوع", "المصدر"].join(",");
+  const rows = entries.map((entry) =>
+    [entry.date, entry.title, entry.category, entry.amount.toFixed(2), entry.direction === "income" ? "دخل" : "مصروف", entry.source].map(escape).join(","),
+  );
+  return [header, ...rows].join("\r\n");
+}
+
+export async function exportTransactionsCsv(entries: Array<{ date: string; title: string; category: string; amount: number; direction: "expense" | "income"; source: string }>) {
+  const content = "\uFEFF" + buildTransactionsCsv(entries);
+  const filename = `omni-life-transactions-${new Date().toISOString().slice(0, 10)}.csv`;
+  if (Platform.OS === "web") {
+    const blob = new Blob([content], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.click();
+    URL.revokeObjectURL(url);
+    return filename;
+  }
+  const uri = `${FileSystem.cacheDirectory ?? FileSystem.documentDirectory}${filename}`;
+  await FileSystem.writeAsStringAsync(uri, content, { encoding: FileSystem.EncodingType.UTF8 });
+  if (await Sharing.isAvailableAsync()) {
+    await Sharing.shareAsync(uri, { mimeType: "text/csv", dialogTitle: "OMNI LIFE CSV export" });
+  }
+  return filename;
+}

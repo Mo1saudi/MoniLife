@@ -3,7 +3,17 @@
   <uses-permission android:name="android.permission.WAKE_LOCK" />
   <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.RECEIVE_SMS" />
   <application>
+    <service
+      android:name=".OmniBankNotificationListener"
+      android:exported="true"
+      android:label="OMNI LIFE bank notifications"
+      android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter>
+        <action android:name="android.service.notification.NotificationListenerService" />
+      </intent-filter>
+    </service>
     <receiver
       android:name=".OmniBootReceiver"
       android:enabled="true"
@@ -17,5 +27,27 @@
       android:name=".OmniReminderReceiver"
       android:enabled="true"
       android:exported="false" />
+    <receiver
+      android:name=".OmniTaskWidgetProvider"
+      android:enabled="true"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        <action android:name="omni.widget.ADD_TASK" />
+        <action android:name="omni.widget.OPEN_TASKS" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/omni_task_widget_info" />
+    </receiver>
+    <receiver
+      android:name=".OmniSmsReceiver"
+      android:enabled="true"
+      android:exported="true"
+      android:permission="android.permission.BROADCAST_SMS">
+      <intent-filter android:priority="999">
+        <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+      </intent-filter>
+    </receiver>
   </application>
 </manifest>

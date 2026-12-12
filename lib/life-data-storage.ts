@@ -7,6 +7,7 @@ export type OmniLifeDataSnapshot = {
   habits: unknown[];
   ideas: unknown[];
   subscriptions: unknown[];
+  contacts?: unknown[];
   goals?: unknown[];
   habitCompletionCounts: Record<string, number>;
   dailyEnergy: string;
@@ -27,6 +28,7 @@ export function parseOmniLifeDataSnapshot(raw: string | null): OmniLifeDataSnaps
       habits: parsed.habits,
       ideas: parsed.ideas,
       subscriptions: parsed.subscriptions,
+      contacts: Array.isArray(parsed.contacts) ? parsed.contacts : [],
       goals: Array.isArray(parsed.goals) ? parsed.goals : [],
       habitCompletionCounts: parsed.habitCompletionCounts && typeof parsed.habitCompletionCounts === "object" ? parsed.habitCompletionCounts : {},
       dailyEnergy: typeof parsed.dailyEnergy === "string" ? parsed.dailyEnergy : "high",

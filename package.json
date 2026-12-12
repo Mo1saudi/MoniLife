@@ -16,7 +16,10 @@
     "db:push": "drizzle-kit generate && drizzle-kit migrate",
     "android": "expo run:android",
     "ios": "expo run:ios",
-    "qr": "node scripts/generate_qr.mjs"
+    "qr": "node scripts/generate_qr.mjs",
+    "build:vercel": "esbuild server/_core/app.ts --bundle --platform=node --format=cjs --target=node20 --outfile=api/_bundle.cjs",
+    "sounds:check": "node scripts/verify-notification-sounds.mjs",
+    "sounds:manifest": "node scripts/write-notification-sounds-manifest.mjs"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",

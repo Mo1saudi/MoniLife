@@ -269,6 +269,27 @@ async function createProfile(userId: string, input: ManualRegistrationInput) {
   if (error || !data) {
     const providerMessage = error && typeof error.message === "string" ? error.message : "";
     if (/duplicate|already exists|unique.*email|profiles_email/i.test(providerMessage)) throw new Error("A profile already exists for this email.");
+    // Older Supabase projects never received the optional age column; retry without it
+    // so registration keeps working there instead of failing.
+    if (/age/i.test(providerMessage) && /column|schema/i.test(providerMessage)) {
+      const retry = await supabase
+        .from("profiles")
+        .insert({
+          id: userId,
+          auth_user_id: userId,
+          name: input.fullName.trim(),
+          birth_date: input.birthDate || null,
+          email: normalizeEmail(input.email),
+          phone: input.phone.trim() || null,
+          secondary_contact: input.secondaryContact?.trim() || null,
+          updated_at: new Date().toISOString(),
+        })
+        .select(profileSelectLegacy)
+        .single();
+      if (!retry.error && retry.data) return retry.data as ProfileRow;
+      const retryMessage = retry.error && typeof retry.error.message === "string" ? retry.error.message : "";
+      if (/duplicate|already exists|unique.*email|profiles_email/i.test(retryMessage)) throw new Error("A profile already exists for this email.");
+    }
     throw new Error("Unable to store the profile in Supabase. Apply the age-column migration before creating age-based accounts.");
   }
   return data as ProfileRow;
@@ -531,7 +552,7 @@ async function getAdministratorTelegramChatId() {
 
 export async function notifyTelegramAdministratorOfSubscription(input: { id: number; userName: string; email: string; plan: "pro" | "pro_monthly" | "pro_annual" | "lifetime"; amountEgp: number; paymentMethod: "instapay" | "vodafone_cash"; senderPhone: string; receiptUrl: string }) {
   const chatId = await getAdministratorTelegramChatId();
-  const planLabel = input.plan === "lifetime" ? "Lifetime — 3000 جنيه / مدى الحياة" : input.plan === "pro_annual" ? "Pro Annual — 1200 جنيه / سنة" : "Pro Monthly — 150 جنيه / 30 يومًا";
+  const planLabel = input.plan === "lifetime" ? "Lifetime — 1999 جنيه / مدى الحياة" : input.plan === "pro_annual" ? "Pro Annual — 799 جنيه / سنة" : "Pro Monthly — 99 جنيه / 30 يومًا";
   const methodLabel = input.paymentMethod === "instapay" ? "InstaPay" : "Vodafone Cash";
   const caption = ["طلب اشتراك جديد في OMNI LIFE", `رقم الطلب: ${input.id}`, `المستخدم: ${input.userName}`, `البريد: ${input.email}`, `الخطة: ${planLabel}`, `المبلغ: ${input.amountEgp} جنيه`, `التحويل من: ${input.senderPhone}`, `الطريقة: ${methodLabel}`, "راجع الإيصال ثم اعتمد أو ارفض من لوحة الإدارة."].join("\n");
   await sendTelegramPhoto(chatId, input.receiptUrl, caption.slice(0, 1024));

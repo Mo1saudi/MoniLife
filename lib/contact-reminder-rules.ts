@@ -1,4 +1,4 @@
-export const CONTACT_REMINDER_CADENCES = ["daily", "weekly", "monthly"] as const;
+export const CONTACT_REMINDER_CADENCES = ["once", "daily", "weekly", "monthly"] as const;
 
 export type ContactReminderCadence = (typeof CONTACT_REMINDER_CADENCES)[number];
 
@@ -15,6 +15,7 @@ export function isContactReminderCadence(value: unknown): value is ContactRemind
 }
 
 export function contactReminderCadenceLabel(cadence: ContactReminderCadence, isArabic: boolean) {
+  if (cadence === "once") return isArabic ? "مرة واحدة" : "One time";
   if (cadence === "daily") return isArabic ? "يوميًا" : "Daily";
   if (cadence === "weekly") return isArabic ? "أسبوعيًا" : "Weekly";
   return isArabic ? "شهريًا" : "Monthly";

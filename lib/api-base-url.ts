@@ -1,5 +1,8 @@
-/** Public API endpoint used by native builds when no build-time endpoint exists. */
-export const NATIVE_API_BASE_URL = "https://omnilife-lya7kxbz.manus.space";
+/**
+ * Public API endpoint used by native builds when no build-time endpoint exists.
+ * The production OMNI LIFE server. Builds also receive EXPO_PUBLIC_API_BASE_URL from eas.json.
+ */
+export const NATIVE_API_BASE_URL = (process.env.EXPO_PUBLIC_API_BASE_URL ?? "").trim() || "https://omni-life-api.vercel.app";
 
 export type ApiBaseUrlResolution = {
   apiBaseUrl?: string;

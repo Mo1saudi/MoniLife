@@ -20,16 +20,16 @@ export function InAppAdSlot({ placement, isArabic }: { placement: InAppAdPlaceme
   };
 
   return <View style={styles.card} accessibilityRole="summary">
-    <View style={styles.head}><View style={styles.mark}><MaterialIcons name="campaign" size={15} color="#38D8FF" /></View><Text style={styles.sponsored}>{isArabic ? "محتوى ترويجي" : "Sponsored"}</Text></View>
+    <View style={styles.head}><View style={styles.mark}><MaterialIcons name="campaign" size={15} color="#2DD4BF" /></View><Text style={styles.sponsored}>{isArabic ? "محتوى ترويجي" : "Sponsored"}</Text></View>
     <Text style={styles.title}>{ad.title}</Text>
     <Text style={styles.body}>{ad.body}</Text>
-    {ad.destinationUrl ? <Pressable onPress={() => { void open(); }} style={({ pressed }) => [styles.cta, pressed && styles.pressed]}><Text style={styles.ctaText}>{ad.ctaLabel}</Text><MaterialIcons name={isArabic ? "arrow-back" : "arrow-forward"} size={15} color="#07111F" /></Pressable> : null}
+    {ad.destinationUrl ? <Pressable onPress={() => { void open(); }} style={({ pressed }) => [styles.cta, pressed && styles.pressed]}><Text style={styles.ctaText}>{ad.ctaLabel}</Text><MaterialIcons name={isArabic ? "arrow-back" : "arrow-forward"} size={15} color="#08182B" /></Pressable> : null}
   </View>;
 }
 
 const styles = StyleSheet.create({
-  card: { marginHorizontal: 16, marginTop: 10, padding: 12, borderRadius: 16, backgroundColor: "#102A31", borderWidth: 1, borderColor: "rgba(79,225,168,0.32)", gap: 5 },
-  head: { flexDirection: "row", alignItems: "center", gap: 6 }, mark: { width: 25, height: 25, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(56,216,255,0.12)" },
-  sponsored: { color: "#91A4B9", fontSize: 8, fontWeight: "900" }, title: { color: "#F2F7FC", fontSize: 12, fontWeight: "900" }, body: { color: "#B7CBD5", fontSize: 10, lineHeight: 15 },
-  cta: { alignSelf: "flex-start", minHeight: 30, marginTop: 2, paddingHorizontal: 9, borderRadius: 9, backgroundColor: "#4FE1A8", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 }, ctaText: { color: "#07111F", fontSize: 9, fontWeight: "900" }, pressed: { opacity: 0.75 },
+  card: { marginHorizontal: 16, marginTop: 10, padding: 12, borderRadius: 16, backgroundColor: "#102A31", borderWidth: 1, borderColor: "rgba(94,234,212,0.32)", gap: 5 },
+  head: { flexDirection: "row", alignItems: "center", gap: 6 }, mark: { width: 25, height: 25, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.12)" },
+  sponsored: { color: "#7E96A8", fontSize: 8, fontWeight: "900" }, title: { color: "#EAF7F8", fontSize: 12, fontWeight: "900" }, body: { color: "#B7CBD5", fontSize: 10, lineHeight: 15 },
+  cta: { alignSelf: "flex-start", minHeight: 30, marginTop: 2, paddingHorizontal: 9, borderRadius: 9, backgroundColor: "#5EEAD4", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 }, ctaText: { color: "#08182B", fontSize: 9, fontWeight: "900" }, pressed: { opacity: 0.75 },
 });

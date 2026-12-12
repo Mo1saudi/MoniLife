@@ -1,4 +1,4 @@
-import { boolean, date, index, int, mysqlEnum, mysqlTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
+import { boolean, date, index, int, longtext, mysqlEnum, mysqlTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
 
 /**
  * Core user table backing auth flow.
@@ -77,6 +77,16 @@ export type Habit = typeof habits.$inferSelect;
 export type InsertHabit = typeof habits.$inferInsert;
 export type FocusSession = typeof focusSessions.$inferSelect;
 export type InsertFocusSession = typeof focusSessions.$inferInsert;
+
+export const accountRestrictions = mysqlTable("account_restrictions", {
+  email: varchar("email", { length: 320 }).primaryKey(),
+  blocked: boolean("blocked").default(false).notNull(),
+  reason: varchar("reason", { length: 255 }),
+  updatedBy: varchar("updatedBy", { length: 320 }),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type AccountRestriction = typeof accountRestrictions.$inferSelect;
 
 export const adminAuditLogs = mysqlTable("admin_audit_logs", {
   id: int("id").autoincrement().primaryKey(),
@@ -292,3 +302,31 @@ export const userBadges = mysqlTable("user_badges", {
   badge: varchar("badge", { length: 120 }).notNull(),
   earnedAt: timestamp("earnedAt").defaultNow().notNull(),
 }, (table) => [uniqueIndex("user_badges_email_badge_unique").on(table.email, table.badge)]);
+
+/**
+ * Cross-device snapshot of the whole local app state (tasks, habits, finance,
+ * relationships, contacts...). One row per account email. Newest-wins sync:
+ * a client snapshot older than the stored row is rejected, and the stored
+ * payload is copied into user_data_backups before it is replaced.
+ */
+export const userData = mysqlTable("user_data", {
+  email: varchar("email", { length: 320 }).primaryKey(),
+  payload: longtext("payload").notNull(),
+  revision: int("revision").default(1).notNull(),
+  clientUpdatedAt: timestamp("clientUpdatedAt"),
+  deviceId: varchar("deviceId", { length: 128 }),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type UserData = typeof userData.$inferSelect;
+
+export const userDataBackups = mysqlTable("user_data_backups", {
+  id: int("id").autoincrement().primaryKey(),
+  email: varchar("email", { length: 320 }).notNull(),
+  payload: longtext("payload").notNull(),
+  revision: int("revision").notNull(),
+  clientUpdatedAt: timestamp("clientUpdatedAt"),
+  reason: varchar("reason", { length: 64 }).default("replace").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("user_data_backups_email_idx").on(table.email)]);

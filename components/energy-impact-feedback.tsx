@@ -5,7 +5,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import type { EnergyImpact } from "@/lib/behavioral-recovery";
 
 type Props = { visible: boolean; isArabic: boolean; onSelect: (impact: EnergyImpact) => void; onDismiss: () => void };
-const colors = { canvas: "#07111F", card: "#101F33", cyan: "#38D8FF", emerald: "#4FE1A8", amber: "#FFC36B", coral: "#FF7A76", ink: "#F2F7FC", muted: "#91A4B9" };
+const colors = { canvas: "#08182B", card: "#0A1D32", cyan: "#2DD4BF", emerald: "#5EEAD4", amber: "#F2C14E", coral: "#EF5350", ink: "#EAF7F8", muted: "#7E96A8" };
 
 export function EnergyImpactFeedback({ visible, isArabic, onSelect, onDismiss }: Props) {
   const t = (ar: string, en: string) => isArabic ? ar : en;
@@ -16,4 +16,4 @@ export function EnergyImpactFeedback({ visible, isArabic, onSelect, onDismiss }:
 
 function Option({ icon, label, color, onPress }: { icon: keyof typeof MaterialIcons.glyphMap; label: string; color: string; onPress: () => void }) { return <Pressable onPress={onPress} style={({ pressed }) => [styles.option, { borderColor: `${color}55`, backgroundColor: `${color}14` }, pressed && styles.pressed]}><MaterialIcons name={icon} size={18} color={color} /><Text style={[styles.optionText, { color }]}>{label}</Text></Pressable>; }
 
-const styles = StyleSheet.create({ root: { flex: 1, justifyContent: "flex-end", padding: 16, paddingBottom: 86 }, card: { borderRadius: 18, padding: 13, backgroundColor: colors.card, borderWidth: 1, borderColor: "rgba(56,216,255,0.26)", shadowColor: "#000", shadowOpacity: 0.3, shadowRadius: 16, elevation: 8 }, copy: { alignItems: "stretch" }, title: { color: colors.ink, fontSize: 12, fontWeight: "900", textAlign: "right" }, subtitle: { color: colors.muted, fontSize: 9, lineHeight: 14, marginTop: 3, textAlign: "right" }, options: { flexDirection: "row", gap: 7, marginTop: 11 }, option: { flex: 1, minHeight: 49, borderRadius: 12, borderWidth: 1, alignItems: "center", justifyContent: "center", gap: 3 }, optionText: { fontSize: 9, fontWeight: "900" }, pressed: { opacity: 0.72, transform: [{ scale: 0.98 }] } });
+const styles = StyleSheet.create({ root: { flex: 1, justifyContent: "flex-end", padding: 16, paddingBottom: 86 }, card: { borderRadius: 18, padding: 13, backgroundColor: colors.card, borderWidth: 1, borderColor: "rgba(45,212,191,0.26)", shadowColor: "#000", shadowOpacity: 0.3, shadowRadius: 16, elevation: 8 }, copy: { alignItems: "stretch" }, title: { color: colors.ink, fontSize: 12, fontWeight: "900", textAlign: "right" }, subtitle: { color: colors.muted, fontSize: 9, lineHeight: 14, marginTop: 3, textAlign: "right" }, options: { flexDirection: "row", gap: 7, marginTop: 11 }, option: { flex: 1, minHeight: 49, borderRadius: 12, borderWidth: 1, alignItems: "center", justifyContent: "center", gap: 3 }, optionText: { fontSize: 9, fontWeight: "900" }, pressed: { opacity: 0.72, transform: [{ scale: 0.98 }] } });

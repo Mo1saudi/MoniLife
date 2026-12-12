@@ -14,7 +14,7 @@ describe("weekly review header control", () => {
 
   it("gives the weekly review control a larger high-contrast purple treatment and a status dot", () => {
     expect(weeklyStyle).toContain("width: 44");
-    expect(weeklyStyle).toContain('borderColor: "rgba(181,156,255,0.72)"');
+    expect(weeklyStyle).toContain('borderColor: "rgba(63,156,147,0.72)"');
     expect(weeklyStyle).toContain("backgroundColor: \"#DCCFFF\"");
   });
 });

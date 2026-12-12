@@ -61,6 +61,35 @@ class OmniFocusDndModule : Module() {
       true
     }
 
+    AsyncFunction("setSmsReceiverEnabledAsync") { enabled: Boolean ->
+      val context = context() ?: return@AsyncFunction false
+      OmniSmsReceiver.setEnabled(context, enabled)
+      true
+    }
+
+    AsyncFunction("drainIncomingSmsAsync") {
+      val context = context() ?: return@AsyncFunction "[]"
+      OmniSmsReceiver.drain(context)
+    }
+
+    AsyncFunction("updateTaskWidgetAsync") { tasksJson: String ->
+      val context = context() ?: return@AsyncFunction false
+      OmniTaskWidgetProvider.store(context, tasksJson)
+      OmniTaskWidgetProvider.refresh(context)
+      true
+    }
+
+    AsyncFunction("refreshTaskWidgetAsync") {
+      val context = context() ?: return@AsyncFunction false
+      OmniTaskWidgetProvider.refresh(context)
+      true
+    }
+
+    AsyncFunction("consumeTaskWidgetActionAsync") {
+      val context = context() ?: return@AsyncFunction null
+      OmniTaskWidgetProvider.consumeAction(context)
+    }
+
     AsyncFunction("cancelPersistentReminderAsync") { id: String ->
       val context = context() ?: return@AsyncFunction false
       OmniReminderStore.cancel(context, id)
@@ -87,6 +116,63 @@ class OmniFocusDndModule : Module() {
       val context = context() ?: return@AsyncFunction false
       context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
       true
+    }
+
+    AsyncFunction("hasBankNotificationAccessAsync") {
+      val context = context() ?: return@AsyncFunction false
+      OmniBankNotificationListener.hasAccess(context)
+    }
+
+    AsyncFunction("openBankNotificationSettingsAsync") {
+      val context = context() ?: return@AsyncFunction false
+      context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      true
+    }
+
+    AsyncFunction("setBankNotificationCaptureEnabledAsync") { enabled: Boolean ->
+      val context = context() ?: return@AsyncFunction false
+      OmniBankNotificationListener.setEnabled(context, enabled)
+      true
+    }
+
+    AsyncFunction("getBankNotificationAllowlistAsync") {
+      val context = context() ?: return@AsyncFunction "[]"
+      val packages = OmniBankNotificationListener.allowedPackages(context).toList()
+      org.json.JSONArray(packages).toString()
+    }
+
+    AsyncFunction("setBankNotificationAllowlistAsync") { packagesJson: String ->
+      val context = context() ?: return@AsyncFunction false
+      OmniBankNotificationListener.setAllowedPackages(context, packagesJson)
+      true
+    }
+
+    AsyncFunction("drainBankNotificationsAsync") {
+      val context = context() ?: return@AsyncFunction "[]"
+      OmniBankNotificationListener.drain(context)
+    }
+
+    AsyncFunction("listInstalledAppsAsync") {
+      val context = context() ?: return@AsyncFunction "[]"
+      val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+      val activities = try {
+        context.packageManager.queryIntentActivities(launcher, 0)
+      } catch (_: Exception) {
+        emptyList()
+      }
+      val seen = mutableSetOf<String>()
+      val result = org.json.JSONArray()
+      activities.forEach { activity ->
+        val packageName = activity.activityInfo?.packageName ?: return@forEach
+        if (packageName == context.packageName || !seen.add(packageName)) return@forEach
+        val label = try {
+          context.packageManager.getApplicationLabel(activity.activityInfo.applicationInfo).toString()
+        } catch (_: Exception) {
+          packageName
+        }
+        result.put(org.json.JSONObject().put("package", packageName).put("label", label))
+      }
+      result.toString()
     }
   }
 }

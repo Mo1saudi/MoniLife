@@ -44,7 +44,7 @@ const config: ExpoConfig = {
   slug: env.appSlug,
   owner: "mosaudifinal",
   // Account-management release; keep the Android version strictly increasing.
-  version: "1.0.79",
+  version: "1.0.83",
   orientation: "portrait",
   icon: "./assets/images/icon.png",
   scheme: env.scheme,
@@ -77,11 +77,11 @@ const config: ExpoConfig = {
     predictiveBackGestureEnabled: false,
     package: env.androidPackage,
     // Android compares this integer, not the display version. It must always increase for updates.
-    versionCode: 10079,
+    versionCode: 10083,
     googleServicesFile: "./google-services.json",
     // READ_SMS is Android-only and requested only after the user enables the opt-in bank-SMS tracker.
     // Play distribution requires the applicable SMS Permissions Declaration and Data safety disclosure.
-    permissions: ["POST_NOTIFICATIONS", "SCHEDULE_EXACT_ALARM", "RECEIVE_BOOT_COMPLETED", "WAKE_LOCK", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC", "READ_SMS", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "ACCESS_NOTIFICATION_POLICY"],
+    permissions: ["POST_NOTIFICATIONS", "SCHEDULE_EXACT_ALARM", "RECEIVE_BOOT_COMPLETED", "WAKE_LOCK", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC", "READ_SMS", "RECORD_AUDIO", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "ACCESS_NOTIFICATION_POLICY", "REQUEST_INSTALL_PACKAGES"],
     intentFilters: [
       {
         action: "VIEW",
@@ -116,26 +116,25 @@ const config: ExpoConfig = {
     [
       "expo-notifications",
       {
-        color: "#38D8FF",
+        color: "#2DD4BF",
         defaultChannel: "omni-life-high-priority",
         enableBackgroundRemoteNotifications: true,
         sounds: [
-          "./assets/audio/sound_tasks.wav",
-          "./assets/audio/sound_habits.wav",
-          "./assets/audio/sound_finance.wav",
-          "./assets/audio/sound_persona.wav",
-          "./assets/audio/sound_evening.wav",
-          "./assets/audio/sound_admin.wav",
+          "./assets/audio/sound_tasks_v2.wav",
+          "./assets/audio/sound_habits_v2.wav",
+          "./assets/audio/sound_finance_v2.wav",
+          "./assets/audio/sound_persona_v2.wav",
+          "./assets/audio/sound_evening_v2.wav",
+          "./assets/audio/sound_admin_v2.wav",
         ],
       },
     ],
     "./plugins/with-omni-notification-sounds",
-    "./plugins/with-remove-record-audio",
     [
       "expo-audio",
       {
-        microphonePermission: false,
-        recordAudioAndroid: false,
+        microphonePermission: "Allow OMNI LIFE to use the microphone so you can say a task, expense, or reminder out loud.",
+        recordAudioAndroid: true,
       },
     ],
     [

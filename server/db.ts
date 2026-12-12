@@ -1,6 +1,6 @@
 import { and, count, desc, eq, gte, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { adminAuditLogs, featureUsageEvents, feedbackSubmissions, focusSessions, habits, inAppAdvertisements, manualProfiles, notificationCampaignDeliveries, notificationCampaigns, notificationDevices, subscriptionRequests, supportLinks, tasks, userBadges, userGamification, weeklyAnalyticsSnapshots, weeklyReports, type AdminAuditLog, type InAppAdvertisement, type InsertAdminAuditLog, type InsertInAppAdvertisement, type InsertManualProfile, type InsertNotificationCampaign, type InsertNotificationDevice, type ManualProfile, InsertUser, users } from "../drizzle/schema";
+import { accountRestrictions, adminAuditLogs, userData, userDataBackups, featureUsageEvents, feedbackSubmissions, focusSessions, habits, inAppAdvertisements, manualProfiles, notificationCampaignDeliveries, notificationCampaigns, notificationDevices, subscriptionRequests, supportLinks, tasks, userBadges, userGamification, weeklyAnalyticsSnapshots, weeklyReports, type AdminAuditLog, type InAppAdvertisement, type InsertAdminAuditLog, type InsertInAppAdvertisement, type InsertManualProfile, type InsertNotificationCampaign, type InsertNotificationDevice, type ManualProfile, InsertUser, users } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -124,6 +124,22 @@ export async function createManualProfile(input: InsertManualProfile) {
   const created = await db.select().from(manualProfiles).where(eq(manualProfiles.id, Number(id))).limit(1);
   if (!created[0]) throw new Error("Manual profile was not created");
   return created[0];
+}
+
+export async function listManualProfiles(limit = 250) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available for manual profile listing");
+  return database.select().from(manualProfiles).orderBy(desc(manualProfiles.updatedAt)).limit(limit);
+}
+
+export async function updateManualProfile(email: string, values: Partial<Pick<InsertManualProfile, "fullName" | "phone" | "secondaryContact" | "isCompedFree" | "pinSalt" | "pinHash">>) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available for manual profile update");
+  const normalized = email.toLowerCase();
+  await database.update(manualProfiles).set(values).where(eq(manualProfiles.email, normalized));
+  const rows = await database.select().from(manualProfiles).where(eq(manualProfiles.email, normalized)).limit(1);
+  if (!rows[0]) throw new Error("Manual profile not found");
+  return rows[0];
 }
 
 export async function deleteManualProfileByEmail(email: string) {
@@ -578,4 +594,128 @@ export async function getFocusTimeSummary(email: string) {
 // newer PostgreSQL-only tables in the Expo project's legacy schema.
 export async function getPrimaryAiProviderSecret(): Promise<{ provider: string; apiKey: string; model?: string; baseUrl?: string } | null> { return null; }
 export async function createAppRelease(input: Record<string, unknown>): Promise<Record<string, unknown>> { return input; }
-export async function getUserAccessControl(_email: string): Promise<{ blocked: false; blockReason: null }> { return { blocked: false, blockReason: null }; }
+/**
+ * Reads the administrator's account restriction for an email. A missing table, a missing row or a
+ * database outage all resolve to "not blocked" so sign-in never breaks because of this feature.
+ */
+export async function getUserAccessControl(email: string): Promise<{ blocked: boolean; blockReason: string | null }> {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return { blocked: false, blockReason: null };
+  try {
+    const db = await getDb();
+    if (!db) return { blocked: false, blockReason: null };
+    const rows = await db.select().from(accountRestrictions).where(eq(accountRestrictions.email, normalized)).limit(1);
+    const row = rows[0];
+    if (!row) return { blocked: false, blockReason: null };
+    return { blocked: Boolean(row.blocked), blockReason: row.reason ?? null };
+  } catch (error) {
+    console.warn("[Access] Account restriction lookup unavailable", error);
+    return { blocked: false, blockReason: null };
+  }
+}
+
+/** Lists every stored account restriction so the dashboard can badge suspended accounts. */
+export async function listAccountRestrictions(): Promise<Array<{ email: string; blocked: boolean; reason: string | null }>> {
+  try {
+    const db = await getDb();
+    if (!db) return [];
+    const rows = await db.select().from(accountRestrictions);
+    return rows.map((row) => ({ email: row.email, blocked: Boolean(row.blocked), reason: row.reason ?? null }));
+  } catch (error) {
+    console.warn("[Access] Account restriction list unavailable", error);
+    return [];
+  }
+}
+
+/** Sets or clears an administrator restriction for one account. */
+export async function setAccountRestriction(input: { email: string; blocked: boolean; reason?: string | null; updatedBy?: string | null }) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available for account restrictions");
+  const email = input.email.trim().toLowerCase();
+  await db
+    .insert(accountRestrictions)
+    .values({ email, blocked: input.blocked, reason: input.reason ?? null, updatedBy: input.updatedBy ?? null })
+    .onDuplicateKeyUpdate({ set: { blocked: input.blocked, reason: input.reason ?? null, updatedBy: input.updatedBy ?? null } });
+  return { email, blocked: input.blocked } as const;
+}
+
+export type UserDataSnapshot = {
+  email: string;
+  payload: string;
+  revision: number;
+  clientUpdatedAt: Date | null;
+  updatedAt: Date;
+};
+
+export type PutUserDataResult =
+  | { status: "stored"; snapshot: UserDataSnapshot }
+  | { status: "server_newer"; snapshot: UserDataSnapshot };
+
+export async function getUserDataSnapshot(email: string): Promise<UserDataSnapshot | null> {
+  const database = await getDb();
+  if (!database) return null;
+  const normalized = email.toLowerCase();
+  const rows = await database.select().from(userData).where(eq(userData.email, normalized)).limit(1);
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    email: row.email,
+    payload: row.payload,
+    revision: row.revision,
+    clientUpdatedAt: row.clientUpdatedAt ?? null,
+    updatedAt: row.updatedAt,
+  };
+}
+
+/**
+ * Newest-wins write. When the stored row is newer than the incoming client
+ * snapshot the write is skipped and the stored snapshot is returned, so the
+ * caller can adopt it instead of overwriting newer data. Before any payload is
+ * replaced the previous one is copied into user_data_backups.
+ */
+export async function putUserDataSnapshot(input: {
+  email: string;
+  payload: string;
+  clientUpdatedAt?: Date | null;
+  deviceId?: string | null;
+}): Promise<PutUserDataResult> {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available for user data sync");
+  const normalized = input.email.toLowerCase();
+  const clientUpdatedAt = input.clientUpdatedAt ?? null;
+  const existing = await getUserDataSnapshot(normalized);
+
+  if (existing && clientUpdatedAt && existing.updatedAt.getTime() > clientUpdatedAt.getTime()) {
+    return { status: "server_newer", snapshot: existing };
+  }
+
+  if (existing) {
+    await database.insert(userDataBackups).values({
+      email: normalized,
+      payload: existing.payload,
+      revision: existing.revision,
+      clientUpdatedAt: existing.clientUpdatedAt,
+      reason: "replace",
+    });
+  }
+
+  const revision = (existing?.revision ?? 0) + 1;
+  if (existing) {
+    await database
+      .update(userData)
+      .set({ payload: input.payload, revision, clientUpdatedAt, deviceId: input.deviceId ?? null })
+      .where(eq(userData.email, normalized));
+  } else {
+    await database.insert(userData).values({
+      email: normalized,
+      payload: input.payload,
+      revision,
+      clientUpdatedAt,
+      deviceId: input.deviceId ?? null,
+    });
+  }
+
+  const stored = await getUserDataSnapshot(normalized);
+  if (!stored) throw new Error("User data snapshot disappeared after write");
+  return { status: "stored", snapshot: stored };
+}

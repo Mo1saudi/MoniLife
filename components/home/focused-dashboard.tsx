@@ -50,14 +50,15 @@ type Props = {
   onDailyMoodChange: (value: DailyMood) => void;
   gamification: GamificationState;
   focusTimeSummary?: FocusTimeSummary;
+  monthlySpend?: number;
   homeGuidanceTip: HomeGuidanceTip | null;
   onHomeGuidanceAction: (target: HomeGuidanceTip["target"]) => void;
   onDismissHomeGuidance: () => void;
 };
 
-const colors = { obsidian: "#070C1B", glass: "#0F172A", cyan: "#38D8FF", emerald: "#4FE1A8", amber: "#FFC36B", purple: "#B59CFF", ink: "#F2F7FC", muted: "#91A4B9" };
+const colors = { obsidian: "#070C1B", glass: "#0F172A", cyan: "#2DD4BF", emerald: "#5EEAD4", amber: "#F2C14E", purple: "#3F9C93", ink: "#EAF7F8", muted: "#7E96A8" };
 
-export function FocusedDashboard({ isArabic, isSyncing, tasks, habits, completedHabitIds, onSync, onQuickAddTask, onToggleTask, onBreakFriction, onCompleteHabit, onOpenTasks, onOpenHabits, onOpenFinance, onOpenIdeas, onOpenRelationships, onOpenAdvisor, onOpenCommunity, onOpenNotifications, onOpenSettings, isAdmin, onOpenAppControl, dailyEnergy, dailyMood, onDailyEnergyChange, onDailyMoodChange, gamification, focusTimeSummary, homeGuidanceTip, onHomeGuidanceAction, onDismissHomeGuidance }: Props) {
+export function FocusedDashboard({ isArabic, isSyncing, tasks, habits, completedHabitIds, onSync, onQuickAddTask, onToggleTask, onBreakFriction, onCompleteHabit, onOpenTasks, onOpenHabits, onOpenFinance, onOpenIdeas, onOpenRelationships, onOpenAdvisor, onOpenCommunity, onOpenNotifications, onOpenSettings, isAdmin, onOpenAppControl, dailyEnergy, dailyMood, onDailyEnergyChange, onDailyMoodChange, gamification, focusTimeSummary, monthlySpend = 0, homeGuidanceTip, onHomeGuidanceAction, onDismissHomeGuidance }: Props) {
   const t = (ar: string, en: string) => (isArabic ? ar : en);
   const { width } = useWindowDimensions();
   const isCompact = isSmallPhoneViewport(width);
@@ -74,6 +75,27 @@ export function FocusedDashboard({ isArabic, isSyncing, tasks, habits, completed
           <Text style={[styles.greeting, isCompact && styles.greetingCompact]}>{t("صباح إنتاجي وهادئ", "A focused, calm morning")}</Text>
         </View>
         <View style={[styles.avatar, isCompact && styles.avatarCompact]}><Text style={styles.avatarText}>م</Text></View>
+      </View>
+
+      <HomeTasksWidget tasks={tasks} isArabic={isArabic} onAddTask={onQuickAddTask} onToggleTask={onToggleTask} onBreakFriction={onBreakFriction} onOpenTasks={onOpenTasks} />
+      <HomeHabitsWidget habits={habits} completedIds={completedHabitIds} isArabic={isArabic} onCompleteHabit={onCompleteHabit} onOpenHabits={onOpenHabits} />
+
+      <View style={styles.weeklyCard}>
+        <Text style={styles.weeklyTitle}>{t("ملخص الأسبوع", "Week summary")}</Text>
+        <View style={[styles.weeklyGrid, isArabic && { flexDirection: "row-reverse" }]}>
+          <View style={styles.weeklyItem}>
+            <Text style={styles.weeklyValue}>{Math.round(monthlySpend).toLocaleString("en-US")}</Text>
+            <Text style={styles.weeklyLabel}>{t("مصروف الشهر", "month spend")}</Text>
+          </View>
+          <View style={styles.weeklyItem}>
+            <Text style={styles.weeklyValue}>{Math.max(0, ...habits.map((habit) => habit.streak))}</Text>
+            <Text style={styles.weeklyLabel}>{t("يوم متواصل", "day streak")}</Text>
+          </View>
+          <View style={styles.weeklyItem}>
+            <Text style={styles.weeklyValue}>{tasks.filter((task) => task.done).length}</Text>
+            <Text style={styles.weeklyLabel}>{t("مهمة خلصت", "tasks done")}</Text>
+          </View>
+        </View>
       </View>
 
       <View style={styles.energyCard}>
@@ -110,7 +132,7 @@ export function FocusedDashboard({ isArabic, isSyncing, tasks, habits, completed
         {gamification.badges.length ? <View style={styles.badgeRow}>{gamification.badges.map((badge) => <View key={badge} style={styles.badgeChip}><MaterialIcons name="workspace-premium" size={13} color={colors.amber} /><Text style={styles.badgeText}>{badge}</Text></View>)}</View> : null}
       </View>
 
-      {focusTimeSummary?.totalMinutes ? <View style={styles.focusTimeCard}><View style={styles.gamificationHead}><View style={[styles.gamificationIcon, { backgroundColor: "rgba(181,156,255,0.14)" }]}><MaterialIcons name="timer" size={20} color={colors.purple} /></View><View style={{ flex: 1 }}><Text style={styles.gamificationTitle}>{t("وقت التركيز حسب المشاريع", "Focus time by project")}</Text><Text style={styles.gamificationHint}>{t(`${focusTimeSummary.totalMinutes} دقيقة تركيز مسجلة`, `${focusTimeSummary.totalMinutes} focus minutes recorded`)}</Text></View></View>{focusTimeSummary.projects.slice(0, 3).map((project) => <View key={project.name} style={styles.focusTimeRow}><Text style={styles.focusTimeName}>▣ {project.name}</Text><Text style={styles.focusTimeValue}>{t(`${project.minutes} د · ${project.sessions} جلسات`, `${project.minutes}m · ${project.sessions} sessions`)}</Text></View>)}{focusTimeSummary.tags.length ? <View style={styles.focusTagRow}>{focusTimeSummary.tags.slice(0, 5).map((tag) => <Text key={tag.name} style={styles.focusTag}>#{tag.name} · {tag.minutes}{t("د", "m")}</Text>)}</View> : null}</View> : null}
+      {focusTimeSummary?.totalMinutes ? <View style={styles.focusTimeCard}><View style={styles.gamificationHead}><View style={[styles.gamificationIcon, { backgroundColor: "rgba(63,156,147,0.14)" }]}><MaterialIcons name="timer" size={20} color={colors.purple} /></View><View style={{ flex: 1 }}><Text style={styles.gamificationTitle}>{t("وقت التركيز حسب المشاريع", "Focus time by project")}</Text><Text style={styles.gamificationHint}>{t(`${focusTimeSummary.totalMinutes} دقيقة تركيز مسجلة`, `${focusTimeSummary.totalMinutes} focus minutes recorded`)}</Text></View></View>{focusTimeSummary.projects.slice(0, 3).map((project) => <View key={project.name} style={styles.focusTimeRow}><Text style={styles.focusTimeName}>▣ {project.name}</Text><Text style={styles.focusTimeValue}>{t(`${project.minutes} د · ${project.sessions} جلسات`, `${project.minutes}m · ${project.sessions} sessions`)}</Text></View>)}{focusTimeSummary.tags.length ? <View style={styles.focusTagRow}>{focusTimeSummary.tags.slice(0, 5).map((tag) => <Text key={tag.name} style={styles.focusTag}>#{tag.name} · {tag.minutes}{t("د", "m")}</Text>)}</View> : null}</View> : null}
 
       <View style={styles.checkInCard}>
         <View style={styles.checkInHead}><MaterialIcons name="self-improvement" size={18} color={colors.purple} /><View style={{ flex: 1 }}><Text style={styles.checkInTitle}>{t("كيف تشعر اليوم؟", "How are you today?")}</Text><Text style={styles.checkInHint}>{t("سيُعاد ترتيب اقتراحات المهام بناءً على اختيارك.", "Task suggestions will be reordered from your choices.")}</Text></View></View>
@@ -118,8 +140,6 @@ export function FocusedDashboard({ isArabic, isSyncing, tasks, habits, completed
         <Text style={styles.choiceLabel}>{t("المزاج", "Mood")}</Text><View style={styles.choiceRow}><Choice label={t("جيد", "Good")} icon="sentiment-satisfied-alt" selected={dailyMood === "good"} color={colors.emerald} onPress={() => onDailyMoodChange("good")} /><Choice label={t("سيء", "Low")} icon="sentiment-dissatisfied" selected={dailyMood === "low"} color={colors.amber} onPress={() => onDailyMoodChange("low")} /></View>
       </View>
 
-      <HomeTasksWidget tasks={tasks} isArabic={isArabic} onAddTask={onQuickAddTask} onToggleTask={onToggleTask} onBreakFriction={onBreakFriction} onOpenTasks={onOpenTasks} />
-      <HomeHabitsWidget habits={habits} completedIds={completedHabitIds} isArabic={isArabic} onCompleteHabit={onCompleteHabit} onOpenHabits={onOpenHabits} />
 
       <View style={styles.sectionCard}>
         <Text style={styles.quickTitle}>{t("كل أقسام OMNI LIFE", "All OMNI LIFE sections")}</Text>
@@ -161,43 +181,49 @@ function Choice({ label, icon, selected, color, onPress }: { label: string; icon
 }
 
 const styles = StyleSheet.create({
+  weeklyCard: { backgroundColor: colors.glass, borderRadius: 20, borderWidth: 1, borderColor: "rgba(45,212,191,0.16)", padding: 15, gap: 12 },
+  weeklyTitle: { color: colors.ink, fontSize: 16, fontWeight: "900", textAlign: "right" },
+  weeklyGrid: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
+  weeklyItem: { flex: 1, alignItems: "center", gap: 5 },
+  weeklyValue: { color: colors.cyan, fontSize: 24, fontWeight: "900" },
+  weeklyLabel: { color: colors.muted, fontSize: 9.5, fontWeight: "700" },
   content: { padding: 16, paddingBottom: 24, gap: 14 }, contentCompact: { paddingHorizontal: 11, paddingTop: 12, paddingBottom: 19, gap: 11 },
   greetingRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   date: { color: colors.muted, fontSize: 11, fontWeight: "700" },
   greeting: { color: colors.ink, fontSize: 23, lineHeight: 29, fontWeight: "900", marginTop: 4 }, greetingCompact: { fontSize: 20, lineHeight: 25 },
-  avatar: { width: 42, height: 42, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: "#172A42", borderWidth: 1, borderColor: "rgba(56,216,255,0.28)" }, avatarCompact: { width: 37, height: 37, borderRadius: 13 },
+  avatar: { width: 42, height: 42, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: "#0E2740", borderWidth: 1, borderColor: "rgba(45,212,191,0.28)" }, avatarCompact: { width: 37, height: 37, borderRadius: 13 },
   avatarText: { color: colors.cyan, fontSize: 17, fontWeight: "900" },
-  energyCard: { borderRadius: 20, padding: 14, gap: 11, backgroundColor: colors.glass, borderWidth: 1, borderColor: "rgba(79,225,168,0.38)" },
+  energyCard: { borderRadius: 20, padding: 14, gap: 11, backgroundColor: colors.glass, borderWidth: 1, borderColor: "rgba(94,234,212,0.38)" },
   energyTop: { flexDirection: "row", alignItems: "center", gap: 9 },
-  energyIcon: { width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(79,225,168,0.13)" },
+  energyIcon: { width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(94,234,212,0.13)" },
   energyTitle: { color: colors.ink, fontSize: 13, fontWeight: "900" },
   energyHint: { color: colors.emerald, fontSize: 10, marginTop: 2, fontWeight: "700" },
-  syncButton: { minHeight: 31, paddingHorizontal: 8, borderRadius: 9, borderWidth: 1, borderColor: "rgba(79,225,168,0.45)", flexDirection: "row", alignItems: "center", gap: 4 }, syncButtonCompact: { width: 32, paddingHorizontal: 0, justifyContent: "center" },
+  syncButton: { minHeight: 31, paddingHorizontal: 8, borderRadius: 9, borderWidth: 1, borderColor: "rgba(94,234,212,0.45)", flexDirection: "row", alignItems: "center", gap: 4 }, syncButtonCompact: { width: 32, paddingHorizontal: 0, justifyContent: "center" },
   syncText: { color: colors.emerald, fontSize: 9, fontWeight: "900" },
   energyBottom: { flexDirection: "row", gap: 7 },
   metric: { flex: 1, backgroundColor: "rgba(255,255,255,0.035)", paddingVertical: 8, borderRadius: 10, alignItems: "center" },
   metricLabel: { color: colors.muted, fontSize: 9, fontWeight: "700" },
   metricValue: { fontSize: 13, fontWeight: "900", marginTop: 3 },
-  dailyQuoteCard: { borderRadius: 21, padding: 16, gap: 9, backgroundColor: "#142842", borderWidth: 1, borderColor: "rgba(255,195,107,0.42)", shadowColor: "#000", shadowOpacity: 0.17, shadowRadius: 12, elevation: 3 },
+  dailyQuoteCard: { borderRadius: 21, padding: 16, gap: 9, backgroundColor: "#142842", borderWidth: 1, borderColor: "rgba(242,193,78,0.42)", shadowColor: "#000", shadowOpacity: 0.17, shadowRadius: 12, elevation: 3 },
   dailyQuoteHead: { flexDirection: "row", alignItems: "center", gap: 7 },
-  dailyQuoteIcon: { width: 34, height: 34, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,195,107,0.13)" },
+  dailyQuoteIcon: { width: 34, height: 34, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(242,193,78,0.13)" },
   dailyQuoteLabel: { color: colors.amber, fontSize: 11, fontWeight: "900" },
   dailyQuoteDate: { color: colors.muted, fontSize: 8, fontWeight: "700" },
   dailyQuoteText: { color: colors.ink, fontSize: 17, lineHeight: 26, fontWeight: "900", textAlign: "right" }, dailyQuoteTextCompact: { fontSize: 15, lineHeight: 23 },
   dailyQuoteFooter: { color: "#D8E6F2", fontSize: 10, fontWeight: "700", textAlign: "right" },
-  guidanceCard: { borderRadius: 20, padding: 14, gap: 10, backgroundColor: "#102941", borderWidth: 1, borderColor: "rgba(56,216,255,0.46)" },
+  guidanceCard: { borderRadius: 20, padding: 14, gap: 10, backgroundColor: "#102941", borderWidth: 1, borderColor: "rgba(45,212,191,0.46)" },
   guidanceHead: { flexDirection: "row", alignItems: "center", gap: 9 },
-  guidanceIcon: { width: 37, height: 37, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(56,216,255,0.14)" },
+  guidanceIcon: { width: 37, height: 37, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.14)" },
   guidanceEyebrow: { color: colors.cyan, fontSize: 8, fontWeight: "900", textAlign: "right" },
   guidanceTitle: { color: colors.ink, fontSize: 13, fontWeight: "900", marginTop: 2, textAlign: "right" },
   guidanceDismiss: { width: 30, height: 30, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.05)" },
   guidanceBody: { color: "#D7E5F1", fontSize: 10, lineHeight: 16, textAlign: "right" },
   guidanceAction: { minHeight: 35, paddingHorizontal: 12, borderRadius: 11, alignSelf: "flex-end", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, backgroundColor: colors.cyan },
   guidanceActionText: { color: colors.obsidian, fontSize: 10, fontWeight: "900" },
-  gamificationCard: { borderRadius: 18, padding: 13, gap: 8, backgroundColor: "rgba(255,195,107,0.08)", borderWidth: 1, borderColor: "rgba(255,195,107,0.34)" },
-  focusTimeCard: { gap: 8, padding: 13, borderRadius: 18, backgroundColor: "rgba(181,156,255,0.08)", borderWidth: 1, borderColor: "rgba(181,156,255,0.26)" }, focusTimeRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }, focusTimeName: { flex: 1, color: colors.ink, fontSize: 10, fontWeight: "800", textAlign: "right" }, focusTimeValue: { color: colors.purple, fontSize: 9, fontWeight: "900" }, focusTagRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, paddingTop: 2 }, focusTag: { color: colors.cyan, fontSize: 8, fontWeight: "800", paddingHorizontal: 7, paddingVertical: 4, borderRadius: 8, backgroundColor: "rgba(56,216,255,0.10)" },
+  gamificationCard: { borderRadius: 18, padding: 13, gap: 8, backgroundColor: "rgba(242,193,78,0.08)", borderWidth: 1, borderColor: "rgba(242,193,78,0.34)" },
+  focusTimeCard: { gap: 8, padding: 13, borderRadius: 18, backgroundColor: "rgba(63,156,147,0.08)", borderWidth: 1, borderColor: "rgba(63,156,147,0.26)" }, focusTimeRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }, focusTimeName: { flex: 1, color: colors.ink, fontSize: 10, fontWeight: "800", textAlign: "right" }, focusTimeValue: { color: colors.purple, fontSize: 9, fontWeight: "900" }, focusTagRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, paddingTop: 2 }, focusTag: { color: colors.cyan, fontSize: 8, fontWeight: "800", paddingHorizontal: 7, paddingVertical: 4, borderRadius: 8, backgroundColor: "rgba(45,212,191,0.10)" },
   gamificationHead: { flexDirection: "row", alignItems: "center", gap: 8 },
-  gamificationIcon: { width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,195,107,0.14)" },
+  gamificationIcon: { width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(242,193,78,0.14)" },
   gamificationTitle: { color: colors.ink, fontSize: 12, fontWeight: "900", textAlign: "right" },
   gamificationHint: { color: colors.muted, fontSize: 9, fontWeight: "700", marginTop: 2, textAlign: "right" },
   levelText: { color: colors.amber, fontSize: 11, fontWeight: "900" },
@@ -205,9 +231,9 @@ const styles = StyleSheet.create({
   xpProgressFill: { height: "100%", borderRadius: 6, backgroundColor: colors.amber },
   xpProgressText: { color: colors.amber, fontSize: 9, fontWeight: "800", textAlign: "right" },
   badgeRow: { flexDirection: "row", flexWrap: "wrap", gap: 5 },
-  badgeChip: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 7, paddingVertical: 5, borderRadius: 8, backgroundColor: "rgba(255,195,107,0.12)" },
+  badgeChip: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 7, paddingVertical: 5, borderRadius: 8, backgroundColor: "rgba(242,193,78,0.12)" },
   badgeText: { color: colors.ink, fontSize: 8, fontWeight: "800" },
-  checkInCard: { borderRadius: 18, padding: 13, gap: 7, backgroundColor: colors.glass, borderWidth: 1, borderColor: "rgba(181,156,255,0.28)" },
+  checkInCard: { borderRadius: 18, padding: 13, gap: 7, backgroundColor: colors.glass, borderWidth: 1, borderColor: "rgba(63,156,147,0.28)" },
   checkInHead: { flexDirection: "row", alignItems: "center", gap: 8 },
   checkInTitle: { color: colors.ink, fontSize: 12, fontWeight: "900", textAlign: "right" },
   checkInHint: { color: colors.muted, fontSize: 9, marginTop: 2, textAlign: "right" },
@@ -215,7 +241,7 @@ const styles = StyleSheet.create({
   choiceRow: { flexDirection: "row", gap: 7 },
   choice: { flex: 1, minHeight: 34, borderRadius: 10, borderWidth: 1, borderColor: "rgba(255,255,255,0.09)", alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 5 },
   choiceText: { color: colors.muted, fontSize: 9, fontWeight: "900" },
-  sectionCard: { borderRadius: 20, padding: 13, gap: 6, backgroundColor: colors.glass, borderWidth: 1, borderColor: "rgba(56,216,255,0.20)" },
+  sectionCard: { borderRadius: 20, padding: 13, gap: 6, backgroundColor: colors.glass, borderWidth: 1, borderColor: "rgba(45,212,191,0.20)" },
   quickTitle: { color: colors.ink, fontSize: 14, fontWeight: "900" },
   quickText: { color: colors.muted, fontSize: 10, lineHeight: 15 },
   sectionGrid: { flexDirection: "row", flexWrap: "wrap", columnGap: 8, rowGap: 8, marginTop: 6, justifyContent: "space-between" },

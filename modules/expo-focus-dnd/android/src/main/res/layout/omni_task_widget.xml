@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/omni_widget_root"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:orientation="vertical"
+  android:padding="12dp"
+  android:background="@drawable/omni_widget_background">
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical">
+
+    <TextView
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_weight="1"
+      android:text="مهام اليوم"
+      android:textColor="#EAF7F8"
+      android:textSize="13sp"
+      android:textStyle="bold" />
+
+    <TextView
+      android:id="@+id/omni_widget_add"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:text="+ مهمة"
+      android:textColor="#2DD4BF"
+      android:textSize="12sp"
+      android:textStyle="bold"
+      android:paddingStart="8dp"
+      android:paddingEnd="4dp" />
+  </LinearLayout>
+
+  <TextView
+    android:id="@+id/omni_widget_task_1"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="6dp"
+    android:textColor="#EAF7F8"
+    android:textSize="12sp"
+    android:maxLines="1"
+    android:ellipsize="end" />
+
+  <TextView
+    android:id="@+id/omni_widget_task_2"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="3dp"
+    android:textColor="#C7DBE6"
+    android:textSize="12sp"
+    android:maxLines="1"
+    android:ellipsize="end" />
+
+  <TextView
+    android:id="@+id/omni_widget_task_3"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="3dp"
+    android:textColor="#C7DBE6"
+    android:textSize="12sp"
+    android:maxLines="1"
+    android:ellipsize="end" />
+</LinearLayout>

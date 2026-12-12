@@ -1,28 +1,28 @@
-# Dependencies and Expo caches
-node_modules/
-.expo/
-dist/
-web-build/
-.cache/
+# Dependencies and Expo caches (root only)
+/node_modules/
+/.expo/
+/dist/
+/web-build/
+/.cache/
 
-# Generated native directories
-ios/
-android/
-.kotlin/
+# Generated native directories (root only - must NOT hide local modules under modules/*/android)
+/android/
+/ios/
+/.kotlin/
 
 # Local state, logs, and tooling artifacts
-.git/
-.manus-logs/
-.webdev/
-logs/
+/.git/
+/.manus-logs/
+/.webdev/
+/logs/
 *.log
-coverage/
-tests/
+/coverage/
+/tests/
 
 # Local environment and editor files
 .env*.local
-.vscode/
-.idea/
+/.vscode/
+/.idea/
 *.swp
 *.swo
 *~

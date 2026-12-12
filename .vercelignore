@@ -1,0 +1,12 @@
+android/
+ios/
+node_modules/
+assets/
+__tests__
+dist/
+.expo/
+docs/
+*.apk
+*.png
+*.jpg
+scripts/

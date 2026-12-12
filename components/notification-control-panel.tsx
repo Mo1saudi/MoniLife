@@ -7,7 +7,7 @@ import { configureOmniNotificationChannel, requestOmniNotificationPermissions, s
 
 type Props = { t: (ar: string, en: string) => string; onStatus: (message: string) => void };
 
-const colors = { cyan: "#38D8FF", emerald: "#4FE1A8", muted: "#91A4B9", card: "#101F33", ink: "#F2F7FC" };
+const colors = { cyan: "#2DD4BF", emerald: "#5EEAD4", muted: "#7E96A8", card: "#0A1D32", ink: "#EAF7F8" };
 
 export function NotificationControlPanel({ t, onStatus }: Props) {
   const [busy, setBusy] = useState(false);
@@ -77,16 +77,16 @@ function Control({ label, icon, onPress, disabled, tone = "cyan" }: { label: str
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: "rgba(56,216,255,0.28)", borderRadius: 16, padding: 13, gap: 11, marginTop: 4 },
+  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: "rgba(45,212,191,0.28)", borderRadius: 16, padding: 13, gap: 11, marginTop: 4 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 9 },
   title: { color: colors.ink, fontSize: 13, fontWeight: "900" },
   caption: { color: colors.muted, fontSize: 10, lineHeight: 14, marginTop: 2 },
   actions: { flexDirection: "row", gap: 6 },
-  scheduleBox: { gap: 10, padding: 10, borderRadius: 12, backgroundColor: "rgba(56,216,255,0.05)", borderWidth: 1, borderColor: "rgba(56,216,255,0.18)" },
+  scheduleBox: { gap: 10, padding: 10, borderRadius: 12, backgroundColor: "rgba(45,212,191,0.05)", borderWidth: 1, borderColor: "rgba(45,212,191,0.18)" },
   scheduleTitle: { color: colors.ink, fontSize: 11, fontWeight: "900", textAlign: "right" },
   repeatRow: { flexDirection: "row", gap: 6 },
   repeatOption: { flex: 1, minHeight: 34, borderRadius: 9, borderWidth: 1, borderColor: "rgba(255,255,255,0.10)", alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.025)" },
-  repeatOptionActive: { borderColor: "rgba(56,216,255,0.65)", backgroundColor: "rgba(56,216,255,0.13)" },
+  repeatOptionActive: { borderColor: "rgba(45,212,191,0.65)", backgroundColor: "rgba(45,212,191,0.13)" },
   repeatText: { color: colors.muted, fontSize: 10, fontWeight: "800" },
   repeatTextActive: { color: colors.cyan },
   scheduleHint: { color: colors.muted, fontSize: 10, lineHeight: 15, textAlign: "right" },

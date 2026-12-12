@@ -91,7 +91,7 @@ function notificationContent({ title, body, target, section, badge = 1 }: OmniNo
   const resolvedSection = notificationSection({ target, section });
   const presentation = formatPhoneNotification(resolvedSection, { title, body });
   const soundVariant = notificationSoundVariant({ title, target, section }, at ?? new Date());
-  const safeColor = normalizeAndroidNotificationColor(presentation.color, "#38D8FF");
+  const safeColor = normalizeAndroidNotificationColor(presentation.color, "#2DD4BF");
   return {
     title: hideContent ? "OMNI LIFE" : presentation.title,
     body: hideContent ? "لديك تنبيه خاص داخل التطبيق." : presentation.body,

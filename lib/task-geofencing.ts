@@ -22,7 +22,7 @@ if (Platform.OS !== "web" && !TaskManager.isTaskDefined(TASK_NAME)) {
     const task = tasks[event.region.identifier];
     if (!task) return;
     const presentation = formatPhoneNotification("tasks", { title: "تذكير مرتبط بالمكان", body: `وصلت إلى ${task.label}. حان وقت: ${task.title}` });
-    await Notifications.scheduleNotificationAsync({ content: { ...presentation, sound: "sound_tasks.wav", data: { target: "task", taskId: event.region.identifier } }, trigger: { channelId: getSoundChannel("tasks") } });
+    await Notifications.scheduleNotificationAsync({ content: { ...presentation, sound: "sound_tasks_v2.wav", data: { target: "task", taskId: event.region.identifier } }, trigger: { channelId: getSoundChannel("tasks") } });
   });
 }
 

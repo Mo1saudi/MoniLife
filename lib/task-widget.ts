@@ -22,7 +22,8 @@ export async function updateAndroidTaskWidget(tasks: TaskWidgetSource[]) {
   const module = nativeModule();
   if (!module || !(await module.isAvailableAsync())) return false;
   const safeTasks = buildTaskWidgetSnapshot(tasks);
-  return module.updateTaskWidgetAsync(JSON.stringify(safeTasks));
+  const total = tasks.filter((task) => !task.done && task.title.trim()).length;
+  return module.updateTaskWidgetAsync(JSON.stringify({ tasks: safeTasks, total }));
 }
 
 /** Refreshes existing Android widget instances from the already-sanitized private snapshot. */

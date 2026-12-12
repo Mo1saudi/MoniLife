@@ -1,5 +1,5 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 type HomeHabit = { id: string; title: string; category: string; streak: number; emergency: boolean };
 
@@ -11,7 +11,19 @@ type HomeHabitsWidgetProps = {
   onOpenHabits: () => void;
 };
 
-const colors = { glass: "#0F172A", cyan: "#38D8FF", emerald: "#4FE1A8", amber: "#FFC36B", ink: "#F2F7FC", muted: "#91A4B9" };
+const colors = { glass: "#0A1D32", cyan: "#2DD4BF", emerald: "#5EEAD4", amber: "#F2C14E", ink: "#EAF7F8", muted: "#7E96A8", track: "#123049" };
+
+const HABIT_ICONS: Record<string, keyof typeof MaterialIcons.glyphMap> = {
+  "صحة": "favorite-border",
+  "تطوير": "menu-book",
+  "شخصي": "self-improvement",
+  "عمل": "work-outline",
+  "مال": "savings",
+};
+
+function habitIcon(category: string): keyof typeof MaterialIcons.glyphMap {
+  return HABIT_ICONS[category] ?? "self-improvement";
+}
 
 export function HomeHabitsWidget({ habits, completedIds, isArabic, onCompleteHabit, onOpenHabits }: HomeHabitsWidgetProps) {
   const t = (ar: string, en: string) => (isArabic ? ar : en);
@@ -19,44 +31,75 @@ export function HomeHabitsWidget({ habits, completedIds, isArabic, onCompleteHab
   return (
     <View style={styles.card}>
       <View style={styles.titleRow}>
-        <View>
-          <Text style={styles.title}>{t("عادات اليوم الهادئة 🔥", "Today’s gentle habits 🔥")}</Text>
-          <Text style={styles.subtitle}>{t("لمسة واحدة تحافظ على إيقاعك.", "One tap protects your rhythm.")}</Text>
-        </View>
-        <Pressable onPress={onOpenHabits} style={({ pressed }) => [styles.streakBadge, pressed && styles.pressed]}>
-          <MaterialIcons name="local-fire-department" size={16} color={colors.amber} />
-          <Text style={styles.streakText}>{maxStreak} {t("يومًا", "days")}</Text>
+        <Text style={styles.title}>{t("عادات اليوم", "Today’s habits")}</Text>
+        <Pressable onPress={onOpenHabits} style={({ pressed }) => [styles.allButton, pressed && styles.pressed]}>
+          <Text style={styles.allButtonText}>{t("عرض الكل", "View all")}</Text>
+          <MaterialIcons name="arrow-back" size={14} color={colors.cyan} />
         </Pressable>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.habitRow}>
+
+      <View style={styles.list}>
         {habits.map((habit) => {
           const completed = completedIds.includes(habit.id);
-          return <Pressable key={habit.id} onPress={() => onCompleteHabit(habit.id)} style={({ pressed }) => [styles.habitCard, completed && styles.habitComplete, pressed && styles.pressed]}>
-            <View style={[styles.habitIcon, completed && styles.habitIconComplete]}><MaterialIcons name={completed ? "check" : "self-improvement"} size={20} color={completed ? "#07111F" : colors.cyan} /></View>
-            <Text style={[styles.habitTitle, completed && styles.habitTitleComplete]} numberOfLines={2}>{habit.title}</Text>
-            <Text style={[styles.habitMeta, completed && styles.habitMetaComplete]}>{completed ? t("تم اليوم", "Done today") : `${habit.streak} ${t("يومًا", "days")}`}</Text>
-          </Pressable>;
+          const filled = Math.max(completed ? 1 : 0, Math.min(7, habit.streak));
+          return (
+            <Pressable key={habit.id} onPress={() => onCompleteHabit(habit.id)} style={({ pressed }) => [styles.habitRow, pressed && styles.pressed]}>
+              <View style={[styles.habitIcon, completed && styles.habitIconComplete]}>
+                <MaterialIcons name={completed ? "check" : habitIcon(habit.category)} size={18} color={completed ? "#08182B" : colors.cyan} />
+              </View>
+              <View style={styles.habitBody}>
+                <Text style={styles.habitTitle} numberOfLines={1}>{habit.title}</Text>
+                <Text style={styles.habitMeta}>{completed ? t("تم اليوم", "Done today") : t(`${habit.streak} يوم متواصل`, `${habit.streak}-day streak`)}</Text>
+                <View style={styles.dots}>
+                  {Array.from({ length: 7 }).map((_, index) => (
+                    <View key={index} style={[styles.dot, index < filled && styles.dotFilled]} />
+                  ))}
+                </View>
+                <View style={styles.track}>
+                  <View style={[styles.fill, { width: `${Math.round((filled / 7) * 100)}%` }]} />
+                </View>
+              </View>
+              <View style={[styles.streakPill, completed && styles.streakPillDone]}>
+                <Text style={[styles.streakText, completed && styles.streakTextDone]}>
+                  {completed ? t("تم", "Done") : t(`${habit.streak} يوم`, `${habit.streak}d`)}
+                </Text>
+              </View>
+            </Pressable>
+          );
         })}
-      </ScrollView>
+      </View>
+
+      <View style={styles.footer}>
+        <MaterialIcons name="local-fire-department" size={14} color={colors.amber} />
+        <Text style={styles.footerText}>{t(`أطول سلسلة ${maxStreak} يوم`, `Longest streak ${maxStreak} days`)}</Text>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.glass, borderRadius: 22, borderWidth: 1, borderColor: "rgba(56,216,255,0.20)", padding: 15, gap: 13 },
+  card: { backgroundColor: colors.glass, borderRadius: 20, borderWidth: 1, borderColor: "rgba(45,212,191,0.16)", padding: 14, gap: 10 },
   titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
-  title: { color: colors.ink, fontSize: 17, fontWeight: "900" },
-  subtitle: { color: colors.muted, fontSize: 10, marginTop: 3 },
-  streakBadge: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 9, paddingVertical: 7, borderRadius: 10, backgroundColor: "rgba(255,195,107,0.14)" },
-  streakText: { color: colors.amber, fontSize: 10, fontWeight: "900" },
-  habitRow: { gap: 9, paddingRight: 1 },
-  habitCard: { width: 120, minHeight: 120, padding: 12, borderRadius: 16, backgroundColor: "rgba(255,255,255,0.035)", borderWidth: 1, borderColor: "rgba(255,255,255,0.06)", justifyContent: "space-between" },
-  habitComplete: { backgroundColor: "rgba(56,216,255,0.16)", borderColor: "rgba(56,216,255,0.62)" },
-  habitIcon: { width: 34, height: 34, alignItems: "center", justifyContent: "center", borderRadius: 11, backgroundColor: "rgba(56,216,255,0.13)" },
-  habitIconComplete: { backgroundColor: colors.cyan },
-  habitTitle: { color: colors.ink, fontSize: 11, lineHeight: 16, fontWeight: "800" },
-  habitTitleComplete: { color: colors.cyan },
-  habitMeta: { color: colors.muted, fontSize: 9, fontWeight: "700" },
-  habitMetaComplete: { color: "#BFEFFF" },
-  pressed: { opacity: 0.72, transform: [{ scale: 0.98 }] },
+  title: { color: colors.ink, fontSize: 16, fontWeight: "900" },
+  allButton: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 9, backgroundColor: "rgba(45,212,191,0.10)" },
+  allButtonText: { color: colors.cyan, fontSize: 10, fontWeight: "800" },
+  list: { gap: 8 },
+  habitRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 10, paddingVertical: 10, borderRadius: 14, backgroundColor: "rgba(255,255,255,0.035)", borderWidth: 1, borderColor: "rgba(255,255,255,0.05)" },
+  habitIcon: { width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.12)", borderWidth: 1, borderColor: "rgba(45,212,191,0.22)" },
+  habitIconComplete: { backgroundColor: colors.cyan, borderColor: colors.cyan },
+  habitBody: { flex: 1, minWidth: 0, alignItems: "flex-end", gap: 4 },
+  habitTitle: { color: colors.ink, fontSize: 12.5, fontWeight: "800", textAlign: "right" },
+  habitMeta: { color: colors.muted, fontSize: 9.5, textAlign: "right" },
+  dots: { flexDirection: "row", gap: 4, marginTop: 2 },
+  dot: { width: 9, height: 9, borderRadius: 4.5, backgroundColor: colors.track },
+  dotFilled: { backgroundColor: colors.cyan },
+  track: { width: "100%", height: 4, borderRadius: 3, backgroundColor: colors.track, overflow: "hidden" },
+  fill: { height: "100%", borderRadius: 3, backgroundColor: colors.cyan },
+  streakPill: { paddingHorizontal: 9, paddingVertical: 6, borderRadius: 9, backgroundColor: "rgba(45,212,191,0.10)", borderWidth: 1, borderColor: "rgba(45,212,191,0.24)" },
+  streakPillDone: { backgroundColor: "rgba(45,212,191,0.22)", borderColor: "rgba(45,212,191,0.55)" },
+  streakText: { color: colors.cyan, fontSize: 9.5, fontWeight: "900" },
+  streakTextDone: { color: colors.emerald },
+  footer: { flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 5, marginTop: 2 },
+  footerText: { color: colors.muted, fontSize: 9.5, fontWeight: "700" },
+  pressed: { opacity: 0.78, transform: [{ scale: 0.995 }] },
 });
