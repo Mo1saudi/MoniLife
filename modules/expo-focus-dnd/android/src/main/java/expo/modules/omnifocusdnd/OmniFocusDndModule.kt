@@ -22,6 +22,13 @@ class OmniFocusDndModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("OmniFocusDnd")
 
+    AsyncFunction("consumeLaunchRouteAsync") {
+      val activity = appContext.currentActivity ?: return@AsyncFunction null
+      val route = activity.intent?.getStringExtra("omni-route") ?: return@AsyncFunction null
+      activity.intent?.removeExtra("omni-route")
+      route
+    }
+
     AsyncFunction("isAvailableAsync") {
       Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && manager() != null
     }

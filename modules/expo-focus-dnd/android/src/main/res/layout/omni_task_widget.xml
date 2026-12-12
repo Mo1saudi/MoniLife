@@ -32,7 +32,27 @@
       android:textStyle="bold"
       android:paddingStart="8dp"
       android:paddingEnd="4dp" />
-  </LinearLayout>
+  
+  <TextView
+    android:id="@+id/omni_widget_task_4"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="3dp"
+    android:textColor="#C7DBE6"
+    android:textSize="12sp"
+    android:maxLines="1"
+    android:ellipsize="end" />
+
+  <TextView
+    android:id="@+id/omni_widget_task_5"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="3dp"
+    android:textColor="#C7DBE6"
+    android:textSize="12sp"
+    android:maxLines="1"
+    android:ellipsize="end" />
+</LinearLayout>
 
   <TextView
     android:id="@+id/omni_widget_task_1"

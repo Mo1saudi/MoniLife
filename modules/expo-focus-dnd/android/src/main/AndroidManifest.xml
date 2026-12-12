@@ -1,10 +1,17 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
   <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <uses-permission android:name="android.permission.RECEIVE_SMS" />
   <application>
+    <activity
+      android:name="com.app.omnilifecenter.MainActivity"
+      tools:node="merge">
+      <meta-data
+        android:name="android.app.shortcuts"
+        android:resource="@xml/omni_shortcuts" />
+    </activity>
     <service
       android:name=".OmniBankNotificationListener"
       android:exported="true"

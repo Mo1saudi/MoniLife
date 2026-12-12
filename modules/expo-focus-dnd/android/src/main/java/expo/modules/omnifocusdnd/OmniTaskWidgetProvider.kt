@@ -36,7 +36,7 @@ class OmniTaskWidgetProvider : AppWidgetProvider() {
       val ids = manager.getAppWidgetIds(component)
       if (ids == null || ids.isEmpty()) return
       for (id in ids) {
-        manager.updateAppWidget(id, buildViews(context))
+        manager.updateAppWidget(id, buildViews(context, id, manager))
       }
     }
 
@@ -47,8 +47,12 @@ class OmniTaskWidgetProvider : AppWidgetProvider() {
       return action
     }
 
-    private fun buildViews(context: Context): RemoteViews {
-      val views = RemoteViews(context.packageName, R.layout.omni_task_widget)
+    /** Small widgets get the compact layout; taller ones show up to five open tasks. */
+    private fun buildViews(context: Context, widgetId: Int, manager: AppWidgetManager?): RemoteViews {
+      val options = manager?.getAppWidgetOptions(widgetId)
+      val minHeightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0
+      val compact = minHeightDp in 1..140
+      val views = RemoteViews(context.packageName, if (compact) R.layout.omni_task_widget_compact else R.layout.omni_task_widget)
       val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
       val raw = prefs.getString(KEY_TASKS, null)
       val titles = ArrayList<String>()
@@ -60,14 +64,14 @@ class OmniTaskWidgetProvider : AppWidgetProvider() {
             val payload = JSONObject(trimmedRaw)
             val array = payload.optJSONArray("tasks") ?: JSONArray()
             total = payload.optInt("total", array.length())
-            for (index in 0 until minOf(array.length(), 2)) {
+            for (index in 0 until minOf(array.length(), 5)) {
               val title = array.optJSONObject(index)?.optString("title", "") ?: ""
               if (title.isNotBlank()) titles.add(title)
             }
           } else {
             val array = JSONArray(trimmedRaw)
             total = array.length()
-            for (index in 0 until minOf(array.length(), 2)) {
+            for (index in 0 until minOf(array.length(), 5)) {
               val title = array.optJSONObject(index)?.optString("title", "") ?: ""
               if (title.isNotBlank()) titles.add(title)
             }
@@ -76,19 +80,23 @@ class OmniTaskWidgetProvider : AppWidgetProvider() {
           // A malformed snapshot must never crash the launcher.
         }
       }
-      val slots = intArrayOf(R.id.omni_widget_task_1, R.id.omni_widget_task_2, R.id.omni_widget_task_3)
-      val hidden = (total - titles.size).coerceAtLeast(0)
-      for ((index, slot) in slots.withIndex()) {
-        val title = titles.getOrNull(index)
-        if (title.isNullOrBlank()) {
-          views.setTextViewText(slot, if (index == 0) "لا توجد مهام مفتوحة" else "")
-        } else {
-          views.setTextViewText(slot, "•  $title")
-        }
+      if (compact) {
+        views.setTextViewText(R.id.omni_widget_count, total.toString())
+        views.setTextViewText(R.id.omni_widget_next, titles.firstOrNull()?.let { "•  $it" } ?: "لا توجد مهام مفتوحة")
+        views.setOnClickPendingIntent(R.id.omni_widget_root, pending(context, ACTION_OPEN_TASKS, 1))
+        return views
       }
-      if (hidden > 0) {
-        val overflowSlot = slots[titles.size.coerceAtMost(2)]
-        views.setTextViewText(overflowSlot, "و $hidden ${if (hidden == 1) "مهمة أخرى" else "مهام أخرى"} · افتح للتحديث")
+      val slots = intArrayOf(R.id.omni_widget_task_1, R.id.omni_widget_task_2, R.id.omni_widget_task_3, R.id.omni_widget_task_4, R.id.omni_widget_task_5)
+      val visibleSlots = if (minHeightDp >= 220) 5 else 3
+      val overflow = (total - titles.size).coerceAtLeast(0)
+      val shownCount = if (overflow > 0) minOf(titles.size, visibleSlots - 1) else minOf(titles.size, visibleSlots)
+      for ((index, slot) in slots.withIndex()) {
+        val title = if (index < shownCount) titles.getOrNull(index) else null
+        views.setTextViewText(slot, if (title.isNullOrBlank()) { if (index == 0) "لا توجد مهام مفتوحة" else "" } else "•  $title")
+      }
+      if (overflow > 0) {
+        val remaining = total - shownCount
+        views.setTextViewText(slots[shownCount.coerceAtMost(visibleSlots - 1)], "و $remaining ${if (remaining == 1) "مهمة أخرى" else "مهام أخرى"} · افتح للتحديث")
       }
       views.setOnClickPendingIntent(R.id.omni_widget_root, pending(context, ACTION_OPEN_TASKS, 1))
       views.setOnClickPendingIntent(R.id.omni_widget_add, pending(context, ACTION_ADD_TASK, 2))
@@ -104,8 +112,12 @@ class OmniTaskWidgetProvider : AppWidgetProvider() {
 
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
     for (id in appWidgetIds) {
-      appWidgetManager.updateAppWidget(id, buildViews(context))
+      appWidgetManager.updateAppWidget(id, buildViews(context, id, appWidgetManager))
     }
+  }
+
+  override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: android.os.Bundle) {
+    appWidgetManager.updateAppWidget(appWidgetId, buildViews(context, appWidgetId, appWidgetManager))
   }
 
   override fun onReceive(context: Context, intent: Intent) {

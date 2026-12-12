@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <shortcut
+    android:shortcutId="omni_today"
+    android:enabled="true"
+    android:icon="@mipmap/ic_launcher"
+    android:shortcutShortLabel="@string/omni_shortcut_today_short"
+    android:shortcutLongLabel="@string/omni_shortcut_today_long">
+    <intent
+      android:action="android.intent.action.VIEW"
+      android:targetPackage="com.app.omnilifecenter"
+      android:targetClass="com.app.omnilifecenter.MainActivity">
+      <extra android:name="omni-route" android:value="today" />
+    </intent>
+    <categories android:name="android.shortcut.conversation" />
+  </shortcut>
+  <shortcut
+    android:shortcutId="omni_add_task"
+    android:enabled="true"
+    android:icon="@mipmap/ic_launcher"
+    android:shortcutShortLabel="@string/omni_shortcut_add_short"
+    android:shortcutLongLabel="@string/omni_shortcut_add_long">
+    <intent
+      android:action="android.intent.action.VIEW"
+      android:targetPackage="com.app.omnilifecenter"
+      android:targetClass="com.app.omnilifecenter.MainActivity">
+      <extra android:name="omni-route" android:value="add-task" />
+    </intent>
+  </shortcut>
+</shortcuts>

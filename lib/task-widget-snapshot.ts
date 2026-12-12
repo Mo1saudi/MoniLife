@@ -5,6 +5,6 @@ export type TaskWidgetSnapshot = { id: string; title: string };
 export function buildTaskWidgetSnapshot(tasks: TaskWidgetSource[]): TaskWidgetSnapshot[] {
   return tasks
     .filter((task) => !task.done && task.title.trim())
-    .slice(0, 3)
+    .slice(0, 5)
     .map((task) => ({ id: task.id, title: task.title.trim().slice(0, 120) }));
 }

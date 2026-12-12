@@ -9,6 +9,15 @@ const palette = { canvas: "#08182B", card: "#0A1D32", raised: "#0D2033", cyan: "
 
 type DateChoice = "none" | "today" | "tomorrow" | "keep";
 
+/** Arabic counted noun: 1 مهمة، 2 مهمتين، 3-10 مهام، 11+ مهمة. */
+function arabicCount(count: number) {
+  const digits = count.toLocaleString("ar-EG", { maximumFractionDigits: 0 });
+  if (count === 1) return `${digits} مهمة`;
+  if (count === 2) return "مهمتين";
+  if (count >= 3 && count <= 10) return `${digits} مهام`;
+  return `${digits} مهمة`;
+}
+
 function startOfTomorrow(now: Date) {
   const next = new Date(now);
   next.setDate(next.getDate() + 1);
@@ -58,7 +67,7 @@ export function BulkCaptureReview({ drafts, isArabic, onClose, onConfirm }: { dr
           <View style={styles.head}>
             <View style={styles.headIcon}><MaterialIcons name="playlist-add-check" size={21} color={palette.cyan} /></View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.title}>{t("لقيت كذا مهمة في الجملة", "I found several tasks in that sentence")}</Text>
+              <Text style={styles.title}>{t(`لقيت ${arabicCount(usable.length)} في الجملة`, `I found ${usable.length} ${usable.length === 1 ? "task" : "tasks"} in that sentence`)}</Text>
               <Text style={styles.subtitle}>{t("راجعها وعدّل أي حاجة قبل الحفظ. مفيش حاجة بتتحفظ لوحدها.", "Review and adjust anything before saving. Nothing is saved on its own.")}</Text>
             </View>
             <Pressable onPress={onClose} style={styles.close} accessibilityRole="button" accessibilityLabel={t("إغلاق", "Close")}><MaterialIcons name="close" size={20} color={palette.muted} /></Pressable>
@@ -84,7 +93,7 @@ export function BulkCaptureReview({ drafts, isArabic, onClose, onConfirm }: { dr
                   <Chip label={t("بكرة", "Tomorrow")} active={Boolean(row.dueAt) && new Date(row.dueAt as string).toDateString() === startOfTomorrow(new Date()).toDateString()} onPress={() => chooseDate(index, "tomorrow")} />
                   <Chip label={t("بدون وقت", "No time")} active={!row.dueAt} onPress={() => chooseDate(index, "none")} />
                 </View>
-                <Text style={styles.dateValue} numberOfLines={1}>{dateLabel(row.dueAt)}</Text>
+                {row.dueAt ? <Text style={styles.dateValue} numberOfLines={1}>{dateLabel(row.dueAt)}</Text> : null}
                 <View style={styles.chipRow}>
                   {TASK_PRIORITIES.map((value) => (
                     <Chip

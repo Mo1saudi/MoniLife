@@ -6,6 +6,7 @@ type NativeTaskWidgetModule = {
   updateTaskWidgetAsync: (tasksJson: string) => Promise<boolean>;
   refreshTaskWidgetAsync: () => Promise<boolean>;
   consumeTaskWidgetActionAsync: () => Promise<string | null>;
+  consumeLaunchRouteAsync?: () => Promise<string | null>;
 };
 
 function nativeModule(): NativeTaskWidgetModule | null {
@@ -31,6 +32,14 @@ export async function refreshAndroidTaskWidget() {
   const module = nativeModule();
   if (!module || !(await module.isAvailableAsync())) return false;
   return module.refreshTaskWidgetAsync();
+}
+
+/** Reads and clears a route set by an Android app shortcut (for example "add-task"). */
+export async function consumeAppShortcutRoute(): Promise<"today" | "add-task" | null> {
+  const module = nativeModule();
+  if (!module || !module.consumeLaunchRouteAsync || !(await module.isAvailableAsync())) return null;
+  const route = await module.consumeLaunchRouteAsync();
+  return route === "today" || route === "add-task" ? route : null;
 }
 
 /** Reads and clears an action that launched the app from the Android home-screen widget. */

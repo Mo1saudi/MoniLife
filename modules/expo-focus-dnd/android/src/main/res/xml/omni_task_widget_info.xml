@@ -6,5 +6,8 @@
   android:targetCellHeight="2"
   android:updatePeriodMillis="1800000"
   android:initialLayout="@layout/omni_task_widget"
+  android:minResizeWidth="110dp"
+  android:minResizeHeight="110dp"
+  android:description="@string/omni_task_widget_description"
   android:resizeMode="horizontal|vertical"
   android:widgetCategory="home_screen" />

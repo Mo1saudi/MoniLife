@@ -36,7 +36,7 @@ import { CommunityView } from "@/components/community-view";
 import { AdminDashboardView, type AdminRecentAddition } from "@/components/admin-dashboard-view";
 import { SubscriptionPaywall } from "@/components/premium/subscription-paywall";
 import { ManualAccessGate } from "@/components/manual-access-gate";
-import { consumeAndroidTaskWidgetAction, updateAndroidTaskWidget } from "@/lib/task-widget";
+import { consumeAndroidTaskWidgetAction, consumeAppShortcutRoute, updateAndroidTaskWidget } from "@/lib/task-widget";
 import { BulkCaptureReview } from "@/components/bulk-capture-review";
 import { parseBulkCapture, type BulkCaptureDraft } from "@/lib/bulk-capture";
 import { TASK_PRIORITY_META, isHighPriority, legacyServerPriority, normalizeTaskPriority, sortTasksByPriority, type TaskPriority } from "@/lib/task-priority";
@@ -1111,6 +1111,12 @@ export function OmniLifeCenter() {
   };
 
   const [bulkDrafts, setBulkDrafts] = useState<BulkCaptureDraft[] | null>(null);
+
+  useEffect(() => {
+    void consumeAppShortcutRoute().then((route) => {
+      if (route === "add-task") setPlannerMode("task");
+    }).catch(() => undefined);
+  }, []);
 
   const createQuickTasks = (drafts: BulkCaptureDraft[], source: string) => {
     const created = drafts.map((draft, index): Task => ({

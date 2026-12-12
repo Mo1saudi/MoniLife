@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/omni_widget_root"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:orientation="vertical"
+  android:padding="10dp"
+  android:gravity="center_vertical"
+  android:background="@drawable/omni_widget_background">
+
+  <TextView
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:text="مهام اليوم"
+    android:textColor="#7E96A8"
+    android:textSize="11sp"
+    android:textStyle="bold" />
+
+  <TextView
+    android:id="@+id/omni_widget_count"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="2dp"
+    android:text="0"
+    android:textColor="#2DD4BF"
+    android:textSize="26sp"
+    android:textStyle="bold" />
+
+  <TextView
+    android:id="@+id/omni_widget_next"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="2dp"
+    android:textColor="#EAF7F8"
+    android:textSize="11sp"
+    android:maxLines="2"
+    android:ellipsize="end" />
+</LinearLayout>
