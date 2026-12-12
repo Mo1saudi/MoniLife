@@ -16,14 +16,14 @@ export const TASK_REMINDER_OPTIONS = [
 export type TaskReminderOffset = (typeof TASK_REMINDER_OPTIONS)[number]["id"];
 export type HabitFrequency = "daily" | "weekly" | "monthly" | "yearly";
 
-/** Free: 3 reminders per task. Pro: 5. Elite (lifetime): every available offset. */
+/** Free: 3 reminders per task. Pro: 7. Elite (lifetime): every available offset. */
 export const FREE_TASK_REMINDER_LIMIT = 3;
-export const PRO_TASK_REMINDER_LIMIT = 5;
+export const PRO_TASK_REMINDER_LIMIT = 7;
 
 export type ReminderTier = "free" | "pro" | "elite";
 
 export function reminderLimitForTier(tier: ReminderTier) {
-  if (tier === "elite") return TASK_REMINDER_OPTIONS.length;
+  if (tier === "elite") return Infinity;
   return tier === "pro" ? PRO_TASK_REMINDER_LIMIT : FREE_TASK_REMINDER_LIMIT;
 }
 

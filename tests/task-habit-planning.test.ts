@@ -1,16 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { habitDailyTarget, normalizeTaskReminderOffsets, taskReminderDate, taskReminderLimit } from "../lib/task-habit-rules";
+import { habitDailyTarget, normalizeTaskReminderOffsets, taskReminderDate, taskReminderLimit, TASK_REMINDER_OPTIONS } from "../lib/task-habit-rules";
 
 describe("task and habit planning rules", () => {
-  it("limits Free accounts to two unique task reminder offsets", () => {
-    expect(taskReminderLimit(false)).toBe(2);
-    expect(normalizeTaskReminderOffsets(["at_time", "15m", "1h", "15m"], false)).toEqual(["at_time", "15m"]);
+  it("caps new Free and Pro task reminders at three and seven unique offsets", () => {
+    const choices = TASK_REMINDER_OPTIONS.map(({ id }) => id);
+    expect(taskReminderLimit(false)).toBe(3);
+    expect(taskReminderLimit(true)).toBe(7);
+    expect(normalizeTaskReminderOffsets([...choices, choices[0]], "free")).toEqual(choices.slice(0, 3));
+    expect(normalizeTaskReminderOffsets([...choices, choices[0]], "pro")).toEqual(choices.slice(0, 7));
   });
 
-  it("keeps all selected offsets for paid accounts and calculates due-time offsets accurately", () => {
+  it("adds no plan cap to Elite and keeps the existing offset timing", () => {
+    const choices = TASK_REMINDER_OPTIONS.map(({ id }) => id);
+    expect(taskReminderLimit("elite")).toBe(Infinity);
+    expect(normalizeTaskReminderOffsets(choices, "elite")).toEqual(choices);
     const dueAt = new Date("2026-08-19T12:00:00.000Z");
-    expect(normalizeTaskReminderOffsets(["at_time", "15m", "1h", "2h", "24h"], true)).toHaveLength(5);
     expect(taskReminderDate(dueAt, "2h").toISOString()).toBe("2026-08-19T10:00:00.000Z");
     expect(taskReminderDate(dueAt, "24h").toISOString()).toBe("2026-08-18T12:00:00.000Z");
   });
