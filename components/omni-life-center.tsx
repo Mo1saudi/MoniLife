@@ -275,18 +275,18 @@ export function OmniLifeCenter() {
   const [isSyncing, setIsSyncing] = useState(false);
   const [isResettingAppData, setIsResettingAppData] = useState(false);
   const water = 2100;
-  const [tasks, setTasks] = useState<Task[]>(initialTasks);
-  const [habits, setHabits] = useState<Habit[]>(initialHabits);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [habits, setHabits] = useState<Habit[]>([]);
   const [dailyEnergy, setDailyEnergy] = useState<DailyEnergyLevel>("high");
   const [dailyMood, setDailyMood] = useState<DailyMood>("good");
   const [habitCompletionCounts, setHabitCompletionCounts] = useState<Record<string, number>>({});
-  const [ideas, setIdeas] = useState<Idea[]>(initialIdeas);
-  const [subs, setSubs] = useState<Subscription[]>(initialSubs);
+  const [ideas, setIdeas] = useState<Idea[]>([]);
+  const [subs, setSubs] = useState<Subscription[]>([]);
   const [bankInbox, setBankInbox] = useState<InboxItem[]>([]);
   const [wealthAccounts, setWealthAccounts] = useState<WealthAccount[]>([]);
   const [wealthSnapshots, setWealthSnapshots] = useState<WealthSnapshot[]>([]);
   const [savingsGoals, setSavingsGoals] = useState<SavingsGoal[]>([]);
-  const [contacts, setContacts] = useState<Contact[]>(initialContacts);
+  const [contacts, setContacts] = useState<Contact[]>([]);
   const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
   const [contactReminderEditorId, setContactReminderEditorId] = useState<string | null>(null);
 
@@ -294,24 +294,39 @@ export function OmniLifeCenter() {
   // app update, a restart, or a cold start never loses the user's data.
   const snapshotScope = (manualProfile?.email ?? user?.email ?? "local").trim().toLowerCase();
   const snapshotHydrated = useRef(false);
+  const [snapshotReady, setSnapshotReady] = useState(false);
   useEffect(() => {
     let cancelled = false;
+    snapshotHydrated.current = false;
     void (async () => {
       const stored = await loadOmniLifeData(snapshotScope);
-      if (!cancelled && stored) {
-        setTasks((current) => (current.length ? current : (stored.tasks as typeof current)));
-        setHabits((current) => (current.length ? current : (stored.habits as typeof current)));
-        setIdeas((current) => (current.length ? current : (stored.ideas as typeof current)));
-        setSubs((current) => (current.length ? current : (stored.subscriptions as typeof current)));
-        if (Array.isArray(stored.wealthAccounts) && stored.wealthAccounts.length) setWealthAccounts(stored.wealthAccounts as WealthAccount[]);
-        if (Array.isArray(stored.wealthSnapshots) && stored.wealthSnapshots.length) setWealthSnapshots(stored.wealthSnapshots as WealthSnapshot[]);
-        if (Array.isArray(stored.savingsGoals) && stored.savingsGoals.length) setSavingsGoals(stored.savingsGoals as SavingsGoal[]);
-        setContacts((current) => (current.length ? current : ((stored.contacts ?? []) as typeof current)));
-        setHabitCompletionCounts((current) => (Object.keys(current).length ? current : stored.habitCompletionCounts));
-        if (stored.dailyEnergy) setDailyEnergy(stored.dailyEnergy as typeof dailyEnergy);
-        if (stored.dailyMood) setDailyMood(stored.dailyMood as typeof dailyMood);
+      // Older builds kept everything under the "local" scope before a profile existed. Falling
+      // back to it means a signed-in user never loses what they entered earlier.
+      const legacy = stored ?? (snapshotScope !== "local" ? await loadOmniLifeData("local") : null);
+      if (cancelled) return;
+      if (legacy) {
+        setTasks((legacy.tasks ?? []) as Task[]);
+        setHabits((legacy.habits ?? []) as Habit[]);
+        setIdeas((legacy.ideas ?? []) as Idea[]);
+        setSubs((legacy.subscriptions ?? []) as Subscription[]);
+        setContacts((legacy.contacts ?? []) as Contact[]);
+        setWealthAccounts(Array.isArray(legacy.wealthAccounts) ? (legacy.wealthAccounts as WealthAccount[]) : []);
+        setWealthSnapshots(Array.isArray(legacy.wealthSnapshots) ? (legacy.wealthSnapshots as WealthSnapshot[]) : []);
+        setSavingsGoals(Array.isArray(legacy.savingsGoals) ? (legacy.savingsGoals as SavingsGoal[]) : []);
+        setHabitCompletionCounts(legacy.habitCompletionCounts ?? {});
+        if (legacy.dailyEnergy) setDailyEnergy(legacy.dailyEnergy as typeof dailyEnergy);
+        if (legacy.dailyMood) setDailyMood(legacy.dailyMood as typeof dailyMood);
+      } else {
+        // Nothing stored anywhere: this really is a first run, so the sample content shows once
+        // and is saved as the starting point.
+        setTasks(initialTasks);
+        setHabits(initialHabits);
+        setIdeas(initialIdeas);
+        setSubs(initialSubs);
+        setContacts(initialContacts);
       }
       snapshotHydrated.current = true;
+      setSnapshotReady(true);
     })();
     return () => { cancelled = true; };
   }, [snapshotScope]);
@@ -342,7 +357,7 @@ export function OmniLifeCenter() {
     return () => { cancelled = true; };
   }, [syncIdentity, snapshotScope]);
   useEffect(() => {
-    if (!snapshotHydrated.current) return;
+    if (!snapshotHydrated.current || !snapshotReady) return;
     const timer = setTimeout(() => {
       const payload = {
         tasks,
@@ -361,7 +376,7 @@ export function OmniLifeCenter() {
       if (syncIdentity) void pushSnapshotToServer(payload).catch(() => undefined);
     }, 800);
     return () => clearTimeout(timer);
-  }, [contacts, dailyEnergy, dailyMood, habitCompletionCounts, habits, ideas, savingsGoals, snapshotScope, subs, syncIdentity, tasks, wealthAccounts, wealthSnapshots]);
+  }, [contacts, dailyEnergy, dailyMood, habitCompletionCounts, habits, ideas, savingsGoals, snapshotReady, snapshotScope, subs, syncIdentity, tasks, wealthAccounts, wealthSnapshots]);
   const [contactsHydrated, setContactsHydrated] = useState(false);
   const [isImportingContact, setIsImportingContact] = useState(false);
   const [recurringFinanceEditorVisible, setRecurringFinanceEditorVisible] = useState(false);

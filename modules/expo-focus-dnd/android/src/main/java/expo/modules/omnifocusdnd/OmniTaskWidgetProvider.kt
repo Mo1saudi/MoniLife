@@ -49,8 +49,9 @@ class OmniTaskWidgetProvider : AppWidgetProvider() {
 
     /**
      * Small widgets get the compact layout; taller ones list up to five open tasks.
-     * Every id touched here exists in both layouts, and the whole body is guarded so a
-     * single bad snapshot can never leave the launcher with an empty widget.
+     * When nothing is open the widget shows a centered icon and one clear line instead of
+     * an empty card. Every id touched here exists in both layouts and the whole body is
+     * guarded so a bad snapshot can never leave the launcher blank.
      */
     private fun buildViews(context: Context, widgetId: Int, manager: AppWidgetManager?): RemoteViews {
       val options = manager?.getAppWidgetOptions(widgetId)
@@ -80,10 +81,14 @@ class OmniTaskWidgetProvider : AppWidgetProvider() {
         // A malformed snapshot must never crash the launcher; fall through to the empty state.
       }
       if (total < open.size) total = open.size
-      val emptyMessage = "مفيش مهام النهاردة · اضغط + مهمة"
-      if (compact) {
+      val isEmpty = open.isEmpty()
+      views.setViewVisibility(R.id.omni_widget_tasks, if (isEmpty) android.view.View.GONE else android.view.View.VISIBLE)
+      views.setViewVisibility(R.id.omni_widget_empty_block, if (isEmpty) android.view.View.VISIBLE else android.view.View.GONE)
+      if (isEmpty) {
+        views.setTextViewText(R.id.omni_widget_empty, "مفيش مهام النهاردة · اضغط + مهمة")
+      } else if (compact) {
         views.setTextViewText(R.id.omni_widget_count, total.toString())
-        views.setTextViewText(R.id.omni_widget_next, if (open.isEmpty()) emptyMessage else "☐  ${open.first()}")
+        views.setTextViewText(R.id.omni_widget_next, "☐  ${open.first()}")
       } else {
         val visibleSlots = if (minHeightDp >= 220) 5 else 3
         val overflow = (total - open.size).coerceAtLeast(0)
@@ -97,7 +102,6 @@ class OmniTaskWidgetProvider : AppWidgetProvider() {
           val remaining = total - shownCount
           views.setTextViewText(slots[shownCount.coerceAtMost(visibleSlots - 1)], "و $remaining ${if (remaining == 1) "مهمة أخرى" else "مهام أخرى"} · افتح للتحديث")
         }
-        views.setTextViewText(R.id.omni_widget_empty, if (open.isEmpty()) emptyMessage else "")
       }
       views.setOnClickPendingIntent(R.id.omni_widget_root, pending(context, ACTION_OPEN_TASKS, 1))
       views.setOnClickPendingIntent(R.id.omni_widget_add, pending(context, ACTION_ADD_TASK, 2))
