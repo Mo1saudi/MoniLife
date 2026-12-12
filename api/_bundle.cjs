@@ -68930,6 +68930,18 @@ var userDataBackups = mysqlTable("user_data_backups", {
   createdAt: timestamp("createdAt").defaultNow().notNull()
 }, (table) => [index("user_data_backups_email_idx").on(table.email)]);
 
+// shared/life-snapshot-validation.ts
+function validateLifeSnapshot(raw) {
+  try {
+    const value = JSON.parse(raw);
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+    const record2 = value;
+    return ["tasks", "habits", "ideas", "subscriptions"].every((key) => Array.isArray(record2[key]));
+  } catch {
+    return false;
+  }
+}
+
 // server/_core/env.ts
 var ENV = {
   appId: process.env.VITE_APP_ID ?? "",
@@ -69455,7 +69467,7 @@ async function setAccountRestriction(input) {
 }
 async function getUserDataSnapshot(email3) {
   const database = await getDb();
-  if (!database) return null;
+  if (!database) throw new Error("Database not available for user data sync");
   const normalized = email3.toLowerCase();
   const rows = await database.select().from(userData).where(eq(userData.email, normalized)).limit(1);
   const row = rows[0];
@@ -69471,36 +69483,39 @@ async function getUserDataSnapshot(email3) {
 async function putUserDataSnapshot(input) {
   const database = await getDb();
   if (!database) throw new Error("Database not available for user data sync");
-  const normalized = input.email.toLowerCase();
-  const clientUpdatedAt = input.clientUpdatedAt ?? null;
-  const existing = await getUserDataSnapshot(normalized);
-  if (existing && clientUpdatedAt && existing.updatedAt.getTime() > clientUpdatedAt.getTime()) {
-    return { status: "server_newer", snapshot: existing };
-  }
-  if (existing) {
-    await database.insert(userDataBackups).values({
-      email: normalized,
-      payload: existing.payload,
-      revision: existing.revision,
-      clientUpdatedAt: existing.clientUpdatedAt,
-      reason: "replace"
-    });
-  }
-  const revision = (existing?.revision ?? 0) + 1;
-  if (existing) {
-    await database.update(userData).set({ payload: input.payload, revision, clientUpdatedAt, deviceId: input.deviceId ?? null }).where(eq(userData.email, normalized));
-  } else {
-    await database.insert(userData).values({
-      email: normalized,
-      payload: input.payload,
-      revision,
-      clientUpdatedAt,
-      deviceId: input.deviceId ?? null
-    });
-  }
-  const stored = await getUserDataSnapshot(normalized);
-  if (!stored) throw new Error("User data snapshot disappeared after write");
-  return { status: "stored", snapshot: stored };
+  const email3 = input.email.toLowerCase();
+  return database.transaction(async (tx) => {
+    const [existing] = await tx.select().from(userData).where(eq(userData.email, email3)).limit(1).for("update");
+    if ((existing?.revision ?? 0) !== input.expectedRevision) return { status: "conflict" };
+    let payload = input.payload;
+    if (input.restoreId !== void 0) {
+      const [backup] = await tx.select({ payload: userDataBackups.payload }).from(userDataBackups).where(and(eq(userDataBackups.id, input.restoreId), eq(userDataBackups.email, email3))).limit(1);
+      if (!backup) return { status: "missing" };
+      payload = backup.payload;
+    }
+    if (!payload || !validateLifeSnapshot(payload)) return { status: "invalid" };
+    if (existing?.payload === payload && !input.checkpoint) return { status: "stored", revision: existing.revision, payload };
+    const revision = input.expectedRevision + 1;
+    if (existing) {
+      await tx.insert(userDataBackups).values({ email: email3, payload: existing.payload, revision: existing.revision, clientUpdatedAt: existing.clientUpdatedAt, reason: input.restoreId === void 0 ? "replace" : "before_restore" });
+      const [updated] = await tx.update(userData).set({ payload, revision, deviceId: null, clientUpdatedAt: /* @__PURE__ */ new Date() }).where(and(eq(userData.email, email3), eq(userData.revision, input.expectedRevision)));
+      if (updated.affectedRows !== 1) throw new Error("SNAPSHOT_CONFLICT");
+      const oldestToKeep = revision - 50;
+      if (oldestToKeep > 0) await tx.delete(userDataBackups).where(and(eq(userDataBackups.email, email3), lte(userDataBackups.revision, oldestToKeep - 1)));
+    } else {
+      await tx.insert(userData).values({ email: email3, payload, revision, clientUpdatedAt: /* @__PURE__ */ new Date() });
+    }
+    return { status: "stored", revision, payload };
+  }).catch((error46) => {
+    const code = error46?.cause?.code ?? error46?.code;
+    if (error46 instanceof Error && error46.message === "SNAPSHOT_CONFLICT" || code === "ER_DUP_ENTRY" || code === "ER_LOCK_DEADLOCK" || code === "ER_LOCK_WAIT_TIMEOUT") return { status: "conflict" };
+    throw error46;
+  });
+}
+async function listUserDataBackups(email3) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available for user data sync");
+  return database.select({ id: userDataBackups.id, revision: userDataBackups.revision, createdAt: userDataBackups.createdAt }).from(userDataBackups).where(eq(userDataBackups.email, email3.toLowerCase())).orderBy(desc(userDataBackups.id)).limit(50);
 }
 
 // server/_core/cookies.ts
@@ -97477,6 +97492,21 @@ async function createProfile(userId, input) {
   if (error46 || !data) {
     const providerMessage = error46 && typeof error46.message === "string" ? error46.message : "";
     if (/duplicate|already exists|unique.*email|profiles_email/i.test(providerMessage)) throw new Error("A profile already exists for this email.");
+    if (/age/i.test(providerMessage) && /column|schema/i.test(providerMessage)) {
+      const retry = await supabase.from("profiles").insert({
+        id: userId,
+        auth_user_id: userId,
+        name: input.fullName.trim(),
+        birth_date: input.birthDate || null,
+        email: normalizeEmail(input.email),
+        phone: input.phone.trim() || null,
+        secondary_contact: input.secondaryContact?.trim() || null,
+        updated_at: (/* @__PURE__ */ new Date()).toISOString()
+      }).select(profileSelectLegacy).single();
+      if (!retry.error && retry.data) return retry.data;
+      const retryMessage = retry.error && typeof retry.error.message === "string" ? retry.error.message : "";
+      if (/duplicate|already exists|unique.*email|profiles_email/i.test(retryMessage)) throw new Error("A profile already exists for this email.");
+    }
     throw new Error("Unable to store the profile in Supabase. Apply the age-column migration before creating age-based accounts.");
   }
   return data;
@@ -98217,18 +98247,17 @@ var appRouter = router({
       const snapshot = await getUserDataSnapshot(identity2.email);
       return snapshot;
     }),
-    put: publicProcedure.input(external_exports.object({
-      payload: external_exports.string().min(2).max(4e6),
-      clientUpdatedAt: external_exports.string().datetime().optional(),
-      deviceId: external_exports.string().trim().max(128).optional()
-    })).mutation(async ({ ctx, input }) => {
-      const identity2 = requireSignedInIdentity(ctx);
-      return putUserDataSnapshot({
-        email: identity2.email,
-        payload: input.payload,
-        clientUpdatedAt: input.clientUpdatedAt ? new Date(input.clientUpdatedAt) : null,
-        deviceId: input.deviceId ?? null
-      });
+    // Older app builds don't send a revision and cannot overwrite an account snapshot.
+    put: publicProcedure.input(external_exports.object({ payload: external_exports.string().min(2).max(4e6), expectedRevision: external_exports.number().int().nonnegative(), account: external_exports.string().email(), checkpoint: external_exports.boolean().optional() })).mutation(({ ctx, input }) => {
+      const { email: email3 } = requireSignedInIdentity(ctx);
+      if (email3 !== input.account) throw new TRPCError({ code: "FORBIDDEN" });
+      return putUserDataSnapshot({ email: email3, ...input });
+    }),
+    backups: publicProcedure.query(({ ctx }) => listUserDataBackups(requireSignedInIdentity(ctx).email)),
+    restore: publicProcedure.input(external_exports.object({ id: external_exports.number().int().positive(), expectedRevision: external_exports.number().int().positive(), account: external_exports.string().email() })).mutation(({ ctx, input }) => {
+      const { email: email3 } = requireSignedInIdentity(ctx);
+      if (email3 !== input.account) throw new TRPCError({ code: "FORBIDDEN" });
+      return putUserDataSnapshot({ email: email3, expectedRevision: input.expectedRevision, restoreId: input.id });
     })
   }),
   auth: router({

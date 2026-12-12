@@ -165,20 +165,19 @@ export const appRouter = router({
       const snapshot = await db.getUserDataSnapshot(identity.email);
       return snapshot;
     }),
-    put: publicProcedure
-      .input(z.object({
-        payload: z.string().min(2).max(4_000_000),
-        clientUpdatedAt: z.string().datetime().optional(),
-        deviceId: z.string().trim().max(128).optional(),
-      }))
-      .mutation(async ({ ctx, input }) => {
-        const identity = requireSignedInIdentity(ctx);
-        return db.putUserDataSnapshot({
-          email: identity.email,
-          payload: input.payload,
-          clientUpdatedAt: input.clientUpdatedAt ? new Date(input.clientUpdatedAt) : null,
-          deviceId: input.deviceId ?? null,
-        });
+    // Older app builds don't send a revision and cannot overwrite an account snapshot.
+    put: publicProcedure.input(z.object({ payload: z.string().min(2).max(4_000_000), expectedRevision: z.number().int().nonnegative(), account: z.string().email(), checkpoint: z.boolean().optional() }))
+      .mutation(({ ctx, input }) => {
+        const { email } = requireSignedInIdentity(ctx);
+        if (email !== input.account) throw new TRPCError({ code: "FORBIDDEN" });
+        return db.putUserDataSnapshot({ email, ...input });
+      }),
+    backups: publicProcedure.query(({ ctx }) => db.listUserDataBackups(requireSignedInIdentity(ctx).email)),
+    restore: publicProcedure.input(z.object({ id: z.number().int().positive(), expectedRevision: z.number().int().positive(), account: z.string().email() }))
+      .mutation(({ ctx, input }) => {
+        const { email } = requireSignedInIdentity(ctx);
+        if (email !== input.account) throw new TRPCError({ code: "FORBIDDEN" });
+        return db.putUserDataSnapshot({ email, expectedRevision: input.expectedRevision, restoreId: input.id });
       }),
   }),
   auth: router({

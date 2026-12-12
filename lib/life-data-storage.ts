@@ -24,13 +24,16 @@ export function omniLifeDataStorageKey(scope: string) {
 export function parseOmniLifeDataSnapshot(raw: string | null): OmniLifeDataSnapshot | null {
   if (!raw) return null;
   try {
-    const parsed = JSON.parse(raw) as Partial<OmniLifeDataSnapshot>;
-    if (!Array.isArray(parsed.tasks) || !Array.isArray(parsed.habits) || !Array.isArray(parsed.ideas) || !Array.isArray(parsed.subscriptions)) return null;
+    const parsed = JSON.parse(raw) as Partial<OmniLifeDataSnapshot> | null;
+    if (!parsed || !Array.isArray(parsed.tasks) || !Array.isArray(parsed.habits)) return null;
+    if (parsed.ideas !== undefined && !Array.isArray(parsed.ideas)) return null;
+    if (parsed.subscriptions !== undefined && !Array.isArray(parsed.subscriptions)) return null;
     return {
+      ...parsed,
       tasks: parsed.tasks,
       habits: parsed.habits,
-      ideas: parsed.ideas,
-      subscriptions: parsed.subscriptions,
+      ideas: parsed.ideas ?? [],
+      subscriptions: parsed.subscriptions ?? [],
       contacts: Array.isArray(parsed.contacts) ? parsed.contacts : [],
       goals: Array.isArray(parsed.goals) ? parsed.goals : [],
       wealthAccounts: Array.isArray(parsed.wealthAccounts) ? parsed.wealthAccounts : [],
@@ -46,9 +49,60 @@ export function parseOmniLifeDataSnapshot(raw: string | null): OmniLifeDataSnaps
 }
 
 export async function loadOmniLifeData(scope: string) {
-  return parseOmniLifeDataSnapshot(await AsyncStorage.getItem(omniLifeDataStorageKey(scope)));
+  const raw = await AsyncStorage.getItem(omniLifeDataStorageKey(scope));
+  if (raw === null) return null;
+  const snapshot = parseOmniLifeDataSnapshot(raw);
+  if (!snapshot) throw new Error("Local snapshot is unreadable");
+  return snapshot;
 }
 
 export async function saveOmniLifeData(scope: string, snapshot: OmniLifeDataSnapshot) {
   await AsyncStorage.setItem(omniLifeDataStorageKey(scope), JSON.stringify(snapshot));
 }
+
+export const readCloudRevision = async (scope: string): Promise<number | null> => {
+  const raw = await AsyncStorage.getItem(`${omniLifeDataStorageKey(scope)}:cloud-revision`);
+  if (!raw || !/^\d+$/.test(raw)) return null;
+  const value = Number(raw);
+  return Number.isSafeInteger(value) ? value : null;
+};
+export const saveCloudRevision = (scope: string, revision: number) => AsyncStorage.setItem(`${omniLifeDataStorageKey(scope)}:cloud-revision`, String(revision));
+export const preserveLocalBeforeRestore = (scope: string, snapshot: OmniLifeDataSnapshot) => AsyncStorage.setItem(`${omniLifeDataStorageKey(scope)}:before-restore:${Date.now()}`, JSON.stringify(snapshot));
+
+/** Save the state and its outbox together so a restart cannot lose pending revisions. */
+export type PendingLifeSnapshot = { id: string; snapshot: OmniLifeDataSnapshot };
+const pendingWrites = new Map<string, Promise<unknown>>();
+function serializedDisk<T>(scope: string, work: () => Promise<T>): Promise<T> {
+  const key = omniLifeDataStorageKey(scope);
+  const next = (pendingWrites.get(key) ?? Promise.resolve()).catch(() => undefined).then(work);
+  pendingWrites.set(key, next);
+  const release = () => { if (pendingWrites.get(key) === next) pendingWrites.delete(key); };
+  void next.then(release, release);
+  return next;
+}
+const outboxKey = (scope: string) => `${omniLifeDataStorageKey(scope)}:pending`;
+async function loadOutbox(scope: string): Promise<PendingLifeSnapshot[]> {
+  const raw = await AsyncStorage.getItem(outboxKey(scope));
+  return raw === null ? [] : JSON.parse(raw) as PendingLifeSnapshot[];
+}
+export function enqueueLifeSnapshot(scope: string, snapshot: OmniLifeDataSnapshot, changed: boolean) {
+  return serializedDisk(scope, async () => {
+    const queue = await loadOutbox(scope);
+    if (changed) {
+      queue.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, snapshot });
+      // Write the recovery copy first; never truncate unsynced edits to enforce the server limit.
+      await AsyncStorage.setItem(outboxKey(scope), JSON.stringify(queue));
+      await saveOmniLifeData(scope, snapshot);
+    }
+    return queue;
+  });
+}
+export const readPendingLifeSnapshots = (scope: string) => serializedDisk(scope, () => loadOutbox(scope));
+export function acknowledgeLifeSnapshot(scope: string, id: string, revision: number) {
+  return serializedDisk(scope, async () => {
+    await saveCloudRevision(scope, revision);
+    const queue = await loadOutbox(scope);
+    await AsyncStorage.setItem(outboxKey(scope), JSON.stringify(queue.filter((item) => item.id !== id)));
+  });
+}
+export const clearPendingLifeSnapshots = (scope: string) => serializedDisk(scope, () => AsyncStorage.setItem(outboxKey(scope), "[]"));

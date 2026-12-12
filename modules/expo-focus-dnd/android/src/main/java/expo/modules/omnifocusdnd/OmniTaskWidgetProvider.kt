@@ -7,6 +7,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -47,60 +50,59 @@ class OmniTaskWidgetProvider : AppWidgetProvider() {
       return action
     }
 
-    /**
-     * Small widgets get the compact layout; taller ones list up to five open tasks.
-     * When nothing is open the widget shows a centered icon and one clear line instead of
-     * an empty card. Every id touched here exists in both layouts and the whole body is
-     * guarded so a bad snapshot can never leave the launcher blank.
-     */
+    private data class Row(val title: String, val done: Boolean)
+
     private fun buildViews(context: Context, widgetId: Int, manager: AppWidgetManager?): RemoteViews {
       val options = manager?.getAppWidgetOptions(widgetId)
-      val minHeightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0
-      val compact = minHeightDp in 1..140
+      val height = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0
+      val width = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
+      val compact = width in 1..155
       val views = RemoteViews(context.packageName, if (compact) R.layout.omni_task_widget_compact else R.layout.omni_task_widget)
-      val open = ArrayList<String>()
-      var total = 0
+      val dayNames = listOf("النهاردة", "بكرة", "بعد بكرة")
+      val date = Calendar.getInstance()
+      val format = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+      val days = dayNames.map { name ->
+        val key = format.format(date.time)
+        date.add(Calendar.DAY_OF_YEAR, 1)
+        Triple(key, name, mutableListOf<Row>())
+      }
       try {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val raw = prefs.getString(KEY_TASKS, null)
-        if (!raw.isNullOrBlank()) {
-          val trimmedRaw = raw.trim()
-          val array = if (trimmedRaw.startsWith("{")) {
-            val payload = JSONObject(trimmedRaw)
-            total = payload.optInt("total", 0)
-            payload.optJSONArray("tasks") ?: JSONArray()
-          } else JSONArray(trimmedRaw)
-          if (total == 0) total = array.length()
-          for (index in 0 until minOf(array.length(), 5)) {
-            val item = array.optJSONObject(index) ?: continue
-            val title = item.optString("title", "").trim()
-            if (title.isNotBlank()) open.add(title)
-          }
+        val raw = prefs.getString(KEY_TASKS, null)?.trim().orEmpty()
+        val array = if (raw.startsWith("{")) JSONObject(raw).optJSONArray("tasks") ?: JSONArray() else JSONArray(raw.ifEmpty { "[]" })
+        for (index in 0 until minOf(array.length(), 42)) {
+          val item = array.optJSONObject(index) ?: continue
+          val title = item.optString("title").trim()
+          val day = item.optString("day", days.first().first)
+          if (title.isNotBlank()) days.firstOrNull { it.first == day }?.third?.add(Row(title, item.optBoolean("done")))
         }
       } catch (_: Exception) {
-        // A malformed snapshot must never crash the launcher; fall through to the empty state.
+        // Old or malformed data should leave a usable empty card.
       }
-      if (total < open.size) total = open.size
-      val isEmpty = open.isEmpty()
+      val groups = days.filter { it.third.isNotEmpty() }
+      val isEmpty = groups.isEmpty()
       views.setViewVisibility(R.id.omni_widget_tasks, if (isEmpty) android.view.View.GONE else android.view.View.VISIBLE)
       views.setViewVisibility(R.id.omni_widget_empty_block, if (isEmpty) android.view.View.VISIBLE else android.view.View.GONE)
-      if (isEmpty) {
-        views.setTextViewText(R.id.omni_widget_empty, "مفيش مهام النهاردة · اضغط + مهمة")
-      } else if (compact) {
-        views.setTextViewText(R.id.omni_widget_count, total.toString())
-        views.setTextViewText(R.id.omni_widget_next, "☐  ${open.first()}")
-      } else {
-        val visibleSlots = if (minHeightDp >= 220) 5 else 3
-        val overflow = (total - open.size).coerceAtLeast(0)
-        val shownCount = if (overflow > 0) minOf(open.size, visibleSlots - 1) else minOf(open.size, visibleSlots)
-        val slots = intArrayOf(R.id.omni_widget_task_1, R.id.omni_widget_task_2, R.id.omni_widget_task_3, R.id.omni_widget_task_4, R.id.omni_widget_task_5)
-        for ((index, slot) in slots.withIndex()) {
-          val title = if (index < shownCount) open.getOrNull(index) else null
-          views.setTextViewText(slot, if (title.isNullOrBlank()) "" else "☐  $title")
+      if (!isEmpty) {
+        val capacity = if (!compact && height >= 185) 5 else 3
+        val limits = groups.map { 1 }.toMutableList()
+        repeat(capacity - groups.size) {
+          val next = groups.indices.firstOrNull { limits[it] < groups[it].third.size }
+          if (next != null) limits[next]++
         }
-        if (overflow > 0) {
-          val remaining = total - shownCount
-          views.setTextViewText(slots[shownCount.coerceAtMost(visibleSlots - 1)], "و $remaining ${if (remaining == 1) "مهمة أخرى" else "مهام أخرى"} · افتح للتحديث")
+        val lines = groups.flatMapIndexed { group, (_, day, tasks) ->
+          tasks.take(limits[group]).mapIndexed { index, row ->
+            val check = if (row.done) "☑" else "☐"
+            val overflow = if (index == limits[group] - 1 && tasks.size > limits[group]) " +${tasks.size - limits[group]}" else ""
+            val prefix = if (index == 0) "$day · " else ""
+            "$prefix$check ${row.title}$overflow"
+          }
+        }
+        val slots = intArrayOf(R.id.omni_widget_task_1, R.id.omni_widget_task_2, R.id.omni_widget_task_3, R.id.omni_widget_task_4, R.id.omni_widget_task_5)
+        for (index in 0 until (if (compact) 3 else slots.size)) {
+          val line = lines.getOrNull(index)
+          views.setViewVisibility(slots[index], if (line == null) android.view.View.GONE else android.view.View.VISIBLE)
+          if (line != null) views.setTextViewText(slots[index], line)
         }
       }
       views.setOnClickPendingIntent(R.id.omni_widget_root, pending(context, ACTION_OPEN_TASKS, 1))

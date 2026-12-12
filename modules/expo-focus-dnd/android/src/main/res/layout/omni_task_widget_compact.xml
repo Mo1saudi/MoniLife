@@ -17,7 +17,7 @@
       android:layout_width="0dp"
       android:layout_height="wrap_content"
       android:layout_weight="1"
-      android:text="مهام اليوم"
+      android:text="المهام الجاية"
       android:textColor="#7E96A8"
       android:textSize="11sp"
       android:textStyle="bold"
@@ -39,6 +39,7 @@
 
   <LinearLayout
     android:id="@+id/omni_widget_tasks"
+    android:visibility="gone"
     android:layout_width="match_parent"
     android:layout_height="0dp"
     android:layout_weight="1"
@@ -46,22 +47,31 @@
     android:gravity="center_vertical">
 
     <TextView
-      android:id="@+id/omni_widget_count"
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:text="0"
-      android:textColor="#2DD4BF"
-      android:textSize="22sp"
-      android:textStyle="bold"
-      android:maxLines="1" />
-
-    <TextView
-      android:id="@+id/omni_widget_next"
+      android:id="@+id/omni_widget_task_1"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
       android:textColor="#EAF7F8"
-      android:textSize="11sp"
-      android:maxLines="2"
+      android:textSize="10sp"
+      android:gravity="end"
+      android:maxLines="1"
+      android:ellipsize="end" />
+    <TextView
+      android:id="@+id/omni_widget_task_2"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:textColor="#EAF7F8"
+      android:textSize="10sp"
+      android:gravity="end"
+      android:maxLines="1"
+      android:ellipsize="end" />
+    <TextView
+      android:id="@+id/omni_widget_task_3"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:textColor="#EAF7F8"
+      android:textSize="10sp"
+      android:gravity="end"
+      android:maxLines="1"
       android:ellipsize="end" />
   </LinearLayout>
 
@@ -72,7 +82,7 @@
     android:layout_weight="1"
     android:orientation="vertical"
     android:gravity="center"
-    android:visibility="gone">
+    android:visibility="visible">
 
     <ImageView
       android:layout_width="24dp"
@@ -85,7 +95,7 @@
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
       android:layout_marginTop="4dp"
-      android:text="مفيش مهام النهاردة · اضغط + مهمة"
+      android:text="مفيش مهام جاية · اضغط + مهمة"
       android:textColor="#C7DBE6"
       android:textSize="10sp"
       android:gravity="center"

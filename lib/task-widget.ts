@@ -18,13 +18,12 @@ function nativeModule(): NativeTaskWidgetModule | null {
   }
 }
 
-/** Mirrors only the first three open task titles to Android's private widget storage. */
+/** Mirrors a bounded schedule to Android's private widget storage. */
 export async function updateAndroidTaskWidget(tasks: TaskWidgetSource[]) {
   const module = nativeModule();
   if (!module || !(await module.isAvailableAsync())) return false;
   const safeTasks = buildTaskWidgetSnapshot(tasks);
-  const total = tasks.filter((task) => !task.done && task.title.trim()).length;
-  return module.updateTaskWidgetAsync(JSON.stringify({ tasks: safeTasks, total }));
+  return module.updateTaskWidgetAsync(JSON.stringify({ tasks: safeTasks }));
 }
 
 /** Refreshes existing Android widget instances from the already-sanitized private snapshot. */

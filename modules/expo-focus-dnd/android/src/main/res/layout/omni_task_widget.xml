@@ -17,7 +17,7 @@
       android:layout_width="0dp"
       android:layout_height="wrap_content"
       android:layout_weight="1"
-      android:text="مهام اليوم"
+      android:text="المهام الجاية"
       android:textColor="#EAF7F8"
       android:textSize="13sp"
       android:textStyle="bold"
@@ -39,6 +39,7 @@
 
   <LinearLayout
     android:id="@+id/omni_widget_tasks"
+    android:visibility="gone"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
@@ -101,7 +102,7 @@
     android:layout_weight="1"
     android:orientation="vertical"
     android:gravity="center"
-    android:visibility="gone">
+    android:visibility="visible">
 
     <ImageView
       android:layout_width="30dp"
@@ -114,7 +115,7 @@
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
       android:layout_marginTop="6dp"
-      android:text="مفيش مهام النهاردة · اضغط + مهمة"
+      android:text="مفيش مهام جاية · اضغط + مهمة"
       android:textColor="#C7DBE6"
       android:textSize="11sp"
       android:gravity="center"

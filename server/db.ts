@@ -1,6 +1,7 @@
 import { and, count, desc, eq, gte, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import { accountRestrictions, adminAuditLogs, userData, userDataBackups, featureUsageEvents, feedbackSubmissions, focusSessions, habits, inAppAdvertisements, manualProfiles, notificationCampaignDeliveries, notificationCampaigns, notificationDevices, subscriptionRequests, supportLinks, tasks, userBadges, userGamification, weeklyAnalyticsSnapshots, weeklyReports, type AdminAuditLog, type InAppAdvertisement, type InsertAdminAuditLog, type InsertInAppAdvertisement, type InsertManualProfile, type InsertNotificationCampaign, type InsertNotificationDevice, type ManualProfile, InsertUser, users } from "../drizzle/schema";
+import { validateLifeSnapshot } from "../shared/life-snapshot-validation";
 import { ENV } from "./_core/env";
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -647,13 +648,9 @@ export type UserDataSnapshot = {
   updatedAt: Date;
 };
 
-export type PutUserDataResult =
-  | { status: "stored"; snapshot: UserDataSnapshot }
-  | { status: "server_newer"; snapshot: UserDataSnapshot };
-
 export async function getUserDataSnapshot(email: string): Promise<UserDataSnapshot | null> {
   const database = await getDb();
-  if (!database) return null;
+  if (!database) throw new Error("Database not available for user data sync");
   const normalized = email.toLowerCase();
   const rows = await database.select().from(userData).where(eq(userData.email, normalized)).limit(1);
   const row = rows[0];
@@ -667,55 +664,46 @@ export async function getUserDataSnapshot(email: string): Promise<UserDataSnapsh
   };
 }
 
-/**
- * Newest-wins write. When the stored row is newer than the incoming client
- * snapshot the write is skipped and the stored snapshot is returned, so the
- * caller can adopt it instead of overwriting newer data. Before any payload is
- * replaced the previous one is copied into user_data_backups.
- */
-export async function putUserDataSnapshot(input: {
-  email: string;
-  payload: string;
-  clientUpdatedAt?: Date | null;
-  deviceId?: string | null;
-}): Promise<PutUserDataResult> {
+/** Compare-and-swap snapshot updates, including the safety copy in the same transaction. */
+export async function putUserDataSnapshot(input: { email: string; expectedRevision: number; payload?: string; restoreId?: number; checkpoint?: boolean }) {
   const database = await getDb();
   if (!database) throw new Error("Database not available for user data sync");
-  const normalized = input.email.toLowerCase();
-  const clientUpdatedAt = input.clientUpdatedAt ?? null;
-  const existing = await getUserDataSnapshot(normalized);
+  const email = input.email.toLowerCase();
+  return database.transaction(async (tx) => {
+    const [existing] = await tx.select().from(userData).where(eq(userData.email, email)).limit(1).for("update");
+    if ((existing?.revision ?? 0) !== input.expectedRevision) return { status: "conflict" as const };
+    let payload = input.payload;
+    if (input.restoreId !== undefined) {
+      const [backup] = await tx.select({ payload: userDataBackups.payload }).from(userDataBackups)
+        .where(and(eq(userDataBackups.id, input.restoreId), eq(userDataBackups.email, email))).limit(1);
+      if (!backup) return { status: "missing" as const };
+      payload = backup.payload;
+    }
+    if (!payload || !validateLifeSnapshot(payload)) return { status: "invalid" as const };
+    if (existing?.payload === payload && !input.checkpoint) return { status: "stored" as const, revision: existing.revision, payload };
+    const revision = input.expectedRevision + 1;
+    if (existing) {
+      await tx.insert(userDataBackups).values({ email, payload: existing.payload, revision: existing.revision, clientUpdatedAt: existing.clientUpdatedAt, reason: input.restoreId === undefined ? "replace" : "before_restore" });
+      const [updated] = await tx.update(userData).set({ payload, revision, deviceId: null, clientUpdatedAt: new Date() })
+        .where(and(eq(userData.email, email), eq(userData.revision, input.expectedRevision)));
+      if (updated.affectedRows !== 1) throw new Error("SNAPSHOT_CONFLICT");
+      const oldestToKeep = revision - 50;
+      if (oldestToKeep > 0) await tx.delete(userDataBackups).where(and(eq(userDataBackups.email, email), lte(userDataBackups.revision, oldestToKeep - 1)));
+    } else {
+      await tx.insert(userData).values({ email, payload, revision, clientUpdatedAt: new Date() });
+    }
+    return { status: "stored" as const, revision, payload };
+  }).catch((error: unknown) => {
+    const code = (error as { code?: string; cause?: { code?: string } })?.cause?.code ?? (error as { code?: string })?.code;
+    if ((error instanceof Error && error.message === "SNAPSHOT_CONFLICT") || code === "ER_DUP_ENTRY" || code === "ER_LOCK_DEADLOCK" || code === "ER_LOCK_WAIT_TIMEOUT") return { status: "conflict" as const };
+    throw error;
+  });
+}
 
-  if (existing && clientUpdatedAt && existing.updatedAt.getTime() > clientUpdatedAt.getTime()) {
-    return { status: "server_newer", snapshot: existing };
-  }
-
-  if (existing) {
-    await database.insert(userDataBackups).values({
-      email: normalized,
-      payload: existing.payload,
-      revision: existing.revision,
-      clientUpdatedAt: existing.clientUpdatedAt,
-      reason: "replace",
-    });
-  }
-
-  const revision = (existing?.revision ?? 0) + 1;
-  if (existing) {
-    await database
-      .update(userData)
-      .set({ payload: input.payload, revision, clientUpdatedAt, deviceId: input.deviceId ?? null })
-      .where(eq(userData.email, normalized));
-  } else {
-    await database.insert(userData).values({
-      email: normalized,
-      payload: input.payload,
-      revision,
-      clientUpdatedAt,
-      deviceId: input.deviceId ?? null,
-    });
-  }
-
-  const stored = await getUserDataSnapshot(normalized);
-  if (!stored) throw new Error("User data snapshot disappeared after write");
-  return { status: "stored", snapshot: stored };
+export async function listUserDataBackups(email: string) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available for user data sync");
+  return database.select({ id: userDataBackups.id, revision: userDataBackups.revision, createdAt: userDataBackups.createdAt })
+    .from(userDataBackups).where(eq(userDataBackups.email, email.toLowerCase()))
+    .orderBy(desc(userDataBackups.id)).limit(50);
 }

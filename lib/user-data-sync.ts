@@ -1,104 +1,49 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-
+import superjson from "superjson";
 import { getApiBaseUrl } from "@/constants/oauth";
+import { getSessionToken } from "@/lib/_core/auth";
 import { loadManualProfile } from "@/lib/manual-session";
-import type { OmniLifeDataSnapshot } from "@/lib/life-data-storage";
+import { parseOmniLifeDataSnapshot, type OmniLifeDataSnapshot } from "@/lib/life-data-storage";
 
-/**
- * Cross-device sync for the whole local snapshot.
- *
- * Rules (newest wins):
- * - The server has no snapshot for this account: upload the local one.
- * - The server snapshot is newer than the last snapshot this device synced: adopt it.
- * - Otherwise push the local snapshot; the server still refuses anything older than
- *   what it already holds and answers `server_newer`, which we then adopt.
- */
-
-type ServerSnapshot = {
-  payload: string;
-  revision: number;
-  clientUpdatedAt: string | null;
-  updatedAt: string;
-};
-
-const lastSyncedKey = (scope: string) => `omni.life.sync.updated-at.${scope}`;
-const deviceIdKey = "omni.life.sync.device-id";
-
-function apiBase() {
-  return getApiBaseUrl();
-}
-
-async function authHeaders(): Promise<Record<string, string>> {
+async function call<T>(scope: string, method: string, input?: unknown, signal?: AbortSignal): Promise<T> {
   const profile = await loadManualProfile();
-  const token = profile?.manualSessionToken ?? profile?.manualAdminToken;
-  return token ? { "X-Omni-Manual-Token": token } : {};
-}
-
-async function deviceId() {
-  const existing = await AsyncStorage.getItem(deviceIdKey);
-  if (existing) return existing;
-  const created = `device-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  await AsyncStorage.setItem(deviceIdKey, created);
-  return created;
-}
-
-export async function fetchServerSnapshot(): Promise<ServerSnapshot | null> {
-  const headers = await authHeaders();
-  if (!Object.keys(headers).length) return null;
-  const response = await fetch(`${apiBase()}/api/trpc/userData.get`, { headers });
-  if (!response.ok) return null;
-  const body = (await response.json()) as { result?: { data?: { json?: ServerSnapshot | null } } };
-  return body.result?.data?.json ?? null;
-}
-
-export async function pushSnapshotToServer(snapshot: OmniLifeDataSnapshot) {
-  const headers = await authHeaders();
-  if (!Object.keys(headers).length) return null;
-  const response = await fetch(`${apiBase()}/api/trpc/userData.put`, {
-    method: "POST",
-    headers: { ...headers, "content-type": "application/json" },
-    body: JSON.stringify({
-      json: {
-        payload: JSON.stringify(snapshot),
-        clientUpdatedAt: new Date().toISOString(),
-        deviceId: await deviceId(),
-      },
-    }),
-  });
-  if (!response.ok) return null;
-  const body = (await response.json()) as {
-    result?: { data?: { json?: { status: "stored" | "server_newer"; snapshot: ServerSnapshot } } };
-  };
-  return body.result?.data?.json ?? null;
-}
-
-export async function syncWithServer(scope: string, local: OmniLifeDataSnapshot | null) {
-  const server = await fetchServerSnapshot();
-  const lastSyncedAt = await AsyncStorage.getItem(lastSyncedKey(scope));
-
-  if (!server) {
-    if (local) {
-      const pushed = await pushSnapshotToServer(local);
-      if (pushed?.snapshot?.updatedAt) await AsyncStorage.setItem(lastSyncedKey(scope), pushed.snapshot.updatedAt);
-    }
-    return { adoptedFromServer: false as const };
+  const manualToken = profile?.manualSessionToken ?? profile?.manualAdminToken;
+  if (profile && profile.email.trim().toLowerCase() !== scope) throw new Error("Account changed during load");
+  const token = manualToken ? null : await getSessionToken();
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  signal?.addEventListener("abort", abort, { once: true });
+  if (signal?.aborted) abort();
+  const timeout = setTimeout(abort, 8_000);
+  try {
+    const response = await fetch(`${getApiBaseUrl()}/api/trpc/userData.${method}`, {
+      method: input === undefined ? "GET" : "POST",
+      headers: { ...(manualToken ? { "X-Omni-Manual-Token": manualToken } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(input === undefined ? {} : { "Content-Type": "application/json" }) },
+      body: input === undefined ? undefined : superjson.stringify(input),
+      credentials: "include",
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error(`Cloud sync failed (${response.status})`);
+    const body = (await response.json()) as { result?: { data?: Parameters<typeof superjson.deserialize<T>>[0] } };
+    const data = body.result?.data;
+    if (!data || !("json" in data)) throw new Error("Cloud response could not be verified");
+    return superjson.deserialize<T>(data);
+  } finally {
+    clearTimeout(timeout);
+    signal?.removeEventListener("abort", abort);
   }
-
-  const serverUpdatedAt = server.updatedAt;
-  const localIsBehind = !lastSyncedAt || new Date(serverUpdatedAt).getTime() > new Date(lastSyncedAt).getTime();
-  if (localIsBehind) {
-    try {
-      const parsed = JSON.parse(server.payload) as OmniLifeDataSnapshot;
-      await AsyncStorage.setItem(lastSyncedKey(scope), serverUpdatedAt);
-      return { adoptedFromServer: true as const, snapshot: parsed };
-    } catch {
-      return { adoptedFromServer: false as const };
-    }
-  }
-
-  if (local) {
-    const pushed = await pushSnapshotToServer(local);
-    if (pushed?.snapshot?.updatedAt) await AsyncStorage.setItem(lastSyncedKey(scope), pushed.snapshot.updatedAt);
-  }
-  return { adoptedFromServer: false as const };
 }
+
+export async function fetchServerSnapshot(scope: string, signal?: AbortSignal) {
+  const row = await call<{ email: string; payload: string; revision: number } | null>(scope, "get", undefined, signal);
+  if (row === null) return null;
+  if (row.email.trim().toLowerCase() !== scope || !Number.isInteger(row.revision) || row.revision < 1) throw new Error("Cloud snapshot ownership could not be verified");
+  const snapshot = parseOmniLifeDataSnapshot(row.payload);
+  if (!snapshot) throw new Error("Cloud snapshot is unreadable");
+  return { revision: row.revision, snapshot };
+}
+
+type WriteResult = { status: "stored"; revision: number; payload: string } | { status: "conflict" | "invalid" | "missing" };
+export type CloudBackup = { id: number; revision: number; createdAt: Date };
+export const uploadCloudSnapshot = (scope: string, snapshot: OmniLifeDataSnapshot, expectedRevision: number, checkpoint = false) => call<WriteResult>(scope, "put", { payload: JSON.stringify(snapshot), expectedRevision, account: scope, checkpoint });
+export const listCloudBackups = (scope: string) => call<CloudBackup[]>(scope, "backups");
+export const restoreCloudBackup = (scope: string, id: number, expectedRevision: number) => call<WriteResult>(scope, "restore", { id, expectedRevision, account: scope });
