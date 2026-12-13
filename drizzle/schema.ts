@@ -330,3 +330,62 @@ export const userDataBackups = mysqlTable("user_data_backups", {
   reason: varchar("reason", { length: 64 }).default("replace").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, (table) => [index("user_data_backups_email_idx").on(table.email)]);
+
+/**
+ * Discount codes the administrator issues from the app control center.
+ * A code discounts one subscription request; it never takes a request to zero,
+ * because a fully free subscription is issued as a grant instead.
+ */
+export const promoCodes = mysqlTable("promo_codes", {
+  id: int("id").autoincrement().primaryKey(),
+  code: varchar("code", { length: 24 }).notNull(),
+  discountType: mysqlEnum("discountType", ["percent", "fixed"]).notNull(),
+  discountValue: int("discountValue").notNull(),
+  maxUses: int("maxUses"),
+  expiresAt: timestamp("expiresAt"),
+  active: boolean("active").default(true).notNull(),
+  createdByUserId: int("createdByUserId"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [
+  uniqueIndex("promo_codes_code_unique").on(table.code),
+  index("promo_codes_active_idx").on(table.active, table.expiresAt),
+]);
+
+export type PromoCode = typeof promoCodes.$inferSelect;
+export type InsertPromoCode = typeof promoCodes.$inferInsert;
+
+/** One row per time a code was used on a subscription request, so the admin can see who used what. */
+export const promoRedemptions = mysqlTable("promo_redemptions", {
+  id: int("id").autoincrement().primaryKey(),
+  promoCodeId: int("promoCodeId").notNull(),
+  email: varchar("email", { length: 320 }).notNull(),
+  subscriptionRequestId: int("subscriptionRequestId"),
+  discountEgp: int("discountEgp").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [
+  index("promo_redemptions_code_idx").on(table.promoCodeId, table.createdAt),
+  index("promo_redemptions_email_idx").on(table.email),
+]);
+
+export type PromoRedemption = typeof promoRedemptions.$inferSelect;
+
+/** A comped Pro or Elite subscription the administrator gives without payment. Revocable, optionally time limited. */
+export const subscriptionGrants = mysqlTable("subscription_grants", {
+  id: int("id").autoincrement().primaryKey(),
+  email: varchar("email", { length: 320 }).notNull(),
+  tier: mysqlEnum("tier", ["pro", "elite"]).notNull(),
+  durationDays: int("durationDays"),
+  expiresAt: timestamp("expiresAt"),
+  reason: varchar("reason", { length: 300 }),
+  grantedByUserId: int("grantedByUserId"),
+  revokedAt: timestamp("revokedAt"),
+  revokedByUserId: int("revokedByUserId"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [
+  index("subscription_grants_email_idx").on(table.email, table.revokedAt, table.expiresAt),
+]);
+
+export type SubscriptionGrant = typeof subscriptionGrants.$inferSelect;
+export type InsertSubscriptionGrant = typeof subscriptionGrants.$inferInsert;

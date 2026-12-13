@@ -1,6 +1,6 @@
 import { and, count, desc, eq, gte, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { accountRestrictions, adminAuditLogs, userData, userDataBackups, featureUsageEvents, feedbackSubmissions, focusSessions, habits, inAppAdvertisements, manualProfiles, notificationCampaignDeliveries, notificationCampaigns, notificationDevices, subscriptionRequests, supportLinks, tasks, userBadges, userGamification, weeklyAnalyticsSnapshots, weeklyReports, type AdminAuditLog, type InAppAdvertisement, type InsertAdminAuditLog, type InsertInAppAdvertisement, type InsertManualProfile, type InsertNotificationCampaign, type InsertNotificationDevice, type ManualProfile, InsertUser, users } from "../drizzle/schema";
+import { accountRestrictions, adminAuditLogs, userData, userDataBackups, featureUsageEvents, feedbackSubmissions, focusSessions, habits, inAppAdvertisements, manualProfiles, notificationCampaignDeliveries, notificationCampaigns, notificationDevices, promoCodes, promoRedemptions, subscriptionGrants, subscriptionRequests, supportLinks, tasks, userBadges, userGamification, weeklyAnalyticsSnapshots, weeklyReports, type AdminAuditLog, type InAppAdvertisement, type InsertAdminAuditLog, type InsertInAppAdvertisement, type InsertManualProfile, type InsertNotificationCampaign, type InsertNotificationDevice, type ManualProfile, InsertUser, users } from "../drizzle/schema";
 import { validateLifeSnapshot } from "../shared/life-snapshot-validation";
 import { ENV } from "./_core/env";
 
@@ -714,4 +714,112 @@ export async function listUserDataBackups(email: string) {
   return database.select({ id: userDataBackups.id, revision: userDataBackups.revision, createdAt: userDataBackups.createdAt, byteSize: sql<number>`OCTET_LENGTH(${userDataBackups.payload})`.mapWith(Number) })
     .from(userDataBackups).where(eq(userDataBackups.email, email.toLowerCase()))
     .orderBy(desc(userDataBackups.id)).limit(50);
+}
+
+// ---------------------------------------------------------------- promo codes
+
+export type PromoCodeRow = { id: number; code: string; discountType: "percent" | "fixed"; discountValue: number; maxUses: number | null; expiresAt: Date | null; active: boolean; createdAt: Date; uses: number };
+
+export async function listPromoCodes(limit = 60): Promise<PromoCodeRow[]> {
+  const database = await getDb();
+  if (!database) return [];
+  const rows = await database
+    .select({ id: promoCodes.id, code: promoCodes.code, discountType: promoCodes.discountType, discountValue: promoCodes.discountValue, maxUses: promoCodes.maxUses, expiresAt: promoCodes.expiresAt, active: promoCodes.active, createdAt: promoCodes.createdAt, uses: sql<number>`count(${promoRedemptions.id})` })
+    .from(promoCodes)
+    .leftJoin(promoRedemptions, eq(promoRedemptions.promoCodeId, promoCodes.id))
+    .groupBy(promoCodes.id)
+    .orderBy(desc(promoCodes.createdAt))
+    .limit(limit);
+  return rows.map((row) => ({ ...row, uses: Number(row.uses ?? 0) }));
+}
+
+export async function createPromoCode(input: { code: string; discountType: "percent" | "fixed"; discountValue: number; maxUses: number | null; expiresAt: Date | null; createdByUserId?: number | null }) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available for promo codes");
+  const existing = await database.select({ id: promoCodes.id }).from(promoCodes).where(eq(promoCodes.code, input.code)).limit(1);
+  if (existing[0]) throw new Error("الكود موجود بالفعل. اختار كود تاني.");
+  const result = await database.insert(promoCodes).values({ code: input.code, discountType: input.discountType, discountValue: input.discountValue, maxUses: input.maxUses, expiresAt: input.expiresAt, createdByUserId: input.createdByUserId ?? null });
+  const rows = await database.select().from(promoCodes).where(eq(promoCodes.id, Number(result[0].insertId))).limit(1);
+  if (!rows[0]) throw new Error("Promo code was not created");
+  return rows[0];
+}
+
+export async function setPromoCodeActive(id: number, active: boolean) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available for promo codes");
+  await database.update(promoCodes).set({ active }).where(eq(promoCodes.id, id));
+  const rows = await database.select().from(promoCodes).where(eq(promoCodes.id, id)).limit(1);
+  if (!rows[0]) throw new Error("Promo code not found");
+  return rows[0];
+}
+
+export async function findPromoCodeByCode(code: string) {
+  const database = await getDb();
+  if (!database) return undefined;
+  const rows = await database.select().from(promoCodes).where(eq(promoCodes.code, code)).limit(1);
+  return rows[0];
+}
+
+export async function countPromoRedemptions(promoCodeId: number) {
+  const database = await getDb();
+  if (!database) return 0;
+  const [row] = await database.select({ total: count() }).from(promoRedemptions).where(eq(promoRedemptions.promoCodeId, promoCodeId));
+  return Number(row?.total ?? 0);
+}
+
+export async function recordPromoRedemption(input: { promoCodeId: number; email: string; subscriptionRequestId?: number | null; discountEgp: number }) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available for promo codes");
+  await database.insert(promoRedemptions).values({ promoCodeId: input.promoCodeId, email: input.email.toLowerCase(), subscriptionRequestId: input.subscriptionRequestId ?? null, discountEgp: input.discountEgp });
+}
+
+export async function listPromoRedemptions(limit = 50) {
+  const database = await getDb();
+  if (!database) return [];
+  return database
+    .select({ id: promoRedemptions.id, code: promoCodes.code, email: promoRedemptions.email, discountEgp: promoRedemptions.discountEgp, subscriptionRequestId: promoRedemptions.subscriptionRequestId, createdAt: promoRedemptions.createdAt })
+    .from(promoRedemptions)
+    .leftJoin(promoCodes, eq(promoCodes.id, promoRedemptions.promoCodeId))
+    .orderBy(desc(promoRedemptions.createdAt))
+    .limit(limit);
+}
+
+// --------------------------------------------------------- exceptional grants
+
+export async function listSubscriptionGrants(limit = 100) {
+  const database = await getDb();
+  if (!database) return [];
+  return database.select().from(subscriptionGrants).orderBy(desc(subscriptionGrants.createdAt)).limit(limit);
+}
+
+export async function createSubscriptionGrant(input: { email: string; tier: "pro" | "elite"; durationDays: number | null; expiresAt: Date | null; reason: string | null; grantedByUserId?: number | null }) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available for subscription grants");
+  const email = input.email.trim().toLowerCase();
+  const open = await database.select().from(subscriptionGrants).where(and(eq(subscriptionGrants.email, email), isNull(subscriptionGrants.revokedAt))).orderBy(desc(subscriptionGrants.createdAt)).limit(1);
+  const current = open[0];
+  if (current && (!current.expiresAt || current.expiresAt.getTime() > Date.now())) throw new Error("العضو عنده اشتراك استثنائي ساري. ألغيه الأول لو عايز تغيّره.");
+  const result = await database.insert(subscriptionGrants).values({ email, tier: input.tier, durationDays: input.durationDays, expiresAt: input.expiresAt, reason: input.reason, grantedByUserId: input.grantedByUserId ?? null });
+  const rows = await database.select().from(subscriptionGrants).where(eq(subscriptionGrants.id, Number(result[0].insertId))).limit(1);
+  if (!rows[0]) throw new Error("Subscription grant was not created");
+  return rows[0];
+}
+
+export async function revokeSubscriptionGrant(id: number, adminUserId: number) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available for subscription grants");
+  const rows = await database.select().from(subscriptionGrants).where(eq(subscriptionGrants.id, id)).limit(1);
+  const grant = rows[0];
+  if (!grant) throw new Error("المنح مش موجود.");
+  if (grant.revokedAt) return grant;
+  const now = new Date();
+  await database.update(subscriptionGrants).set({ revokedAt: now, revokedByUserId: adminUserId }).where(eq(subscriptionGrants.id, id));
+  return { ...grant, revokedAt: now, revokedByUserId: adminUserId };
+}
+
+export async function getActiveSubscriptionGrant(email: string, now: Date = new Date()) {
+  const database = await getDb();
+  if (!database) return undefined;
+  const rows = await database.select().from(subscriptionGrants).where(and(eq(subscriptionGrants.email, email.toLowerCase()), isNull(subscriptionGrants.revokedAt))).orderBy(desc(subscriptionGrants.createdAt)).limit(10);
+  return rows.find((row) => !row.expiresAt || row.expiresAt.getTime() > now.getTime());
 }

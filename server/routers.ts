@@ -19,6 +19,7 @@ import { parseVoiceQuickIntent } from "../lib/voice-intent";
 import { generateWeeklyRetrospectives } from "./weekly-retrospective-service";
 import { areTaskSpecificFrictionSteps } from "./friction-step-validation";
 import { isSupportedSupportLinkUrl, normalizeSupportLinkUrl } from "../lib/support-link-url";
+import { applyPromoToPrice, grantEntitlementTier, normalizePromoCode, promoRejectionReason, validateGrantInput, validatePromoCodeInput } from "../shared/promo-codes";
 
 const omniAdminProcedure = publicProcedure.use(({ ctx, next }) => {
   if (!isAuthorizedOmniAdmin(ctx.user?.email ?? ctx.manualUserEmail)) {
@@ -56,7 +57,7 @@ const supportLinkFieldsSchema = z.object({ label: z.string().trim().min(2).max(1
 const normalizeSupportLinkInput = <T extends { url: string }>(input: T) => ({ ...input, url: normalizeSupportLinkUrl(input.url) });
 const supportLinkInputSchema = supportLinkFieldsSchema.transform(normalizeSupportLinkInput).refine((input) => isSupportedSupportLinkUrl(input.url), { message: "A valid HTTP(S) support link is required.", path: ["url"] });
 const supportLinkUpdateSchema = supportLinkFieldsSchema.extend({ id: z.number().int().positive() }).transform(normalizeSupportLinkInput).refine((input) => isSupportedSupportLinkUrl(input.url), { message: "A valid HTTP(S) support link is required.", path: ["url"] });
-const subscriptionInputSchema = z.object({ userName: z.string().trim().min(2).max(160), plan: z.enum(["pro_monthly", "pro_annual", "lifetime"]), amountEgp: z.number().int().positive().max(10_000), paymentMethod: z.enum(["instapay", "vodafone_cash"]), senderPhone: z.string().trim().min(7).max(32), receiptBase64: z.string().min(64).max(7_000_000), receiptContentType: z.enum(["image/jpeg", "image/png", "image/webp"]) });
+const subscriptionInputSchema = z.object({ userName: z.string().trim().min(2).max(160), plan: z.enum(["pro_monthly", "pro_annual", "lifetime"]), amountEgp: z.number().int().positive().max(10_000), paymentMethod: z.enum(["instapay", "vodafone_cash"]), senderPhone: z.string().trim().min(7).max(32), receiptBase64: z.string().min(64).max(7_000_000), receiptContentType: z.enum(["image/jpeg", "image/png", "image/webp"]), promoCode: z.string().trim().max(24).optional() });
 const manualAccountDeletionSchema = manualLoginSchema.extend({ confirmation: z.literal("DELETE") });
 
 function requireSignedInIdentity(ctx: { user?: { id: number; email: string | null; name: string | null } | null; manualUserId?: number | null; manualUserEmail?: string | null }) {
@@ -362,20 +363,36 @@ export const appRouter = router({
     mine: publicProcedure.query(async ({ ctx }) => db.listSubscriptionsForEmail(requireSignedInIdentity(ctx).email)),
     entitlement: publicProcedure.query(async ({ ctx }) => {
       const identity = requireSignedInIdentity(ctx);
-      const [comped, subscription] = await Promise.all([
+      const [comped, subscription, grant] = await Promise.all([
         supabase.getManualProfileCompedAccess(identity.email).catch(() => false),
         db.getEffectiveSubscriptionForEmail(identity.email),
+        db.getActiveSubscriptionGrant(identity.email).catch(() => undefined),
       ]);
-      return comped ? { tier: "comped" as const, isCompedFree: true, expiresAt: null } : { tier: subscription.tier, isCompedFree: false, expiresAt: subscription.expiresAt };
+      if (comped) return { tier: "comped" as const, isCompedFree: true, expiresAt: null };
+      if (grant) return { tier: grantEntitlementTier(grant.tier), isCompedFree: false, expiresAt: grant.expiresAt ? grant.expiresAt.toISOString() : null };
+      return { tier: subscription.tier, isCompedFree: false, expiresAt: subscription.expiresAt };
     }),
     submit: publicProcedure.input(subscriptionInputSchema).mutation(async ({ ctx, input }) => {
       const identity = requireSignedInIdentity(ctx);
-      const expectedAmount = input.plan === "pro_monthly" ? 99 : input.plan === "pro_annual" ? 799 : 1999;
-      if (input.amountEgp !== expectedAmount) throw new TRPCError({ code: "BAD_REQUEST", message: "The entered amount does not match the selected plan." });
+      const planPriceEgp = input.plan === "pro_monthly" ? 99 : input.plan === "pro_annual" ? 799 : 1999;
+      const requestedCode = input.promoCode ? normalizePromoCode(input.promoCode) : "";
+      let amountEgp = planPriceEgp;
+      let promoDiscount = { promoCodeId: 0, discountEgp: 0 };
+      if (requestedCode) {
+        const promo = await db.findPromoCodeByCode(requestedCode);
+        if (!promo) throw new TRPCError({ code: "BAD_REQUEST", message: "الكود مش موجود. راجع الكود وحاول تاني." });
+        const rejection = promoRejectionReason(promo, await db.countPromoRedemptions(promo.id));
+        if (rejection) throw new TRPCError({ code: "BAD_REQUEST", message: rejection });
+        const applied = applyPromoToPrice(planPriceEgp, promo);
+        amountEgp = applied.finalEgp;
+        promoDiscount = { promoCodeId: promo.id, discountEgp: applied.discountEgp };
+      }
+      if (input.amountEgp !== amountEgp) throw new TRPCError({ code: "BAD_REQUEST", message: requestedCode ? "المبلغ بعد الخصم مش مطابق. حدّث السعر وحاول تاني." : "The entered amount does not match the selected plan." });
       const imageBytes = Buffer.from(input.receiptBase64.replace(/^data:image\/[a-zA-Z+]+;base64,/, ""), "base64");
       if (imageBytes.length < 512 || imageBytes.length > 5 * 1024 * 1024) throw new TRPCError({ code: "BAD_REQUEST", message: "Receipt image must be between 512 bytes and 5 MB." });
       const receipt = await storagePut(`subscription-receipts/${identity.email.replace(/[^a-z0-9]/gi, "_")}/${Date.now()}.${receiptExtension(input.receiptContentType)}`, imageBytes, input.receiptContentType);
-      const request = await db.createSubscriptionRequest({ userId: identity.userId, manualEmail: identity.email, userName: input.userName, plan: input.plan, amountEgp: input.amountEgp, paymentMethod: input.paymentMethod, senderPhone: input.senderPhone, receiptKey: receipt.key, receiptUrl: receipt.url });
+      const request = await db.createSubscriptionRequest({ userId: identity.userId, manualEmail: identity.email, userName: input.userName, plan: input.plan, amountEgp, paymentMethod: input.paymentMethod, senderPhone: input.senderPhone, receiptKey: receipt.key, receiptUrl: receipt.url });
+      if (promoDiscount.promoCodeId) await db.recordPromoRedemption({ promoCodeId: promoDiscount.promoCodeId, email: identity.email, subscriptionRequestId: request.id, discountEgp: promoDiscount.discountEgp }).catch((error) => console.error("[Subscription] Promo redemption was not recorded", error));
       await db.recordFeatureUsage({ userId: identity.userId, manualEmail: identity.email, feature: "subscription_request" });
       try { await supabase.notifyTelegramAdministratorOfSubscription({ id: request.id, userName: request.userName, email: request.manualEmail, plan: request.plan, amountEgp: request.amountEgp, paymentMethod: request.paymentMethod, senderPhone: request.senderPhone, receiptUrl: await storageGetSignedUrl(receipt.key) }); } catch (error) { console.error("[Subscription] Telegram review notification deferred", error); }
       return request;
@@ -507,6 +524,45 @@ export const appRouter = router({
           try { await supabase.notifyTelegramSubscriptionApproved(request.userName); } catch (error) { console.error("[Subscription] Telegram approval notification deferred", error); }
         }
         return request;
+      }),
+      promoCodes: router({
+        list: omniAdminProcedure.query(() => db.listPromoCodes()),
+        redemptions: omniAdminProcedure.input(z.object({ limit: z.number().int().min(1).max(100).optional() }).optional()).query(({ input }) => db.listPromoRedemptions(input?.limit ?? 50)),
+        create: omniAdminProcedure.input(z.object({ code: z.string().trim().min(3).max(24), discountType: z.enum(["percent", "fixed"]), discountValue: z.number().int().min(1).max(100000), maxUses: z.number().int().min(1).max(100000).nullable().optional(), expiresAt: z.string().trim().max(40).nullable().optional() })).mutation(async ({ ctx, input }) => {
+          const actorUserId = ctx.user?.id ?? ctx.manualUserId;
+          if (!actorUserId) throw new TRPCError({ code: "UNAUTHORIZED", message: "Administrator identity is unavailable." });
+          const checked = validatePromoCodeInput(input);
+          if (!checked.ok) throw new TRPCError({ code: "BAD_REQUEST", message: checked.error });
+          const created = await db.createPromoCode({ ...checked.value, expiresAt: checked.value.expiresAt ? new Date(checked.value.expiresAt) : null, createdByUserId: actorUserId });
+          await db.createAdminAuditLog({ actorUserId, action: "create_promo_code", targetType: "promo_code", targetId: String(created.id), details: `${created.code}:${created.discountType}:${created.discountValue}` });
+          return created;
+        }),
+        setActive: omniAdminProcedure.input(z.object({ id: z.number().int().positive(), active: z.boolean() })).mutation(async ({ ctx, input }) => {
+          const actorUserId = ctx.user?.id ?? ctx.manualUserId;
+          if (!actorUserId) throw new TRPCError({ code: "UNAUTHORIZED", message: "Administrator identity is unavailable." });
+          const updated = await db.setPromoCodeActive(input.id, input.active);
+          await db.createAdminAuditLog({ actorUserId, action: input.active ? "enable_promo_code" : "disable_promo_code", targetType: "promo_code", targetId: String(updated.id), details: updated.code });
+          return updated;
+        }),
+      }),
+      grants: router({
+        list: omniAdminProcedure.query(() => db.listSubscriptionGrants()),
+        create: omniAdminProcedure.input(z.object({ email: z.string().trim().email().max(320), tier: z.enum(["pro", "elite"]), durationDays: z.number().int().min(1).max(3650).nullable().optional(), reason: z.string().trim().max(300).optional() })).mutation(async ({ ctx, input }) => {
+          const actorUserId = ctx.user?.id ?? ctx.manualUserId;
+          if (!actorUserId) throw new TRPCError({ code: "UNAUTHORIZED", message: "Administrator identity is unavailable." });
+          const checked = validateGrantInput({ tier: input.tier, durationDays: input.durationDays ?? null, reason: input.reason ?? null });
+          if (!checked.ok) throw new TRPCError({ code: "BAD_REQUEST", message: checked.error });
+          const created = await db.createSubscriptionGrant({ email: input.email, tier: checked.value.tier, durationDays: checked.value.durationDays, expiresAt: checked.value.expiresAt ? new Date(checked.value.expiresAt) : null, reason: checked.value.reason, grantedByUserId: actorUserId });
+          await db.createAdminAuditLog({ actorUserId, action: "grant_subscription", targetType: "subscription_grant", targetId: String(created.id), details: `${created.email}:${created.tier}:${created.durationDays ?? "open"}` });
+          return created;
+        }),
+        revoke: omniAdminProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+          const actorUserId = ctx.user?.id ?? ctx.manualUserId;
+          if (!actorUserId) throw new TRPCError({ code: "UNAUTHORIZED", message: "Administrator identity is unavailable." });
+          const revoked = await db.revokeSubscriptionGrant(input.id, actorUserId);
+          await db.createAdminAuditLog({ actorUserId, action: "revoke_subscription_grant", targetType: "subscription_grant", targetId: String(input.id), details: revoked.email });
+          return revoked;
+        }),
       }),
     }),
   }),

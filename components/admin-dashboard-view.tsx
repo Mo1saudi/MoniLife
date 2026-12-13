@@ -4,6 +4,8 @@ import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View 
 
 import { AdminAdvertisingPanel, type InAppAdvertisement } from "@/components/admin-advertising-panel";
 import { AdminSupportLinksPanel } from "@/components/admin-support-links-panel";
+import { AdminPromoCodesPanel, type PromoCodeListItem, type PromoRedemptionItem } from "@/components/admin-promo-codes-panel";
+import { AdminSubscriptionGrantsPanel, type GrantListItem } from "@/components/admin-subscription-grants-panel";
 import { getApiBaseUrl } from "@/constants/oauth";
 import { AdminLocalInformationEditor, CampaignComposer } from "@/components/settings-view";
 import { type InformationContent } from "@/lib/information-content";
@@ -14,7 +16,7 @@ const colors = { canvas: "#08182B", card: "#0A1D32", cyan: "#2DD4BF", emerald: "
 
 export type AdminRecentAddition = { id: string; type: "task" | "habit" | "idea" | "expense"; title: string; detail?: string; amountEgp?: number; category?: string; createdAt?: string };
 
-type Section = "users" | "payments" | "plans" | "feedback" | "notifications" | "stats" | "content" | "audit" | "backups" | "errors";
+type Section = "users" | "payments" | "plans" | "promo" | "grants" | "feedback" | "notifications" | "stats" | "content" | "audit" | "backups" | "errors";
 
 type Props = { informationContent: InformationContent; onSaveInformationContent: (input: InformationContent) => void; onCreateCampaign: React.ComponentProps<typeof CampaignComposer>["onCreate"]; campaignBusy: boolean; isArabic: boolean; onToast: (message: string) => void; recentItems: AdminRecentAddition[]; onQuickEdit: (item: AdminRecentAddition) => void };
 
@@ -47,12 +49,19 @@ export function AdminDashboardView({ isArabic, onToast, recentItems, onQuickEdit
   const setAdActive = trpc.admin.advertisements.setActive.useMutation({ onSuccess: () => { void ads.refetch(); } });
   const deleteAccounts = trpc.admin.dashboard.deleteAccounts.useMutation({ onSuccess: async (result) => { setSelectedEmails([]); await users.refetch(); onToast(t(`تم حذف ${result.deleted} حسابًا.`, `${result.deleted} account(s) deleted.`)); } });
 
+  const promoCodes = trpc.admin.dashboard.promoCodes.list.useQuery(undefined, { enabled: section === "promo" });
+  const promoRedemptions = trpc.admin.dashboard.promoCodes.redemptions.useQuery(undefined, { enabled: section === "promo" });
+  const createPromoCode = trpc.admin.dashboard.promoCodes.create.useMutation();
+  const setPromoCodeActive = trpc.admin.dashboard.promoCodes.setActive.useMutation({ onSuccess: () => { void promoCodes.refetch(); } });
+  const grants = trpc.admin.dashboard.grants.list.useQuery(undefined, { enabled: section === "grants" });
+  const createGrant = trpc.admin.dashboard.grants.create.useMutation();
+  const revokeGrant = trpc.admin.dashboard.grants.revoke.useMutation({ onSuccess: () => { void grants.refetch(); } });
   const restrictions = trpc.admin.dashboard.accountRestrictions.useQuery(undefined, { enabled: section === "users" });
   const setBlocked = trpc.admin.dashboard.setAccountBlocked.useMutation({ onSuccess: async (result) => { await Promise.all([users.refetch(), restrictions.refetch()]); onToast(result.blocked ? t(`تم إيقاف حساب ${result.email}.`, `${result.email} was suspended.`) : t(`تم تفعيل حساب ${result.email} تاني.`, `${result.email} was restored.`)); } });
   const [selectedEmails, setSelectedEmails] = useState<string[]>([]);
   const t = (ar: string, en: string) => isArabic ? ar : en;
   const linkedCampaigns = (campaigns.data ?? []).filter((campaign) => Boolean(campaign.destinationUrl));
-  const busy = status.isPending || addLink.isPending || updateLink.isPending || deleteLink.isPending || review.isPending || createAd.isPending || setAdActive.isPending || deleteAccounts.isPending;
+  const busy = status.isPending || addLink.isPending || updateLink.isPending || deleteLink.isPending || review.isPending || createAd.isPending || setAdActive.isPending || deleteAccounts.isPending || createPromoCode.isPending || setPromoCodeActive.isPending || createGrant.isPending || revokeGrant.isPending;
   const blockedEmails = new Set((restrictions.data ?? []).filter((row) => row.blocked).map((row) => row.email));
   const confirmToggleBlocked = (email: string, blocked: boolean) => {
     if (setBlocked.isPending) return;
@@ -73,7 +82,7 @@ export function AdminDashboardView({ isArabic, onToast, recentItems, onQuickEdit
     Alert.alert(t("تأكيد حذف الحسابات", "Confirm account deletion"), t(`سيتم حذف ${selectedEmails.length} حسابًا نهائيًا.`, `${selectedEmails.length} account(s) will be permanently deleted.`), [{ text: t("إلغاء", "Cancel"), style: "cancel" }, { text: t("حذف نهائي", "Delete permanently"), style: "destructive", onPress: () => { void deleteAccounts.mutateAsync({ emails: selectedEmails }).catch((error) => onToast(error instanceof Error ? error.message : t("تعذر حذف الحسابات.", "Could not delete accounts."))); } }]);
   };
   const refreshAll = async () => {
-    const activeQueries = section === "users" ? [users, restrictions] : section === "feedback" ? [feedback] : section === "content" ? [links, ads] : section === "payments" ? [subscriptions] : section === "notifications" ? [campaigns] : section === "audit" ? [audit] : [];
+    const activeQueries = section === "users" ? [users, restrictions] : section === "feedback" ? [feedback] : section === "content" ? [links, ads] : section === "payments" ? [subscriptions] : section === "promo" ? [promoCodes, promoRedemptions] : section === "grants" ? [grants] : section === "notifications" ? [campaigns] : section === "audit" ? [audit] : [];
     const result = await Promise.all([metrics.refetch(), ...activeQueries.map((query) => query.refetch())]);
     onToast(result.some((item) => item.isError) ? t("تعذّر تحديث بعض البيانات.", "Some data couldn’t be refreshed.") : t("اتحدّثت بيانات مركز التحكم.", "App-control data refreshed."));
   };
@@ -131,10 +140,44 @@ export function AdminDashboardView({ isArabic, onToast, recentItems, onQuickEdit
     onToast(t("تم حفظ التعديل السريع.", "Quick edit saved."));
   };
   const open = (key: Section) => { if (key !== section) { setEditingItem(null); setSelectedEmails([]); setSection(key); } else scroll.current?.scrollTo({ y: detailY.current, animated: true }); };
+  const submitPromoCode = async (input: { code: string; discountType: "percent" | "fixed"; discountValue: number; maxUses: number | null; expiresAt: string | null }) => {
+    if (createPromoCode.isPending) return false;
+    try {
+      await createPromoCode.mutateAsync(input);
+      const refreshed = await promoCodes.refetch();
+      if (!(refreshed.data ?? []).some((item) => item.code === input.code)) throw new Error(t("تم الحفظ لكن الكود مش ظاهر في القائمة بعد. حدّث وحاول تاني.", "Saved, but the code is not in the refreshed list yet. Refresh and retry."));
+      onToast(t(`اتحفظ الكود ${input.code}.`, `Code ${input.code} was saved.`));
+      return true;
+    } catch (error) {
+      onToast(error instanceof Error && error.message ? error.message : t("تعذر حفظ الكود.", "Could not save the code."));
+      return false;
+    }
+  };
+  const togglePromoCode = async (id: number, active: boolean) => {
+    try { await setPromoCodeActive.mutateAsync({ id, active }); onToast(active ? t("تم تفعيل الكود.", "Code enabled.") : t("تم إيقاف الكود.", "Code disabled.")); } catch { onToast(t("تعذر تحديث الكود.", "Could not update the code.")); }
+  };
+  const submitGrant = async (input: { email: string; tier: "pro" | "elite"; durationDays: number | null; reason: string | null }) => {
+    if (createGrant.isPending) return false;
+    try {
+      await createGrant.mutateAsync({ email: input.email, tier: input.tier, durationDays: input.durationDays, reason: input.reason ?? undefined });
+      const refreshed = await grants.refetch();
+      if (!(refreshed.data ?? []).some((item) => item.email === input.email && !item.revokedAt)) throw new Error(t("تم المنح لكنه مش ظاهر في القائمة بعد. حدّث وحاول تاني.", "The grant is not in the refreshed list yet. Refresh and retry."));
+      onToast(t(`تم منح ${input.email} اشتراك ${input.tier === "elite" ? "إيليت" : "برو"}.`, `${input.email} was granted ${input.tier === "elite" ? "Elite" : "Pro"}.`));
+      return true;
+    } catch (error) {
+      onToast(error instanceof Error && error.message ? error.message : t("تعذر منح الاشتراك.", "Could not grant the subscription."));
+      return false;
+    }
+  };
+  const revokeGrantFor = async (id: number) => {
+    try { await revokeGrant.mutateAsync({ id }); onToast(t("تم إلغاء الاشتراك الاستثنائي.", "Exceptional subscription revoked.")); } catch { onToast(t("تعذر إلغاء المنح.", "Could not revoke the grant.")); }
+  };
   const cards: Array<{ key: Section; ar: string; en: string; hint: string; enHint: string }> = [
     { key: "users", ar: "المستخدمون", en: "Users", hint: "بحث · حالة الحساب", enHint: "Search · account status" },
     { key: "payments", ar: "المدفوعات والإيصالات", en: "Payments & receipts", hint: "طلبات · تفعيل أو رفض", enHint: "Requests · approve or reject" },
     { key: "plans", ar: "الخطط والاشتراكات", en: "Plans & subscriptions", hint: "الخطة والحالة", enHint: "Plan details and status" },
+    { key: "promo", ar: "أكواد الخصم", en: "Discount codes", hint: "إنشاء · حالة · مين استخدم", enHint: "Create · status · usage" },
+    { key: "grants", ar: "اشتراكات استثنائية", en: "Exceptional subscriptions", hint: "منح برو أو إيليت · إلغاء", enHint: "Grant Pro or Elite · revoke" },
     { key: "feedback", ar: "الرسائل والبلاغات", en: "Messages & feedback", hint: "الأسئلة والمقترحات", enHint: "Questions and suggestions" },
     { key: "notifications", ar: "الإشعارات", en: "Notifications", hint: "حملات · نتائج الإرسال", enHint: "Campaigns · send results" },
     { key: "stats", ar: "الإحصائيات", en: "Statistics", hint: "الاستخدام والتفاعل", enHint: "Usage and engagement" },
@@ -159,9 +202,9 @@ export function AdminDashboardView({ isArabic, onToast, recentItems, onQuickEdit
     <View style={[styles.controlGrid, { flexDirection: rowDir }]}>{([{ key: "payments", value: metrics.data?.pendingSubscriptions, label: t("طلبات اشتراك للمراجعة", "Subscription requests"), tint: colors.amber }, { key: "feedback", value: metrics.data?.pendingFeedback, label: t("رسائل جديدة", "New messages"), tint: colors.emerald }] as const).map((item) => <Pressable key={item.key} accessibilityRole="button" onPress={() => open(item.key)} style={styles.controlMetric}><Text style={[styles.controlMetricValue, { color: item.tint, textAlign: side }]}>{metrics.isError || item.value === undefined ? "–" : item.value.toLocaleString(isArabic ? "ar-EG" : "en")}</Text><Text style={[styles.controlHint, { textAlign: side }]}>{item.label}</Text></Pressable>)}</View>
     {metrics.isError && <Pressable accessibilityRole="button" onPress={() => { void metrics.refetch(); }}><Text style={styles.controlAccent}>{t("تعذّر تحميل الأرقام. حاول تاني", "Couldn’t load counts. Retry")}</Text></Pressable>}
     <Text accessibilityRole="header" style={[styles.controlSection, { textAlign: side }]}>{t("الحسابات والمدفوعات", "Accounts and payments")}</Text>
-    {renderCards(0, 4)}
+    {renderCards(0, 6)}
     <Text accessibilityRole="header" style={[styles.controlSection, { textAlign: side }]}>{t("متابعة التطبيق وإدارته", "Monitor and manage the app")}</Text>
-    {renderCards(4)}
+    {renderCards(6)}
     <View onLayout={(event) => { detailY.current = event.nativeEvent.layout.y; }}>
       {activeCard && <View style={[styles.controlDetailHead, { flexDirection: rowDir }]}><Text style={styles.controlSection}>{t(activeCard.ar, activeCard.en)}</Text><Pressable accessibilityRole="button" onPress={() => { setSection(null); scroll.current?.scrollTo({ y: 0, animated: true }); }}><Text style={styles.controlAccent}>{t("كل الأقسام ↑", "All sections ↑")}</Text></Pressable></View>}
     {section === "users" && <Panel title={t("إدارة الحسابات", "Account management")}>
@@ -193,6 +236,8 @@ export function AdminDashboardView({ isArabic, onToast, recentItems, onQuickEdit
     {section === "feedback" && <Panel title={t("الأسئلة والمقترحات", "Questions & suggestions")}>{feedback.isLoading ? <Text style={styles.empty}>{t("جاري تحميل الرسائل…", "Loading messages…")}</Text> : feedback.isError ? <Text style={styles.empty}>{t("تعذّر تحميل الرسائل.", "Could not load messages.")}</Text> : feedback.data?.length ? feedback.data.map((item) => <View key={item.id} style={styles.feedback}><Text style={styles.requestTitle}>{item.userName} · {item.type}</Text><Text style={styles.message}>{item.message}</Text><View style={styles.actions}>{item.status !== "resolved" ? <Pressable onPress={() => { void updateFeedback(item.id, "resolved"); }} style={styles.resolve}><Text style={styles.resolveText}>{t("تم الحل", "Resolve")}</Text></Pressable> : null}{item.status === "new" ? <Pressable onPress={() => { void updateFeedback(item.id, "read"); }} style={styles.mark}><Text style={styles.markText}>{t("تمت القراءة", "Mark read")}</Text></Pressable> : null}</View></View>) : <Text style={styles.empty}>{t("لا توجد رسائل حتى الآن.", "No feedback yet.")}</Text>}</Panel>}
 
     {section === "plans" && <Panel title={t("الخطط الحالية", "Current plans")}>{Object.values(SUBSCRIPTION_PLANS).filter((plan) => plan.tier !== "comped").map((plan) => <View style={styles.listRow} key={plan.tier}><Text style={styles.listText}>{isArabic ? { free: "مجاني", pro_monthly: "برو شهري", pro_annual: "برو سنوي", lifetime: "مدى الحياة", comped: "برو مجاني" }[plan.tier] : plan.title}</Text><Text style={styles.count}>{plan.fullAccess ? t("وصول كامل", "Full access") : t("خطة أساسية", "Basic plan")}</Text></View>)}<Text style={styles.empty}>{t("إدارة الطلبات في كارت المدفوعات. تعديل الخطط مش متاح هنا.", "Review requests in Payments. Plans are not editable here.")}</Text></Panel>}
+    {section === "promo" && <AdminPromoCodesPanel isArabic={isArabic} codes={(promoCodes.data ?? []) as PromoCodeListItem[]} redemptions={(promoRedemptions.data ?? []) as PromoRedemptionItem[]} isLoading={promoCodes.isLoading || promoRedemptions.isLoading} isError={promoCodes.isError || promoRedemptions.isError} isSaving={createPromoCode.isPending} pendingId={setPromoCodeActive.isPending ? setPromoCodeActive.variables?.id ?? null : null} onCreate={submitPromoCode} onSetActive={(id, active) => { void togglePromoCode(id, active); }} />}
+    {section === "grants" && <AdminSubscriptionGrantsPanel isArabic={isArabic} grants={(grants.data ?? []) as GrantListItem[]} isLoading={grants.isLoading} isError={grants.isError} isSaving={createGrant.isPending} pendingId={revokeGrant.isPending ? revokeGrant.variables?.id ?? null : null} onCreate={submitGrant} onRevoke={(id) => { void revokeGrantFor(id); }} />}
     {section === "audit" && <Panel title={t("سجل الإدارة", "Admin log")}>{audit.isLoading ? <Text style={styles.empty}>{t("جاري تحميل السجل…", "Loading the log…")}</Text> : audit.isError ? <Text style={styles.empty}>{t("تعذّر تحميل السجل.", "Could not load the log.")}</Text> : audit.data?.length ? audit.data.map((item) => <View style={styles.listRow} key={item.id}><Text style={styles.listText}>{item.action} · {item.targetType}</Text><Text style={styles.meta}>{new Date(item.createdAt).toLocaleString(isArabic ? "ar-EG" : "en")}</Text></View>) : <Text style={styles.empty}>{t("مفيش إجراءات مسجلة لسه.", "No recorded actions yet.")}</Text>}</Panel>}
     {section === "backups" && <Panel title={t("حالة النسخ الاحتياطية", "Backup status")}><Text style={styles.controlAccent}>{t("مش متاح في مركز التحكم حاليًا", "Not available in admin yet")}</Text><Text style={styles.empty}>{t("عرض حالة النسخ للمستخدمين محتاج إضافة للسيرفر. ما بنعرضش هنا المهام أو المصروفات أو محتوى النسخ.", "Admin backup status needs server support. User tasks, expenses, and backup contents are not shown here.")}</Text></Panel>}
     {section === "errors" && <Panel title={t("تقارير الأخطاء", "Error reports")}><Text style={styles.controlAccent}>{t("مش متاح في مركز التحكم حاليًا", "Not available in admin yet")}</Text><Text style={styles.empty}>{t("ما فيش خدمة تقارير أعطال مربوطة حاليًا. أسئلة الناس ومقترحاتهم موجودة في الرسائل.", "No crash reporting source is connected. User questions and suggestions are in Messages.")}</Text></Panel>}
