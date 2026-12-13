@@ -9,7 +9,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { scryptSync, timingSafeEqual } from "crypto";
 import * as db from "./db";
-import { dispatchNotificationCampaign, sendSubscriptionStatusPush } from "./notification-campaign-service";
+import { dispatchNotificationCampaign, sendSubscriptionGrantPush, sendSubscriptionStatusPush } from "./notification-campaign-service";
 import { storageGetSignedUrl, storagePut } from "./storage";
 import { generateGeminiJson, generateGeminiText } from "./gemini-service";
 import { transcribeAudio } from "./_core/voiceTranscription";
@@ -547,6 +547,37 @@ export const appRouter = router({
       }),
       grants: router({
         list: omniAdminProcedure.query(() => db.listSubscriptionGrants()),
+        candidates: omniAdminProcedure.query(async () => {
+          const [profiles, known] = await Promise.all([
+            supabase.listManualProfilesForAdministrator(400).catch(() => [] as Array<{ fullName: string; email: string }>),
+            db.listKnownMembers(),
+          ]);
+          const names = new Map<string, string>();
+          for (const member of known) names.set(member.email.toLowerCase(), member.name);
+          for (const profile of profiles) names.set(profile.email.toLowerCase(), profile.fullName);
+          names.delete(OMNI_ADMIN_EMAIL.toLowerCase());
+          return [...names.entries()].map(([email, name]) => ({ email, name })).sort((a, b) => a.name.localeCompare(b.name, "ar"));
+        }),
+        createMany: omniAdminProcedure.input(z.object({ emails: z.array(z.string().trim().email().max(320)).min(1).max(50), tier: z.enum(["pro", "elite"]), durationDays: z.number().int().min(1).max(3650).nullable().optional(), reason: z.string().trim().max(300).optional() })).mutation(async ({ ctx, input }) => {
+          const actorUserId = ctx.user?.id ?? ctx.manualUserId;
+          if (!actorUserId) throw new TRPCError({ code: "UNAUTHORIZED", message: "Administrator identity is unavailable." });
+          const checked = validateGrantInput({ tier: input.tier, durationDays: input.durationDays ?? null, reason: input.reason ?? null });
+          if (!checked.ok) throw new TRPCError({ code: "BAD_REQUEST", message: checked.error });
+          const created: Array<{ email: string; id: number }> = [];
+          const skipped: Array<{ email: string; reason: string }> = [];
+          for (const raw of input.emails) {
+            const email = raw.trim().toLowerCase();
+            try {
+              const grant = await db.createSubscriptionGrant({ email, tier: checked.value.tier, durationDays: checked.value.durationDays, expiresAt: checked.value.expiresAt ? new Date(checked.value.expiresAt) : null, reason: checked.value.reason, grantedByUserId: actorUserId });
+              created.push({ email, id: grant.id });
+              await db.createAdminAuditLog({ actorUserId, action: "grant_subscription", targetType: "subscription_grant", targetId: String(grant.id), details: `${email}:${grant.tier}:${grant.durationDays ?? "open"}` });
+              try { await sendSubscriptionGrantPush({ email, tier: grant.tier, durationDays: grant.durationDays ?? null }); } catch (error) { console.error("[Grant] Push notification deferred", error); }
+            } catch (error) {
+              skipped.push({ email, reason: error instanceof Error && error.message ? error.message : "تعذر منح الاشتراك." });
+            }
+          }
+          return { created, skipped } as const;
+        }),
         create: omniAdminProcedure.input(z.object({ email: z.string().trim().email().max(320), tier: z.enum(["pro", "elite"]), durationDays: z.number().int().min(1).max(3650).nullable().optional(), reason: z.string().trim().max(300).optional() })).mutation(async ({ ctx, input }) => {
           const actorUserId = ctx.user?.id ?? ctx.manualUserId;
           if (!actorUserId) throw new TRPCError({ code: "UNAUTHORIZED", message: "Administrator identity is unavailable." });

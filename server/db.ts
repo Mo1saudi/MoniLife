@@ -823,3 +823,23 @@ export async function getActiveSubscriptionGrant(email: string, now: Date = new 
   const rows = await database.select().from(subscriptionGrants).where(and(eq(subscriptionGrants.email, email.toLowerCase()), isNull(subscriptionGrants.revokedAt))).orderBy(desc(subscriptionGrants.createdAt)).limit(10);
   return rows.find((row) => !row.expiresAt || row.expiresAt.getTime() > now.getTime());
 }
+
+/** Members the administrator can grant a subscription to: app accounts plus known profile and data rows. */
+export async function listKnownMembers(limit = 400): Promise<Array<{ email: string; name: string }>> {
+  const database = await getDb();
+  if (!database) return [];
+  const [accountRows, profileRows, dataRows] = await Promise.all([
+    database.select({ email: users.email, name: users.name }).from(users).limit(limit),
+    database.select({ email: manualProfiles.email, name: manualProfiles.fullName }).from(manualProfiles).limit(limit),
+    database.select({ email: userData.email }).from(userData).limit(limit),
+  ]);
+  const byEmail = new Map<string, string>();
+  for (const row of [...profileRows, ...accountRows, ...dataRows]) {
+    const email = row.email?.trim().toLowerCase();
+    if (!email || !email.includes("@")) continue;
+    const name = "name" in row && row.name ? String(row.name).trim() : "";
+    const current = byEmail.get(email);
+    if (!current || (name && current === email)) byEmail.set(email, name || current || email);
+  }
+  return [...byEmail.entries()].map(([email, name]) => ({ email, name })).sort((a, b) => a.name.localeCompare(b.name, "ar"));
+}

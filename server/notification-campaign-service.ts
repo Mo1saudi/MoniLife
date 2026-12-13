@@ -223,6 +223,21 @@ export async function sendAdministratorPushTest(input: { adminEmail: string; tit
   }
 }
 
+/** Tells a member that the administrator granted them a Pro or Elite subscription. */
+export async function sendSubscriptionGrantPush(input: { email: string; tier: "pro" | "elite"; durationDays: number | null }) {
+  const devices = await db.listActiveNotificationDevicesForManualEmail(input.email);
+  if (devices.length === 0) return { recipients: 0 };
+  const tierLabel = input.tier === "elite" ? "إيليت" : "برو";
+  const days = input.durationDays === null ? null : Number(input.durationDays).toLocaleString("ar-EG");
+  const title = "تم منحك اشتراك";
+  const body = days === null ? `تم منحك اشتراك ${tierLabel} في OMNI LIFE بدون تاريخ انتهاء.` : `تم منحك اشتراك ${tierLabel} في OMNI LIFE لمدة ${days} يوم.`;
+  const presentation = formatAdministratorRemoteNotification({ title, body });
+  for (const batch of chunks(devices, 1)) {
+    await fetch(EXPO_PUSH_URL, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(batch.map((device) => ({ to: device.expoPushToken, title: presentation.title, body: presentation.body, sound: "sound_admin.wav", priority: "high", channelId: OMNI_CAMPAIGN_CHANNEL, badge: 1, data: { target: { kind: "dashboard", id: "subscription" }, screen: "community", type: "subscription" } }))), signal: AbortSignal.timeout(25_000) });
+  }
+  return { recipients: devices.length };
+}
+
 /** Delivers an immediate subscription-status notice only to the applicant’s opted-in devices. */
 export async function sendSubscriptionStatusPush(input: { email: string; plan: "pro" | "pro_monthly" | "pro_annual" | "lifetime"; decision: "approved" | "rejected" }) {
   const devices = await db.listActiveNotificationDevicesForManualEmail(input.email);

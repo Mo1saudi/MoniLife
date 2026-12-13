@@ -5,7 +5,7 @@ import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View 
 import { AdminAdvertisingPanel, type InAppAdvertisement } from "@/components/admin-advertising-panel";
 import { AdminSupportLinksPanel } from "@/components/admin-support-links-panel";
 import { AdminPromoCodesPanel, type PromoCodeListItem, type PromoRedemptionItem } from "@/components/admin-promo-codes-panel";
-import { AdminSubscriptionGrantsPanel, type GrantListItem } from "@/components/admin-subscription-grants-panel";
+import { AdminSubscriptionGrantsPanel, type GrantListItem, type GrantManyResult, type MemberCandidate } from "@/components/admin-subscription-grants-panel";
 import { getApiBaseUrl } from "@/constants/oauth";
 import { AdminLocalInformationEditor, CampaignComposer } from "@/components/settings-view";
 import { type InformationContent } from "@/lib/information-content";
@@ -54,7 +54,8 @@ export function AdminDashboardView({ isArabic, onToast, recentItems, onQuickEdit
   const createPromoCode = trpc.admin.dashboard.promoCodes.create.useMutation();
   const setPromoCodeActive = trpc.admin.dashboard.promoCodes.setActive.useMutation({ onSuccess: () => { void promoCodes.refetch(); } });
   const grants = trpc.admin.dashboard.grants.list.useQuery(undefined, { enabled: section === "grants" });
-  const createGrant = trpc.admin.dashboard.grants.create.useMutation();
+  const grantCandidates = trpc.admin.dashboard.grants.candidates.useQuery(undefined, { enabled: section === "grants" });
+  const createGrant = trpc.admin.dashboard.grants.createMany.useMutation();
   const revokeGrant = trpc.admin.dashboard.grants.revoke.useMutation({ onSuccess: () => { void grants.refetch(); } });
   const restrictions = trpc.admin.dashboard.accountRestrictions.useQuery(undefined, { enabled: section === "users" });
   const setBlocked = trpc.admin.dashboard.setAccountBlocked.useMutation({ onSuccess: async (result) => { await Promise.all([users.refetch(), restrictions.refetch()]); onToast(result.blocked ? t(`تم إيقاف حساب ${result.email}.`, `${result.email} was suspended.`) : t(`تم تفعيل حساب ${result.email} تاني.`, `${result.email} was restored.`)); } });
@@ -82,7 +83,7 @@ export function AdminDashboardView({ isArabic, onToast, recentItems, onQuickEdit
     Alert.alert(t("تأكيد حذف الحسابات", "Confirm account deletion"), t(`سيتم حذف ${selectedEmails.length} حسابًا نهائيًا.`, `${selectedEmails.length} account(s) will be permanently deleted.`), [{ text: t("إلغاء", "Cancel"), style: "cancel" }, { text: t("حذف نهائي", "Delete permanently"), style: "destructive", onPress: () => { void deleteAccounts.mutateAsync({ emails: selectedEmails }).catch((error) => onToast(error instanceof Error ? error.message : t("تعذر حذف الحسابات.", "Could not delete accounts."))); } }]);
   };
   const refreshAll = async () => {
-    const activeQueries = section === "users" ? [users, restrictions] : section === "feedback" ? [feedback] : section === "content" ? [links, ads] : section === "payments" ? [subscriptions] : section === "promo" ? [promoCodes, promoRedemptions] : section === "grants" ? [grants] : section === "notifications" ? [campaigns] : section === "audit" ? [audit] : [];
+    const activeQueries = section === "users" ? [users, restrictions] : section === "feedback" ? [feedback] : section === "content" ? [links, ads] : section === "payments" ? [subscriptions] : section === "promo" ? [promoCodes, promoRedemptions] : section === "grants" ? [grants, grantCandidates] : section === "notifications" ? [campaigns] : section === "audit" ? [audit] : [];
     const result = await Promise.all([metrics.refetch(), ...activeQueries.map((query) => query.refetch())]);
     onToast(result.some((item) => item.isError) ? t("تعذّر تحديث بعض البيانات.", "Some data couldn’t be refreshed.") : t("اتحدّثت بيانات مركز التحكم.", "App-control data refreshed."));
   };
@@ -156,17 +157,19 @@ export function AdminDashboardView({ isArabic, onToast, recentItems, onQuickEdit
   const togglePromoCode = async (id: number, active: boolean) => {
     try { await setPromoCodeActive.mutateAsync({ id, active }); onToast(active ? t("تم تفعيل الكود.", "Code enabled.") : t("تم إيقاف الكود.", "Code disabled.")); } catch { onToast(t("تعذر تحديث الكود.", "Could not update the code.")); }
   };
-  const submitGrant = async (input: { email: string; tier: "pro" | "elite"; durationDays: number | null; reason: string | null }) => {
-    if (createGrant.isPending) return false;
+  const submitGrant = async (input: { emails: string[]; tier: "pro" | "elite"; durationDays: number | null; reason: string | null }): Promise<GrantManyResult | null> => {
+    if (createGrant.isPending) return null;
     try {
-      await createGrant.mutateAsync({ email: input.email, tier: input.tier, durationDays: input.durationDays, reason: input.reason ?? undefined });
+      const outcome = await createGrant.mutateAsync({ emails: input.emails, tier: input.tier, durationDays: input.durationDays, reason: input.reason ?? undefined });
       const refreshed = await grants.refetch();
-      if (!(refreshed.data ?? []).some((item) => item.email === input.email && !item.revokedAt)) throw new Error(t("تم المنح لكنه مش ظاهر في القائمة بعد. حدّث وحاول تاني.", "The grant is not in the refreshed list yet. Refresh and retry."));
-      onToast(t(`تم منح ${input.email} اشتراك ${input.tier === "elite" ? "إيليت" : "برو"}.`, `${input.email} was granted ${input.tier === "elite" ? "Elite" : "Pro"}.`));
-      return true;
+      const missing = input.emails.filter((email) => !(refreshed.data ?? []).some((item) => item.email === email && !item.revokedAt));
+      const createdCount = outcome.created.length;
+      if (createdCount && missing.length) throw new Error(t("تم المنح لكن مش ظاهر في القائمة بعد. حدّث وحاول تاني.", "Granted, but the list has not refreshed yet. Refresh and retry."));
+      onToast(createdCount ? t(`تم منح ${createdCount} عضو اشتراك ${input.tier === "elite" ? "إيليت" : "برو"} وإرسال إشعار لكل واحد.`, `${createdCount} member(s) granted ${input.tier === "elite" ? "Elite" : "Pro"} and notified.`) : t("مفيش عضو اتاخدله منح. راجع الأسباب.", "No member was granted. Check the reasons."));
+      return { created: createdCount, skipped: outcome.skipped };
     } catch (error) {
       onToast(error instanceof Error && error.message ? error.message : t("تعذر منح الاشتراك.", "Could not grant the subscription."));
-      return false;
+      return null;
     }
   };
   const revokeGrantFor = async (id: number) => {
@@ -237,7 +240,7 @@ export function AdminDashboardView({ isArabic, onToast, recentItems, onQuickEdit
 
     {section === "plans" && <Panel title={t("الخطط الحالية", "Current plans")}>{Object.values(SUBSCRIPTION_PLANS).filter((plan) => plan.tier !== "comped").map((plan) => <View style={styles.listRow} key={plan.tier}><Text style={styles.listText}>{isArabic ? { free: "مجاني", pro_monthly: "برو شهري", pro_annual: "برو سنوي", lifetime: "مدى الحياة", comped: "برو مجاني" }[plan.tier] : plan.title}</Text><Text style={styles.count}>{plan.fullAccess ? t("وصول كامل", "Full access") : t("خطة أساسية", "Basic plan")}</Text></View>)}<Text style={styles.empty}>{t("إدارة الطلبات في كارت المدفوعات. تعديل الخطط مش متاح هنا.", "Review requests in Payments. Plans are not editable here.")}</Text></Panel>}
     {section === "promo" && <AdminPromoCodesPanel isArabic={isArabic} codes={(promoCodes.data ?? []) as PromoCodeListItem[]} redemptions={(promoRedemptions.data ?? []) as PromoRedemptionItem[]} isLoading={promoCodes.isLoading || promoRedemptions.isLoading} isError={promoCodes.isError || promoRedemptions.isError} isSaving={createPromoCode.isPending} pendingId={setPromoCodeActive.isPending ? setPromoCodeActive.variables?.id ?? null : null} onCreate={submitPromoCode} onSetActive={(id, active) => { void togglePromoCode(id, active); }} />}
-    {section === "grants" && <AdminSubscriptionGrantsPanel isArabic={isArabic} grants={(grants.data ?? []) as GrantListItem[]} isLoading={grants.isLoading} isError={grants.isError} isSaving={createGrant.isPending} pendingId={revokeGrant.isPending ? revokeGrant.variables?.id ?? null : null} onCreate={submitGrant} onRevoke={(id) => { void revokeGrantFor(id); }} />}
+    {section === "grants" && <AdminSubscriptionGrantsPanel isArabic={isArabic} grants={(grants.data ?? []) as GrantListItem[]} candidates={(grantCandidates.data ?? []) as MemberCandidate[]} isLoading={grants.isLoading || grantCandidates.isLoading} isError={grants.isError || grantCandidates.isError} isSaving={createGrant.isPending} pendingId={revokeGrant.isPending ? revokeGrant.variables?.id ?? null : null} onCreate={submitGrant} onRevoke={(id) => { void revokeGrantFor(id); }} />}
     {section === "audit" && <Panel title={t("سجل الإدارة", "Admin log")}>{audit.isLoading ? <Text style={styles.empty}>{t("جاري تحميل السجل…", "Loading the log…")}</Text> : audit.isError ? <Text style={styles.empty}>{t("تعذّر تحميل السجل.", "Could not load the log.")}</Text> : audit.data?.length ? audit.data.map((item) => <View style={styles.listRow} key={item.id}><Text style={styles.listText}>{item.action} · {item.targetType}</Text><Text style={styles.meta}>{new Date(item.createdAt).toLocaleString(isArabic ? "ar-EG" : "en")}</Text></View>) : <Text style={styles.empty}>{t("مفيش إجراءات مسجلة لسه.", "No recorded actions yet.")}</Text>}</Panel>}
     {section === "backups" && <Panel title={t("حالة النسخ الاحتياطية", "Backup status")}><Text style={styles.controlAccent}>{t("مش متاح في مركز التحكم حاليًا", "Not available in admin yet")}</Text><Text style={styles.empty}>{t("عرض حالة النسخ للمستخدمين محتاج إضافة للسيرفر. ما بنعرضش هنا المهام أو المصروفات أو محتوى النسخ.", "Admin backup status needs server support. User tasks, expenses, and backup contents are not shown here.")}</Text></Panel>}
     {section === "errors" && <Panel title={t("تقارير الأخطاء", "Error reports")}><Text style={styles.controlAccent}>{t("مش متاح في مركز التحكم حاليًا", "Not available in admin yet")}</Text><Text style={styles.empty}>{t("ما فيش خدمة تقارير أعطال مربوطة حاليًا. أسئلة الناس ومقترحاتهم موجودة في الرسائل.", "No crash reporting source is connected. User questions and suggestions are in Messages.")}</Text></Panel>}
