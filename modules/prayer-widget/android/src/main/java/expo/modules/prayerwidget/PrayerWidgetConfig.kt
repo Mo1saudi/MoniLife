@@ -27,6 +27,9 @@ data class ScheduleEntry(val name: String, val at: Long)
 data class PrayerWidgetConfig(
   val preset: String,
   val theme: String,
+  val layoutDayName: String,
+  val layoutPrayerRow: String,
+  val layoutTopLine: String,
   val backgroundMode: String,
   val backgroundColor: Int,
   val backgroundOpacity: Int,
@@ -128,8 +131,12 @@ data class PrayerWidgetConfig(
       }
       schedule.sortBy { it.at }
 
+      val layout = root.optJSONObject("layout") ?: JSONObject()
       return PrayerWidgetConfig(
         preset = root.optString("preset", "roofa"),
+        layoutDayName = layout.optString("dayName", "chip"),
+        layoutPrayerRow = layout.optString("prayerRow", "twoRows"),
+        layoutTopLine = layout.optString("topLine", "weather+hijri+city"),
         theme = if (root.optString("theme", "dark") == "light") "light" else "dark",
         backgroundMode = if (background.optString("mode", "color") == "none") "none" else "color",
         backgroundColor = parseColor(background.optString("color", "#050B18"), Color.parseColor("#050B18")),

@@ -101,6 +101,32 @@ const roofaElements: Record<string, PrayerWidgetElement> = {
   times: { color: "#FFFFFF", size: 11, font: "cairo", bold: true },
 };
 
+export const DEFAULT_WIDGET_LAYOUT: PrayerWidgetJson["layout"] = { backdrop: "cloud", dayName: "chip", prayerRow: "single", topLine: "weather+hijri+city" };
+
+export const WIDGET_BACKDROPS: ReadonlyArray<{ id: PrayerWidgetJson["layout"]["backdrop"]; ar: string }> = [
+  { id: "cloud", ar: "غيم داكن" },
+  { id: "black", ar: "أسود" },
+  { id: "petrol", ar: "بترولي" },
+];
+
+export const WIDGET_DAY_NAME_SHAPES: ReadonlyArray<{ id: PrayerWidgetJson["layout"]["dayName"]; ar: string }> = [
+  { id: "chip", ar: "الشكل الأول" },
+  { id: "plain", ar: "الشكل الثاني" },
+  { id: "none", ar: "بدون" },
+];
+
+export const WIDGET_PRAYER_ROW_SHAPES: ReadonlyArray<{ id: PrayerWidgetJson["layout"]["prayerRow"]; ar: string }> = [
+  { id: "single", ar: "صف واحد" },
+  { id: "twoRows", ar: "صفين" },
+  { id: "columns", ar: "أعمدة" },
+];
+
+export const WIDGET_TOP_LINE_OPTIONS: ReadonlyArray<{ id: PrayerWidgetJson["layout"]["topLine"]; ar: string }> = [
+  { id: "weather+hijri+city", ar: "طقس + هجري + الدولة" },
+  { id: "hijri+city", ar: "هجري + الدولة" },
+  { id: "hijri", ar: "هجري فقط" },
+];
+
 export const WIDGET_PRESETS: ReadonlyArray<{ id: PrayerWidgetJson["preset"]; ar: string; elements: Record<string, PrayerWidgetElement>; background: PrayerWidgetJson["background"] }> = [
   { id: "roofa", ar: "نسخة Roofa (افتراضي)", elements: roofaElements, background: { mode: "color", color: "#4A4A50", opacity: 52, radius: 24 } },
   { id: "omni", ar: "هادئ بهوية OMNI", elements: omniElements, background: { mode: "color", color: "#050B18", opacity: 88, radius: 24 } },
@@ -121,6 +147,7 @@ export const EMPTY_WIDGET_CONTENT: PrayerWidgetContent = {
 export const DEFAULT_PRAYER_WIDGET: PrayerWidgetJson = {
   v: 1,
   preset: "roofa",
+  layout: DEFAULT_WIDGET_LAYOUT,
   theme: "dark",
   background: { mode: "color", color: "#4A4A50", opacity: 52, radius: 24 },
   textShadow: true,
@@ -151,8 +178,16 @@ export function normalizePrayerWidget(raw: unknown): PrayerWidgetJson {
     if (typeof on === "boolean") options[id] = on;
   });
   const background = value.background ?? base.background;
+  const rawLayout = (value.layout ?? {}) as Partial<PrayerWidgetJson["layout"]>;
+  const layout: PrayerWidgetJson["layout"] = {
+    backdrop: WIDGET_BACKDROPS.some((item) => item.id === rawLayout.backdrop) ? (rawLayout.backdrop as PrayerWidgetJson["layout"]["backdrop"]) : DEFAULT_WIDGET_LAYOUT.backdrop,
+    dayName: WIDGET_DAY_NAME_SHAPES.some((item) => item.id === rawLayout.dayName) ? (rawLayout.dayName as PrayerWidgetJson["layout"]["dayName"]) : DEFAULT_WIDGET_LAYOUT.dayName,
+    prayerRow: WIDGET_PRAYER_ROW_SHAPES.some((item) => item.id === rawLayout.prayerRow) ? (rawLayout.prayerRow as PrayerWidgetJson["layout"]["prayerRow"]) : DEFAULT_WIDGET_LAYOUT.prayerRow,
+    topLine: WIDGET_TOP_LINE_OPTIONS.some((item) => item.id === rawLayout.topLine) ? (rawLayout.topLine as PrayerWidgetJson["layout"]["topLine"]) : DEFAULT_WIDGET_LAYOUT.topLine,
+  };
   return {
     v: 1,
+    layout,
     preset,
     theme: value.theme === "light" ? "light" : "dark",
     background: {

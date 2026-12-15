@@ -7,12 +7,18 @@ import {
   WIDGET_PALETTE,
   WIDGET_PALETTE_NAMES,
   WIDGET_PRESETS,
+  normalizePrayerWidget,
   loadPrayerWidgetConfig,
   pinPrayerWidget,
   pushPrayerWidgetConfig,
   syncPrayerWidgetFromSettings,
   type PrayerWidgetContent,
   type PrayerWidgetJson,
+  WIDGET_BACKDROPS,
+  WIDGET_DAY_NAME_SHAPES,
+  WIDGET_PRAYER_ROW_SHAPES,
+  WIDGET_TOP_LINE_OPTIONS,
+  DEFAULT_WIDGET_LAYOUT,
 } from "@/lib/prayer-widget";
 import { MADHHABS, loadPrayerSettings, savePrayerSettings, type PrayerSettings } from "@/lib/prayer-settings";
 import { PRAYER_LABELS, PRAYER_METHODS } from "@/lib/prayer-times";
@@ -29,10 +35,10 @@ const C = {
   gold: "#F5B400",
 };
 
-const TOP_LINE_OPTIONS = ["طقس + هجري + الدولة", "هجري + الدولة", "هجري فقط"] as const;
-const DAY_NAME_SHAPES = ["الشكل الأول", "الشكل الثاني", "بدون"] as const;
-const PRAYER_ROW_SHAPES = ["صف واحد", "صفين", "أعمدة"] as const;
-const PREVIEW_BACKDROPS = ["غيم داكن", "أسود", "بترولي"] as const;
+
+
+
+
 
 type Props = {
   scope: string;
@@ -77,10 +83,17 @@ function WidgetPreview({ config, content }: { config: PrayerWidgetJson; content:
   const nextColor = config.elements.next?.color ?? C.gold;
   const nameColor = config.elements.name?.color ?? "#FFFFFF";
   const nextIndex = content.prayers.findIndex((item) => item.next);
-  const parts = [content.city, content.hijri, content.weather].filter(Boolean);
+  const layout = config.layout ?? DEFAULT_WIDGET_LAYOUT;
+  const topLineParts = layout.topLine === "hijri"
+    ? [content.hijri]
+    : layout.topLine === "hijri+city"
+      ? [content.city, content.hijri]
+      : [content.city, content.hijri, content.weather];
+  const parts = topLineParts.filter(Boolean);
+  const backdropColor = layout.backdrop === "black" ? "#050505" : layout.backdrop === "petrol" ? "#07222B" : null;
 
   return (
-    <View style={[styles.previewCard, cardStyle, { borderRadius: radius }]}>
+    <View style={[styles.previewCard, cardStyle, backdropColor ? { backgroundColor: backdropColor } : null, { borderRadius: radius }]}>
       <Text style={[styles.previewTop, { color: textColor }]} numberOfLines={1}>
         {parts.join("  •  ")}
       </Text>
@@ -96,7 +109,7 @@ function WidgetPreview({ config, content }: { config: PrayerWidgetJson; content:
           {content.nextName}
         </Text>
       </View>
-      <View style={styles.previewRow}>
+      <View style={[styles.previewRow, layout.prayerRow === "columns" && { flexDirection: "row-reverse", alignItems: "stretch" }, layout.prayerRow === "twoRows" && { flexWrap: "wrap" }]}>
         {content.prayers.map((prayer, index) => (
           <View key={prayer.name} style={styles.previewCell}>
             <Text style={[styles.previewCellName, { color: textColor }]}>{prayer.name}</Text>
@@ -239,6 +252,18 @@ export function PrayerWidgetSettings({ scope, isArabic = true, content, onSaved 
 
   const preview = content ?? SAMPLE_CONTENT;
 
+  // أي اختيار بيتحفظ ويتبعت للويدجت فورًا — مش بعد ما المستخدم يدوس «حفظ».
+  const applyConfig = useCallback((next: PrayerWidgetJson) => {
+    setConfig(next);
+    void pushPrayerWidgetConfig(scope, next)
+      .then(() => syncPrayerWidgetFromSettings(scope))
+      .catch(() => undefined);
+  }, [scope]);
+
+  const patchLayout = useCallback(<K extends keyof PrayerWidgetJson["layout"]>(key: K, value: PrayerWidgetJson["layout"][K]) => {
+    applyConfig({ ...config, layout: { ...(config.layout ?? DEFAULT_WIDGET_LAYOUT), [key]: value } });
+  }, [applyConfig, config]);
+
   const patchElement = useCallback((id: string, patch: { color?: string; size?: number }) => {
     setConfig((current) => ({
       ...current,
@@ -292,17 +317,41 @@ export function PrayerWidgetSettings({ scope, isArabic = true, content, onSaved 
         <Section title={t("خلفية المعاينة", "Preview backdrop")} />
         <Card>
           <Row label={t("خلفية المعاينة", "Preview backdrop")}>
-            <Picker value={PREVIEW_BACKDROPS[0]} options={PREVIEW_BACKDROPS} onChange={() => undefined} width={130} />
+            <Picker
+              value={WIDGET_BACKDROPS.find((item) => item.id === (config.layout ?? DEFAULT_WIDGET_LAYOUT).backdrop)?.ar ?? WIDGET_BACKDROPS[0].ar}
+              options={WIDGET_BACKDROPS.map((item) => item.ar)}
+              onChange={(label) => {
+                const option = WIDGET_BACKDROPS.find((item) => item.ar === label);
+                if (option) patchLayout("backdrop", option.id);
+              }}
+              width={130}
+            />
           </Row>
         </Card>
 
         <Section title={t("الشكل", "Layout")} />
         <Card>
           <Row label={t("شكل اسم اليوم", "Day name style")}>
-            <Picker value={DAY_NAME_SHAPES[0]} options={DAY_NAME_SHAPES} onChange={() => undefined} width={130} />
+            <Picker
+              value={WIDGET_DAY_NAME_SHAPES.find((item) => item.id === (config.layout ?? DEFAULT_WIDGET_LAYOUT).dayName)?.ar ?? WIDGET_DAY_NAME_SHAPES[0].ar}
+              options={WIDGET_DAY_NAME_SHAPES.map((item) => item.ar)}
+              onChange={(label) => {
+                const option = WIDGET_DAY_NAME_SHAPES.find((item) => item.ar === label);
+                if (option) patchLayout("dayName", option.id);
+              }}
+              width={130}
+            />
           </Row>
           <Row label={t("شكل مواقيت الصلاة", "Prayer times style")}>
-            <Picker value={PRAYER_ROW_SHAPES[0]} options={PRAYER_ROW_SHAPES} onChange={() => undefined} width={130} />
+            <Picker
+              value={WIDGET_PRAYER_ROW_SHAPES.find((item) => item.id === (config.layout ?? DEFAULT_WIDGET_LAYOUT).prayerRow)?.ar ?? WIDGET_PRAYER_ROW_SHAPES[0].ar}
+              options={WIDGET_PRAYER_ROW_SHAPES.map((item) => item.ar)}
+              onChange={(label) => {
+                const option = WIDGET_PRAYER_ROW_SHAPES.find((item) => item.ar === label);
+                if (option) patchLayout("prayerRow", option.id);
+              }}
+              width={130}
+            />
           </Row>
           <Row
             label={t("السطر فوق اسم اليوم", "Line above the day name")}
@@ -311,10 +360,26 @@ export function PrayerWidgetSettings({ scope, isArabic = true, content, onSaved 
               "In the widget, tapping this line cycles it.",
             )}
           >
-            <Picker value={TOP_LINE_OPTIONS[0]} options={TOP_LINE_OPTIONS} onChange={() => undefined} width={168} />
+            <Picker
+              value={WIDGET_TOP_LINE_OPTIONS.find((item) => item.id === (config.layout ?? DEFAULT_WIDGET_LAYOUT).topLine)?.ar ?? WIDGET_TOP_LINE_OPTIONS[0].ar}
+              options={WIDGET_TOP_LINE_OPTIONS.map((item) => item.ar)}
+              onChange={(label) => {
+                const option = WIDGET_TOP_LINE_OPTIONS.find((item) => item.ar === label);
+                if (option) patchLayout("topLine", option.id);
+              }}
+              width={168}
+            />
           </Row>
           <Row label={t("الشكل العام", "Preset")}>
-            <Text style={styles.pickerValue}>{presetName}</Text>
+            <Picker
+              value={presetName}
+              options={WIDGET_PRESETS.map((item) => item.ar)}
+              onChange={(label) => {
+                const option = WIDGET_PRESETS.find((item) => item.ar === label);
+                if (option) applyConfig(normalizePrayerWidget({ ...config, preset: option.id }));
+              }}
+              width={168}
+            />
           </Row>
         </Card>
 

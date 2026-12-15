@@ -35,9 +35,18 @@ export type PrayerWidgetContent = {
   updatedAt: number;
 };
 
+export type PrayerWidgetLayout = {
+  /** Preview-only backdrop behind the widget mock, never sent to the home screen. */
+  backdrop: "cloud" | "black" | "petrol";
+  dayName: "chip" | "plain" | "none";
+  prayerRow: "single" | "twoRows" | "columns";
+  topLine: "weather+hijri+city" | "hijri+city" | "hijri";
+};
+
 export type PrayerWidgetJson = {
   v: 1;
   preset: "roofa" | "omni";
+  layout: PrayerWidgetLayout;
   theme: "dark" | "light";
   background: PrayerWidgetBackground;
   textShadow: boolean;

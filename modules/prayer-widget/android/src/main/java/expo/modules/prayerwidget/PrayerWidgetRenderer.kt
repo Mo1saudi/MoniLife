@@ -125,13 +125,28 @@ class PrayerWidgetRenderer(private val context: Context) {
     val cityStyle = config.el("city", hex(textStyle.color), textStyle.size, textStyle.font)
     val dateStyle = config.el("date", hex(textStyle.color), textStyle.size, textStyle.font)
     val weatherStyle = config.el("weather", hex(textStyle.color), textStyle.size, textStyle.font)
-    if (cityStyle.visible) {
+    val showCity = config.layoutTopLine != "hijri"
+    val showWeather = config.layoutTopLine == "weather+hijri+city"
+    val showHijri = config.layoutDayName != "none" && config.contentHijri.isNotBlank()
+    if (cityStyle.visible && showCity) {
       canvas.drawText(config.contentCity, width - pad, y, paint(cityStyle, scale, Paint.Align.RIGHT, shadow, shadowColor))
     }
-    if (dateStyle.visible && config.contentHijri.isNotBlank()) {
-      canvas.drawText(config.contentHijri, width / 2f, y, paint(dateStyle, scale, Paint.Align.CENTER, shadow, shadowColor))
+    if (dateStyle.visible && showHijri) {
+      val datePaint = paint(dateStyle, scale, if (showCity) Paint.Align.CENTER else Paint.Align.RIGHT, shadow, shadowColor)
+      if (config.layoutDayName == "chip") {
+        val textWidth = datePaint.measureText(config.contentHijri)
+        val centerX = if (showCity) width / 2f else width - pad
+        val box = RectF(
+          centerX - textWidth / 2f - 8f * scale,
+          y - dateStyle.size * scale * 0.95f,
+          centerX + textWidth / 2f + 8f * scale,
+          y + 5f * scale,
+        )
+        canvas.drawRoundRect(box, 9f * scale, 9f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(38, 255, 255, 255) })
+      }
+      canvas.drawText(config.contentHijri, if (showCity) width / 2f else width - pad, y, datePaint)
     }
-    if (weatherStyle.visible && config.contentWeather.isNotBlank()) {
+    if (weatherStyle.visible && showWeather && config.contentWeather.isNotBlank()) {
       canvas.drawText(config.contentWeather, pad, y, paint(weatherStyle, scale, Paint.Align.LEFT, shadow, shadowColor))
     }
   }
@@ -144,6 +159,38 @@ class PrayerWidgetRenderer(private val context: Context) {
     val nameStyle = config.el("prayers", hex(textStyle.color), 10f, "cairo")
     val timeStyle = config.el("times", hex(textStyle.color), 10.5f, "cairo")
     if (!nameStyle.visible && !timeStyle.visible) return
+    if (config.layoutPrayerRow == "single") {
+      // Everything on one line per prayer: «الفجر ٥:١١».
+      val columnWidth = (width - pad * 2) / cells.size
+      val inlinePaint = paint(timeStyle, scale, Paint.Align.CENTER, shadow, shadowColor)
+      val baseline = height - 14f * scale
+      cells.forEachIndexed { index, cell ->
+        val center = width - pad - columnWidth * (index + 0.5f)
+        inlinePaint.color = if (cell.next) accent else timeStyle.color
+        canvas.drawText("${cell.name} ${cell.time}", center, baseline, inlinePaint)
+      }
+      return
+    }
+    if (config.layoutPrayerRow == "columns") {
+      // Two rows of three: الصف الأول فجر/شروق/ظهر، والتاني عصر/مغرب/عشاء.
+      val perRow = 3
+      val rows = (cells.size + perRow - 1) / perRow
+      val rowHeight = 26f * scale
+      val namePaintGrid = paint(nameStyle, scale, Paint.Align.CENTER, shadow, shadowColor)
+      val timePaintGrid = paint(timeStyle, scale, Paint.Align.CENTER, shadow, shadowColor)
+      cells.forEachIndexed { index, cell ->
+        val row = index / perRow
+        val column = index % perRow
+        val cellWidth = (width - pad * 2) / perRow
+        val center = width - pad - cellWidth * (column + 0.5f)
+        val baseline = height - 8f * scale - (rows - 1 - row) * rowHeight
+        namePaintGrid.color = if (cell.next) accent else nameStyle.color
+        timePaintGrid.color = if (cell.next) accent else timeStyle.color
+        canvas.drawText(cell.name, center, baseline - 12f * scale, namePaintGrid)
+        canvas.drawText(cell.time, center, baseline, timePaintGrid)
+      }
+      return
+    }
     val column = (width - pad * 2) / cells.size
     val namePaint = paint(nameStyle, scale, Paint.Align.CENTER, shadow, shadowColor)
     val timePaint = paint(timeStyle, scale, Paint.Align.CENTER, shadow, shadowColor)
