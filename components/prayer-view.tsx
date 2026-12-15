@@ -1,0 +1,282 @@
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+
+import { findPrayerPlace, PRAYER_PLACES, resolveDevicePlace, type ResolvedPlace } from "@/lib/prayer-location";
+import { loadPrayerLog, prayerLoggable, togglePrayerLogged } from "@/lib/prayer-log";
+import { ADHAN_SOUNDS, loadPrayerSettings, savePrayerSettings, type AdhanSound, type PrayerSettings } from "@/lib/prayer-settings";
+import { arabicDigits, ltrNumber, computePrayerTimes, formatClock, formatCountdown, hijriDate, nextPrayer, PRAYER_LABELS, PRAYER_METHODS, qiblaBearing, type PrayerKey } from "@/lib/prayer-times";
+
+const colors = { canvas: "#08182B", card: "#0A1D32", panel: "#0D2033", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "rgba(45,212,191,0.22)", gold: "#F2C14E" };
+
+const ADHAN_ASSETS: Record<Exclude<AdhanSound, "silent">, number> = {
+  full: require("@/assets/audio/adhan_full.mp3"),
+  short: require("@/assets/audio/adhan_short.mp3"),
+};
+
+const ORDER: PrayerKey[] = ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"];
+
+async function previewAdhan(sound: AdhanSound) {
+  if (sound === "silent") return;
+  await setAudioModeAsync({ playsInSilentMode: true }).catch(() => undefined);
+  const player = createAudioPlayer(ADHAN_ASSETS[sound]);
+  player.seekTo(0);
+  player.play();
+  setTimeout(() => player.remove(), (sound === "short" ? 46 : 88) * 1_000);
+}
+
+type Props = { isArabic: boolean; scope: string };
+
+export function PrayerView({ isArabic, scope }: Props) {
+  const t = (ar: string, en: string) => (isArabic ? ar : en);
+  const [settings, setSettings] = useState<PrayerSettings | null>(null);
+  const [place, setPlace] = useState<ResolvedPlace | null>(null);
+  const [logged, setLogged] = useState<PrayerKey[]>([]);
+  const [now, setNow] = useState(() => new Date());
+  const [placePickerOpen, setPlacePickerOpen] = useState(false);
+  const [adhanPickerOpen, setAdhanPickerOpen] = useState(false);
+  const [locationError, setLocationError] = useState("");
+
+  useEffect(() => {
+    let alive = true;
+    void loadPrayerSettings(scope).then(async (loaded) => {
+      if (!alive) return;
+      setSettings(loaded);
+      const resolved = loaded.preferGps ? await resolveDevicePlace(findPrayerPlace(loaded.placeId)) : (() => { const city = findPrayerPlace(loaded.placeId); return city ? { latitude: city.latitude, longitude: city.longitude, labelAr: city.ar, labelEn: city.en, source: "city" as const } : null; })();
+      if (!alive) return;
+      setPlace(resolved);
+      if (!resolved) setLocationError(t("محتاجين مكان عشان نحسب المواقيت. اختار مدينتك.", "A place is needed for the times. Pick your city."));
+    });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scope]);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    void loadPrayerLog(scope, now).then((value) => { if (alive) setLogged(value); });
+    return () => { alive = false; };
+  }, [scope, now.toDateString()]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const times = useMemo(() => {
+    if (!place || !settings) return null;
+    const offset = -now.getTimezoneOffset();
+    return computePrayerTimes({ date: now, latitude: place.latitude, longitude: place.longitude, timeZoneOffsetMinutes: offset, methodId: settings.methodId });
+  }, [place, settings, now]);
+
+  const upcoming = times ? nextPrayer(times.times, now) : null;
+  const hijri = useMemo(() => hijriDate(now, settings?.hijriAdjustmentDays ?? 0), [now, settings?.hijriAdjustmentDays]);
+  const bearing = place ? Math.round(qiblaBearing(place.latitude, place.longitude)) : null;
+
+  const updateSettings = useCallback((patch: Partial<PrayerSettings>) => {
+    setSettings((current) => {
+      if (!current) return current;
+      const next = { ...current, ...patch };
+      void savePrayerSettings(scope, next);
+      return next;
+    });
+  }, [scope]);
+
+  const chooseCity = async (placeId: string) => {
+    setPlacePickerOpen(false);
+    updateSettings({ placeId, preferGps: false });
+    const city = findPrayerPlace(placeId);
+    if (!city) return;
+    setPlace({ latitude: city.latitude, longitude: city.longitude, labelAr: city.ar, labelEn: city.en, source: "city" });
+    setLocationError("");
+  };
+
+  const useGps = async () => {
+    setPlacePickerOpen(false);
+    updateSettings({ preferGps: true });
+    const resolved = await resolveDevicePlace(findPrayerPlace(settings?.placeId));
+    if (resolved) {
+      setPlace(resolved);
+      setLocationError("");
+      return;
+    }
+    setLocationError(t("الموقع مش متاح. اختار مدينتك يدويًا.", "Location is unavailable. Pick your city."));
+  };
+
+  const togglePrayer = async (prayer: PrayerKey) => {
+    const next = await togglePrayerLogged(scope, now, prayer);
+    setLogged(next);
+  };
+
+  return (
+    <View style={styles.screen}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.head}>
+          <View>
+            <Text style={styles.title}>{t("الصلاة", "Prayer")}</Text>
+            <Text style={styles.hijri}>{isArabic ? hijri.textAr : hijri.text}</Text>
+          </View>
+          <View style={styles.placeTag}><MaterialIcons name="place" size={13} color={colors.emerald} /><Text style={styles.placeTagText}>{place ? (isArabic ? place.labelAr : place.labelEn) : t("مفيش مكان", "No place")}</Text></View>
+        </View>
+
+        {locationError ? <View style={styles.warn}><MaterialIcons name="info-outline" size={14} color={colors.gold} /><Text style={styles.warnText}>{locationError}</Text></View> : null}
+
+        <View style={styles.heroCard}>
+          <View style={styles.heroRow}>
+            <View>
+              <Text style={styles.tinyMuted}>{t("الصلاة الجاية", "Next prayer")}</Text>
+              <Text style={styles.heroTitle}>{upcoming ? (isArabic ? PRAYER_LABELS[upcoming.key].ar : PRAYER_LABELS[upcoming.key].en) : t("خلصت صلوات النهاردة", "All prayers done today")}{upcoming ? <Text style={styles.heroTime}> {formatClock(upcoming.at, isArabic)}</Text> : null}</Text>
+            </View>
+            {upcoming ? <View style={{ alignItems: "flex-end" }}><Text style={styles.tinyMuted}>{t("فاضل", "In")}</Text><Text style={styles.countdown}>{isArabic ? ltrNumber(arabicDigits(formatCountdown(upcoming.at, now).hours) + "س:" + arabicDigits(String(formatCountdown(upcoming.at, now).minutes).padStart(2, "0"))) + " د" : formatCountdown(upcoming.at, now).text}</Text></View> : null}
+          </View>
+          {upcoming ? <View style={styles.track}><View style={[styles.fill, { width: `${Math.min(100, Math.max(6, Math.round(((now.getTime() - (times?.times.fajr?.getTime() ?? now.getTime())) / Math.max(1, upcoming.at.getTime() - (times?.times.fajr?.getTime() ?? now.getTime()))) * 100)))}%` }]} /></View> : null}
+        </View>
+
+        <View style={styles.list}>
+          {ORDER.map((key) => {
+            const at = times?.times[key] ?? null;
+            const isNext = upcoming?.key === key;
+            const isPast = Boolean(at && at.getTime() < now.getTime() && key !== "sunrise");
+            const isLogged = logged.includes(key);
+            const canLog = prayerLoggable().includes(key);
+            return (
+              <Pressable key={key} disabled={!canLog} onPress={() => { void togglePrayer(key); }} style={({ pressed }) => [styles.row, isNext && styles.rowNext, isPast && styles.rowPast, pressed && styles.pressed]}>
+                <Text style={[styles.rowTime, isNext && { color: colors.emerald }]}>{formatClock(at, isArabic)}</Text>
+                <View style={styles.rowStart}>
+                  {canLog ? <View style={[styles.check, isLogged && styles.checkOn]}>{isLogged ? <MaterialIcons name="check" size={12} color={colors.canvas} /> : null}</View> : <View style={styles.checkSpacer} />}
+                  <Text style={[styles.rowName, isNext && { color: colors.emerald }]}>{isArabic ? PRAYER_LABELS[key].ar : PRAYER_LABELS[key].en}</Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <View style={styles.panel}>
+          <View style={styles.panelRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.panelTitle}>{t("اتجاه القبلة", "Qibla direction")}</Text>
+              <Text style={styles.panelNote}>{bearing === null ? t("محتاجين مكان", "Needs a place") : t(`${arabicDigits(bearing)}° من الشمال — خلي الموبايل أفقي`, `${bearing}° from north — hold the phone flat`)}</Text>
+            </View>
+            <View style={styles.compass}><View style={[styles.needle, { transform: [{ rotate: `${bearing ?? 0}deg` }] }]} /></View>
+          </View>
+        </View>
+
+        <Pressable onPress={() => setAdhanPickerOpen(true)} style={({ pressed }) => [styles.panel, styles.panelRow, pressed && styles.pressed]}>
+          <Text style={styles.panelTitle}>{t("صوت الأذان", "Adhan sound")}</Text>
+          <View style={styles.panelValue}><Text style={styles.valueText}>{isArabic ? ADHAN_SOUNDS.find((item) => item.id === (settings?.adhanSound ?? "full"))?.ar : ADHAN_SOUNDS.find((item) => item.id === (settings?.adhanSound ?? "full"))?.en}</Text><MaterialIcons name="expand-more" size={16} color={colors.muted} /></View>
+        </Pressable>
+
+        <Pressable onPress={() => setPlacePickerOpen(true)} style={({ pressed }) => [styles.panel, styles.panelRow, pressed && styles.pressed]}>
+          <Text style={styles.panelTitle}>{t("المكان", "Place")}</Text>
+          <View style={styles.panelValue}><Text style={styles.valueText}>{place ? (isArabic ? place.labelAr : place.labelEn) : "—"}</Text><Text style={styles.linkText}>{t("تغيير", "Change")}</Text></View>
+        </Pressable>
+
+        <View style={styles.panel}>
+          <View style={styles.panelRow}>
+            <Text style={styles.panelTitle}>{t("تنبيه قبل الأذان", "Reminder before the adhan")}</Text>
+            <View style={styles.stepper}>
+              <Pressable onPress={() => updateSettings({ reminderMinutesBefore: Math.max(0, (settings?.reminderMinutesBefore ?? 10) - 5) })} style={styles.stepBtn}><MaterialIcons name="remove" size={14} color={colors.ink} /></Pressable>
+              <Text style={styles.stepValue}>{settings?.reminderMinutesBefore ?? 10} {t("د", "min")}</Text>
+              <Pressable onPress={() => updateSettings({ reminderMinutesBefore: Math.min(60, (settings?.reminderMinutesBefore ?? 10) + 5) })} style={styles.stepBtn}><MaterialIcons name="add" size={14} color={colors.ink} /></Pressable>
+            </View>
+          </View>
+          <View style={styles.panelRow}>
+            <Text style={styles.panelTitle}>{t("التاريخ الهجري", "Hijri date")}</Text>
+            <View style={styles.stepper}>
+              <Pressable onPress={() => updateSettings({ hijriAdjustmentDays: Math.max(-2, (settings?.hijriAdjustmentDays ?? 0) - 1) })} style={styles.stepBtn}><MaterialIcons name="remove" size={14} color={colors.ink} /></Pressable>
+              <Text style={styles.stepValue}>{(settings?.hijriAdjustmentDays ?? 0) > 0 ? "+" : ""}{settings?.hijriAdjustmentDays ?? 0}</Text>
+              <Pressable onPress={() => updateSettings({ hijriAdjustmentDays: Math.min(2, (settings?.hijriAdjustmentDays ?? 0) + 1) })} style={styles.stepBtn}><MaterialIcons name="add" size={14} color={colors.ink} /></Pressable>
+            </View>
+          </View>
+          <Text style={styles.panelNote}>{t("الحساب الفلكي ممكن يفرق يوم عن رؤية الهلال عندك — عدّله من هنا.", "The arithmetic calendar can differ a day from local sighting; adjust it here.")}</Text>
+          <Text style={styles.panelNote}>{t(`طريقة الحساب: ${PRAYER_METHODS.find((item) => item.id === (settings?.methodId ?? "egypt"))?.[isArabic ? "ar" : "en"] ?? ""}`, `Method: ${PRAYER_METHODS.find((item) => item.id === (settings?.methodId ?? "egypt"))?.en ?? ""}`)}</Text>
+        </View>
+      </ScrollView>
+
+      <Modal visible={adhanPickerOpen} transparent animationType="fade" onRequestClose={() => setAdhanPickerOpen(false)}>
+        <Pressable style={styles.backdrop} onPress={() => setAdhanPickerOpen(false)}>
+          <View style={styles.sheet}>
+            <Text style={styles.sheetTitle}>{t("صوت الأذان", "Adhan sound")}</Text>
+            {ADHAN_SOUNDS.map((option) => (
+              <Pressable key={option.id} onPress={() => { updateSettings({ adhanSound: option.id }); setAdhanPickerOpen(false); if (option.id !== "silent") void previewAdhan(option.id); }} style={({ pressed }) => [styles.sheetRow, settings?.adhanSound === option.id && styles.sheetRowOn, pressed && styles.pressed]}>
+                <Text style={styles.sheetText}>{isArabic ? option.ar : option.en}</Text>
+                {settings?.adhanSound === option.id ? <MaterialIcons name="check" size={16} color={colors.cyan} /> : null}
+              </Pressable>
+            ))}
+            <Text style={styles.sheetNote}>{t("الاختيار بيشتغل لما تكون فاتح التطبيق، وبيحترم وضع الصامت زي أي منبه.", "Plays while the app is open, and respects silent mode like any alarm.")}</Text>
+          </View>
+        </Pressable>
+      </Modal>
+
+      <Modal visible={placePickerOpen} transparent animationType="fade" onRequestClose={() => setPlacePickerOpen(false)}>
+        <Pressable style={styles.backdrop} onPress={() => setPlacePickerOpen(false)}>
+          <View style={styles.sheet}>
+            <Text style={styles.sheetTitle}>{t("المكان", "Place")}</Text>
+            <Pressable onPress={() => { void useGps(); }} style={({ pressed }) => [styles.sheetRow, place?.source === "gps" && styles.sheetRowOn, pressed && styles.pressed]}>
+              <Text style={styles.sheetText}>{t("مكاني الحالي (GPS)", "My current location (GPS)")}</Text>
+              {place?.source === "gps" ? <MaterialIcons name="check" size={16} color={colors.cyan} /> : null}
+            </Pressable>
+            <ScrollView style={{ maxHeight: 320 }}>
+              {PRAYER_PLACES.map((city) => (
+                <Pressable key={city.id} onPress={() => { void chooseCity(city.id); }} style={({ pressed }) => [styles.sheetRow, settings?.placeId === city.id && settings?.preferGps === false && styles.sheetRowOn, pressed && styles.pressed]}>
+                  <Text style={styles.sheetText}>{isArabic ? city.ar : city.en}</Text>
+                  {settings?.placeId === city.id && settings?.preferGps === false ? <MaterialIcons name="check" size={16} color={colors.cyan} /> : null}
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.canvas },
+  content: { padding: 18, paddingBottom: 110, gap: 12 },
+  head: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between" },
+  title: { color: colors.ink, fontSize: 22, fontWeight: "900", textAlign: "right", writingDirection: "rtl" },
+  hijri: { color: colors.emerald, fontSize: 13, marginTop: 2, textAlign: "right", writingDirection: "rtl" },
+  placeTag: { flexDirection: "row-reverse", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: "rgba(45,212,191,0.12)", borderWidth: 1, borderColor: "rgba(45,212,191,0.3)" },
+  placeTagText: { color: colors.emerald, fontSize: 10, fontWeight: "700" },
+  warn: { flexDirection: "row-reverse", alignItems: "center", gap: 7, padding: 10, borderRadius: 12, backgroundColor: "rgba(242,193,78,0.12)", borderWidth: 1, borderColor: "rgba(242,193,78,0.35)" },
+  warnText: { flex: 1, color: colors.gold, fontSize: 11, lineHeight: 17, textAlign: "right", writingDirection: "rtl" },
+  heroCard: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 20, padding: 16, gap: 12 },
+  heroRow: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between" },
+  tinyMuted: { color: colors.muted, fontSize: 10 },
+  heroTitle: { color: colors.ink, fontSize: 19, fontWeight: "900", marginTop: 3, textAlign: "right", writingDirection: "rtl" },
+  heroTime: { color: colors.emerald, fontSize: 14, fontWeight: "700" },
+  countdown: { color: colors.emerald, fontSize: 17, fontWeight: "900", marginTop: 2 },
+  track: { height: 6, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.08)", overflow: "hidden" },
+  fill: { height: "100%", borderRadius: 4, backgroundColor: colors.cyan },
+  list: { gap: 8 },
+  row: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14, paddingVertical: 13, borderRadius: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: "rgba(45,212,191,0.12)" },
+  rowNext: { backgroundColor: "rgba(45,212,191,0.12)", borderColor: "rgba(45,212,191,0.55)" },
+  rowPast: { opacity: 0.6 },
+  rowStart: { flexDirection: "row-reverse", alignItems: "center", gap: 10 },
+  check: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.4, borderColor: "rgba(45,212,191,0.45)", alignItems: "center", justifyContent: "center" },
+  checkOn: { backgroundColor: colors.cyan, borderColor: colors.cyan },
+  checkSpacer: { width: 20 },
+  rowName: { color: colors.ink, fontSize: 14, fontWeight: "700", writingDirection: "rtl" },
+  rowTime: { color: colors.ink, fontSize: 13, fontWeight: "700" },
+  panel: { backgroundColor: colors.panel, borderWidth: 1, borderColor: "rgba(45,212,191,0.16)", borderRadius: 16, padding: 13, gap: 6 },
+  panelRow: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", gap: 10 },
+  panelTitle: { color: colors.ink, fontSize: 13, fontWeight: "800", textAlign: "right", writingDirection: "rtl" },
+  panelNote: { color: colors.muted, fontSize: 10, lineHeight: 16, textAlign: "right", writingDirection: "rtl" },
+  panelValue: { flexDirection: "row-reverse", alignItems: "center", gap: 6 },
+  valueText: { color: colors.emerald, fontSize: 11, fontWeight: "700" },
+  linkText: { color: colors.cyan, fontSize: 11, fontWeight: "800" },
+  compass: { width: 52, height: 52, borderRadius: 26, borderWidth: 1.4, borderColor: "rgba(45,212,191,0.45)", alignItems: "center", justifyContent: "center" },
+  needle: { width: 2, height: 22, borderRadius: 2, backgroundColor: colors.cyan },
+  stepper: { flexDirection: "row-reverse", alignItems: "center", gap: 8 },
+  stepBtn: { width: 26, height: 26, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.12)" },
+  stepValue: { color: colors.ink, fontSize: 11, fontWeight: "800", minWidth: 46, textAlign: "center" },
+  backdrop: { flex: 1, backgroundColor: "rgba(3,10,18,0.72)", justifyContent: "flex-end" },
+  sheet: { backgroundColor: colors.panel, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18, paddingBottom: 26, gap: 8, borderWidth: 1, borderColor: colors.border },
+  sheetTitle: { color: colors.ink, fontSize: 16, fontWeight: "900", textAlign: "right", writingDirection: "rtl", marginBottom: 4 },
+  sheetRow: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14, paddingVertical: 12, borderRadius: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: "rgba(45,212,191,0.14)" },
+  sheetRowOn: { borderColor: colors.cyan, backgroundColor: "rgba(45,212,191,0.10)" },
+  sheetText: { color: colors.ink, fontSize: 13, fontWeight: "700", textAlign: "right", writingDirection: "rtl" },
+  sheetNote: { color: colors.muted, fontSize: 10, lineHeight: 16, textAlign: "right", writingDirection: "rtl", marginTop: 6 },
+  pressed: { opacity: 0.8 },
+});

@@ -1,0 +1,65 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
+import { DEFAULT_PRAYER_METHOD_ID } from "@/lib/prayer-times";
+
+export type AdhanSound = "full" | "short" | "silent";
+
+export type PrayerSettings = {
+  methodId: string;
+  adhanSound: AdhanSound;
+  reminderMinutesBefore: number;
+  /** Manual city used when the location permission is refused. */
+  placeId: string | null;
+  preferGps: boolean;
+  /** ±2 days, because the arithmetic calendar can differ from local moon sighting. */
+  hijriAdjustmentDays: number;
+};
+
+export const DEFAULT_PRAYER_SETTINGS: PrayerSettings = {
+  methodId: DEFAULT_PRAYER_METHOD_ID,
+  adhanSound: "full",
+  reminderMinutesBefore: 10,
+  placeId: "cairo",
+  preferGps: true,
+  hijriAdjustmentDays: 0,
+};
+
+export const ADHAN_SOUNDS: ReadonlyArray<{ id: AdhanSound; ar: string; en: string }> = [
+  { id: "full", ar: "أذان كامل", en: "Full adhan" },
+  { id: "short", ar: "أذان مختصر", en: "Short adhan" },
+  { id: "silent", ar: "بدون صوت", en: "Silent" },
+];
+
+const PREFIX = "omni-life:prayer-settings:";
+
+function key(scope: string) {
+  return `${PREFIX}${scope.trim().toLowerCase()}`;
+}
+
+export function normalizePrayerSettings(raw: unknown): PrayerSettings {
+  const value = (raw ?? {}) as Partial<PrayerSettings>;
+  const reminder = Number(value.reminderMinutesBefore);
+  return {
+    methodId: typeof value.methodId === "string" && value.methodId ? value.methodId : DEFAULT_PRAYER_SETTINGS.methodId,
+    adhanSound: value.adhanSound === "short" || value.adhanSound === "silent" || value.adhanSound === "full" ? value.adhanSound : DEFAULT_PRAYER_SETTINGS.adhanSound,
+    reminderMinutesBefore: Number.isFinite(reminder) && reminder >= 0 && reminder <= 60 ? Math.round(reminder) : DEFAULT_PRAYER_SETTINGS.reminderMinutesBefore,
+    placeId: typeof value.placeId === "string" && value.placeId ? value.placeId : DEFAULT_PRAYER_SETTINGS.placeId,
+    preferGps: value.preferGps !== false,
+    hijriAdjustmentDays: Number.isFinite(Number(value.hijriAdjustmentDays)) && Math.abs(Number(value.hijriAdjustmentDays)) <= 2 ? Math.round(Number(value.hijriAdjustmentDays)) : 0,
+  };
+}
+
+export async function loadPrayerSettings(scope: string): Promise<PrayerSettings> {
+  if (!scope.trim()) return DEFAULT_PRAYER_SETTINGS;
+  try {
+    const raw = await AsyncStorage.getItem(key(scope));
+    return normalizePrayerSettings(raw ? JSON.parse(raw) : null);
+  } catch {
+    return DEFAULT_PRAYER_SETTINGS;
+  }
+}
+
+export async function savePrayerSettings(scope: string, settings: PrayerSettings) {
+  if (!scope.trim()) return;
+  await AsyncStorage.setItem(key(scope), JSON.stringify(normalizePrayerSettings(settings)));
+}

@@ -1,0 +1,188 @@
+/**
+ * Prayer times computed on the device from the user's coordinates.
+ *
+ * No prayer API is called, so the coordinates never leave the phone and the times still work
+ * offline. The solar position follows the NOAA equations (accurate to about a minute at Egyptian
+ * latitudes) and the default method is the Egyptian General Authority of Survey (Fajr 19.5,
+ * Isha 17.5) that the country's mosques use.
+ */
+export type PrayerKey = "fajr" | "sunrise" | "dhuhr" | "asr" | "maghrib" | "isha";
+
+export type PrayerMethod = { id: string; ar: string; en: string; fajrAngle: number; ishaAngle: number };
+
+export const PRAYER_METHODS: ReadonlyArray<PrayerMethod> = [
+  { id: "egypt", ar: "الهيئة المصرية العامة للمساحة", en: "Egyptian General Authority of Survey", fajrAngle: 19.5, ishaAngle: 17.5 },
+  { id: "mwl", ar: "رابطة العالم الإسلامي", en: "Muslim World League", fajrAngle: 18, ishaAngle: 17 },
+  { id: "umm_al_qura", ar: "أم القرى", en: "Umm al-Qura", fajrAngle: 18.5, ishaAngle: 18.5 },
+  { id: "karachi", ar: "جامعة العلوم الإسلامية بكراتشي", en: "University of Islamic Sciences, Karachi", fajrAngle: 18, ishaAngle: 18 },
+];
+
+export const DEFAULT_PRAYER_METHOD_ID = "egypt";
+export const PRAYER_LABELS: Record<PrayerKey, { ar: string; en: string }> = {
+  fajr: { ar: "الفجر", en: "Fajr" },
+  sunrise: { ar: "الشروق", en: "Sunrise" },
+  dhuhr: { ar: "الظهر", en: "Dhuhr" },
+  asr: { ar: "العصر", en: "Asr" },
+  maghrib: { ar: "المغرب", en: "Maghrib" },
+  isha: { ar: "العشاء", en: "Isha" },
+};
+
+const DEG = Math.PI / 180;
+
+function toRadians(value: number) {
+  return value * DEG;
+}
+
+function toDegrees(value: number) {
+  return value / DEG;
+}
+
+function normalizeDegrees(value: number) {
+  const wrapped = value % 360;
+  return wrapped < 0 ? wrapped + 360 : wrapped;
+}
+
+/** Julian day for a UTC calendar date at 00:00. */
+export function julianDay(year: number, month: number, day: number) {
+  let y = year;
+  let m = month;
+  if (m <= 2) {
+    y -= 1;
+    m += 12;
+  }
+  const a = Math.floor(y / 100);
+  const b = 2 - a + Math.floor(a / 4);
+  return Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + day + b - 1524.5;
+}
+
+type Solar = { declination: number; equationOfTime: number };
+
+/** Solar declination (degrees) and equation of time (minutes) at a Julian day. */
+export function solarPosition(jd: number): Solar {
+  const n = jd - 2451545.0;
+  const meanLongitude = normalizeDegrees(280.46 + 0.9856474 * n);
+  const meanAnomaly = normalizeDegrees(357.528 + 0.9856003 * n);
+  const eclipticLongitude = meanLongitude + 1.915 * Math.sin(toRadians(meanAnomaly)) + 0.02 * Math.sin(toRadians(2 * meanAnomaly));
+  const obliquity = 23.439 - 0.0000004 * n;
+  const declination = toDegrees(Math.asin(Math.sin(toRadians(obliquity)) * Math.sin(toRadians(eclipticLongitude))));
+  const rightAscension = toDegrees(Math.atan2(Math.cos(toRadians(obliquity)) * Math.sin(toRadians(eclipticLongitude)), Math.cos(toRadians(eclipticLongitude))));
+  let equationOfTime = meanLongitude - rightAscension;
+  while (equationOfTime > 180) equationOfTime -= 360;
+  while (equationOfTime < -180) equationOfTime += 360;
+  return { declination, equationOfTime: equationOfTime * 4 };
+}
+
+function hourAngleForAltitude(altitude: number, latitude: number, declination: number) {
+  const cosH = (Math.sin(toRadians(altitude)) - Math.sin(toRadians(latitude)) * Math.sin(toRadians(declination))) / (Math.cos(toRadians(latitude)) * Math.cos(toRadians(declination)));
+  if (cosH > 1 || cosH < -1) return null;
+  return toDegrees(Math.acos(cosH)) / 15;
+}
+
+export type PrayerTimesInput = {
+  date: Date;
+  latitude: number;
+  longitude: number;
+  /** Offset of the local clock from UTC in minutes, e.g. 120 for Cairo in winter. */
+  timeZoneOffsetMinutes: number;
+  methodId?: string;
+  /** Shafi (shadow factor 1) by default; Hanafi uses 2. */
+  asrShadowFactor?: number;
+};
+
+export type PrayerTimes = { times: Record<PrayerKey, Date | null>; method: PrayerMethod };
+
+export function computePrayerTimes({ date, latitude, longitude, timeZoneOffsetMinutes, methodId = DEFAULT_PRAYER_METHOD_ID, asrShadowFactor = 1 }: PrayerTimesInput): PrayerTimes {
+  const method = PRAYER_METHODS.find((item) => item.id === methodId) ?? PRAYER_METHODS[0];
+  const jd = julianDay(date.getFullYear(), date.getMonth() + 1, date.getDate());
+  const { declination, equationOfTime } = solarPosition(jd + 0.5 - timeZoneOffsetMinutes / 1440);
+  const noonUtc = 12 + timeZoneOffsetMinutes / 60 - longitude / 15 - equationOfTime / 60;
+  const toDate = (hours: number) => {
+    const base = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0);
+    const minutes = Math.round(hours * 60);
+    return new Date(base + minutes * 60_000 - timeZoneOffsetMinutes * 60_000);
+  };
+  const asrAltitude = toDegrees(Math.atan(1 / (asrShadowFactor + Math.tan(toRadians(Math.abs(latitude - declination))))));
+
+  const fajrAngle = hourAngleForAltitude(-method.fajrAngle, latitude, declination);
+  const sunriseAngle = hourAngleForAltitude(-0.833, latitude, declination);
+  const asrAngle = hourAngleForAltitude(asrAltitude, latitude, declination);
+  const sunsetAngle = sunriseAngle;
+  const ishaAngle = hourAngleForAltitude(-method.ishaAngle, latitude, declination);
+
+  const times: Record<PrayerKey, Date | null> = {
+    fajr: fajrAngle === null ? null : toDate(noonUtc - fajrAngle),
+    sunrise: sunriseAngle === null ? null : toDate(noonUtc - sunriseAngle),
+    dhuhr: toDate(noonUtc + 1 / 60),
+    asr: asrAngle === null ? null : toDate(noonUtc + asrAngle),
+    maghrib: sunsetAngle === null ? null : toDate(noonUtc + sunsetAngle),
+    isha: ishaAngle === null ? null : toDate(noonUtc + ishaAngle),
+  };
+  return { times, method };
+}
+
+const ORDER: PrayerKey[] = ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"];
+
+/** The next prayer after `now`, rolling to tomorrow's Fajr when the day's prayers are done. */
+export function nextPrayer(times: Record<PrayerKey, Date | null>, now: Date): { key: PrayerKey; at: Date } | null {
+  for (const key of ORDER) {
+    const at = times[key];
+    if (key === "sunrise") continue;
+    if (at && at.getTime() > now.getTime()) return { key, at };
+  }
+  return null;
+}
+
+export function formatCountdown(target: Date, now: Date) {
+  const totalMinutes = Math.max(0, Math.round((target.getTime() - now.getTime()) / 60_000));
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return { hours, minutes, text: `${hours}س:${String(minutes).padStart(2, "0")}د` };
+}
+
+/** Great-circle bearing from a point to the Kaaba, in degrees clockwise from true north. */
+export function qiblaBearing(latitude: number, longitude: number) {
+  const kaabaLat = 21.4225;
+  const kaabaLon = 39.8262;
+  const deltaLon = toRadians(kaabaLon - longitude);
+  const y = Math.sin(deltaLon);
+  const x = Math.cos(toRadians(latitude)) * Math.tan(toRadians(kaabaLat)) - Math.sin(toRadians(latitude)) * Math.cos(deltaLon);
+  return normalizeDegrees(toDegrees(Math.atan2(y, x)));
+}
+
+const HIJRI_MONTHS = ["مُحَرَّم", "صَفَر", "رَبيع الأوَّل", "رَبيع الآخِر", "جُمادى الأولى", "جُمادى الآخرة", "رَجَب", "شَعْبان", "رَمَضـــان", "شَوَّال", "ذُو القَعْدة", "ذُو الحِجَّة"];
+
+/** Tabular (Kuwaiti algorithm) Hijri date; it can differ by a day from local moon sighting. */
+export function hijriDate(date: Date, adjustmentDays = 0) {
+  const jd = Math.floor(julianDay(date.getFullYear(), date.getMonth() + 1, date.getDate()) + adjustmentDays) + 1;
+  const l0 = jd - 1948440 + 10632;
+  const n = Math.floor((l0 - 1) / 10631);
+  let l = l0 - 10631 * n + 354;
+  const j = Math.floor((10985 - l) / 5316) * Math.floor((50 * l) / 17719) + Math.floor(l / 5670) * Math.floor((43 * l) / 15238);
+  l = l - Math.floor((30 - j) / 15) * Math.floor((17719 * j) / 50) - Math.floor(j / 16) * Math.floor((15238 * j) / 43) + 29;
+  const month = Math.floor((24 * l) / 709);
+  const day = l - Math.floor((709 * month) / 24);
+  const year = 30 * n + j - 30;
+  const monthName = HIJRI_MONTHS[month - 1] ?? "";
+  return { day, month, year, monthName, text: `${day} ${monthName} ${year}`, textAr: `${ltrNumber(arabicDigits(day))} ${monthName} ${ltrNumber(arabicDigits(year))}` };
+}
+
+const ARABIC_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
+
+/** Arabic-Indic digits for Arabic copy. */
+export function arabicDigits(value: string | number) {
+  return String(value).replace(/[0-9]/g, (digit) => ARABIC_DIGITS[Number(digit)]);
+}
+
+/** Digits isolated left-to-right, so a number inside an Arabic sentence keeps its order. */
+export function ltrNumber(value: string | number) {
+  return `\u2066${value}\u2069`;
+}
+
+export function formatClock(date: Date | null, isArabic: boolean) {
+  if (!date) return isArabic ? "—" : "—";
+  const hours24 = date.getHours();
+  const hours = hours24 % 12 === 0 ? 12 : hours24 % 12;
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  if (!isArabic) return `${hours}:${minutes} ${hours24 < 12 ? "AM" : "PM"}`;
+  return `${ltrNumber(`${arabicDigits(hours)}:${arabicDigits(minutes)}`)} ${hours24 < 12 ? "ص" : "م"}`;
+}

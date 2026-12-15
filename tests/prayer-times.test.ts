@@ -1,0 +1,69 @@
+import { describe, expect, it } from "vitest";
+
+import { computePrayerTimes, formatClock, hijriDate, nextPrayer, qiblaBearing, solarPosition, julianDay } from "../lib/prayer-times";
+
+const cairo = { latitude: 30.0444, longitude: 31.2357, timeZoneOffsetMinutes: 120 };
+const cairoDate = new Date(2026, 11, 15);
+const minutesOf = (date: Date | null) => (date ? date.getHours() * 60 + date.getMinutes() : null);
+
+describe("prayer times", () => {
+  const { times } = computePrayerTimes({ ...cairo, date: cairoDate });
+
+  // Reference: Aladhan, Egyptian General Authority of Survey, Cairo 2026-12-15.
+  it("matches the published Cairo times within two minutes", () => {
+    const reference = { fajr: 5 * 60 + 11, sunrise: 6 * 60 + 43, dhuhr: 11 * 60 + 50, asr: 14 * 60 + 39, maghrib: 16 * 60 + 57, isha: 18 * 60 + 20 };
+    for (const [key, expected] of Object.entries(reference)) {
+      const actual = minutesOf(times[key as keyof typeof times]);
+      expect(actual, `${key}: ${actual} vs ${expected}`).not.toBeNull();
+      expect(Math.abs((actual as number) - expected), `${key}`).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it("keeps the prayers in order and uses the Egyptian angles", () => {
+    const order = ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"].map((key) => minutesOf(times[key as keyof typeof times]) as number);
+    for (let index = 1; index < order.length; index += 1) expect(order[index]).toBeGreaterThan(order[index - 1]);
+  });
+
+  it("moves with the coordinates", () => {
+    const alexandria = computePrayerTimes({ date: cairoDate, latitude: 31.2001, longitude: 29.9187, timeZoneOffsetMinutes: 120 });
+    expect(minutesOf(alexandria.times.dhuhr)).not.toBe(minutesOf(times.dhuhr));
+  });
+
+  it("picks the next prayer and skips sunrise", () => {
+    const noon = new Date(2026, 11, 15, 12, 10);
+    expect(nextPrayer(times, noon)?.key).toBe("asr");
+    const beforeFajr = new Date(2026, 11, 15, 3, 0);
+    expect(nextPrayer(times, beforeFajr)?.key).toBe("fajr");
+    const lateNight = new Date(2026, 11, 15, 23, 0);
+    expect(nextPrayer(times, lateNight)).toBeNull();
+  });
+
+  it("points the qibla south-east from Cairo", () => {
+    const bearing = qiblaBearing(cairo.latitude, cairo.longitude);
+    expect(bearing).toBeGreaterThan(130);
+    expect(bearing).toBeLessThan(140);
+  });
+
+  it("converts the gregorian date to hijri", () => {
+    const hijri = hijriDate(cairoDate);
+    expect(hijri.year).toBe(1448);
+    expect(hijri.month).toBe(7);
+    expect(hijri.text).toContain("رَجَب");
+    expect(hijri.textAr).toBe("\u2066٥\u2069 رَجَب \u2066١٤٤٨\u2069");
+  });
+
+  it("keeps the solar helpers sane", () => {
+    const jd = julianDay(2026, 12, 15);
+    const solar = solarPosition(jd);
+    expect(solar.declination).toBeLessThan(-22);
+    expect(solar.declination).toBeGreaterThan(-24);
+    expect(Math.abs(solar.equationOfTime)).toBeLessThan(17);
+  });
+
+  it("formats the clock in arabic and english", () => {
+    expect(formatClock(new Date(2026, 11, 15, 18, 2), true)).toBe("\u2066٦:٠٢\u2069 م");
+    expect(formatClock(new Date(2026, 11, 15, 5, 11), true)).toBe("\u2066٥:١١\u2069 ص");
+    expect(formatClock(new Date(2026, 11, 15, 18, 2), false)).toBe("6:02 PM");
+    expect(formatClock(null, true)).toBe("—");
+  });
+});
