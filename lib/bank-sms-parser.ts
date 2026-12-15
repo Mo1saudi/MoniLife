@@ -1,5 +1,6 @@
 import { canonicalTransactionKey, cleanMerchantName, detectMoneyFlow, extractAccountRef, extractBalance, isPromotionalMessage, normalizeDigits, type MoneyFlow } from "./bank-transaction-normalizer";
 import { matchBankTemplate } from "./bank-sms-templates";
+import { resolveOccurredAt } from "./bank-message-date";
 
 export type BankSmsCategory = "food" | "transport" | "utilities" | "shopping" | "health" | "education" | "entertainment" | "cash" | "transfer" | "income" | "other";
 export type BankSmsTransaction = {
@@ -77,7 +78,8 @@ export function parseBankSms(message: DeviceSms): BankSmsTransaction | null {
   if (amount === null) return null;
   const direction = INCOME_MARKERS.test(body) && !EXPENSE_MARKERS.test(body) ? "income" : EXPENSE_MARKERS.test(body) ? "expense" : null;
   if (!direction) return null;
-  const occurredAt = new Date(Number(message.date) || Date.now()).toISOString();
+  // The date the bank printed in the message wins; the arrival time is the fallback. Never the scan time.
+  const occurredAt = resolveOccurredAt(body, message.date);
   const template = matchBankTemplate({ sender: message.address, body });
   const merchant = cleanMerchantName(parseMerchant(body)) || parseMerchant(body);
   const account = extractAccountRef(body);

@@ -1,4 +1,5 @@
 import { classifyBankSmsTransaction, getBankSmsCategoryLabel, type BankSmsCategory } from "./bank-sms-parser";
+import { resolveOccurredAt } from "./bank-message-date";
 import { canonicalTransactionKey, cleanMerchantName, detectMoneyFlow, extractAccountRef, extractBalance, isPromotionalMessage, type MoneyFlow } from "./bank-transaction-normalizer";
 import { matchBankTemplate } from "./bank-sms-templates";
 
@@ -135,7 +136,7 @@ export function parseBankNotification(notification: BankNotificationInput): Bank
   const direction = detectDirection(combined);
   const merchant = cleanMerchantName(extractMerchant(combined)) || extractMerchant(combined);
   const confident = amount !== null && direction !== null;
-  const occurredAt = new Date(Number(notification.date) || Date.now()).toISOString();
+  const occurredAt = resolveOccurredAt(combined, notification.date);
   const account = extractAccountRef(combined);
   const template = matchBankTemplate({ sender: notification.app ?? notification.package, body: combined });
   return {

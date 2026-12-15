@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { parseBankSms } from "../lib/bank-sms-parser";
 import { parseBankNotification } from "../lib/bank-notification-parser";
+import { parseMessageDate, resolveOccurredAt } from "../lib/bank-message-date";
 import { dedupeTransactions, isAlreadyRecorded, sumSpending } from "../lib/bank-transaction-merge";
 import { applyCorrection, merchantKey } from "../lib/bank-corrections";
 import { mergeDrafts } from "../lib/bank-notification-store";
@@ -134,5 +135,62 @@ describe("merging the two sources and what the user teaches", () => {
     const draft = { ...fromNotification()!, id: "notif-a" };
     expect(mergeDrafts([], [draft])).toHaveLength(1);
     expect(mergeDrafts([{ ...draft, status: "pending", capturedAt: new Date().toISOString() }], [{ ...draft, id: "notif-b" }])).toHaveLength(1);
+  });
+});
+
+describe("when the movement actually happened", () => {
+  const cairoDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
+
+  it("reads the date in every form Egyptian banks print", () => {
+    expect(parseMessageDate("بتاريخ 15/12")).toEqual({ day: 15, month: 12, year: undefined });
+    expect(parseMessageDate("15-12-2026")).toEqual({ day: 15, month: 12, year: 2026 });
+    expect(parseMessageDate("2026/11/03")).toEqual({ day: 3, month: 11, year: 2026 });
+    expect(parseMessageDate("١٥/١٢/٢٠٢٦")).toEqual({ day: 15, month: 12, year: 2026 });
+    expect(parseMessageDate("15 ديسمبر 2026")).toEqual({ day: 15, month: 12, year: 2026 });
+    expect(parseMessageDate("3 Nov 2026")).toEqual({ day: 3, month: 11, year: 2026 });
+    expect(parseMessageDate("CIB: Purchase of EGP 385.00 at TALABAT")).toBeNull();
+  });
+
+  it("keeps an old message in its own month instead of the scan day", () => {
+    const old = sms("CIB: Purchase of EGP 385.00 at TALABAT on 20/11 card ending 4421", "CIB");
+    // The fixture arrives on 15 December; the movement itself was on 20 November.
+    expect(old?.occurredAt).toBeDefined();
+    expect(cairoDay(old!.occurredAt)).toBe("2026-11-20");
+  });
+
+  it("takes the missing year from the arrival date and rolls back a December message read in January", () => {
+    expect(cairoDay(resolveOccurredAt("تم خصم 100 ج.م بتاريخ 15/12", Date.parse("2026-12-16T09:00:00Z")))).toBe("2026-12-15");
+    expect(cairoDay(resolveOccurredAt("تم خصم 100 ج.م بتاريخ 28/12", Date.parse("2026-01-03T09:00:00Z")))).toBe("2025-12-28");
+  });
+
+  it("falls back to the arrival moment when the message has no date, never the scan moment", () => {
+    const arrived = Date.parse("2026-10-02T07:15:00Z");
+    expect(resolveOccurredAt("CIB: Purchase of EGP 20.00 at TALABAT card ending 4421", arrived)).toBe(new Date(arrived).toISOString());
+  });
+
+  it("keeps a Cairo day intact across daylight saving", () => {
+    expect(cairoDay(resolveOccurredAt("15/07/2026", Date.parse("2026-12-15T09:00:00Z")))).toBe("2026-07-15");
+    expect(cairoDay(resolveOccurredAt("15/01/2026", Date.parse("2026-12-15T09:00:00Z")))).toBe("2026-01-15");
+  });
+});
+
+describe("one movement, whichever path captured it", () => {
+  it("does not record a movement twice when the SMS is rescanned after its notification", () => {
+    const transaction = sms("CIB: Purchase of EGP 385.00 at TALABAT on 15/12 card ending 4421", "CIB")!;
+    const ledger = [{ fingerprint: transaction.fingerprint, occurredAt: transaction.occurredAt }];
+    expect(isAlreadyRecorded(transaction, ledger)).toBe(true);
+  });
+
+  it("treats the SMS and the notification as one even when they arrive minutes apart", () => {
+    const message = sms("CIB: Purchase of EGP 385.00 at TALABAT on 15/12 card ending 4421", "CIB")!;
+    const notification = parseBankNotification({ package: "com.cib.egypt", title: "CIB", body: "Purchase of EGP 385.00 at TALABAT on 15/12 card ending 4421", date: at + 7 * 60_000 })!;
+    expect(message.fingerprint).toBe(notification.fingerprint);
+    expect(isSameTransaction(message, notification)).toBe(true);
+  });
+
+  it("keeps the same movement out of the list when it is captured again a month later", () => {
+    const transaction = sms("CIB: Purchase of EGP 385.00 at TALABAT on 20/11 card ending 4421", "CIB")!;
+    // A rescan weeks later sees the same message: the recorded date is the message date, so it still matches.
+    expect(isAlreadyRecorded(transaction, [{ fingerprint: transaction.fingerprint, occurredAt: transaction.occurredAt }])).toBe(true);
   });
 });
