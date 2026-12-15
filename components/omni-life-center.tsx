@@ -80,6 +80,7 @@ import { clearManualProfile, loadManualProfile, loadWelcomeCompletedAt, loadWelc
 import { dismissReligionStep, isReligionStepDismissed, loadReligionChoice, religionLabel, saveReligionChoice, showsReligiousFeatures, type ReligionChoice } from "@/lib/religion-preference";
 import { ReligionStep } from "@/components/religion-step";
 import { PrayerView } from "@/components/prayer-view";
+import { ReligionHub } from "@/components/religion-hub";
 import { PrayerWidgetSettings } from "@/components/prayer-widget-settings";
 import { AdhanLibraryView } from "@/components/adhan-library-view";
 import { MushafView } from "@/components/mushaf-view";
@@ -128,7 +129,7 @@ import { getQueryKey } from "@trpc/react-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { trpc } from "@/lib/trpc";
 
-type Screen = "dashboard" | "tasks" | "habits" | "prayer" | "finance" | "ideas" | "relationships" | "advisor" | "community" | "settings" | "notifications" | "admin" | "weeklyReport" | "tunnel" | "information" | "search" | "monthlyReport" | "askMoney" | "wealth" | "widgetSettings" | "adhanLibrary" | "mushaf";
+type Screen = "dashboard" | "tasks" | "habits" | "prayer" | "prayerDetail" | "finance" | "ideas" | "relationships" | "advisor" | "community" | "settings" | "notifications" | "admin" | "weeklyReport" | "tunnel" | "information" | "search" | "monthlyReport" | "askMoney" | "wealth" | "widgetSettings" | "adhanLibrary" | "mushaf";
 type Energy = "high" | "medium" | "low";
 type ComposerType = "task" | "habit" | "idea" | "contact" | "expense" | "category" | null;
 
@@ -2222,7 +2223,16 @@ export function OmniLifeCenter() {
   let content = screen === "dashboard" ? dashboard
     : screen === "tasks" ? <TasksView calendar={{ status: calendarAccess, events: calendarEvents, loading: calendarLoading, onConnect: () => { void connectCalendar(); } }} onAddToCalendar={(id) => { void sendTaskToCalendar(id); }} t={t} tasks={tasks} filter={taskFilter} setFilter={setTaskFilter} generatingTaskId={isGeneratingFrictionTaskId} onToggle={toggleTask} onBreak={breakFriction} onApplyFallback={applyTaskFallback} onToggleStep={toggleStep} onReschedule={openTaskSchedule} onDelete={(id) => setTasks((current) => current.filter((task) => task.id !== id))} onAdd={() => setPlannerMode("task")} onOpenTunnel={() => { setSelectedFocusTaskId(null); setScreen("tunnel"); }} onStartFocus={startTaskPomodoro} />
     : screen === "tunnel" ? <TunnelVisionScreen key={tunnelTask?.id ?? "focus-empty"} isArabic={isArabic} task={tunnelTask} durations={pomodoroDurations} focusDndEnabled={focusDndEnabled} onFocusDndChange={handleFocusDndChange} remaining={tasks.filter((task) => !task.done).length} onComplete={toggleTask} onPomodoroComplete={completePomodoroSession} onExtend={extendPomodoroTask} onDefer={deferTunnelTask} onExit={() => { setSelectedFocusTaskId(null); setScreen("tasks"); }} />
-    : screen === "prayer" ? <PrayerView isArabic={isArabic} scope={religionScope || "local"} onOpenMushaf={() => setScreen("mushaf")} onOpenAdhanLibrary={() => setScreen("adhanLibrary")} onOpenWidgetSettings={() => setScreen("widgetSettings")} />
+    : screen === "prayer" ? <ReligionHub isArabic={isArabic} scope={religionScope || "local"} onOpenMushaf={() => setScreen("mushaf")} onOpenAdhan={() => setScreen("adhanLibrary")} onOpenQibla={() => setScreen("prayerDetail")} onOpenWidget={() => setScreen("widgetSettings")} onOpenDetails={() => setScreen("prayerDetail")} />
+    : screen === "prayerDetail" ? (
+      <View style={{ flex: 1 }}>
+        <Pressable onPress={() => setScreen("prayer")} style={({ pressed }) => [{ flexDirection: "row-reverse", alignItems: "center", gap: 6, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 6 }, pressed && styles.pressed]}>
+          <Icon name="arrow-forward" size={18} color={palette.cyan} />
+          <Text style={{ color: palette.cyan, fontSize: 13, fontWeight: "800" }}>{t("رجوع للعبادة", "Back to worship")}</Text>
+        </Pressable>
+        <PrayerView isArabic={isArabic} scope={religionScope || "local"} onOpenMushaf={() => setScreen("mushaf")} onOpenAdhanLibrary={() => setScreen("adhanLibrary")} onOpenWidgetSettings={() => setScreen("widgetSettings")} />
+      </View>
+    )
     // These three open from the prayer tab; the back row keeps them from becoming a dead end.
     : screen === "widgetSettings" || screen === "adhanLibrary" || screen === "mushaf" ? (
       <View style={{ flex: 1 }}>
@@ -2273,7 +2283,7 @@ export function OmniLifeCenter() {
   const navItems: { key: Exclude<Screen, "notifications" | "admin" | "tunnel">; label: string; icon: any }[] = [
     { key: "tasks", label: t("المهام", "Tasks"), icon: "task-alt" },
     { key: "habits", label: t("العادات", "Habits"), icon: "local-fire-department" },
-    ...(showsReligiousFeatures(religionChoice) ? [{ key: "prayer" as const, label: t("الصلاة", "Prayer"), icon: "mosque" as const }] : []),
+    ...(showsReligiousFeatures(religionChoice) ? [{ key: "prayer" as const, label: t("العبادة", "Worship"), icon: "mosque" as const }] : []),
     { key: "dashboard", label: t("اليوم", "Today"), icon: "dashboard" },
     { key: "finance", label: t("المال", "Money"), icon: "account-balance-wallet" },
     { key: "community", label: t("مجتمع", "Community"), icon: "forum" },
