@@ -2,6 +2,7 @@ import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 
 import { HomeHabitsWidget } from "@/components/home/home-habits-widget";
+import { HomePrayerWidget } from "@/components/home/home-prayer-widget";
 import { HomeTasksWidget } from "@/components/home/home-tasks-widget";
 import { getDailyEncouragement, type DailyEnergyLevel, type DailyMood } from "@/lib/daily-home-guidance";
 import { XP_PER_LEVEL, type GamificationState } from "@/lib/gamification";
@@ -25,6 +26,7 @@ type FocusTimeSummary = { totalMinutes: number; projects: Array<{ name: string; 
 
 type Props = {
   isArabic: boolean;
+  prayer?: { scope: string; visible: boolean; onOpenPrayer: () => void; nextReminder?: { title: string; at: Date } | null };
   isSyncing: boolean;
   tasks: Task[];
   habits: Habit[];
@@ -66,7 +68,7 @@ type Props = {
 
 const colors = { obsidian: "#070C1B", glass: "#0F172A", cyan: "#2DD4BF", emerald: "#5EEAD4", amber: "#F2C14E", purple: "#3F9C93", ink: "#EAF7F8", muted: "#7E96A8" };
 
-export function FocusedDashboard({ isArabic, isSyncing, tasks, habits, completedHabitIds, onSync, onQuickAddTask, onToggleTask, onBreakFriction, onCompleteHabit, onOpenTasks, onOpenHabits, onOpenFinance, onOpenWealth, netWorth, onOpenIdeas, onOpenRelationships, onOpenAdvisor, onOpenCommunity, onOpenNotifications, onOpenSettings, isAdmin, onOpenAppControl, dailyEnergy, dailyMood, onDailyEnergyChange, onDailyMoodChange, gamification, focusTimeSummary, monthlySpend = 0, todaySpend, todayTasks, onFirstTask, onFirstHabit, onImportBackup, homeGuidanceTip, onHomeGuidanceAction, onDismissHomeGuidance }: Props) {
+export function FocusedDashboard({ isArabic, prayer, isSyncing, tasks, habits, completedHabitIds, onSync, onQuickAddTask, onToggleTask, onBreakFriction, onCompleteHabit, onOpenTasks, onOpenHabits, onOpenFinance, onOpenWealth, netWorth, onOpenIdeas, onOpenRelationships, onOpenAdvisor, onOpenCommunity, onOpenNotifications, onOpenSettings, isAdmin, onOpenAppControl, dailyEnergy, dailyMood, onDailyEnergyChange, onDailyMoodChange, gamification, focusTimeSummary, monthlySpend = 0, todaySpend, todayTasks, onFirstTask, onFirstHabit, onImportBackup, homeGuidanceTip, onHomeGuidanceAction, onDismissHomeGuidance }: Props) {
   const t = (ar: string, en: string) => (isArabic ? ar : en);
   const { width } = useWindowDimensions();
   const isCompact = isSmallPhoneViewport(width);
@@ -85,6 +87,8 @@ export function FocusedDashboard({ isArabic, isSyncing, tasks, habits, completed
         </View>
         <View style={[styles.avatar, isCompact && styles.avatarCompact]}><Text style={styles.avatarText}>م</Text></View>
       </View>
+
+      {prayer?.visible ? <HomePrayerWidget isArabic={isArabic} scope={prayer.scope} tasks={tasks} onToggleTask={onToggleTask} onOpenPrayer={prayer.onOpenPrayer} nextReminder={prayer.nextReminder ?? null} /> : null}
 
       <View style={styles.todayCard}>
         <Text style={styles.weeklyTitle}>{t("خطة اليوم", "Today’s plan")}</Text>

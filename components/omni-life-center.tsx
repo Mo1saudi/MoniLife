@@ -2037,6 +2037,7 @@ export function OmniLifeCenter() {
   const dashboard = (
     <FocusedDashboard
       isArabic={isArabic}
+      prayer={{ scope: religionScope || "local", visible: showsReligiousFeatures(religionChoice), onOpenPrayer: () => setScreen("prayer"), nextReminder: (() => { const upcoming = tasks.filter((task) => !task.done && task.scheduledAt && new Date(task.scheduledAt).getTime() > Date.now()).sort((a, b) => new Date(a.scheduledAt as string).getTime() - new Date(b.scheduledAt as string).getTime())[0]; return upcoming ? { title: upcoming.title, at: new Date(upcoming.scheduledAt as string) } : null; })() }}
       isSyncing={isSyncing}
       onSync={() => { void triggerSync(); }}
       tasks={prioritizedHomeTasks}
