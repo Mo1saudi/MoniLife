@@ -46,7 +46,23 @@ class OmniPrayerTickReceiver : BroadcastReceiver() {
   }
 
   override fun onReceive(context: Context, intent: Intent) {
-    OmniPrayerWidgetProvider.refresh(context)
-    ensureScheduled(context)
+    val pending = goAsync()
+    Thread {
+      try {
+        val config = PrayerWidgetConfig.fromJson(OmniPrayerWidgetProvider.storedJson(context))
+        val latitude = config.placeLatitude
+        val longitude = config.placeLongitude
+        val wantsWeather = config.layoutTopLine == "weather+hijri+city" && config.option("showWeather", true)
+        if (wantsWeather && latitude != null && longitude != null && OmniWeather.shouldFetch(context)) {
+          OmniWeather.refresh(context, latitude, longitude, config.weatherUnit)
+        }
+      } catch (_: Exception) {
+        /* the clock keeps ticking even if the weather call fails */
+      } finally {
+        OmniPrayerWidgetProvider.refresh(context)
+        ensureScheduled(context)
+        pending.finish()
+      }
+    }.start()
   }
 }

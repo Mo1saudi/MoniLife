@@ -223,9 +223,9 @@ export async function savePrayerWidgetConfig(scope: string, config: PrayerWidget
 }
 
 /** Pushes the saved styling plus fresh content to the native widget. Safe to call often. */
-export async function syncPrayerWidget(scope: string, content: PrayerWidgetContent) {
+export async function syncPrayerWidget(scope: string, content: PrayerWidgetContent, place?: { latitude: number; longitude: number }) {
   const config = await loadPrayerWidgetConfig(scope);
-  const payload: PrayerWidgetJson = { ...config, content };
+  const payload: PrayerWidgetJson = { ...config, content, ...(place ? { place } : {}) };
   await savePrayerWidgetConfig(scope, payload);
   return configurePrayerWidget(payload);
 }
@@ -261,7 +261,7 @@ export async function syncPrayerWidgetFromSettings(scope: string, now: Date = ne
     cityLabel: place.labelAr,
     tomorrowFajr: tomorrow.times.fajr,
   });
-  return syncPrayerWidget(scope, content);
+  return syncPrayerWidget(scope, content, { latitude: place.latitude, longitude: place.longitude });
 }
 
 export async function pushPrayerWidgetConfig(scope: string, config: PrayerWidgetJson) {

@@ -47,6 +47,9 @@ export type PrayerWidgetJson = {
   v: 1;
   preset: "roofa" | "omni";
   layout: PrayerWidgetLayout;
+  /** The coordinates the widget uses to fetch the weather itself while the app is closed. */
+  place?: { latitude: number; longitude: number };
+  weatherUnit?: "c" | "f";
   theme: "dark" | "light";
   background: PrayerWidgetBackground;
   textShadow: boolean;

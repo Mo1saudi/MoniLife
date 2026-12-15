@@ -40,7 +40,10 @@ class OmniPrayerWidgetProvider : AppWidgetProvider() {
       val manager = AppWidgetManager.getInstance(context) ?: return
       val ids = manager.getAppWidgetIds(ComponentName(context, OmniPrayerWidgetProvider::class.java))
       if (ids == null || ids.isEmpty()) return
-      val config = PrayerWidgetConfig.fromJson(storedJson(context))
+      val stored = PrayerWidgetConfig.fromJson(storedJson(context))
+      // The weather line comes from the widget's own fetch; it is blank when we have nothing fresh.
+      val wantsWeather = stored.layoutTopLine == "weather+hijri+city" && stored.option("showWeather", true)
+      val config = stored.copy(contentWeather = if (wantsWeather) OmniWeather.cached(context) else "")
       val renderer = PrayerWidgetRenderer(context)
       val density = context.resources.displayMetrics.density
       for (id in ids) {

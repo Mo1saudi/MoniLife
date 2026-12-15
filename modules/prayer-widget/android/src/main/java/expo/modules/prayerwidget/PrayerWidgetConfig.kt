@@ -46,6 +46,9 @@ data class PrayerWidgetConfig(
   val contentCountdownLabel: String,
   val cells: List<PrayerCell>,
   val schedule: List<ScheduleEntry>,
+  val placeLatitude: Double?,
+  val placeLongitude: Double?,
+  val weatherUnit: String,
   val updatedAt: Long,
 ) {
   fun el(key: String, color: String, size: Float, font: String, bold: Boolean = true): ElementStyle {
@@ -154,6 +157,9 @@ data class PrayerWidgetConfig(
         contentCountdownLabel = content.optString("countdownLabel", ""),
         cells = cells,
         schedule = schedule,
+        placeLatitude = root.optJSONObject("place")?.optDouble("latitude", Double.NaN)?.takeIf { !it.isNaN() },
+        placeLongitude = root.optJSONObject("place")?.optDouble("longitude", Double.NaN)?.takeIf { !it.isNaN() },
+        weatherUnit = if (root.optString("weatherUnit", "c") == "f") "f" else "c",
         updatedAt = content.optLong("updatedAt", 0L),
       )
     }
