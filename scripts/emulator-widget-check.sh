@@ -32,6 +32,17 @@ tap_text() {
   return 0
 }
 
+# A slow emulator throws "Pixel Launcher isn't responding" over the app; clear it and come back.
+recover_app() {
+  refresh_dump
+  if [ -s /tmp/ui.xml ] && grep -q "isn't responding\|لا يستجيب\|has stopped\|تم إيقاف" /tmp/ui.xml; then
+    echo "system dialog on screen; dismissing"
+    tap_text "Wait" || tap_text "انتظار" || true
+    sleep 3
+  fi
+  ensure_app_foreground
+}
+
 wait_for() {
   local label="$1"
   local tries="${2:-10}"
@@ -41,6 +52,7 @@ wait_for() {
       echo "found '$label' after ${i} tries"
       return 0
     fi
+    recover_app
     sleep 3
     i=$((i + 1))
   done
@@ -163,7 +175,8 @@ done
 
 echo "== launch =="
 adb shell am start -n "$PKG/.MainActivity" || exit 1
-sleep 20
+sleep 35
+recover_app
 shot 01-launch
 dismiss_onboarding
 dismiss_dialogs
