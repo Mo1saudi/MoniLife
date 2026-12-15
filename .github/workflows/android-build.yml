@@ -1,0 +1,39 @@
+name: Android release build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Bake the bundle version
+        run: node scripts/write-build-info.mjs
+      - name: Build release APK
+        run: |
+          cd android
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a -x lintVitalRelease --no-daemon
+      - name: Report the built APK
+        run: |
+          ls -la android/app/build/outputs/apk/release/
+          sha256sum android/app/build/outputs/apk/release/*.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: omni-life-release-apk
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
