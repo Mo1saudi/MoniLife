@@ -3,13 +3,14 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { NativeDateTimePicker } from "@/components/native-date-time-picker";
+import { NotificationSectionMutes } from "@/components/notification-section-mutes";
 import { configureOmniNotificationChannel, requestOmniNotificationPermissions, scheduleHabitReminderNotification, sendInstantHighPriorityNotification, type HabitReminderRepeat } from "@/lib/omni-notifications";
 
-type Props = { t: (ar: string, en: string) => string; onStatus: (message: string) => void };
+type Props = { t: (ar: string, en: string) => string; onStatus: (message: string) => void; scope?: string; isArabic?: boolean; onMutedChange?: (muted: import("../shared/notification-sections").NotificationSection[]) => void };
 
 const colors = { cyan: "#2DD4BF", emerald: "#5EEAD4", muted: "#7E96A8", card: "#0A1D32", ink: "#EAF7F8" };
 
-export function NotificationControlPanel({ t, onStatus }: Props) {
+export function NotificationControlPanel({ t, onStatus, scope = "", isArabic = true, onMutedChange }: Props) {
   const [busy, setBusy] = useState(false);
   const [habitReminderAt, setHabitReminderAt] = useState(() => new Date(Date.now() + 5 * 60 * 1000));
   const [repeat, setRepeat] = useState<HabitReminderRepeat>("once");
@@ -58,6 +59,7 @@ export function NotificationControlPanel({ t, onStatus }: Props) {
       <Control label={t("تفعيل الإذن", "Enable alerts")} icon="notifications-active" onPress={requestAccess} disabled={busy} />
       <Control label={t("مهمة الآن", "Task now")} icon="bolt" onPress={sendTaskAlert} disabled={busy} tone="emerald" />
     </View>
+    {scope ? <NotificationSectionMutes t={t} scope={scope} isArabic={isArabic} onMutedChange={onMutedChange} /> : null}
     <View style={styles.scheduleBox}>
       <Text style={styles.scheduleTitle}>{t("موعد تذكير العادة", "Habit reminder schedule")}</Text>
       <View style={styles.repeatRow}>

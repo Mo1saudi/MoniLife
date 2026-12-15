@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import * as db from "./db";
 import { createCampaignLinkToken } from "./campaign-link-token";
+import { isSectionDeliverable, normalizeNotificationSection, parseMutedSections } from "../shared/notification-sections.js";
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 const EXPO_RECEIPTS_URL = "https://exp.host/--/api/v2/push/getReceipts";
@@ -84,10 +85,14 @@ export async function dispatchNotificationCampaign(campaignId: number) {
   if (campaign.status === "sent" || campaign.status === "cancelled" || campaign.status === "sending") return { skipped: campaign.status, accepted: 0, failed: 0 };
 
   await db.updateNotificationCampaign(campaign.id, { status: "sending" });
-  const devices = await db.listActiveNotificationDevices(campaign.audience, campaign.recipientEmails);
+  const section = normalizeNotificationSection(campaign.section);
+  const allDevices = await db.listActiveNotificationDevices(campaign.audience, campaign.recipientEmails);
+  // One mute setting covers both surfaces: a device that muted this section gets no push, and the
+  // in-app feed applies the same rule to the same campaign.
+  const devices = allDevices.filter((device) => isSectionDeliverable(section, parseMutedSections(device.mutedSections)));
   if (devices.length === 0) {
     await db.updateNotificationCampaign(campaign.id, { status: "sent", sentAt: new Date() });
-    return { accepted: 0, failed: 0, recipients: 0, warning: "No active opted-in devices match the selected audience." };
+    return { accepted: 0, failed: 0, recipients: 0, warning: allDevices.length === 0 ? "No active opted-in devices match the selected audience." : "Every matching device muted this notification section." };
   }
   let accepted = 0;
   let failed = 0;
@@ -110,6 +115,10 @@ export async function dispatchNotificationCampaign(campaignId: number) {
         data: {
           campaignId: campaign.id,
           category: campaign.category,
+          section,
+          campaignTitle: presentation.title,
+          campaignBody: presentation.body,
+          ...(campaign.targetScreen ? { targetScreen: campaign.targetScreen } : {}),
           ...(campaign.destinationUrl ? { externalUrl: campaign.destinationUrl, linkClickToken } : {}),
         },
       }));

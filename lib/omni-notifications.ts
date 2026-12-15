@@ -1,7 +1,7 @@
 import { Linking, Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 
-import { buildOmniNotificationRoute, parseCampaignExternalUrl, parseCampaignLinkClick, parseOmniNotificationTarget, parsePromotionBadgeData, supportsNativeNotifications, type CampaignLinkClick, type OmniNotificationTarget, type PromotionBadgeData } from "@/lib/notification-routing";
+import { buildOmniNotificationRoute, parseCampaignExternalUrl, parseCampaignLinkClick, parseCampaignNotification, parseOmniNotificationTarget, supportsNativeNotifications, type CampaignCard, type CampaignLinkClick, type OmniNotificationTarget } from "@/lib/notification-routing";
 import { buildRecurringRoutineReminders } from "@/lib/automatic-routine-plan";
 import type { NotificationDensityPreferences } from "@/lib/notification-density";
 import { configureNotificationSoundChannels, getSoundChannel, getSoundFile, OMNI_HIGH_PRIORITY_CHANNEL, type NotificationSoundSection, type NotificationSoundVariant } from "@/lib/notification-sound-service";
@@ -282,16 +282,36 @@ export async function scheduleAutomaticOmniRoutineNotifications(isArabic: boolea
   return { ids, scheduledDays: 365 };
 }
 
-function withPromotionArrivalTime(promotion: PromotionBadgeData, receivedAt: number) {
-  return { ...promotion, receivedAt: new Date(receivedAt).toISOString() };
+function withCampaignArrival(card: CampaignCard, receivedAt: number): CampaignCard {
+  return { ...card, receivedAt: new Date(receivedAt).toISOString() };
 }
 
-async function handleOmniNotificationResponse(data: unknown, onTarget: (target: OmniNotificationTarget) => void, onCampaignLinkClick?: (click: CampaignLinkClick) => void, onPromotionBadge?: (promotion: PromotionBadgeData) => void, receivedAt?: number) {
-  const promotion = parsePromotionBadgeData(data);
-  if (promotion) {
-    onPromotionBadge?.(receivedAt ? withPromotionArrivalTime(promotion, receivedAt) : promotion);
+/**
+ * One tap path for every administrator notification: the card lands in the in-app inbox, and the tap
+ * opens the attached link when there is one, or the notification's own section when there is not.
+ */
+async function handleOmniNotificationResponse(data: unknown, onTarget: (target: OmniNotificationTarget) => void, onCampaignLinkClick?: (click: CampaignLinkClick) => void, onCampaignCard?: (card: CampaignCard) => void, onCampaignSection?: (section: CampaignCard["section"]) => void, receivedAt?: number, onCampaignScreen?: (screen: string) => void) {
+  const card = parseCampaignNotification(data);
+  if (card) {
+    onCampaignCard?.(receivedAt ? withCampaignArrival(card, receivedAt) : card);
+    if (card.screen) {
+      onCampaignScreen?.(card.screen);
+      return;
+    }
+    if (card.externalUrl) {
+      const click = parseCampaignLinkClick(data);
+      if (click) onCampaignLinkClick?.(click);
+      try {
+        await Linking.openURL(card.externalUrl);
+      } catch (error) {
+        console.warn("[Notifications] Unable to open campaign link", error);
+      }
+      return;
+    }
+    onCampaignSection?.(card.section);
     return;
   }
+
   const externalUrl = parseCampaignExternalUrl(data);
   if (externalUrl) {
     const click = parseCampaignLinkClick(data);
@@ -308,37 +328,37 @@ async function handleOmniNotificationResponse(data: unknown, onTarget: (target: 
   if (target) onTarget(target);
 }
 
-export function observeOmniNotificationResponses(onTarget: (target: OmniNotificationTarget) => void, onCampaignLinkClick?: (click: CampaignLinkClick) => void, onPromotionBadge?: (promotion: PromotionBadgeData) => void) {
+export function observeOmniNotificationResponses(onTarget: (target: OmniNotificationTarget) => void, onCampaignLinkClick?: (click: CampaignLinkClick) => void, onCampaignCard?: (card: CampaignCard) => void, onCampaignSection?: (section: CampaignCard["section"]) => void, onCampaignScreen?: (screen: string) => void) {
   if (!supportsNativeNotifications(Platform.OS)) return () => undefined;
   const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
-    void handleOmniNotificationResponse(response.notification.request.content.data, onTarget, onCampaignLinkClick, onPromotionBadge, response.notification.date);
+    void handleOmniNotificationResponse(response.notification.request.content.data, onTarget, onCampaignLinkClick, onCampaignCard, onCampaignSection, response.notification.date, onCampaignScreen);
   });
   return () => subscription.remove();
 }
 
-/** Records promotional banners received while OMNI LIFE is open without sending the user to a screen. */
-export function observeOmniPromotionNotifications(onPromotionBadge: (promotion: PromotionBadgeData) => void) {
+/** Records every administrator notification received while OMNI LIFE is open, so it also shows in the in-app feed. */
+export function observeOmniCampaignNotifications(onCampaignCard: (card: CampaignCard) => void) {
   if (!supportsNativeNotifications(Platform.OS)) return () => undefined;
   const subscription = Notifications.addNotificationReceivedListener((notification) => {
-    const promotion = parsePromotionBadgeData(notification.request.content.data);
-    if (promotion) onPromotionBadge(withPromotionArrivalTime(promotion, notification.date));
+    const card = parseCampaignNotification(notification.request.content.data);
+    if (card) onCampaignCard(withCampaignArrival(card, notification.date));
   });
   return () => subscription.remove();
 }
 
-/** Restores the promotions still visible in the phone's notification tray when the app opens normally. */
-export async function getPresentedOmniPromotionNotifications(): Promise<PromotionBadgeData[]> {
+/** Restores the administrator notifications still visible in the phone's tray when the app opens normally. */
+export async function getPresentedOmniCampaignNotifications(): Promise<CampaignCard[]> {
   if (!supportsNativeNotifications(Platform.OS)) return [];
   const presented = await Notifications.getPresentedNotificationsAsync();
   return presented.flatMap((notification) => {
-      const promotion = parsePromotionBadgeData(notification.request.content.data);
-      return promotion ? [withPromotionArrivalTime(promotion, notification.date)] : [];
-    });
+    const card = parseCampaignNotification(notification.request.content.data);
+    return card ? [withCampaignArrival(card, notification.date)] : [];
+  });
 }
 
-export async function handleLastOmniNotificationResponse(onTarget: (target: OmniNotificationTarget) => void, onCampaignLinkClick?: (click: CampaignLinkClick) => void, onPromotionBadge?: (promotion: PromotionBadgeData) => void) {
+export async function handleLastOmniNotificationResponse(onTarget: (target: OmniNotificationTarget) => void, onCampaignLinkClick?: (click: CampaignLinkClick) => void, onCampaignCard?: (card: CampaignCard) => void, onCampaignSection?: (section: CampaignCard["section"]) => void, onCampaignScreen?: (screen: string) => void) {
   if (!supportsNativeNotifications(Platform.OS)) return;
   const response = await Notifications.getLastNotificationResponseAsync();
-  await handleOmniNotificationResponse(response?.notification.request.content.data, onTarget, onCampaignLinkClick, onPromotionBadge, response?.notification.date);
+  await handleOmniNotificationResponse(response?.notification.request.content.data, onTarget, onCampaignLinkClick, onCampaignCard, onCampaignSection, response?.notification.date, onCampaignScreen);
   if (response) await Notifications.clearLastNotificationResponseAsync();
 }
