@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 
 import { NativeDateTimePicker } from "@/components/native-date-time-picker";
+import { NOTIFICATION_SCREENS } from "../shared/notification-screens";
 import { AdminAdvertisingPanel, type InAppAdvertisement } from "@/components/admin-advertising-panel";
 import { AppUpdateCard } from "@/components/app-update-card";
 import { BankNotificationsCard } from "@/components/bank-notifications-card";
@@ -181,25 +182,30 @@ function AdminAction({ label, icon, disabled, onPress }: { label: string; icon: 
 
 function AdminItem({ title, status, primaryLabel, primaryIcon, onPrimary, onDelete, disabled }: { title: string; status: string; primaryLabel: string; primaryIcon: keyof typeof MaterialIcons.glyphMap; onPrimary: () => void; onDelete: () => void; disabled: boolean }) { return <View style={styles.itemRow}><View style={{ flex: 1 }}><Text style={styles.itemTitle}>{title}</Text><Text style={styles.itemStatus}>{status}</Text></View><Pressable disabled={disabled} onPress={onPrimary} style={({ pressed }) => [styles.itemAction, pressed && styles.pressed]}><MaterialIcons name={primaryIcon} size={16} color={colors.emerald} /><Text style={styles.itemActionText}>{primaryLabel}</Text></Pressable><Pressable disabled={disabled} onPress={onDelete} style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}><MaterialIcons name="delete-outline" size={17} color="#FF9D9A" /></Pressable></View>; }
 
-export function CampaignComposer({ isArabic, t, busy, onCreate }: { isArabic: boolean; t: (ar: string, en: string) => string; busy: boolean; onCreate: (input: { title: string; body: string; destinationUrl?: string; category: CampaignCategory; audience: CampaignAudience; delivery: CampaignDelivery; scheduledAt?: Date }) => void }) {
+export function CampaignComposer({ isArabic, t, busy, onCreate }: { isArabic: boolean; t: (ar: string, en: string) => string; busy: boolean; onCreate: (input: { title: string; body: string; destinationUrl?: string; targetScreen?: string; category: CampaignCategory; audience: CampaignAudience; delivery: CampaignDelivery; scheduledAt?: Date }) => void }) {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [destinationUrl, setDestinationUrl] = useState("");
+  const [targetScreen, setTargetScreen] = useState("");
   const [category, setCategory] = useState<CampaignCategory>("announcement");
   const [audience, setAudience] = useState<CampaignAudience>("all_opted_in");
   const [delivery, setDelivery] = useState<CampaignDelivery>("send_now");
   const [scheduledAt, setScheduledAt] = useState(() => new Date(Date.now() + 60 * 60 * 1000));
   const submit = () => {
     if (title.trim().length < 3 || body.trim().length < 3 || busy) return;
-    onCreate({ title: title.trim(), body: body.trim(), destinationUrl: destinationUrl.trim() || undefined, category, audience, delivery, scheduledAt: delivery === "schedule" ? scheduledAt : undefined });
-    setTitle(""); setBody(""); setDestinationUrl("");
+    onCreate({ title: title.trim(), body: body.trim(), destinationUrl: destinationUrl.trim() || undefined, targetScreen: targetScreen || undefined, category, audience, delivery, scheduledAt: delivery === "schedule" ? scheduledAt : undefined });
+    setTitle(""); setBody(""); setDestinationUrl(""); setTargetScreen("");
   };
   const option = <T extends string>(value: T, active: T, label: string, select: (next: T) => void) => <Pressable key={value} onPress={() => select(value)} style={({ pressed }) => [styles.choice, active === value && styles.choiceActive, pressed && styles.pressed]}><Text style={[styles.choiceText, active === value && styles.choiceTextActive]}>{label}</Text></Pressable>;
   return <View style={styles.composerCard}>
     <View style={styles.campaignHead}><View style={styles.campaignIcon}><MaterialIcons name="campaign" size={18} color={colors.cyan} /></View><View style={{ flex: 1 }}><Text style={styles.managerTitle}>{t("مركز حملات الإشعارات", "Push campaign center")}</Text><Text style={styles.auditMeta}>{t("يصل فقط للأجهزة التي وافقت على الإشعارات.", "Only reaches devices that opted in.")}</Text></View></View>
     <TextInput value={title} onChangeText={setTitle} maxLength={120} placeholder={t("عنوان الحملة", "Campaign title")} placeholderTextColor={colors.muted} textAlign="right" style={styles.campaignInput} />
     <TextInput value={body} onChangeText={setBody} maxLength={500} multiline placeholder={t("نص الإعلان أو التذكير", "Announcement or reminder message")} placeholderTextColor={colors.muted} textAlign="right" style={[styles.campaignInput, styles.campaignBody]} />
-    <TextInput value={destinationUrl} onChangeText={setDestinationUrl} maxLength={1024} placeholder={t("رابط اختياري (https://...)", "Optional destination (https://...)")} placeholderTextColor={colors.muted} autoCapitalize="none" keyboardType="url" textAlign="left" style={styles.campaignInput} />
+    <Text style={styles.choiceLabel}>{t("يفتح على شاشة داخل التطبيق", "Opens an in-app screen")}</Text>
+    <View style={styles.choiceRow}>{option("", targetScreen, t("بدون", "None"), setTargetScreen)}{NOTIFICATION_SCREENS.slice(0, 4).map((screen) => option(screen.id, targetScreen, isArabic ? screen.ar : screen.en, setTargetScreen))}</View>
+    <View style={styles.choiceRow}>{NOTIFICATION_SCREENS.slice(4).map((screen) => option(screen.id, targetScreen, isArabic ? screen.ar : screen.en, setTargetScreen))}</View>
+    <Text style={styles.auditMeta}>{targetScreen ? t("الشاشة الداخلية بتاخد الأولوية على الرابط الخارجي.", "The in-app screen wins over the external link.") : t("من غير شاشة داخلية، الضغط بيفتح الرابط الخارجي لو موجود، وإلا قسم التنبيه.", "Without an in-app screen, a tap opens the external link if present, otherwise the notification's section.")}</Text>
+    <TextInput value={destinationUrl} onChangeText={setDestinationUrl} maxLength={1024} placeholder={t("أو رابط خارجي اختياري (https://...)", "Or an optional external link (https://...)")} placeholderTextColor={colors.muted} autoCapitalize="none" keyboardType="url" textAlign="left" style={styles.campaignInput} />
     <Text style={styles.choiceLabel}>{t("النوع", "Category")}</Text><View style={styles.choiceRow}>{option("announcement", category, t("إعلان", "Announcement"), setCategory)}{option("promotion", category, t("عرض", "Promotion"), setCategory)}{option("usage_tip", category, t("تلميح", "Usage tip"), setCategory)}{option("rating_reminder", category, t("تقييم", "Rating"), setCategory)}</View>
     <Text style={styles.choiceLabel}>{t("المستلمون", "Audience")}</Text><View style={styles.choiceRow}>{option("all_opted_in", audience, t("الجميع", "All opted in"), setAudience)}{option("manual_users", audience, t("الحسابات اليدوية", "Manual accounts"), setAudience)}{option("oauth_users", audience, t("OAuth", "OAuth"), setAudience)}</View>
     <Text style={styles.choiceLabel}>{t("الإرسال", "Delivery")}</Text><View style={styles.choiceRow}>{option("send_now", delivery, t("الآن", "Send now"), setDelivery)}{option("schedule", delivery, t("مجدول", "Schedule"), setDelivery)}</View>

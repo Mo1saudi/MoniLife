@@ -217,6 +217,19 @@ export async function setNotificationDeviceOptIn(expoPushToken: string, optedIn:
   await database.update(notificationDevices).set({ optedIn, active: optedIn, lastSeenAt: new Date() }).where(eq(notificationDevices.expoPushToken, expoPushToken));
 }
 
+/** The in-app feed: the newest delivered campaigns, newest first. */
+export async function listRecentSentNotificationCampaigns(limit = 5) {
+  const database = await getDb();
+  if (!database) return [];
+  return database.select().from(notificationCampaigns).where(eq(notificationCampaigns.status, "sent")).orderBy(desc(notificationCampaigns.sentAt), desc(notificationCampaigns.id)).limit(limit);
+}
+
+export async function setNotificationDeviceMutedSections(expoPushToken: string, mutedSections: string) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available for device preferences");
+  await database.update(notificationDevices).set({ mutedSections, lastSeenAt: new Date() }).where(eq(notificationDevices.expoPushToken, expoPushToken));
+}
+
 export async function listActiveNotificationDevices(audience: NotificationAudience, _recipientEmails?: string | null) {
   const database = await getDb();
   if (!database) return [];
@@ -265,8 +278,9 @@ export async function listNotificationCampaigns(limit = 20) {
   if (!database) return [];
   const deliveryStats = database.select({
     campaignId: notificationCampaignDeliveries.campaignId,
-    recipients: sql<number>`sum(case when ${notificationCampaignDeliveries.status} = 'accepted' then 1 else 0 end)`,
-    linkClicks: sql<number>`sum(case when ${notificationCampaignDeliveries.linkClickedAt} is not null then 1 else 0 end)`,
+    // Drizzle needs an explicit alias on raw SQL fields before a subquery can be referenced.
+    recipients: sql<number>`sum(case when ${notificationCampaignDeliveries.status} = 'accepted' then 1 else 0 end)`.as("recipients"),
+    linkClicks: sql<number>`sum(case when ${notificationCampaignDeliveries.linkClickedAt} is not null then 1 else 0 end)`.as("linkClicks"),
   }).from(notificationCampaignDeliveries).groupBy(notificationCampaignDeliveries.campaignId).as("campaign_delivery_stats");
   const rows = await database.select({
     id: notificationCampaigns.id,
@@ -275,6 +289,8 @@ export async function listNotificationCampaigns(limit = 20) {
     body: notificationCampaigns.body,
     destinationUrl: notificationCampaigns.destinationUrl,
     category: notificationCampaigns.category,
+    section: notificationCampaigns.section,
+    targetScreen: notificationCampaigns.targetScreen,
     audience: notificationCampaigns.audience,
     status: notificationCampaigns.status,
     scheduledAt: notificationCampaigns.scheduledAt,

@@ -1,9 +1,17 @@
+import type { NotificationSection } from "../shared/notification-sections";
+
 export type PromotionInboxItem = {
   campaignId: number;
   title: string;
   body: string;
   receivedAt: string;
   read: boolean;
+  /** Which section the notification belongs to; it decides the tap destination and the mute. */
+  section?: NotificationSection;
+  /** An administrator link opened on tap, from the card or from the phone. */
+  externalUrl?: string | null;
+  /** An in-app screen opened on tap; it wins over the external link. */
+  screen?: string | null;
 };
 
 export type PromotionInboxInput = Omit<PromotionInboxItem, "read" | "receivedAt"> & { receivedAt?: string };
