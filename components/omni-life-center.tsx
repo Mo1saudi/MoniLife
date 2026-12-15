@@ -88,7 +88,7 @@ import { MushafView } from "@/components/mushaf-view";
 import { exportAccountData } from "@/lib/account-data-export";
 import { selectTaskForPomodoro } from "@/lib/account-reset-focus-guards";
 import { buildFrictionSteps, filterLifeTasks, getAdvisorResponse } from "@/lib/omni-life-center-utils";
-import { cancelEveningBrainDumpReminder, configureOmniNotificationChannel, scheduleAutomaticOmniRoutineNotifications, scheduleEveningBrainDumpReminder, sendInstantHighPriorityNotification } from "@/lib/omni-notifications";
+import { cancelEveningBrainDumpReminder, cancelScheduledOmniNotification, configureOmniNotificationChannel, scheduleAutomaticOmniRoutineNotifications, scheduleEveningBrainDumpReminder, sendInstantHighPriorityNotification } from "@/lib/omni-notifications";
 import { registerOmniRemotePushDevice } from "@/lib/omni-remote-push";
 import { importSingleDeviceContact } from "@/lib/contact-import";
 import { cancelContactRelationshipReminder, scheduleContactRelationshipReminder } from "@/lib/contact-reminder-service";
@@ -117,6 +117,7 @@ import { requestFocusDndAccess, setFocusDoNotDisturb } from "@/lib/focus-do-not-
 import { getAndroidBackgroundReliabilityStatus, openAndroidBatteryOptimizationSettings, openAndroidExactAlarmSettings } from "@/lib/android-background-reliability";
 import { canAccessPremiumFeature, hasPremiumAccess } from "@/lib/subscription-guard";
 import { habitDailyTarget, scheduleHabitReminderTimes, scheduleTaskReminderOffsets, TASK_REMINDER_OPTIONS, type HabitFrequency, type ReminderTier, type TaskReminderOffset } from "@/lib/task-habit-planning";
+import { habitDayKey, habitDayStamp } from "@/lib/task-habit-rules";
 import type { CampaignCard, CampaignLinkClick, OmniNotificationTarget } from "@/lib/notification-routing";
 import { loadMutedSections } from "@/lib/notification-sections";
 import { isSectionDeliverable, notificationSectionLabel, notificationSectionScreen, type NotificationSection } from "../shared/notification-sections";
@@ -169,6 +170,7 @@ const CATEGORY_BUDGET_ALERTS_STORAGE_KEY = "omni-life:category-budget-alerts:v1"
 const GAMIFICATION_STORAGE_KEY = "omni-life:gamification:v1";
 const EVENING_CLOSURE_STORAGE_KEY = "omni-life:evening-closure:v1";
 const POMODORO_DURATIONS_STORAGE_KEY = "omni-life:pomodoro-durations:v1";
+const OMNI_PREFS_STORAGE_KEY = "omni-life:prefs:v1";
 const FOCUS_DND_STORAGE_KEY = "omni-life:focus-dnd:v1";
 const AI_ROUTINE_COPY_STORAGE_PREFIX = "omni-life:ai-routine-copy:v1";
 
@@ -315,6 +317,7 @@ export function OmniLifeCenter() {
   const [isArabic, setIsArabic] = useState(true);
   const [hapticsEnabled, setHapticsEnabled] = useState(true);
   const [dailyBriefingEnabled, setDailyBriefingEnabled] = useState(true);
+  const [prefsHydrated, setPrefsHydrated] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const water = 2100;
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -322,6 +325,8 @@ export function OmniLifeCenter() {
   const [dailyEnergy, setDailyEnergy] = useState<DailyEnergyLevel>("high");
   const [dailyMood, setDailyMood] = useState<DailyMood>("good");
   const [habitCompletionCounts, setHabitCompletionCounts] = useState<Record<string, number>>({});
+  const habitCountsRef = useRef<Record<string, number>>({});
+  const [habitDay, setHabitDay] = useState(() => habitDayStamp());
   const [ideas, setIdeas] = useState<Idea[]>([]);
   const [subs, setSubs] = useState<Subscription[]>([]);
   const [bankInbox, setBankInbox] = useState<InboxItem[]>([]);
@@ -667,10 +672,36 @@ export function OmniLifeCenter() {
   const backupTime = (row: CloudBackup) => row.createdAt.toLocaleTimeString(isArabic ? "ar-EG" : "en", { timeStyle: "short" });
   const formatBackupNumber = (n: number) => new Intl.NumberFormat(isArabic ? "ar-EG" : "en", { maximumFractionDigits: 1 }).format(n);
   const backupSize = (row: CloudBackup) => typeof row.byteSize === "number" && Number.isFinite(row.byteSize) && row.byteSize > 0 ? ` · ${formatBackupNumber(row.byteSize >= 1_048_576 ? row.byteSize / 1_048_576 : Math.max(0.1, row.byteSize / 1024))} ${row.byteSize >= 1_048_576 ? t("م.ب", "MB") : t("ك.ب", "KB")}` : "";
+  // تفضيلات المستخدم تفضل محفوظة بين الجلسات مش في الذاكرة بس.
+  useEffect(() => {
+    void AsyncStorage.getItem(OMNI_PREFS_STORAGE_KEY).then((stored) => {
+      if (!stored) return;
+      try {
+        const parsed = JSON.parse(stored) as { isArabic?: boolean; hapticsEnabled?: boolean; dailyBriefingEnabled?: boolean };
+        if (typeof parsed.isArabic === "boolean") setIsArabic(parsed.isArabic);
+        if (typeof parsed.hapticsEnabled === "boolean") setHapticsEnabled(parsed.hapticsEnabled);
+        if (typeof parsed.dailyBriefingEnabled === "boolean") setDailyBriefingEnabled(parsed.dailyBriefingEnabled);
+      } catch { /* keep the defaults */ }
+    }).finally(() => setPrefsHydrated(true));
+  }, []);
+
+  useEffect(() => {
+    if (!prefsHydrated) return;
+    void AsyncStorage.setItem(OMNI_PREFS_STORAGE_KEY, JSON.stringify({ isArabic, hapticsEnabled, dailyBriefingEnabled }));
+  }, [prefsHydrated, isArabic, hapticsEnabled, dailyBriefingEnabled]);
+
+  // عدّاد العادات مربوط باليوم: أول ما اليوم يتغيّر بيرجع صفر لوحده.
+  useEffect(() => {
+    const timer = setInterval(() => setHabitDay(habitDayStamp()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => { habitCountsRef.current = habitCompletionCounts; }, [habitCompletionCounts]);
+
   const [isImportingContact, setIsImportingContact] = useState(false);
   const [recurringFinanceEditorVisible, setRecurringFinanceEditorVisible] = useState(false);
   const [editingRecurringEntryId, setEditingRecurringEntryId] = useState<string | null>(null);
-  const [notifications, setNotifications] = useState(seedNotifications);
+  const [notifications, setNotifications] = useState<typeof seedNotifications>([]);
   const [promotionInbox, setPromotionInbox] = useState<PromotionInboxItem[]>([]);
   const [remotePushToken, setRemotePushToken] = useState<string | null>(null);
   const [taskFilter, setTaskFilter] = useState("all");
@@ -886,7 +917,12 @@ export function OmniLifeCenter() {
     setComposer("expense");
   };
   const prioritizedHomeTasks = useMemo(() => prioritizeTasksForToday(tasks, dailyEnergy, dailyMood), [dailyEnergy, dailyMood, tasks]);
-  const completedHabitIds = useMemo(() => habits.filter((habit) => (habitCompletionCounts[habit.id] ?? 0) >= habitDailyTarget(habit.reminderTimes, hasPlanningPremium)).map((habit) => habit.id), [habitCompletionCounts, habits, hasPlanningPremium]);
+  const todayHabitCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const habit of habits) counts[habit.id] = habitCompletionCounts[`${habit.id}:${habitDay}`] ?? 0;
+    return counts;
+  }, [habitCompletionCounts, habitDay, habits]);
+  const completedHabitIds = useMemo(() => habits.filter((habit) => (todayHabitCounts[habit.id] ?? 0) >= habitDailyTarget(habit.reminderTimes, hasPlanningPremium)).map((habit) => habit.id), [todayHabitCounts, habits, hasPlanningPremium]);
   const completedTaskCount = useMemo(() => tasks.filter((task) => task.done).length, [tasks]);
   const cashWithdrawals = useMemo(() => subs.filter((entry) => isCashWithdrawal(entry)), [subs]);
   const expenseSubs = useMemo(() => subs.filter((entry) => !isCashWithdrawal(entry)), [subs]);
@@ -1554,6 +1590,7 @@ export function OmniLifeCenter() {
     if (!task) return;
     const original = task.scheduledAt ? new Date(task.scheduledAt) : new Date();
     const next = tomorrowAt(original.getHours(), original.getMinutes());
+    rescheduleTaskReminders(task, next);
     setTasks((current) => current.map((item) => item.id === id ? { ...item, scheduledAt: next.toISOString(), reschedules: item.reschedules + 1 } : item));
     setToast(t("تم تأجيل المهمة للغد دون إلغاءها. المهمة التالية جاهزة الآن.", "The task moved to tomorrow without being discarded. The next task is ready now."));
   };
@@ -1649,16 +1686,42 @@ export function OmniLifeCenter() {
     const habit = habits.find((item) => item.id === id);
     if (!habit) return;
     const target = habitDailyTarget(habit.reminderTimes, hasPlanningPremium);
-    const currentCount = habitCompletionCounts[id] ?? 0;
-    if (currentCount >= target) return;
+    const key = habitDayKey(id, new Date());
+    const currentCount = habitCountsRef.current[key] ?? 0;
+    if (currentCount >= target) {
+      setToast(t("خلصت هدف العادة النهاردة — نكمل بكرة 🌱", "Today’s habit goal is done — we pick it up tomorrow 🌱"));
+      return;
+    }
     if (hapticsEnabled && Platform.OS !== "web") void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     const nextCount = currentCount + 1;
-    setHabitCompletionCounts((current) => ({ ...current, [id]: nextCount }));
+    const nextCounts = { ...habitCountsRef.current, [key]: nextCount };
+    habitCountsRef.current = nextCounts;
+    setHabitCompletionCounts(nextCounts);
     if (nextCount >= target) {
       setHabits((current) => current.map((item) => item.id === id ? { ...item, streak: item.streak + 1, emergency: false, lastCompletedAt: new Date().toISOString() } : item));
       awardXp("habit");
       setToast(t("رائع، اكتمل هدف العادة اليوم.", "Great work — today’s habit goal is complete."));
     } else setToast(t(`أحسنت، بقي ${target - nextCount} لإكمال هدف اليوم.`, `${target - nextCount} remaining to complete today’s goal.`));
+  };
+
+  /** أي إشعار مجدول لعنصر بيتمسح لما العنصر يتشال أو يتأجل. */
+  const cancelReminders = (identifiers?: string[]) => {
+    for (const identifier of identifiers ?? []) void cancelScheduledOmniNotification(identifier);
+  };
+
+  const rescheduleTaskReminders = (task: Task | undefined, dueAt: Date) => {
+    if (!task) return;
+    cancelReminders(task.reminderNotificationIds);
+    setTasks((current) => current.map((item) => item.id === task.id ? { ...item, reminderNotificationIds: [] } : item));
+    if (!task.reminderOffsets || task.reminderOffsets.length === 0) return;
+    void scheduleTaskReminderOffsets({ taskId: task.id, title: task.title, detail: task.detail, dueAt, offsets: task.reminderOffsets }).then((scheduled) => {
+      setTasks((current) => current.map((item) => item.id === task.id ? { ...item, reminderNotificationIds: scheduled.map((entry) => entry.identifier).filter((identifier): identifier is string => Boolean(identifier)) } : item));
+    }).catch(() => setToast(t("اتغيّر الموعد، لكن تعذر جدولة بعض التذكيرات. تحقق من إذن الإشعارات.", "The time changed, but some reminders could not be scheduled. Check notification permission.")));
+  };
+
+  const deleteTask = (id: string) => {
+    cancelReminders(tasks.find((item) => item.id === id)?.reminderNotificationIds);
+    setTasks((current) => current.filter((task) => task.id !== id));
   };
 
   const createPlannedTask = (input: TaskDraftInput) => {
@@ -1699,7 +1762,17 @@ export function OmniLifeCenter() {
     if (!habit) return;
     Alert.alert(t("حذف العادة؟", "Delete habit?"), t(`سيتم حذف «${habit.title}» من عاداتك.`, `“${habit.title}” will be removed from your habits.`), [
       { text: t("إلغاء", "Cancel"), style: "cancel" },
-      { text: t("حذف العادة", "Delete habit"), style: "destructive", onPress: () => { setHabits((current) => current.filter((item) => item.id !== id)); setHabitCompletionCounts((current) => { const next = { ...current }; delete next[id]; return next; }); setToast(t("تم حذف العادة.", "Habit deleted.")); } },
+      { text: t("حذف العادة", "Delete habit"), style: "destructive", onPress: () => {
+        cancelReminders(habit.reminderNotificationIds);
+        setHabits((current) => current.filter((item) => item.id !== id));
+        setHabitCompletionCounts((current) => {
+          const next = { ...current };
+          for (const key of Object.keys(next)) if (key === id || key.startsWith(`${id}:`)) delete next[key];
+          habitCountsRef.current = next;
+          return next;
+        });
+        setToast(t("تم حذف العادة.", "Habit deleted."));
+      } },
     ]);
   };
 
@@ -1952,6 +2025,7 @@ export function OmniLifeCenter() {
       setToast(t("اختر موعدًا مستقبليًا للمهمة.", "Choose a future time for the task."));
       return;
     }
+    rescheduleTaskReminders(tasks.find((task) => task.id === taskToSchedule), taskScheduledAt);
     setTasks((current) => current.map((task) => task.id === taskToSchedule ? {
       ...task,
       scheduledAt: taskScheduledAt.toISOString(),
@@ -2222,7 +2296,7 @@ export function OmniLifeCenter() {
   }
 
   let content = screen === "dashboard" ? dashboard
-    : screen === "tasks" ? <TasksView calendar={{ status: calendarAccess, events: calendarEvents, loading: calendarLoading, onConnect: () => { void connectCalendar(); } }} onAddToCalendar={(id) => { void sendTaskToCalendar(id); }} t={t} tasks={tasks} filter={taskFilter} setFilter={setTaskFilter} generatingTaskId={isGeneratingFrictionTaskId} onToggle={toggleTask} onBreak={breakFriction} onApplyFallback={applyTaskFallback} onToggleStep={toggleStep} onReschedule={openTaskSchedule} onDelete={(id) => setTasks((current) => current.filter((task) => task.id !== id))} onAdd={() => setPlannerMode("task")} onOpenTunnel={() => { setSelectedFocusTaskId(null); setScreen("tunnel"); }} onStartFocus={startTaskPomodoro} />
+    : screen === "tasks" ? <TasksView calendar={{ status: calendarAccess, events: calendarEvents, loading: calendarLoading, onConnect: () => { void connectCalendar(); } }} onAddToCalendar={(id) => { void sendTaskToCalendar(id); }} t={t} tasks={tasks} filter={taskFilter} setFilter={setTaskFilter} generatingTaskId={isGeneratingFrictionTaskId} onToggle={toggleTask} onBreak={breakFriction} onApplyFallback={applyTaskFallback} onToggleStep={toggleStep} onReschedule={openTaskSchedule} onDelete={deleteTask} onAdd={() => setPlannerMode("task")} onOpenTunnel={() => { setSelectedFocusTaskId(null); setScreen("tunnel"); }} onStartFocus={startTaskPomodoro} />
     : screen === "tunnel" ? <TunnelVisionScreen key={tunnelTask?.id ?? "focus-empty"} isArabic={isArabic} task={tunnelTask} durations={pomodoroDurations} focusDndEnabled={focusDndEnabled} onFocusDndChange={handleFocusDndChange} remaining={tasks.filter((task) => !task.done).length} onComplete={toggleTask} onPomodoroComplete={completePomodoroSession} onExtend={extendPomodoroTask} onDefer={deferTunnelTask} onExit={() => { setSelectedFocusTaskId(null); setScreen("tasks"); }} />
     : screen === "prayer" ? <ReligionHub isArabic={isArabic} scope={religionScope || "local"} onOpenMushaf={() => setScreen("mushaf")} onOpenAdhan={() => setScreen("adhanLibrary")} onOpenQibla={() => setScreen("prayerDetail")} onOpenWidget={() => setScreen("widgetSettings")} onOpenDetails={() => setScreen("prayerDetail")} />
     : screen === "prayerDetail" ? (
@@ -2244,7 +2318,7 @@ export function OmniLifeCenter() {
         <ScreenBoundary isArabic={isArabic} onBack={() => setScreen("prayer")}>{screen === "widgetSettings" ? <PrayerWidgetSettings isArabic={isArabic} scope={religionScope || "local"} /> : screen === "adhanLibrary" ? <AdhanLibraryView isArabic={isArabic} scope={religionScope || "local"} /> : <MushafView isArabic={isArabic} />}</ScreenBoundary>
       </View>
     )
-    : screen === "habits" ? <HabitsView t={t} isArabic={isArabic} section={habitSection} setSection={setHabitSection} habits={habits} completionCounts={habitCompletionCounts} isPremium={hasPlanningPremium} wheel={wheel} setWheel={setWheel} average={wheelAverage} zenRunning={zenRunning} zenSeconds={zenSeconds} onToggleZen={() => setZenRunning((running) => !running)} onResetZen={() => { setZenRunning(false); setZenSeconds(25 * 60); }} onComplete={completeHabit} onEmergency={(id) => setHabits((current) => current.map((habit) => habit.id === id ? { ...habit, emergency: !habit.emergency } : habit))} onDelete={confirmHabitDeletion} onAdd={() => setPlannerMode("habit")} />
+    : screen === "habits" ? <HabitsView t={t} isArabic={isArabic} section={habitSection} setSection={setHabitSection} habits={habits} completionCounts={todayHabitCounts} isPremium={hasPlanningPremium} wheel={wheel} setWheel={setWheel} average={wheelAverage} zenRunning={zenRunning} zenSeconds={zenSeconds} onToggleZen={() => setZenRunning((running) => !running)} onResetZen={() => { setZenRunning(false); setZenSeconds(25 * 60); }} onComplete={completeHabit} onEmergency={(id) => setHabits((current) => current.map((habit) => habit.id === id ? { ...habit, emergency: !habit.emergency } : habit))} onDelete={confirmHabitDeletion} onAdd={() => setPlannerMode("habit")} />
     : screen === "finance" ? <><FinanceSectionNav t={t} onOpenWealth={() => setScreen("wealth")} onOpenAsk={() => setScreen("askMoney")} onOpenReport={() => setScreen("monthlyReport")} /><FinanceView t={t} tab="cashflow" setTab={() => undefined} pendingCard={<PendingBankNotificationsCard t={t} money={(amount: number) => t(`${amount.toLocaleString("ar-EG")} ج.م`, `${amount.toLocaleString("en-US")} EGP`)} onResolve={resolveBankNotification} />} subs={subs} ideas={ideas} contacts={contacts} onOpenIdeas={() => setScreen("ideas")} onOpenRelationships={() => setScreen("relationships")} onImportContact={() => { void handleImportContact(); }} importingContact={isImportingContact} onToggleWaste={(id) => setSubs((current) => current.map((sub) => sub.id === id ? { ...sub, wasteful: !sub.wasteful } : sub))} onDelete={confirmRecurringFinanceDeletion} onAddRecurring={openRecurringFinanceEditor} onEditRecurring={editRecurringFinance} onToggleRecurringReminder={toggleRecurringFinanceReminder} onConvert={(idea) => { setTasks((current) => [{ id: `task-${Date.now()}`, title: idea.title, detail: idea.detail, energy: "medium", priority: "high", done: false, reschedules: 0 }, ...current]); setIdeas((current) => current.map((item) => item.id === idea.id ? { ...item, archived: true } : item)); setToast(t("تحولت الفكرة إلى مهمة في قائمة العمل.", "Idea converted to a task.")); }} onArchive={(id) => setIdeas((current) => current.map((idea) => idea.id === id ? { ...idea, archived: true } : idea))} onAdd={openDailyExpenseComposer} smsTracker={{ enabled: smsTrackerEnabled, dailyLimit: smsDailyLimit, scanning: isSmsScanRunning, onToggle: toggleBankSmsTracker, onDailyLimitChange: setSmsDailyLimit, onScan: () => { void importBankSmsTransactions(); }, summary: smsScanSummary }} /></>
     : screen === "ideas" ? <FinanceView t={t} tab="ideas" setTab={() => undefined} subs={subs} ideas={ideas} contacts={contacts} onOpenIdeas={() => undefined} onOpenRelationships={() => setScreen("relationships")} onImportContact={() => { void handleImportContact(); }} importingContact={isImportingContact} onToggleWaste={(id) => setSubs((current) => current.map((sub) => sub.id === id ? { ...sub, wasteful: !sub.wasteful } : sub))} onDelete={confirmRecurringFinanceDeletion} onAddRecurring={openRecurringFinanceEditor} onConvert={(idea) => { setTasks((current) => [{ id: `task-${Date.now()}`, title: idea.title, detail: idea.detail, energy: "medium", priority: "high", done: false, reschedules: 0 }, ...current]); setIdeas((current) => current.map((item) => item.id === idea.id ? { ...item, archived: true } : item)); setToast(t("تحولت الفكرة إلى مهمة في قائمة العمل.", "Idea converted to a task.")); }} onArchive={(id) => setIdeas((current) => current.map((idea) => idea.id === id ? { ...idea, archived: true } : idea))} onAdd={() => setComposer("idea")} />
     : screen === "relationships" ? <FinanceView t={t} tab="contacts" setTab={() => undefined} subs={subs} ideas={ideas} contacts={contacts} selectedContactId={selectedContactId} onSelectContact={selectSavedContact} onDeleteContact={confirmContactDeletion} onOpenContactReminder={(id) => setContactReminderEditorId(id)} onToggleContactReminder={(id, enabled) => { void toggleContactRelationshipReminder(id, enabled); }} onOpenIdeas={() => setScreen("ideas")} onOpenRelationships={() => undefined} onImportContact={() => { void handleImportContact(); }} importingContact={isImportingContact} onToggleWaste={(id) => setSubs((current) => current.map((sub) => sub.id === id ? { ...sub, wasteful: !sub.wasteful } : sub))} onDelete={confirmRecurringFinanceDeletion} onAddRecurring={openRecurringFinanceEditor} onConvert={(idea) => { setTasks((current) => [{ id: `task-${Date.now()}`, title: idea.title, detail: idea.detail, energy: "medium", priority: "high", done: false, reschedules: 0 }, ...current]); setIdeas((current) => current.map((item) => item.id === idea.id ? { ...item, archived: true } : item)); setToast(t("تحولت الفكرة إلى مهمة في قائمة العمل.", "Idea converted to a task.")); }} onArchive={(id) => setIdeas((current) => current.map((idea) => idea.id === id ? { ...idea, archived: true } : idea))} onAdd={() => setComposer("contact")} />

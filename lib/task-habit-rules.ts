@@ -46,3 +46,12 @@ export function taskReminderDate(dueAt: Date, offset: TaskReminderOffset) {
 export function habitDailyTarget(reminderTimes: string[], isPremium: boolean) {
   return isPremium ? Math.max(1, reminderTimes.length) : 1;
 }
+
+/** اليوم بصيغة yyyy-mm-dd بالساعة المحلية — العدّاد بيتصفّر لوحده لما اليوم يتغيّر. */
+export function habitDayStamp(date: Date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+export function habitDayKey(habitId: string, date: Date = new Date()) {
+  return `${habitId}:${habitDayStamp(date)}`;
+}

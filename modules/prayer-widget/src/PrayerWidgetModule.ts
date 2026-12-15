@@ -10,6 +10,10 @@ declare class PrayerWidgetModule extends NativeModule {
   hasWidgetsAsync(): Promise<boolean>;
   requestPinAsync(): Promise<boolean>;
   consumeLaunchRouteAsync(): Promise<string | null>;
+  scheduleAdhanAsync(planJson: string, soundId: string, variant: string): Promise<boolean>;
+  cancelAdhanAsync(): Promise<boolean>;
+  getAdhanStatusAsync(): Promise<{ scheduled?: number; lastScheduledAt?: string; lastFiredAt?: number; exactAlarmAllowed?: boolean; sound?: string; variant?: string }>;
+  stopAdhanAsync(): Promise<boolean>;
 }
 
 /** Android-only; resolves to null on iOS, web and Expo Go. */
@@ -47,3 +51,34 @@ export async function consumePrayerWidgetLaunchRoute() {
 }
 
 export default PrayerWidgetNative;
+
+export type AdhanStatus = { scheduled: number; lastScheduledAt: string; lastFiredAt: number; exactAlarmAllowed: boolean; sound: string; variant: string };
+
+/** Replaces the adhan alarm plan; the native side keeps it across reboots. */
+export async function scheduleAdhanAlarms(plan: Array<{ key: string; at: number }>, soundId: string, variant: "full" | "short") {
+  if (!PrayerWidgetNative) return false;
+  return PrayerWidgetNative.scheduleAdhanAsync(JSON.stringify(plan), soundId, variant);
+}
+
+export async function cancelAdhanAlarms() {
+  if (!PrayerWidgetNative) return false;
+  return PrayerWidgetNative.cancelAdhanAsync();
+}
+
+export async function readAdhanStatus(): Promise<AdhanStatus | null> {
+  if (!PrayerWidgetNative) return null;
+  const status = await PrayerWidgetNative.getAdhanStatusAsync();
+  return {
+    scheduled: Number(status?.scheduled ?? 0),
+    lastScheduledAt: String(status?.lastScheduledAt ?? ""),
+    lastFiredAt: Number(status?.lastFiredAt ?? 0),
+    exactAlarmAllowed: status?.exactAlarmAllowed !== false,
+    sound: String(status?.sound ?? ""),
+    variant: String(status?.variant ?? "full"),
+  };
+}
+
+export async function stopAdhan() {
+  if (!PrayerWidgetNative) return false;
+  return PrayerWidgetNative.stopAdhanAsync();
+}

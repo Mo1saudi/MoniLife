@@ -31,6 +31,28 @@ class PrayerWidgetModule : Module() {
       true
     }
 
+    AsyncFunction("scheduleAdhanAsync") { planJson: String, soundId: String, variant: String ->
+      val ctx = context() ?: return@AsyncFunction false
+      OmniAdhanScheduler.schedule(ctx, planJson, soundId, variant)
+    }
+
+    AsyncFunction("cancelAdhanAsync") {
+      val ctx = context() ?: return@AsyncFunction false
+      OmniAdhanScheduler.cancelAll(ctx)
+      true
+    }
+
+    AsyncFunction("getAdhanStatusAsync") {
+      val ctx = context() ?: return@AsyncFunction mapOf<String, Any?>()
+      OmniAdhanScheduler.status(ctx)
+    }
+
+    AsyncFunction("stopAdhanAsync") {
+      val ctx = context() ?: return@AsyncFunction false
+      ctx.startService(android.content.Intent(ctx, OmniAdhanService::class.java).apply { action = OmniAdhanService.ACTION_STOP })
+      true
+    }
+
     AsyncFunction("getConfigAsync") {
       val ctx = context() ?: return@AsyncFunction null
       OmniPrayerWidgetProvider.storedJson(ctx)

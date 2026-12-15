@@ -1,11 +1,16 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import * as Notifications from "expo-notifications";
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+
+import { getAndroidBackgroundReliabilityStatus, openAndroidBatteryOptimizationSettings, openAndroidExactAlarmSettings, type BackgroundReliabilityStatus } from "@/lib/android-background-reliability";
+import { adhanCanSound, adhanStatusLine, getAdhanStatus, scheduleAdhanFromSettings } from "@/lib/adhan-alarms";
 
 import { findPrayerPlace, resolveDevicePlace, type ResolvedPlace } from "@/lib/prayer-location";
 import { loadPrayerLog, prayerLoggable, togglePrayerLogged } from "@/lib/prayer-log";
 import { computePrayerTimes, formatClock, formatCountdown, hijriDate, nextPrayer, PRAYER_LABELS, type PrayerKey } from "@/lib/prayer-times";
 import { loadPrayerSettings, type PrayerSettings } from "@/lib/prayer-settings";
+import type { AdhanStatus } from "@/modules/prayer-widget";
 
 const C = {
   canvas: "#050F1C", card: "#0D2033", raised: "#0A1A2C", cyan: "#2DD4BF", emerald: "#34D399",
@@ -39,6 +44,9 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
   const [place, setPlace] = useState<ResolvedPlace | null>(null);
   const [logged, setLogged] = useState<PrayerKey[]>([]);
   const [now, setNow] = useState(() => new Date());
+  const [adhanStatus, setAdhanStatus] = useState<AdhanStatus | null>(null);
+  const [reliability, setReliability] = useState<BackgroundReliabilityStatus | null>(null);
+  const [notificationsDenied, setNotificationsDenied] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -54,6 +62,27 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
     return () => { alive = false; };
   }, [scope]);
 
+  // The adhan has to fire with the app closed: re-plan the exact alarms every time the hub opens and
+  // every time the user comes back from the system settings, then report what is actually armed.
+  useEffect(() => {
+    let alive = true;
+    const sync = async () => {
+      if (!settings || !place) return;
+      const [status, background, permission] = await Promise.all([
+        scheduleAdhanFromSettings(scope, new Date(), isArabic).then((result) => result.status).catch(() => getAdhanStatus().catch(() => null)),
+        getAndroidBackgroundReliabilityStatus().catch(() => null),
+        Notifications.getPermissionsAsync().catch(() => null),
+      ]);
+      if (!alive) return;
+      setAdhanStatus(status);
+      setReliability(background);
+      setNotificationsDenied(permission ? !permission.granted : false);
+    };
+    void sync();
+    const subscription = AppState.addEventListener("change", (state) => { if (state === "active") void sync(); });
+    return () => { alive = false; subscription.remove(); };
+  }, [scope, settings, place, isArabic]);
+
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 30_000);
     return () => clearInterval(timer);
@@ -64,7 +93,16 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
     return computePrayerTimes({ date: now, latitude: place.latitude, longitude: place.longitude, timeZoneOffsetMinutes: -now.getTimezoneOffset(), methodId: settings.methodId, asrShadowFactor: settings.madhhab === "hanafi" ? 2 : 1 });
   }, [now, place, settings]);
 
-  const upcoming = times ? nextPrayer(times.times, now) : null;
+  // بعد العشاء مفيش صلاة النهاردة، فبنعرض فجر بكرة بدل ما الكارت يفضل فاضي.
+  const upcoming = useMemo(() => {
+    if (!times || !settings || !place) return null;
+    const next = nextPrayer(times.times, now);
+    if (next) return { key: next.key, at: next.at, tomorrow: false };
+    const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+    const tomorrowTimes = computePrayerTimes({ date: tomorrow, latitude: place.latitude, longitude: place.longitude, timeZoneOffsetMinutes: -tomorrow.getTimezoneOffset(), methodId: settings.methodId, asrShadowFactor: settings.madhhab === "hanafi" ? 2 : 1 });
+    const fajr = tomorrowTimes.times.fajr;
+    return fajr ? { key: "fajr" as PrayerKey, at: fajr, tomorrow: true } : null;
+  }, [now, place, settings, times]);
   const hijri = hijriDate(now, settings?.hijriAdjustmentDays ?? 0);
   const hijriLabel = isArabic ? hijri.textAr : hijri.text;
   const ayah = AYAHS[now.getDate() % AYAHS.length];
@@ -95,7 +133,7 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
       </View>
 
       <View style={{ borderRadius: 22, padding: 14, backgroundColor: C.card, borderWidth: 1, borderColor: "rgba(94,234,212,0.35)" }}>
-        <Text style={{ color: C.muted, fontSize: 11 }}>{t("الصلاة الجاية", "Next prayer")}</Text>
+        <Text style={{ color: C.muted, fontSize: 11 }}>{upcoming?.tomorrow ? t("الصلاة الجاية · فجر بكرة", "Next prayer · tomorrow's Fajr") : t("الصلاة الجاية", "Next prayer")}</Text>
         {upcoming ? (
           <>
             <View style={{ flexDirection: "row", alignItems: "baseline", gap: 10, marginTop: 5 }}>
@@ -118,7 +156,36 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
             );
           }) : null}
         </View>
+        {adhanCanSound(settings) ? (
+          <Text style={{ color: C.muted, fontSize: 10, marginTop: 10, writingDirection: isArabic ? "rtl" : "ltr" }}>{adhanStatusLine(adhanStatus, isArabic)}</Text>
+        ) : null}
       </View>
+
+      {adhanCanSound(settings) && (reliability?.exactAlarmAllowed === false || notificationsDenied) ? (
+        <View style={{ backgroundColor: "rgba(242,193,78,0.10)", borderWidth: 1, borderColor: "rgba(242,193,78,0.45)", borderRadius: 16, padding: 12, gap: 8 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <MaterialIcons name="warning-amber" size={18} color={C.gold} />
+            <Text style={{ color: C.gold, fontSize: 12.5, fontWeight: "800", flex: 1 }}>{t("الأذان الصوتي مش هيشتغل والتطبيق مقفول", "Adhan audio will not fire with the app closed")}</Text>
+          </View>
+          <Text style={{ color: C.ink, fontSize: 11.5, lineHeight: 19 }}>
+            {reliability?.exactAlarmAllowed === false
+              ? t("محتاج تفعّل «المنبهات والإشعارات الدقيقة» للتطبيق من إعدادات الموبايل.", "Turn on alarms & reminders for the app in the phone settings.")
+              : t("محتاج تسمح بالإشعارات للتطبيق عشان الأذان يظهر.", "Allow notifications for the app so the adhan can show.")}
+          </Text>
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            {reliability?.exactAlarmAllowed === false ? (
+              <Pressable onPress={() => { void openAndroidExactAlarmSettings(); }} style={({ pressed }) => [{ flex: 1, alignItems: "center", paddingVertical: 9, borderRadius: 12, backgroundColor: "rgba(242,193,78,0.18)", borderWidth: 1, borderColor: "rgba(242,193,78,0.5)" }, pressed && { opacity: 0.75 }]}>
+                <Text style={{ color: C.gold, fontSize: 12, fontWeight: "800" }}>{t("افتح الإعدادات", "Open settings")}</Text>
+              </Pressable>
+            ) : null}
+            {reliability?.batteryOptimizationIgnored === false ? (
+              <Pressable onPress={() => { void openAndroidBatteryOptimizationSettings(); }} style={({ pressed }) => [{ flex: 1, alignItems: "center", paddingVertical: 9, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.05)", borderWidth: 1, borderColor: C.border }, pressed && { opacity: 0.75 }]}>
+                <Text style={{ color: C.ink, fontSize: 12, fontWeight: "800" }}>{t("شيل تقييد البطارية", "Lift battery limits")}</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 9 }}>
         {cards.map((card) => (
