@@ -358,6 +358,51 @@ fi
 sleep 3
 shot 03-widget-settings
 
+# The provider is only on the home screen when the launcher has bound a host for it.
+widget_bound() {
+  adb shell dumpsys appwidget 2>/dev/null | grep -c "provider=ComponentInfo{com.app.omnilifecenter" || true
+}
+
+# Last resort when the pin request shows nothing: place it from the launcher's widget picker.
+add_widget_via_picker() {
+  adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+  sleep 5
+  echo "picker: opening the home menu"
+  adb shell input swipe 360 430 360 430 1200 >/dev/null 2>&1 || true
+  sleep 3
+  refresh_dump
+  dump_texts
+  tap_text "الويدجت" || tap_text "Widgets" || return 1
+  sleep 4
+  refresh_dump
+  dump_texts
+  # The picker lists apps first; the widget previews live one tap inside.
+  local i=0
+  while [ "$i" -lt 4 ]; do
+    if tap_text "OMNI LIFE"; then break; fi
+    adb shell input swipe 360 1200 360 700 300 >/dev/null 2>&1 || true
+    sleep 2
+    refresh_dump
+    i=$((i + 1))
+  done
+  sleep 3
+  refresh_dump
+  dump_texts
+  # Long-press the preview, then drag it onto the home screen and drop.
+  local point
+  point=$(python3 /tmp/find_text.py "OMNI LIFE")
+  if [ -z "$point" ]; then
+    echo "picker: preview not found"
+    return 1
+  fi
+  echo "picker: long-press at $point"
+  adb shell input swipe $point $point 1400 >/dev/null 2>&1 || true
+  sleep 2
+  adb shell input swipe $point 360 700 900 >/dev/null 2>&1 || true
+  sleep 3
+  return 0
+}
+
 echo "== add widget =="
 if ! wait_for "إضافة الويدجت للشاشة" 6 && ! wait_for "Add widget" 3; then
   echo "add button missing"
@@ -366,20 +411,44 @@ if ! wait_for "إضافة الويدجت للشاشة" 6 && ! wait_for "Add widg
   logcat_dump
   exit 1
 fi
-sleep 4
+sleep 5
 shot 04-pin-dialog
 dump_texts
+echo "windows after pin request:"
+adb shell dumpsys window 2>/dev/null | grep -m6 "Window #" || true
 
-tap_text "إضافة" || tap_text "Add" || tap_text "إضافة إلى الشاشة الرئيسية" || tap_text "Add to Home screen" || true
-sleep 4
+# The system asks "Add to Home screen?" — confirm it when it shows up.
+if grep -q "إضافة إلى الشاشة الرئيسية\|Add to Home screen\|هل تريد إضافة\|Do you want to add" /tmp/ui.xml 2>/dev/null; then
+  echo "pin dialog shown; confirming"
+  tap_text "إضافة إلى الشاشة الرئيسية" || tap_text "Add to Home screen" || tap_text "إضافة" || tap_text "Add" || true
+else
+  echo "no pin dialog on screen"
+fi
+sleep 6
 
 echo "== home screen with the widget =="
 adb shell input keyevent KEYCODE_HOME
 sleep 8
+echo "bound widgets after pin: $(widget_bound)"
+if [ "$(widget_bound)" -eq 0 ]; then
+  echo "pin request placed nothing; falling back to the launcher picker"
+  add_widget_via_picker || true
+  sleep 6
+  adb shell input keyevent KEYCODE_HOME
+  sleep 6
+  echo "bound widgets after picker: $(widget_bound)"
+fi
 shot 05-home-widget
 adb shell input keyevent KEYCODE_HOME
 sleep 75
 shot 06-home-widget-after-a-minute
+
+if [ "$(widget_bound)" -eq 0 ]; then
+  echo "widget never landed on the home screen"
+  dump_texts
+  logcat_dump
+  exit 1
+fi
 
 echo "== done =="
 ls -la "$OUT"
