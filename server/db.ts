@@ -485,6 +485,32 @@ export async function reviewSubscriptionRequest(id: number, decision: "approved"
   return { ...request, status: decision, reviewedByUserId: reviewerId, reviewNote: reviewNote?.trim() || null, reviewedAt: now, activatedAt: decision === "approved" ? now : null, entitlementExpiresAt };
 }
 
+/**
+ * Aggregate backup health for the admin panel: how many accounts keep a copy, when the last one
+ * landed and how big they are. No account email, no payload, nothing that identifies a person.
+ */
+export async function getBackupOverview() {
+  const database = await getDb();
+  if (!database) return { available: false as const };
+  const [row] = await database.select({
+    accounts: count(),
+    lastBackupAt: sql<Date | null>`max(${userData.updatedAt})`,
+    totalBytes: sql<number>`coalesce(sum(length(${userData.payload})), 0)`,
+    averageBytes: sql<number>`coalesce(avg(length(${userData.payload})), 0)`,
+    largestBytes: sql<number>`coalesce(max(length(${userData.payload})), 0)`,
+    newestAccounts: sql<number>`coalesce(sum(case when ${userData.updatedAt} >= (now() - interval 7 day) then 1 else 0 end), 0)`,
+  }).from(userData);
+  return {
+    available: true as const,
+    accounts: Number(row?.accounts ?? 0),
+    lastBackupAt: row?.lastBackupAt ? new Date(row.lastBackupAt).toISOString() : null,
+    totalBytes: Number(row?.totalBytes ?? 0),
+    averageBytes: Math.round(Number(row?.averageBytes ?? 0)),
+    largestBytes: Number(row?.largestBytes ?? 0),
+    activeLastWeek: Number(row?.newestAccounts ?? 0),
+  };
+}
+
 export async function getAdministratorDashboardMetrics() {
   const database = await getDb();
   if (!database) return { manualUsers: 0, oauthUsers: 0, pendingFeedback: 0, pendingSubscriptions: 0, topFeatures: [] as Array<{ feature: string; total: number }> };

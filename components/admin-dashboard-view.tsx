@@ -33,6 +33,14 @@ function campaignStatusLabel(status: string, isArabic: boolean) {
   return found ? (isArabic ? found[0] : found[1]) : status;
 }
 
+/** Sizes for the backup panel: one decimal, the unit that actually reads. */
+function formatBackupBytes(bytes: number) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 KB";
+  const mb = bytes / 1_048_576;
+  if (mb >= 1) return `${mb.toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
 export function AdminDashboardView({ isArabic, onToast, recentItems, onQuickEdit, informationContent, onSaveInformationContent, onCreateCampaign, campaignBusy }: Props) {
   const [editingItem, setEditingItem] = useState<AdminRecentAddition | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
@@ -53,6 +61,7 @@ export function AdminDashboardView({ isArabic, onToast, recentItems, onQuickEdit
   const campaigns = trpc.admin.campaigns.list.useQuery(undefined, { enabled: section === "notifications" });
   const ads = trpc.admin.advertisements.list.useQuery(undefined, { enabled: section === "content" });
   const audit = trpc.admin.audit.list.useQuery(undefined, { enabled: section === "audit" });
+  const backupOverview = trpc.admin.dashboard.backupOverview.useQuery(undefined, { enabled: section === "backups" });
   const status = trpc.admin.dashboard.setFeedbackStatus.useMutation({ onSuccess: () => { void feedback.refetch(); void metrics.refetch(); } });
   const addLink = trpc.admin.dashboard.addSupportLink.useMutation();
   const updateLink = trpc.admin.dashboard.updateSupportLink.useMutation();
@@ -199,6 +208,7 @@ export function AdminDashboardView({ isArabic, onToast, recentItems, onQuickEdit
     { key: "stats", ar: "الإحصائيات", en: "Statistics", hint: "الاستخدام والتفاعل", enHint: "Usage and engagement" },
     { key: "content", ar: "المحتوى والدعم", en: "Content & support", hint: "إعلانات · روابط · صفحات", enHint: "Ads · links · pages" },
     { key: "audit", ar: "سجل الإدارة", en: "Admin log", hint: "القرارات والإجراءات", enHint: "Decisions and actions" },
+    { key: "backups", ar: "النسخ الاحتياطية", en: "Backups", hint: "صحة النسخ · أرقام مجمّعة", enHint: "Backup health · aggregates" },
   ];
   const visibleUsers = (users.data ?? []).filter((user) => `${user.fullName} ${user.email}`.toLowerCase().includes(userSearch.trim().toLowerCase()));
   const visiblePayments = (subscriptions.data ?? []).filter((item) => paymentStatus === "all" || item.status === paymentStatus);
@@ -253,7 +263,22 @@ export function AdminDashboardView({ isArabic, onToast, recentItems, onQuickEdit
     {section === "promo" && <AdminPromoCodesPanel isArabic={isArabic} codes={(promoCodes.data ?? []) as PromoCodeListItem[]} redemptions={(promoRedemptions.data ?? []) as PromoRedemptionItem[]} isLoading={promoCodes.isLoading || promoRedemptions.isLoading} isError={promoCodes.isError || promoRedemptions.isError} isSaving={createPromoCode.isPending} pendingId={setPromoCodeActive.isPending ? setPromoCodeActive.variables?.id ?? null : null} onCreate={submitPromoCode} onSetActive={(id, active) => { void togglePromoCode(id, active); }} />}
     {section === "grants" && <AdminSubscriptionGrantsPanel isArabic={isArabic} grants={(grants.data ?? []) as GrantListItem[]} candidates={(grantCandidates.data ?? []) as MemberCandidate[]} isLoading={grants.isLoading || grantCandidates.isLoading} isError={grants.isError || grantCandidates.isError} isSaving={createGrant.isPending} pendingId={revokeGrant.isPending ? revokeGrant.variables?.id ?? null : null} onCreate={submitGrant} onRevoke={(id) => { void revokeGrantFor(id); }} />}
     {section === "audit" && <Panel title={t("سجل الإدارة", "Admin log")}>{audit.isLoading ? <Text style={styles.empty}>{t("جاري تحميل السجل…", "Loading the log…")}</Text> : audit.isError ? <Text style={styles.empty}>{t("تعذّر تحميل السجل.", "Could not load the log.")}</Text> : audit.data?.length ? audit.data.map((item) => <View style={styles.listRow} key={item.id}><Text style={styles.listText}>{item.action} · {item.targetType}</Text><Text style={styles.meta}>{new Date(item.createdAt).toLocaleString(isArabic ? "ar-EG" : "en")}</Text></View>) : <Text style={styles.empty}>{t("مفيش إجراءات مسجلة لسه.", "No recorded actions yet.")}</Text>}</Panel>}
-    {section === "backups" && <Panel title={t("حالة النسخ الاحتياطية", "Backup status")}><Text style={styles.controlAccent}>{t("مش متاح في مركز التحكم حاليًا", "Not available in admin yet")}</Text><Text style={styles.empty}>{t("عرض حالة النسخ للمستخدمين محتاج إضافة للسيرفر. ما بنعرضش هنا المهام أو المصروفات أو محتوى النسخ.", "Admin backup status needs server support. User tasks, expenses, and backup contents are not shown here.")}</Text></Panel>}
+    {section === "backups" && <Panel title={t("صحة النسخ الاحتياطية", "Backup health")}>
+      <Text style={styles.empty}>{t("أرقام مجمّعة بس — مفيش إيميلات ولا محتوى نسخ.", "Aggregates only — no emails and no backup contents.")}</Text>
+      {backupOverview.isLoading ? <Text style={styles.empty}>{t("جاري الحساب…", "Counting…")}</Text> : backupOverview.isError || !backupOverview.data?.available ? <Text style={styles.empty}>{t("تعذّر قراءة حالة النسخ دلوقتي.", "Could not read backup health right now.")}</Text> : (
+        <View style={styles.listRow}>
+          <Text style={styles.listText}>{t("حسابات عندها نسخة", "Accounts with a copy")}</Text>
+          <Text style={styles.controlAccent}>{backupOverview.data.accounts}</Text>
+        </View>
+      )}
+      {backupOverview.data?.available ? <>
+        <View style={styles.listRow}><Text style={styles.listText}>{t("آخر نسخة اتحفظت", "Last backup")}</Text><Text style={styles.listText}>{backupOverview.data.lastBackupAt ? new Date(backupOverview.data.lastBackupAt).toLocaleString(isArabic ? "ar-EG" : "en-GB") : "—"}</Text></View>
+        <View style={styles.listRow}><Text style={styles.listText}>{t("اتحدّثوا آخر ٧ أيام", "Updated in the last 7 days")}</Text><Text style={styles.listText}>{backupOverview.data.activeLastWeek}</Text></View>
+        <View style={styles.listRow}><Text style={styles.listText}>{t("إجمالي الحجم", "Total size")}</Text><Text style={styles.listText}>{formatBackupBytes(backupOverview.data.totalBytes)}</Text></View>
+        <View style={styles.listRow}><Text style={styles.listText}>{t("متوسط حجم النسخة", "Average size")}</Text><Text style={styles.listText}>{formatBackupBytes(backupOverview.data.averageBytes)}</Text></View>
+        <View style={styles.listRow}><Text style={styles.listText}>{t("أكبر نسخة", "Largest copy")}</Text><Text style={styles.listText}>{formatBackupBytes(backupOverview.data.largestBytes)}</Text></View>
+      </> : null}
+    </Panel>}
     {section === "errors" && <Panel title={t("تقارير الأخطاء", "Error reports")}><Text style={styles.controlAccent}>{t("مش متاح في مركز التحكم حاليًا", "Not available in admin yet")}</Text><Text style={styles.empty}>{t("ما فيش خدمة تقارير أعطال مربوطة حاليًا. أسئلة الناس ومقترحاتهم موجودة في الرسائل.", "No crash reporting source is connected. User questions and suggestions are in Messages.")}</Text></Panel>}
     </View>
   </ScrollView>;

@@ -527,6 +527,7 @@ export const appRouter = router({
     dashboard: router({
       metrics: omniAdminProcedure.query(() => db.getAdministratorDashboardMetrics()),
       feedback: omniAdminProcedure.query(() => db.listFeedbackSubmissions()),
+      backupOverview: omniAdminProcedure.query(() => db.getBackupOverview()),
       setFeedbackStatus: omniAdminProcedure.input(z.object({ id: z.number().int().positive(), status: z.enum(["new", "read", "resolved"]) })).mutation(async ({ ctx, input }) => {
         await db.updateFeedbackStatus(input.id, input.status);
         const actorUserId = ctx.user?.id ?? ctx.manualUserId;
