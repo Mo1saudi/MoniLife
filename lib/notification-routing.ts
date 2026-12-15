@@ -1,4 +1,5 @@
 import { normalizeNotificationSection, type NotificationSection } from "../shared/notification-sections";
+import { isNotificationScreen } from "../shared/notification-screens";
 
 export type OmniNotificationTarget = {
   kind: "task" | "habit" | "finance" | "ideas" | "relationships" | "dashboard";
@@ -12,6 +13,8 @@ export type CampaignNotification = {
   body: string;
   section: NotificationSection;
   externalUrl: string | null;
+  /** An in-app screen to open; it wins over the external link when both are present. */
+  screen: string | null;
 };
 export type CampaignCard = CampaignNotification & { receivedAt?: string };
 
@@ -98,5 +101,6 @@ export function parseCampaignNotification(data: unknown): CampaignNotification |
     body: body.trim(),
     section: normalizeNotificationSection(candidate.section),
     externalUrl: parseCampaignExternalUrl(data),
+    screen: isNotificationScreen(candidate.targetScreen) ? candidate.targetScreen : null,
   };
 }

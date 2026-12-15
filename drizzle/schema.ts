@@ -146,6 +146,8 @@ export const notificationCampaigns = mysqlTable("notification_campaigns", {
   body: varchar("body", { length: 500 }).notNull(),
   destinationUrl: varchar("destinationUrl", { length: 1024 }),
   category: mysqlEnum("category", ["announcement", "promotion", "usage_tip", "rating_reminder", "habit_tip", "task_tip"]).notNull(),
+  /** The in-app screen a tap opens; empty means the tap follows the section or the external link. */
+  targetScreen: varchar("targetScreen", { length: 32 }).default("").notNull(),
   /** The section the notification belongs to; it decides the tap destination and what the user can mute. */
   section: mysqlEnum("section", ["tasks", "habits", "relationships", "other"]).default("other").notNull(),
   audience: mysqlEnum("audience", ["all_opted_in", "manual_users", "oauth_users"]).default("all_opted_in").notNull(),

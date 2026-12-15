@@ -118,6 +118,7 @@ export async function dispatchNotificationCampaign(campaignId: number) {
           section,
           campaignTitle: presentation.title,
           campaignBody: presentation.body,
+          ...(campaign.targetScreen ? { targetScreen: campaign.targetScreen } : {}),
           ...(campaign.destinationUrl ? { externalUrl: campaign.destinationUrl, linkClickToken } : {}),
         },
       }));

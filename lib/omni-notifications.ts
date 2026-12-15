@@ -290,10 +290,14 @@ function withCampaignArrival(card: CampaignCard, receivedAt: number): CampaignCa
  * One tap path for every administrator notification: the card lands in the in-app inbox, and the tap
  * opens the attached link when there is one, or the notification's own section when there is not.
  */
-async function handleOmniNotificationResponse(data: unknown, onTarget: (target: OmniNotificationTarget) => void, onCampaignLinkClick?: (click: CampaignLinkClick) => void, onCampaignCard?: (card: CampaignCard) => void, onCampaignSection?: (section: CampaignCard["section"]) => void, receivedAt?: number) {
+async function handleOmniNotificationResponse(data: unknown, onTarget: (target: OmniNotificationTarget) => void, onCampaignLinkClick?: (click: CampaignLinkClick) => void, onCampaignCard?: (card: CampaignCard) => void, onCampaignSection?: (section: CampaignCard["section"]) => void, receivedAt?: number, onCampaignScreen?: (screen: string) => void) {
   const card = parseCampaignNotification(data);
   if (card) {
     onCampaignCard?.(receivedAt ? withCampaignArrival(card, receivedAt) : card);
+    if (card.screen) {
+      onCampaignScreen?.(card.screen);
+      return;
+    }
     if (card.externalUrl) {
       const click = parseCampaignLinkClick(data);
       if (click) onCampaignLinkClick?.(click);
@@ -324,10 +328,10 @@ async function handleOmniNotificationResponse(data: unknown, onTarget: (target: 
   if (target) onTarget(target);
 }
 
-export function observeOmniNotificationResponses(onTarget: (target: OmniNotificationTarget) => void, onCampaignLinkClick?: (click: CampaignLinkClick) => void, onCampaignCard?: (card: CampaignCard) => void, onCampaignSection?: (section: CampaignCard["section"]) => void) {
+export function observeOmniNotificationResponses(onTarget: (target: OmniNotificationTarget) => void, onCampaignLinkClick?: (click: CampaignLinkClick) => void, onCampaignCard?: (card: CampaignCard) => void, onCampaignSection?: (section: CampaignCard["section"]) => void, onCampaignScreen?: (screen: string) => void) {
   if (!supportsNativeNotifications(Platform.OS)) return () => undefined;
   const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
-    void handleOmniNotificationResponse(response.notification.request.content.data, onTarget, onCampaignLinkClick, onCampaignCard, onCampaignSection, response.notification.date);
+    void handleOmniNotificationResponse(response.notification.request.content.data, onTarget, onCampaignLinkClick, onCampaignCard, onCampaignSection, response.notification.date, onCampaignScreen);
   });
   return () => subscription.remove();
 }
@@ -352,9 +356,9 @@ export async function getPresentedOmniCampaignNotifications(): Promise<CampaignC
   });
 }
 
-export async function handleLastOmniNotificationResponse(onTarget: (target: OmniNotificationTarget) => void, onCampaignLinkClick?: (click: CampaignLinkClick) => void, onCampaignCard?: (card: CampaignCard) => void, onCampaignSection?: (section: CampaignCard["section"]) => void) {
+export async function handleLastOmniNotificationResponse(onTarget: (target: OmniNotificationTarget) => void, onCampaignLinkClick?: (click: CampaignLinkClick) => void, onCampaignCard?: (card: CampaignCard) => void, onCampaignSection?: (section: CampaignCard["section"]) => void, onCampaignScreen?: (screen: string) => void) {
   if (!supportsNativeNotifications(Platform.OS)) return;
   const response = await Notifications.getLastNotificationResponseAsync();
-  await handleOmniNotificationResponse(response?.notification.request.content.data, onTarget, onCampaignLinkClick, onCampaignCard, onCampaignSection, response?.notification.date);
+  await handleOmniNotificationResponse(response?.notification.request.content.data, onTarget, onCampaignLinkClick, onCampaignCard, onCampaignSection, response?.notification.date, onCampaignScreen);
   if (response) await Notifications.clearLastNotificationResponseAsync();
 }

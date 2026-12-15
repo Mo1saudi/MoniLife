@@ -10,6 +10,8 @@ export type PromotionInboxItem = {
   section?: NotificationSection;
   /** An administrator link opened on tap, from the card or from the phone. */
   externalUrl?: string | null;
+  /** An in-app screen opened on tap; it wins over the external link. */
+  screen?: string | null;
 };
 
 export type PromotionInboxInput = Omit<PromotionInboxItem, "read" | "receivedAt"> & { receivedAt?: string };

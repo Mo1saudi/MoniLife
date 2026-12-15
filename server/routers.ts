@@ -11,6 +11,7 @@ import { scryptSync, timingSafeEqual } from "crypto";
 import * as db from "./db";
 import { dispatchNotificationCampaign, sendSubscriptionGrantPush, sendSubscriptionStatusPush } from "./notification-campaign-service";
 import { sectionForCategory, serializeMutedSections } from "../shared/notification-sections.js";
+import { isNotificationScreen } from "../shared/notification-screens.js";
 import { storageGetSignedUrl, storagePut } from "./storage";
 import { generateGeminiJson, generateGeminiText } from "./gemini-service";
 import { transcribeAudio } from "./_core/voiceTranscription";
@@ -37,6 +38,7 @@ const campaignInputSchema = z.object({
   destinationUrl: z.string().trim().url().max(1024).refine((value) => /^https?:\/\//i.test(value), "Only HTTP(S) links are supported.").optional(),
   category: z.enum(["announcement", "promotion", "usage_tip", "rating_reminder", "habit_tip", "task_tip"]),
   section: campaignSectionSchema.optional(),
+  targetScreen: z.string().trim().max(32).optional(),
   audience: z.enum(["all_opted_in", "manual_users", "oauth_users"]),
   delivery: z.enum(["send_now", "schedule"]),
   scheduledAt: z.date().optional(),
@@ -365,6 +367,7 @@ export const appRouter = router({
         body: campaign.body,
         section: campaign.section,
         externalUrl: campaign.destinationUrl ?? null,
+        screen: campaign.targetScreen || null,
         receivedAt: (campaign.sentAt ?? campaign.createdAt)?.toISOString() ?? null,
       }));
     }),
@@ -443,6 +446,7 @@ export const appRouter = router({
           destinationUrl: input.destinationUrl,
           category: input.category,
           section: input.section ?? sectionForCategory(input.category),
+          targetScreen: input.targetScreen && isNotificationScreen(input.targetScreen) ? input.targetScreen : "",
           audience: input.audience,
           status: input.delivery === "schedule" ? "scheduled" : "draft",
           scheduledAt: input.delivery === "schedule" ? input.scheduledAt! : null,

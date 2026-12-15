@@ -111,6 +111,7 @@ import { habitDailyTarget, scheduleHabitReminderTimes, scheduleTaskReminderOffse
 import type { CampaignCard, CampaignLinkClick, OmniNotificationTarget } from "@/lib/notification-routing";
 import { loadMutedSections } from "@/lib/notification-sections";
 import { isSectionDeliverable, notificationSectionLabel, notificationSectionScreen, type NotificationSection } from "../shared/notification-sections";
+import { isNotificationScreen } from "../shared/notification-screens";
 import { formatPromotionReceivedAt, markPromotionInboxRead, mergePromotionInbox, removePromotionInboxItem, type PromotionInboxItem } from "@/lib/promotion-inbox";
 import { weeklyReviewButtonStyles } from "@/components/weekly-review-button-styles";
 import { startOAuthLogin } from "@/constants/oauth";
@@ -1009,7 +1010,7 @@ export function OmniLifeCenter() {
     setToast(t("تم تنفيذ الإجراء الجماعي وتسجيله.", "Bulk action completed and recorded."));
   };
 
-  const handleCreateCampaign = async (input: { title: string; body: string; destinationUrl?: string; category: "announcement" | "promotion" | "usage_tip" | "rating_reminder" | "habit_tip" | "task_tip"; audience: "all_opted_in" | "manual_users" | "oauth_users"; delivery: "send_now" | "schedule"; scheduledAt?: Date }) => {
+  const handleCreateCampaign = async (input: { title: string; body: string; destinationUrl?: string; targetScreen?: string; category: "announcement" | "promotion" | "usage_tip" | "rating_reminder" | "habit_tip" | "task_tip"; audience: "all_opted_in" | "manual_users" | "oauth_users"; delivery: "send_now" | "schedule"; scheduledAt?: Date }) => {
     if (!isAdmin) return;
     try {
       const result = await createCampaignMutation.mutateAsync(input);
@@ -1149,14 +1150,24 @@ export function OmniLifeCenter() {
     setToast(isArabic ? "تم فتح قسم التنبيه." : "Opened the notification's section.");
   }, [isArabic]);
 
+  const openCampaignScreen = useCallback((screen: string) => {
+    if (!isNotificationScreen(screen)) return;
+    setScreen(screen as Screen);
+    setToast(isArabic ? "تم فتح الشاشة المطلوبة." : "Opened the linked screen.");
+  }, [isArabic]);
+
   const openPromotionCard = useCallback((item: PromotionInboxItem) => {
     setPromotionInbox((current) => current.map((entry) => entry.campaignId === item.campaignId ? { ...entry, read: true } : entry));
+    if (item.screen) {
+      openCampaignScreen(item.screen);
+      return;
+    }
     if (item.externalUrl) {
       void Linking.openURL(item.externalUrl).catch((error) => console.warn("[Campaign] Unable to open campaign link", error));
       return;
     }
     openCampaignSection(item.section ?? "other");
-  }, [openCampaignSection]);
+  }, [openCampaignScreen, openCampaignSection]);
 
   const syncMutedSections = useCallback((muted: NotificationSection[]) => {
     if (!remotePushToken) return;
@@ -2205,7 +2216,7 @@ export function OmniLifeCenter() {
 
   return (
     <ScreenContainer edges={["top", "left", "right"]} containerClassName="bg-background" safeAreaClassName="bg-background">
-      <OmniNotificationRoutingBridge onTarget={routeFromNotification} onCampaignLinkClick={trackCampaignLinkClick} onCampaignCard={markCampaignCard} onCampaignSection={openCampaignSection} />
+      <OmniNotificationRoutingBridge onTarget={routeFromNotification} onCampaignLinkClick={trackCampaignLinkClick} onCampaignCard={markCampaignCard} onCampaignSection={openCampaignSection} onCampaignScreen={openCampaignScreen} />
       <View style={[styles.app, isWebDesktop && websiteStyles.app]}>
         <View style={[styles.header, isSmallPhone && compactShellStyles.header, isWebDesktop && websiteStyles.header, isArabic && { flexDirection: "row-reverse" }]}>
           <Pressable onPress={() => setScreen("dashboard")} style={({ pressed }) => [styles.brand, pressed && styles.pressed]}>
