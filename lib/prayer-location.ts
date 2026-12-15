@@ -35,16 +35,46 @@ export function lastKnownPlaceLabel() {
   return cachedPlaceLabel;
 }
 
+const ARABIC_LETTER = /[\u0600-\u06FF]/;
+
+/**
+ * The platform geocoder answers in the phone's language, so an English phone hands back
+ * "Saft Al Laban" for a village whose real name is «صفط اللبن». OpenStreetMap answers in the
+ * language we ask for, so it is only consulted when the first name came back without Arabic.
+ */
+async function arabicPlaceName(latitude: number, longitude: number): Promise<string | null> {
+  const url =
+    "https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=ar" +
+    `&lat=${latitude}&lon=${longitude}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4000);
+  try {
+    const response = await fetch(url, {
+      headers: { Accept: "application/json", "User-Agent": "OMNI-LIFE/1.0.98" },
+      signal: controller.signal,
+    });
+    if (!response.ok) return null;
+    const data = (await response.json()) as { address?: Record<string, string | undefined> };
+    const address = data.address ?? {};
+    const name = (address.city ?? address.town ?? address.village ?? address.suburb ?? address.county ?? address.state ?? "").trim();
+    return name && ARABIC_LETTER.test(name) ? name : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** City name for a coordinate. Falls back to the previous good name, then to a neutral label. */
 async function reversePlaceLabel(latitude: number, longitude: number): Promise<{ ar: string; en: string }> {
   try {
     const results = await Location.reverseGeocodeAsync({ latitude, longitude });
     const hit = results[0];
     if (hit) {
-      const cityAr = (hit.city ?? hit.subregion ?? hit.region ?? "").trim();
-      const cityEn = (hit.city ?? hit.subregion ?? hit.region ?? "").trim();
-      if (cityAr) {
-        cachedPlaceLabel = { ar: cityAr, en: cityEn };
+      const name = (hit.city ?? hit.subregion ?? hit.region ?? "").trim();
+      if (name) {
+        const arabic = ARABIC_LETTER.test(name) ? name : await arabicPlaceName(latitude, longitude);
+        cachedPlaceLabel = { ar: arabic ?? name, en: name };
         return cachedPlaceLabel;
       }
     }
