@@ -47,47 +47,39 @@ wait_for() {
   return 1
 }
 
-onboarding_open() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
-  python3 - <<'PYEOF'
-import re
-try:
-    xml = open("/tmp/ui.xml", encoding="utf-8").read()
-except Exception:
-    raise SystemExit(0)
-print("yes" if ("جولة تعريفية" in xml or "onboarding" in xml.lower()) else "no")
-PYEOF
+refresh_dump() {
+  rm -f /tmp/ui.xml
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || true
+  [ -s /tmp/ui.xml ] || sleep 1
 }
 
-# A slow emulator pops "isn't responding" dialogs; they steal the screen and every tap afterwards.
-dismiss_dialogs() {
-  tap_text "Wait" >/dev/null 2>&1 || true
-  tap_text "انتظار" >/dev/null 2>&1 || true
-  tap_text "Close app" >/dev/null 2>&1 || true
-  tap_text "إغلاق التطبيق" >/dev/null 2>&1 || true
-  tap_text "OK" >/dev/null 2>&1 || true
-  tap_text "حسنًا" >/dev/null 2>&1 || true
+tour_visible() {
+  refresh_dump
+  if [ ! -s /tmp/ui.xml ]; then echo "unknown"; return; fi
+  if grep -q "جولة تعريفية" /tmp/ui.xml || grep -qi "onboarding" /tmp/ui.xml; then echo "yes"; else echo "no"; fi
 }
 
-# Brings OMNI LIFE back to the foreground after a dialog or a launcher hiccup.
-ensure_app_foreground() {
-  adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
-  sleep 3
-}
-
+# The welcome tour blocks the tabs until it is dismissed; walk it out and confirm with a fresh dump.
 dismiss_onboarding() {
   local i=0
   while [ "$i" -lt 12 ]; do
-    if [ "$(onboarding_open)" = "no" ]; then
-      echo "onboarding closed"
-      return 0
+    case "$(tour_visible)" in
+      no) echo "onboarding closed"; return 0 ;;
+    esac
+    if ! tap_text "تخطي الجولة"; then
+      if ! tap_text "Skip tour"; then
+        if ! tap_text "التالي"; then
+          tap_text "Next" || true
+        fi
+      fi
     fi
-    tap_text "تخطي الجولة" || tap_text "Skip tour" || tap_text "Skip" || tap_text "تخطي" || tap_text "التالي" || tap_text "Next" || return 0
     echo "onboarding step tapped ($i)"
     sleep 2
     i=$((i + 1))
   done
+  echo "onboarding still visible after 12 tries"
+  return 1
 }
 
 cat > /tmp/find_text.py <<'PYEOF'
