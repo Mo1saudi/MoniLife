@@ -47,15 +47,29 @@ wait_for() {
   return 1
 }
 
+onboarding_open() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+  python3 - <<'PYEOF'
+import re
+try:
+    xml = open("/tmp/ui.xml", encoding="utf-8").read()
+except Exception:
+    raise SystemExit(0)
+print("yes" if ("جولة تعريفية" in xml or "onboarding" in xml.lower()) else "no")
+PYEOF
+}
+
 dismiss_onboarding() {
   local i=0
-  while [ "$i" -lt 8 ]; do
-    if tap_text "تخطي" || tap_text "Skip" || tap_text "ابدأ" || tap_text "Start" || tap_text "التالي" || tap_text "Next"; then
-      echo "onboarding step tapped"
-      sleep 2
-    else
+  while [ "$i" -lt 12 ]; do
+    if [ "$(onboarding_open)" = "no" ]; then
+      echo "onboarding closed"
       return 0
     fi
+    tap_text "تخطي الجولة" || tap_text "Skip tour" || tap_text "Skip" || tap_text "تخطي" || tap_text "التالي" || tap_text "Next" || return 0
+    echo "onboarding step tapped ($i)"
+    sleep 2
     i=$((i + 1))
   done
 }
@@ -67,19 +81,25 @@ try:
     xml = open("/tmp/ui.xml", encoding="utf-8").read()
 except Exception:
     sys.exit(0)
+candidates = []
 for node in re.findall(r"<node[^>]*>", xml):
     text = re.search(r'text="([^"]*)"', node)
     desc = re.search(r'content-desc="([^"]*)"', node)
     value = (text.group(1) if text else "") + "|" + (desc.group(1) if desc else "")
-    if label in value:
-        bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
-        if not bounds:
-            continue
-        x1, y1, x2, y2 = map(int, bounds.groups())
-        if x2 - x1 <= 0 or y2 - y1 <= 0:
-            continue
-        print(f"{(x1 + x2) // 2} {(y1 + y2) // 2}")
-        sys.exit(0)
+    if label not in value:
+        continue
+    bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not bounds:
+        continue
+    x1, y1, x2, y2 = map(int, bounds.groups())
+    if x2 - x1 <= 0 or y2 - y1 <= 0:
+        continue
+    clickable = re.search(r'clickable="true"', node) is not None
+    candidates.append((0 if clickable else 1, (x1 + x2) // 2, (y1 + y2) // 2))
+if candidates:
+    candidates.sort()
+    print(f"{candidates[0][1]} {candidates[0][2]}")
+    sys.exit(0)
 PYEOF
 
 cat > /tmp/dump_texts.py <<'PYEOF'
