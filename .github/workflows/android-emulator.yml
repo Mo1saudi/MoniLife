@@ -1,0 +1,96 @@
+name: Android emulator check
+
+# Builds the release APK for x86_64, boots an emulator, and drives the app so a native screen
+# (the home-screen widget) is actually seen instead of assumed. Screenshots are uploaded.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ci/android-build
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # package.json pins pnpm@9.12.0 through packageManager; a version here fails the setup action.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Bake the bundle version
+        run: node scripts/write-build-info.mjs
+
+      - name: Provide google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "The GOOGLE_SERVICES_JSON secret is missing; prebuild will fail."
+            exit 1
+          fi
+          printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
+
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Wire the release keystore into Gradle
+        run: node scripts/patch-android-signing.mjs
+
+      - name: Decode the release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.OMNI_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "No OMNI_KEYSTORE_BASE64 secret: the debug key will sign this build."
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/omni-release.jks"
+          echo "OMNI_KEYSTORE_PATH=$RUNNER_TEMP/omni-release.jks" >> "$GITHUB_ENV"
+
+      # The emulator is x86_64, so the APK needs that ABI rather than the phone's arm64.
+      - name: Build release APK for the emulator
+        env:
+          OMNI_KEYSTORE_PASSWORD: ${{ secrets.OMNI_KEYSTORE_PASSWORD }}
+          OMNI_KEY_ALIAS: ${{ secrets.OMNI_KEY_ALIAS }}
+          OMNI_KEY_PASSWORD: ${{ secrets.OMNI_KEY_PASSWORD }}
+        run: |
+          cd android
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 -x lintVitalRelease --no-daemon
+
+      - name: Run the widget check on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: OUT_DIR="$RUNNER_TEMP/emulator-shots" bash scripts/emulator-widget-check.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-screenshots
+          path: ${{ runner.temp }}/emulator-shots
+          if-no-files-found: warn
+          retention-days: 14
