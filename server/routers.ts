@@ -425,6 +425,23 @@ export const appRouter = router({
       return submission;
     }),
   }),
+  reports: router({
+    submit: publicProcedure.input(z.object({
+      kind: z.enum(["bug", "suggestion"]),
+      message: z.string().trim().min(10).max(2000),
+      screen: z.string().trim().max(120).optional(),
+      appVersion: z.string().trim().max(40).optional(),
+      appBuild: z.string().trim().max(40).optional(),
+      platform: z.string().trim().max(24).optional(),
+      deviceModel: z.string().trim().max(120).optional(),
+    })).mutation(async ({ ctx, input }) => {
+      const identity = requireSignedInIdentity(ctx);
+      const report = await db.createBugReport({ ...input, userId: identity.userId, email: identity.email });
+      await db.recordFeatureUsage({ userId: identity.userId, manualEmail: identity.email, feature: "report" });
+      return report;
+    }),
+    mine: publicProcedure.query(({ ctx }) => db.listBugReportsForEmail(requireSignedInIdentity(ctx).email)),
+  }),
   advertisements: router({
     active: publicProcedure.input(z.object({ placement: z.enum(["home", "tasks", "habits", "finance"]) })).query(({ input }) => db.listActiveInAppAdvertisements(input.placement)),
   }),
@@ -527,6 +544,13 @@ export const appRouter = router({
     dashboard: router({
       metrics: omniAdminProcedure.query(() => db.getAdministratorDashboardMetrics()),
       feedback: omniAdminProcedure.query(() => db.listFeedbackSubmissions()),
+      bugReports: omniAdminProcedure.query(() => db.listBugReports()),
+      setBugReportStatus: omniAdminProcedure.input(z.object({ id: z.number().int().positive(), status: z.enum(["new", "in_review", "fixed", "closed"]), adminNote: z.string().trim().max(500).optional() })).mutation(async ({ ctx, input }) => {
+        await db.updateBugReportStatus(input.id, input.status, input.adminNote ?? null);
+        const actorUserId = ctx.user?.id ?? ctx.manualUserId;
+        if (actorUserId) await db.createAdminAuditLog({ actorUserId, action: "review_bug_report", targetType: "bug_report", targetId: String(input.id), details: input.status });
+        return { success: true } as const;
+      }),
       backupOverview: omniAdminProcedure.query(() => db.getBackupOverview()),
       setFeedbackStatus: omniAdminProcedure.input(z.object({ id: z.number().int().positive(), status: z.enum(["new", "read", "resolved"]) })).mutation(async ({ ctx, input }) => {
         await db.updateFeedbackStatus(input.id, input.status);

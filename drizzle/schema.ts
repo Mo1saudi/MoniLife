@@ -220,6 +220,32 @@ export const feedbackSubmissions = mysqlTable("feedback_submissions", {
 
 export type FeedbackSubmission = typeof feedbackSubmissions.$inferSelect;
 
+/**
+ * A bug report or suggestion the user sends from inside the app. Device and version come from the
+ * app itself so the report is useful without the person typing anything technical.
+ */
+export const bugReports = mysqlTable("bug_reports", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId"),
+  email: varchar("email", { length: 320 }),
+  kind: mysqlEnum("kind", ["bug", "suggestion"]).default("bug").notNull(),
+  message: text("message").notNull(),
+  screen: varchar("screen", { length: 120 }),
+  appVersion: varchar("appVersion", { length: 40 }),
+  appBuild: varchar("appBuild", { length: 40 }),
+  platform: varchar("platform", { length: 24 }),
+  deviceModel: varchar("deviceModel", { length: 120 }),
+  status: mysqlEnum("status", ["new", "in_review", "fixed", "closed"]).default("new").notNull(),
+  adminNote: varchar("adminNote", { length: 500 }),
+  reviewedAt: timestamp("reviewedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [
+  index("bug_reports_status_idx").on(table.status, table.createdAt),
+  index("bug_reports_email_idx").on(table.email, table.createdAt),
+]);
+
+export type BugReport = typeof bugReports.$inferSelect;
+
 export const supportLinks = mysqlTable("support_links", {
   id: int("id").autoincrement().primaryKey(),
   label: varchar("label", { length: 120 }).notNull(),

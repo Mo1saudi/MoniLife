@@ -1,6 +1,6 @@
 import { and, count, desc, eq, gte, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { accountRestrictions, adminAuditLogs, userData, userDataBackups, featureUsageEvents, feedbackSubmissions, focusSessions, habits, inAppAdvertisements, manualProfiles, notificationCampaignDeliveries, notificationCampaigns, notificationDevices, promoCodes, promoRedemptions, subscriptionGrants, subscriptionRequests, supportLinks, tasks, userBadges, userGamification, weeklyAnalyticsSnapshots, weeklyReports, type AdminAuditLog, type InAppAdvertisement, type InsertAdminAuditLog, type InsertInAppAdvertisement, type InsertManualProfile, type InsertNotificationCampaign, type InsertNotificationDevice, type ManualProfile, InsertUser, users } from "../drizzle/schema";
+import { accountRestrictions, adminAuditLogs, bugReports, userData, userDataBackups, featureUsageEvents, feedbackSubmissions, focusSessions, habits, inAppAdvertisements, manualProfiles, notificationCampaignDeliveries, notificationCampaigns, notificationDevices, promoCodes, promoRedemptions, subscriptionGrants, subscriptionRequests, supportLinks, tasks, userBadges, userGamification, weeklyAnalyticsSnapshots, weeklyReports, type AdminAuditLog, type InAppAdvertisement, type InsertAdminAuditLog, type InsertInAppAdvertisement, type InsertManualProfile, type InsertNotificationCampaign, type InsertNotificationDevice, type ManualProfile, InsertUser, users } from "../drizzle/schema";
 import { validateLifeSnapshot } from "../shared/life-snapshot-validation";
 import { ENV } from "./_core/env";
 
@@ -489,6 +489,43 @@ export async function reviewSubscriptionRequest(id: number, decision: "approved"
  * Aggregate backup health for the admin panel: how many accounts keep a copy, when the last one
  * landed and how big they are. No account email, no payload, nothing that identifies a person.
  */
+export async function createBugReport(input: {
+  userId?: number | null;
+  email?: string | null;
+  kind: "bug" | "suggestion";
+  message: string;
+  screen?: string | null;
+  appVersion?: string | null;
+  appBuild?: string | null;
+  platform?: string | null;
+  deviceModel?: string | null;
+}) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available for reports");
+  const result = await database.insert(bugReports).values({ ...input, email: input.email?.toLowerCase() ?? null });
+  const rows = await database.select().from(bugReports).where(eq(bugReports.id, Number(result[0].insertId))).limit(1);
+  if (!rows[0]) throw new Error("The report was not stored");
+  return rows[0];
+}
+
+export async function listBugReportsForEmail(email: string, limit = 30) {
+  const database = await getDb();
+  if (!database) return [];
+  return database.select().from(bugReports).where(eq(bugReports.email, email.toLowerCase())).orderBy(desc(bugReports.createdAt)).limit(limit);
+}
+
+export async function listBugReports(limit = 100) {
+  const database = await getDb();
+  if (!database) return [];
+  return database.select().from(bugReports).orderBy(desc(bugReports.createdAt)).limit(limit);
+}
+
+export async function updateBugReportStatus(id: number, status: "new" | "in_review" | "fixed" | "closed", adminNote?: string | null) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available for reports");
+  await database.update(bugReports).set({ status, adminNote: adminNote ?? null, reviewedAt: status === "new" ? null : new Date() }).where(eq(bugReports.id, id));
+}
+
 export async function getBackupOverview() {
   const database = await getDb();
   if (!database) return { available: false as const };
