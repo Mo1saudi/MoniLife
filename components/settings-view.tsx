@@ -1,7 +1,8 @@
 import { currentVersionName } from "@/lib/app-updater";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from "react-native";
+import { OmniText as Text } from "@/components/omni-text";
 
 import { NativeDateTimePicker } from "@/components/native-date-time-picker";
 import { NOTIFICATION_SCREENS } from "../shared/notification-screens";

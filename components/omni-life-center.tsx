@@ -5,25 +5,8 @@ import * as Haptics from "expo-haptics";
 import * as Notifications from "expo-notifications";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  FlatList,
-  Alert,
-  AppState,
-  ActivityIndicator,
-  Image,
-  Modal,
-  KeyboardAvoidingView,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  TextInput,
-  View,
-  Platform,
-  Linking,
-  useWindowDimensions,
-} from "react-native";
+import { FlatList, Alert, AppState, ActivityIndicator, Image, Modal, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Switch, TextInput, View, Platform, Linking, useWindowDimensions } from "react-native";
+import { OmniText as Text } from "@/components/omni-text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ScreenContainer } from "@/components/screen-container";
@@ -119,6 +102,7 @@ import { canAccessPremiumFeature, hasPremiumAccess } from "@/lib/subscription-gu
 import { habitDailyTarget, scheduleHabitReminderTimes, scheduleTaskReminderOffsets, TASK_REMINDER_OPTIONS, type HabitFrequency, type ReminderTier, type TaskReminderOffset } from "@/lib/task-habit-planning";
 import { habitDayKey, habitDayStamp } from "@/lib/task-habit-rules";
 import { scheduleAdhanFromSettings } from "@/lib/adhan-alarms";
+import { DirectionProvider, setDirectionLanguage } from "@/components/omni-text";
 import { syncPrayerWidgetFromSettings } from "@/lib/prayer-widget";
 import type { CampaignCard, CampaignLinkClick, OmniNotificationTarget } from "@/lib/notification-routing";
 import { loadMutedSections } from "@/lib/notification-sections";
@@ -738,6 +722,9 @@ export function OmniLifeCenter() {
     if (!prefsHydrated) return;
     void AsyncStorage.setItem(OMNI_PREFS_STORAGE_KEY, JSON.stringify({ isArabic, hapticsEnabled, dailyBriefingEnabled }));
   }, [prefsHydrated, isArabic, hapticsEnabled, dailyBriefingEnabled]);
+
+  // قاعدة الاتجاه الواحدة: العربي يمين والإنجليزي شمال، في كل شاشة.
+  useEffect(() => { setDirectionLanguage(isArabic); }, [isArabic]);
 
   // الأذان بيتعاد جدولته كل مرة التطبيق يفتح، مش بس لما المستخدم يدخل تاب العبادة،
   // عشان الألارمات الدقيقة تفضل مجهّزة أيام قدام.
@@ -2424,6 +2411,7 @@ export function OmniLifeCenter() {
   const tabBottomInset = Math.max(insets.bottom, 14);
 
   return (
+    <DirectionProvider isArabic={isArabic}>
     <ScreenContainer edges={["top", "left", "right"]} containerClassName="bg-background" safeAreaClassName="bg-background">
       <OmniNotificationRoutingBridge onTarget={routeFromNotification} onCampaignLinkClick={trackCampaignLinkClick} onCampaignCard={markCampaignCard} onCampaignSection={openCampaignSection} onCampaignScreen={openCampaignScreen} />
       <View style={[styles.app, isWebDesktop && websiteStyles.app]}>
@@ -2594,6 +2582,7 @@ export function OmniLifeCenter() {
         </Modal>
       </View>
     </ScreenContainer>
+    </DirectionProvider>
   );
 }
 

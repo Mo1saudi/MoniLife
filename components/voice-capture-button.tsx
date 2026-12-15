@@ -1,7 +1,8 @@
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from "expo-audio";
 import * as FileSystem from "expo-file-system/legacy";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Animated, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Animated, Platform, Pressable, StyleSheet, View } from "react-native";
+import { OmniText as Text } from "@/components/omni-text";
 
 type VoiceCaptureButtonProps = {
   isArabic: boolean;

@@ -1,6 +1,7 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { OmniText as Text } from "@/components/omni-text";
 
 import { loadMutedSections, toggleMutedSection } from "@/lib/notification-sections";
 import { NOTIFICATION_SECTIONS, type NotificationSection } from "../shared/notification-sections";

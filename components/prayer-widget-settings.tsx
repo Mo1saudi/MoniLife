@@ -1,6 +1,7 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Modal, PanResponder, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Modal, PanResponder, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { OmniText as Text } from "@/components/omni-text";
 
 import {
   DEFAULT_PRAYER_WIDGET,

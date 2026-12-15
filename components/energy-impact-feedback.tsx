@@ -1,6 +1,7 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useEffect } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, View } from "react-native";
+import { OmniText as Text } from "@/components/omni-text";
 
 import type { EnergyImpact } from "@/lib/behavioral-recovery";
 

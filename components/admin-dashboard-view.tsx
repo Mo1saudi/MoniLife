@@ -1,6 +1,7 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Image, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { OmniText as Text } from "@/components/omni-text";
 
 import { AdminAdvertisingPanel, type InAppAdvertisement } from "@/components/admin-advertising-panel";
 import { AdminSupportLinksPanel } from "@/components/admin-support-links-panel";

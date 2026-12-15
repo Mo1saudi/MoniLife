@@ -1,6 +1,7 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useEffect, useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Modal, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { OmniText as Text } from "@/components/omni-text";
 
 type Props = { visible: boolean; isArabic: boolean; onClose: () => void; onSave: (entries: string[]) => void };
 

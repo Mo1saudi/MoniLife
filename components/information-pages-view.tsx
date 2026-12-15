@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { OmniText as Text } from "@/components/omni-text";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 
 import { INFORMATION_PAGE_LABELS, type InformationContent, type InformationPageKey } from "@/lib/information-content";

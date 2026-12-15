@@ -1,5 +1,6 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, View } from "react-native";
+import { OmniText as Text } from "@/components/omni-text";
 
 type Props = { visible: boolean; isArabic: boolean; taskTitle: string; onRecover: () => void; onDismiss: () => void };
 const colors = { canvas: "#08182B", card: "#0E2438", emerald: "#5EEAD4", cyan: "#2DD4BF", ink: "#EAF7F8", muted: "#7E96A8" };

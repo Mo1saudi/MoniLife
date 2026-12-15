@@ -1,6 +1,7 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { OmniText as Text } from "@/components/omni-text";
 
 import { TASK_PRIORITIES, TASK_PRIORITY_META, type TaskPriority } from "@/lib/task-priority";
 import type { BulkCaptureDraft } from "@/lib/bulk-capture";

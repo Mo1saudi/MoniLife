@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { OmniText as Text } from "@/components/omni-text";
 
 /**
  * A screen that throws must not take the whole app down to a white page. This catches the error,

@@ -1,5 +1,6 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { Pressable, StyleSheet, Text } from "react-native";
+import { Pressable, StyleSheet } from "react-native";
+import { OmniText as Text } from "@/components/omni-text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 type FixedBackControlProps = {

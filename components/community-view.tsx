@@ -1,7 +1,8 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import * as ImagePicker from "expo-image-picker";
 import { useEffect, useState } from "react";
-import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { OmniText as Text } from "@/components/omni-text";
 
 import { trpc } from "@/lib/trpc";
 import { PAYMENT_METHODS, SUBSCRIPTION_PLANS } from "@/shared/subscription-plans";

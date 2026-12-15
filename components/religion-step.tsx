@@ -1,6 +1,7 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { OmniText as Text } from "@/components/omni-text";
 
 import { RELIGION_OPTIONS, type ReligionChoice } from "@/lib/religion-preference";
 

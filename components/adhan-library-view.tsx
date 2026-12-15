@@ -1,7 +1,8 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-audio";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { OmniText as Text } from "@/components/omni-text";
 
 import { ADHAN_CATALOG, adhanAsset, formatSize, type AdhanVariant } from "@/lib/adhan-library";
 import { loadPrayerSettings, savePrayerSettings, type PrayerSettings } from "@/lib/prayer-settings";

@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { OmniText as Text } from "@/components/omni-text";
 
 import { habitMomentum, habitMomentumCopy, habitWeek, habitWeekStats, smallestStep, weekdayName, type HabitLike } from "@/lib/habit-psychology";
 

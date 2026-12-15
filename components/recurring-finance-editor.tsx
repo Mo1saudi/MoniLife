@@ -1,6 +1,7 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { OmniText as Text } from "@/components/omni-text";
 
 import { NativeDateTimePicker } from "@/components/native-date-time-picker";
 import { RECURRING_FINANCE_REMINDER_FREQUENCIES, type RecurringFinanceReminderFrequency } from "@/lib/recurring-finance-rules";

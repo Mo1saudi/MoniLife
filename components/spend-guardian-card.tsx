@@ -1,6 +1,7 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { OmniText as Text } from "@/components/omni-text";
 
 import { getGeminiKey, setGeminiKey, testGeminiKey } from "@/lib/gemini";
 import { DEFAULT_SPEND_GUARDIAN, loadSpendGuardian, saveSpendGuardian, type SpendGuardianSettings } from "@/lib/spend-guardian";

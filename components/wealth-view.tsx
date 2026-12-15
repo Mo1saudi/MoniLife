@@ -1,6 +1,7 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { OmniText as Text } from "@/components/omni-text";
 
 import { computeWealth, changeSinceLastMonth, wealthMovements, type WealthAccount, type WealthAccountKind, type WealthDebt, type WealthSnapshot } from "@/lib/wealth";
 import { goalProgress, savedThisMonth, type SavingsGoal } from "@/lib/savings-goals";

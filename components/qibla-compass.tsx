@@ -1,6 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { OmniText as Text } from "@/components/omni-text";
 
 import { isCompassSupported, startCompass, stopCompass, subscribeHeading, type CompassAccuracy } from "@/lib/qibla-compass";
 import { angleDelta, isAligned, needleRotation } from "@/lib/qibla-geometry";

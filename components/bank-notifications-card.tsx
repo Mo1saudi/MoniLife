@@ -1,6 +1,7 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, AppState, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, AppState, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from "react-native";
+import { OmniText as Text } from "@/components/omni-text";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { hasBankNotificationAccess, listInstalledApps, openBankNotificationSettings, preselectPackages, readAllowlist, setBankNotificationCaptureEnabled, writeAllowlist, type InstalledApp } from "@/lib/bank-notifications";

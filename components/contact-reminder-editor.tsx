@@ -1,6 +1,7 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useEffect, useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Modal, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { OmniText as Text } from "@/components/omni-text";
 
 import { NativeDateTimePicker } from "@/components/native-date-time-picker";
 import { CONTACT_REMINDER_CADENCES, contactReminderCadenceLabel, type ContactRelationshipReminder } from "@/lib/contact-reminder-rules";
