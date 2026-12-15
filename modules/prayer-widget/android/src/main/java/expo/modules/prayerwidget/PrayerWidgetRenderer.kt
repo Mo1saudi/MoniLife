@@ -90,12 +90,15 @@ class PrayerWidgetRenderer(private val context: Context) {
     return bitmap
   }
 
+  /** The element style carries a parsed colour; the config fallback wants the hex string form. */
+  private fun hex(color: Int): String = String.format("#%06X", 0xFFFFFF and color)
+
   private fun drawTopRow(canvas: Canvas, config: PrayerWidgetConfig, width: Float, y: Float, scale: Float, shadow: Boolean, shadowColor: Int) {
     val pad = 14f * scale
     val textStyle = config.el("text", "#FFFFFF", 11.5f, "cairo")
-    val cityStyle = config.el("city", textStyle.color, textStyle.size, textStyle.font)
-    val dateStyle = config.el("date", textStyle.color, textStyle.size, textStyle.font)
-    val weatherStyle = config.el("weather", textStyle.color, textStyle.size, textStyle.font)
+    val cityStyle = config.el("city", hex(textStyle.color), textStyle.size, textStyle.font)
+    val dateStyle = config.el("date", hex(textStyle.color), textStyle.size, textStyle.font)
+    val weatherStyle = config.el("weather", hex(textStyle.color), textStyle.size, textStyle.font)
     if (cityStyle.visible) {
       canvas.drawText(config.contentCity, width - pad, y, paint(cityStyle, scale, Paint.Align.RIGHT, shadow, shadowColor))
     }
@@ -112,8 +115,8 @@ class PrayerWidgetRenderer(private val context: Context) {
     val cells = config.cells
     if (cells.isEmpty()) return
     val textStyle = config.el("text", "#FFFFFF", 10f, "cairo")
-    val nameStyle = config.el("prayers", textStyle.color, 10f, "cairo")
-    val timeStyle = config.el("times", textStyle.color, 10.5f, "cairo")
+    val nameStyle = config.el("prayers", hex(textStyle.color), 10f, "cairo")
+    val timeStyle = config.el("times", hex(textStyle.color), 10.5f, "cairo")
     if (!nameStyle.visible && !timeStyle.visible) return
     val column = (width - pad * 2) / cells.size
     val namePaint = paint(nameStyle, scale, Paint.Align.CENTER, shadow, shadowColor)
