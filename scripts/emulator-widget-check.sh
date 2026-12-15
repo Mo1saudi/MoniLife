@@ -403,6 +403,64 @@ add_widget_via_picker() {
   return 0
 }
 
+
+cat > /tmp/widget_bounds.py <<'PYEOF'
+import re, sys
+try:
+    xml = open("/tmp/ui.xml", encoding="utf-8").read()
+except Exception:
+    sys.exit(1)
+best = None
+for node in re.findall(r"<node[^>]*>", xml):
+    rid = re.search(r'resource-id="([^"]*)"', node)
+    cls = re.search(r'class="([^"]*)"', node)
+    if not rid and not cls:
+        continue
+    ident = (rid.group(1) if rid else "") + " " + (cls.group(1) if cls else "")
+    if "omni_prayer" not in ident and "ImageView" not in ident:
+        continue
+    bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not bounds:
+        continue
+    x1, y1, x2, y2 = map(int, bounds.groups())
+    area = (x2 - x1) * (y2 - y1)
+    if area <= 0:
+        continue
+    if best is None or area > best[0]:
+        best = (area, x1, y1, x2, y2)
+if best is None:
+    sys.exit(1)
+print(best[1], best[2], best[3], best[4])
+PYEOF
+
+# Widgets are placed at the launcher's default span; drag the corner handle to hit the other sizes.
+resize_widget() {
+  local delta="$1"
+  local label="$2"
+  refresh_dump
+  local box
+  box=$(python3 /tmp/widget_bounds.py 2>/dev/null)
+  if [ -z "$box" ]; then echo "resize: widget bounds not found"; return 1; fi
+  set -- $box
+  local x1=$1 y1=$2 x2=$3 y2=$4
+  local cx=$(( (x1 + x2) / 2 )) cy=$(( (y1 + y2) / 2 ))
+  local hx=$(( x2 - 6 )) hy=$(( y2 - 6 ))
+  echo "resize: widget $x1,$y1 - $x2,$y2 (delta $delta)"
+  adb shell input swipe $cx $cy $cx $cy 1300 >/dev/null 2>&1 || true
+  sleep 3
+  refresh_dump
+  dump_texts
+  shot "$label-resize-handles"
+  adb shell input swipe $hx $hy $hx $((hy + delta)) 900 >/dev/null 2>&1 || true
+  sleep 3
+  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+  sleep 4
+  adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+  sleep 4
+  echo "appwidget options now:"
+  adb shell dumpsys appwidget 2>/dev/null | grep -A4 "com.app.omnilifecenter" | grep -E "minWidth|minHeight|maxWidth|maxHeight" | head -6 || true
+}
+
 echo "== add widget =="
 if ! wait_for "إضافة الويدجت للشاشة" 6 && ! wait_for "Add widget" 3; then
   echo "add button missing"
@@ -438,10 +496,22 @@ if [ "$(widget_bound)" -eq 0 ]; then
   sleep 6
   echo "bound widgets after picker: $(widget_bound)"
 fi
-shot 05-home-widget
+shot 05-home-widget-medium
+echo "appwidget options at default:"
+adb shell dumpsys appwidget 2>/dev/null | grep -A4 "com.app.omnilifecenter" | grep -E "minWidth|minHeight" | head -4 || true
+
+echo "== resize smaller =="
+resize_widget -260 small
+shot 06-home-widget-small
+
+echo "== resize larger =="
+resize_widget 520 large
+shot 07-home-widget-large
+
+echo "== settle =="
 adb shell input keyevent KEYCODE_HOME
-sleep 75
-shot 06-home-widget-after-a-minute
+sleep 70
+shot 08-home-widget-after-a-minute
 
 if [ "$(widget_bound)" -eq 0 ]; then
   echo "widget never landed on the home screen"
