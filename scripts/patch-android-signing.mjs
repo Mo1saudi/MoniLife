@@ -56,16 +56,22 @@ gradle = gradle.replace(debugConfig, debugConfig + `        if (releaseStorePath
         }
 `);
 
-const releaseLine = "            signingConfig signingConfigs.debug\n        }\n        release {";
-if (!gradle.includes(releaseLine)) {
+// The Expo template writes `signingConfig signingConfigs.debug` inside the release block.
+// Prepending our line is not enough: the template's own line comes later and wins.
+const releaseStart = gradle.indexOf("        release {");
+if (releaseStart === -1) {
   console.error("Could not find the release buildType to switch its signing config.");
   process.exit(1);
 }
-gradle = gradle.replace(releaseLine, `            signingConfig signingConfigs.debug
-        }
-        release {
-            // A real keystore comes from CI; without one the debug key keeps local builds working.
-            signingConfig releaseStorePath ? signingConfigs.release : signingConfigs.debug`);
+const templateSigning = "signingConfig signingConfigs.debug";
+const signingOffset = gradle.indexOf(templateSigning, releaseStart);
+const replacement = "signingConfig releaseStorePath ? signingConfigs.release : signingConfigs.debug";
+gradle = signingOffset === -1
+  ? gradle.slice(0, releaseStart + "        release {".length) + "\n            " + replacement + gradle.slice(releaseStart + "        release {".length)
+  : gradle.slice(0, signingOffset) + replacement + gradle.slice(signingOffset + templateSigning.length);
+
+const blockStart = gradle.indexOf("        release {");
+console.log(gradle.slice(blockStart, gradle.indexOf("}", blockStart) + 1));
 
 writeFileSync(path, gradle);
 console.log("Release signing wired from the OMNI_* environment variables.");

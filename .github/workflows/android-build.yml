@@ -73,9 +73,17 @@ jobs:
           ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a -x lintVitalRelease --no-daemon
 
       - name: Report the built APK
+        env:
+          KEYSTORE_PRESENT: ${{ secrets.OMNI_KEYSTORE_BASE64 != '' }}
         run: |
           ls -la android/app/build/outputs/apk/release/
           sha256sum android/app/build/outputs/apk/release/*.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
+          "$BT/apksigner" verify --print-certs android/app/build/outputs/apk/release/*.apk | tee /tmp/certs.txt
+          if [ "$KEYSTORE_PRESENT" = "true" ] && grep -q "CN=Android Debug" /tmp/certs.txt; then
+            echo "::error::The APK is debug-signed even though the release keystore secret is present."
+            exit 1
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
