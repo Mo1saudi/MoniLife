@@ -23,9 +23,16 @@ async function previewAdhan(sound: AdhanSound, adhanId: string) {
   setTimeout(() => player.remove(), (sound === "short" ? 46 : 88) * 1_000);
 }
 
-type Props = { isArabic: boolean; scope: string };
+type Props = {
+  isArabic: boolean;
+  scope: string;
+  /** Every screen reachable from here needs a row that opens it: a screen with no way in does not exist. */
+  onOpenMushaf?: () => void;
+  onOpenAdhanLibrary?: () => void;
+  onOpenWidgetSettings?: () => void;
+};
 
-export function PrayerView({ isArabic, scope }: Props) {
+export function PrayerView({ isArabic, scope, onOpenMushaf, onOpenAdhanLibrary, onOpenWidgetSettings }: Props) {
   const t = (ar: string, en: string) => (isArabic ? ar : en);
   const [settings, setSettings] = useState<PrayerSettings | null>(null);
   const [place, setPlace] = useState<ResolvedPlace | null>(null);
@@ -162,6 +169,27 @@ export function PrayerView({ isArabic, scope }: Props) {
           <Text style={styles.panelTitle}>{t("صوت الأذان", "Adhan sound")}</Text>
           <View style={styles.panelValue}><Text style={styles.valueText}>{isArabic ? ADHAN_SOUNDS.find((item) => item.id === (settings?.adhanSound ?? "full"))?.ar : ADHAN_SOUNDS.find((item) => item.id === (settings?.adhanSound ?? "full"))?.en}</Text><MaterialIcons name="expand-more" size={16} color={colors.muted} /></View>
         </Pressable>
+
+        {onOpenMushaf ? (
+          <Pressable onPress={onOpenMushaf} style={({ pressed }) => [styles.panel, styles.panelRow, pressed && styles.pressed]}>
+            <Text style={styles.panelTitle}>{t("المصحف", "Mushaf")}</Text>
+            <View style={styles.panelValue}><Text style={styles.valueText}>{t("١١٤ سورة · تفسير · استماع", "114 surahs · tafsir · listening")}</Text><MaterialIcons name="chevron-left" size={16} color={colors.muted} /></View>
+          </Pressable>
+        ) : null}
+
+        {onOpenAdhanLibrary ? (
+          <Pressable onPress={onOpenAdhanLibrary} style={({ pressed }) => [styles.panel, styles.panelRow, pressed && styles.pressed]}>
+            <Text style={styles.panelTitle}>{t("مكتبة الأذان", "Adhan library")}</Text>
+            <View style={styles.panelValue}><Text style={styles.valueText}>{t("اختار المؤذن واسمع قبل ما تحفظ", "Pick a muezzin and preview it")}</Text><MaterialIcons name="chevron-left" size={16} color={colors.muted} /></View>
+          </Pressable>
+        ) : null}
+
+        {onOpenWidgetSettings ? (
+          <Pressable onPress={onOpenWidgetSettings} style={({ pressed }) => [styles.panel, styles.panelRow, pressed && styles.pressed]}>
+            <Text style={styles.panelTitle}>{t("إعدادات الودجت", "Widget settings")}</Text>
+            <View style={styles.panelValue}><Text style={styles.valueText}>{t("شكل ودجت الصلاة على الشاشة الرئيسية", "How the prayer widget looks on your home screen")}</Text><MaterialIcons name="chevron-left" size={16} color={colors.muted} /></View>
+          </Pressable>
+        ) : null}
 
         <Pressable onPress={() => setPlacePickerOpen(true)} style={({ pressed }) => [styles.panel, styles.panelRow, pressed && styles.pressed]}>
           <Text style={styles.panelTitle}>{t("المكان", "Place")}</Text>

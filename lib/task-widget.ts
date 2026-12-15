@@ -34,11 +34,11 @@ export async function refreshAndroidTaskWidget() {
 }
 
 /** Reads and clears a route set by an Android app shortcut (for example "add-task"). */
-export async function consumeAppShortcutRoute(): Promise<"today" | "add-task" | null> {
+export async function consumeAppShortcutRoute(): Promise<"today" | "add-task" | "prayer" | null> {
   const module = nativeModule();
   if (!module || !module.consumeLaunchRouteAsync || !(await module.isAvailableAsync())) return null;
   const route = await module.consumeLaunchRouteAsync();
-  return route === "today" || route === "add-task" ? route : null;
+  return route === "today" || route === "add-task" || route === "prayer" ? route : null;
 }
 
 /** Reads and clears an action that launched the app from the Android home-screen widget. */
