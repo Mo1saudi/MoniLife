@@ -6,6 +6,10 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.PowerManager
 import android.provider.Settings
 import expo.modules.kotlin.modules.Module
@@ -19,8 +23,45 @@ class OmniFocusDndModule : Module() {
 
   private fun context() = appContext.reactContext
 
+  private var compassManager: SensorManager? = null
+  private var compassListener: SensorEventListener? = null
+  private var lastHeading = 0f
+  private var lastEmitAt = 0L
+  private var lastAccuracy = "unknown"
+
+  private fun stopCompass() {
+    compassListener?.let { listener -> compassManager?.unregisterListener(listener) }
+    compassListener = null
+  }
+
+  /** Heading in degrees from magnetic north, smoothed so the needle does not jitter. */
+  private fun headingFrom(event: SensorEvent): Float? {
+    if (event.values.size < 3) return null
+    val rotation = FloatArray(9)
+    SensorManager.getRotationMatrixFromVector(rotation, event.values)
+    val orientation = FloatArray(3)
+    SensorManager.getOrientation(rotation, orientation)
+    return ((Math.toDegrees(orientation[0].toDouble()) + 360.0) % 360.0).toFloat()
+  }
+
+  private fun smoothHeading(current: Float, next: Float, alpha: Float): Float {
+    var delta = next - current
+    if (delta > 180f) delta -= 360f
+    if (delta < -180f) delta += 360f
+    var value = current + delta * alpha
+    if (value < 0f) value += 360f
+    if (value >= 360f) value -= 360f
+    return value
+  }
+
   override fun definition() = ModuleDefinition {
     Name("OmniFocusDnd")
+
+    Events("onHeading")
+
+    OnDestroy {
+      stopCompass()
+    }
 
     AsyncFunction("consumeLaunchRouteAsync") {
       val activity = appContext.currentActivity ?: return@AsyncFunction null
@@ -71,6 +112,44 @@ class OmniFocusDndModule : Module() {
     AsyncFunction("setSmsReceiverEnabledAsync") { enabled: Boolean ->
       val context = context() ?: return@AsyncFunction false
       OmniSmsReceiver.setEnabled(context, enabled)
+      true
+    }
+
+    AsyncFunction("startCompassAsync") {
+      val context = context() ?: return@AsyncFunction false
+      stopCompass()
+      val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return@AsyncFunction false
+      // Only the rotation vector is trusted: a magnetometer alone can point confidently in the wrong direction.
+      val sensor = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) ?: return@AsyncFunction false
+      compassManager = manager
+      lastHeading = 0f
+      lastAccuracy = "unknown"
+      val listener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+          val degrees = headingFrom(event) ?: return
+          lastHeading = smoothHeading(lastHeading, degrees, 0.18f)
+          val now = System.currentTimeMillis()
+          if (now - lastEmitAt < 80L) return
+          lastEmitAt = now
+          sendEvent("onHeading", mapOf("heading" to lastHeading.toDouble(), "accuracy" to lastAccuracy))
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+          lastAccuracy = when (accuracy) {
+            SensorManager.SENSOR_STATUS_ACCURACY_HIGH -> "high"
+            SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM -> "medium"
+            SensorManager.SENSOR_STATUS_ACCURACY_LOW -> "low"
+            else -> "unreliable"
+          }
+        }
+      }
+      compassListener = listener
+      manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+      true
+    }
+
+    AsyncFunction("stopCompassAsync") {
+      stopCompass()
       true
     }
 

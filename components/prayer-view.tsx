@@ -7,6 +7,7 @@ import { findPrayerPlace, PRAYER_PLACES, resolveDevicePlace, type ResolvedPlace 
 import { loadPrayerLog, prayerLoggable, togglePrayerLogged } from "@/lib/prayer-log";
 import { ADHAN_SOUNDS, loadPrayerSettings, savePrayerSettings, type AdhanSound, type PrayerSettings } from "@/lib/prayer-settings";
 import { adhanAsset } from "@/lib/adhan-library";
+import { QiblaCompass } from "@/components/qibla-compass";
 import { arabicDigits, ltrNumber, computePrayerTimes, formatClock, formatCountdown, hijriDate, nextPrayer, PRAYER_LABELS, PRAYER_METHODS, qiblaBearing, type PrayerKey } from "@/lib/prayer-times";
 
 const colors = { canvas: "#08182B", card: "#0A1D32", panel: "#0D2033", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "rgba(45,212,191,0.22)", gold: "#F2C14E" };
@@ -153,7 +154,7 @@ export function PrayerView({ isArabic, scope }: Props) {
               <Text style={styles.panelTitle}>{t("اتجاه القبلة", "Qibla direction")}</Text>
               <Text style={styles.panelNote}>{bearing === null ? t("محتاجين مكان", "Needs a place") : t(`${arabicDigits(bearing)}° من الشمال — خلي الموبايل أفقي`, `${bearing}° from north — hold the phone flat`)}</Text>
             </View>
-            <View style={styles.compass}><View style={[styles.needle, { transform: [{ rotate: `${bearing ?? 0}deg` }] }]} /></View>
+            <QiblaCompass t={t} bearing={bearing} />
           </View>
         </View>
 

@@ -22,6 +22,9 @@ declare class OmniFocusDndModule extends NativeModule {
   setBankNotificationAllowlistAsync(packagesJson: string): Promise<boolean>;
   drainBankNotificationsAsync(): Promise<string>;
   listInstalledAppsAsync(): Promise<string>;
+  startCompassAsync(): Promise<boolean>;
+  stopCompassAsync(): Promise<boolean>;
+  addListener(eventName: 'onHeading', listener: (payload: { heading: number; accuracy: string }) => void): { remove: () => void };
 }
 
 // Some managed Android builds do not include this optional custom bridge.
