@@ -82,6 +82,28 @@ dismiss_onboarding() {
   return 1
 }
 
+# System ANR / crash dialogs steal the foreground from the app; clear them.
+dismiss_dialogs() {
+  refresh_dump
+  [ -s /tmp/ui.xml ] || return 0
+  if grep -q "isn't responding\|لا يستجيب\|has stopped\|تم إيقاف" /tmp/ui.xml; then
+    tap_text "Wait" || tap_text "انتظار" || tap_text "Close app" || tap_text "إغلاق التطبيق" || true
+    sleep 2
+  fi
+}
+
+# Bring the app back if a launcher dialog or another window took over.
+ensure_app_foreground() {
+  local focus
+  focus=$(adb shell dumpsys window 2>/dev/null | grep -m1 "mCurrentFocus" || true)
+  case "$focus" in
+    *"$PKG"*) return 0 ;;
+  esac
+  echo "foreground was: ${focus:-unknown}"
+  adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+  sleep 6
+}
+
 cat > /tmp/find_text.py <<'PYEOF'
 import re, sys
 label = sys.argv[1]
