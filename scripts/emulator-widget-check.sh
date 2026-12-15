@@ -165,11 +165,11 @@ fill_edit() {
 sign_up_test_account() {
   local stamp
   stamp=$(date +%s)
-  TEST_EMAIL="emulator${stamp}@omnilife.test"
+  TEST_EMAIL="test_widget_verify${stamp}@omnilife.test"
   echo "signing up $TEST_EMAIL"
   tap_text "إنشاء حساب جديد" || return 1
   sleep 3
-  fill_edit 0 "Emulator Test"
+  fill_edit 0 "test_widget_verify"
   fill_edit 1 "31"
   fill_edit 2 "$TEST_EMAIL"
   fill_edit 3 "01000000000"
