@@ -3,6 +3,8 @@ import * as FileSystem from "expo-file-system/legacy";
 import * as IntentLauncher from "expo-intent-launcher";
 import { Linking, Platform } from "react-native";
 
+import { BUILD_VERSION_CODE, BUILD_VERSION_NAME } from "../shared/build-info";
+
 /**
  * In-app updater. The release manifest lives in the public updates repository and is the only
  * source of truth for the newest APK, so the app never depends on an app store listing.
@@ -20,16 +22,33 @@ export type UpdateState = {
   message: string;
 };
 
-export function currentVersionName() {
-  return Constants.expoConfig?.version ?? "0.0.0";
-}
-
-export function currentVersionCode() {
-  const fromConfig = Constants.expoConfig?.android?.versionCode;
-  if (typeof fromConfig === "number" && fromConfig > 0) return fromConfig;
-  const parts = currentVersionName().split(".").map((value) => Number.parseInt(value, 10) || 0);
+function versionNameToCode(name: string) {
+  const parts = name.split(".").map((value) => Number.parseInt(value, 10) || 0);
   const [major = 0, minor = 0, patch = 0] = parts;
   return major * 10000 + minor * 100 + patch;
+}
+
+/**
+ * The version written inside the APK's assets/app.config. It is the only version value the running
+ * JavaScript can read from the device, and a repacked APK can carry an older copy than its bundle.
+ */
+function embeddedVersionCode() {
+  const fromConfig = Number.parseInt(String(Constants.expoConfig?.android?.versionCode ?? ""), 10);
+  if (Number.isFinite(fromConfig) && fromConfig > 0) return fromConfig;
+  return versionNameToCode(Constants.expoConfig?.version ?? "");
+}
+
+/** Highest version this build can prove it is: the bundle value wins over a stale embedded config. */
+export function currentVersionCode() {
+  const baked = Number.parseInt(String(BUILD_VERSION_CODE ?? ""), 10);
+  const fromBundle = Number.isFinite(baked) && baked > 0 ? baked : 0;
+  return Math.max(embeddedVersionCode(), fromBundle);
+}
+
+export function currentVersionName() {
+  const fromBundle = Number.parseInt(String(BUILD_VERSION_CODE ?? ""), 10);
+  if (Number.isFinite(fromBundle) && fromBundle > embeddedVersionCode()) return BUILD_VERSION_NAME;
+  return Constants.expoConfig?.version ?? BUILD_VERSION_NAME ?? "0.0.0";
 }
 
 function parseManifest(payload: unknown): UpdateManifest | null {

@@ -1,8 +1,8 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { checkForUpdate, currentVersionName, downloadAndInstall, isNewer, type UpdateManifest } from "@/lib/app-updater";
+import { cachedUpdate, checkForUpdate, currentVersionName, downloadAndInstall, isNewer, type UpdateManifest } from "@/lib/app-updater";
 
 import { arabicUpdateNotes } from "@/lib/update-notes";
 
@@ -34,6 +34,20 @@ export function AppUpdateCard({ isArabic }: { isArabic: boolean }) {
   useEffect(() => {
     void runCheck(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // After the installer finishes the app comes back to the foreground with the new build, so the
+  // banner has to clear itself instead of waiting for the user to force close the app.
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (next) => {
+      if (next !== "active") return;
+      const known = cachedUpdate();
+      if (!known || isNewer(known)) return;
+      setManifest(known);
+      setStatus("current");
+      setMessage("");
+    });
+    return () => subscription.remove();
   }, []);
 
   const install = async () => {
