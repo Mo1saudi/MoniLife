@@ -81,6 +81,7 @@ import { dismissReligionStep, isReligionStepDismissed, loadReligionChoice, relig
 import { ReligionStep } from "@/components/religion-step";
 import { PrayerView } from "@/components/prayer-view";
 import { ReligionHub } from "@/components/religion-hub";
+import { ScreenBoundary } from "@/components/screen-boundary";
 import { PrayerWidgetSettings } from "@/components/prayer-widget-settings";
 import { AdhanLibraryView } from "@/components/adhan-library-view";
 import { MushafView } from "@/components/mushaf-view";
@@ -2230,7 +2231,7 @@ export function OmniLifeCenter() {
           <Icon name="arrow-forward" size={18} color={palette.cyan} />
           <Text style={{ color: palette.cyan, fontSize: 13, fontWeight: "800" }}>{t("رجوع للعبادة", "Back to worship")}</Text>
         </Pressable>
-        <PrayerView isArabic={isArabic} scope={religionScope || "local"} onOpenMushaf={() => setScreen("mushaf")} onOpenAdhanLibrary={() => setScreen("adhanLibrary")} onOpenWidgetSettings={() => setScreen("widgetSettings")} />
+        <ScreenBoundary isArabic={isArabic} onBack={() => setScreen("prayer")}><PrayerView isArabic={isArabic} scope={religionScope || "local"} onOpenMushaf={() => setScreen("mushaf")} onOpenAdhanLibrary={() => setScreen("adhanLibrary")} onOpenWidgetSettings={() => setScreen("widgetSettings")} /></ScreenBoundary>
       </View>
     )
     // These three open from the prayer tab; the back row keeps them from becoming a dead end.
@@ -2240,7 +2241,7 @@ export function OmniLifeCenter() {
           <Icon name="arrow-forward" size={18} color={palette.cyan} />
           <Text style={{ color: palette.cyan, fontSize: 13, fontWeight: "800" }}>{t("رجوع للصلاة", "Back to prayer")}</Text>
         </Pressable>
-        {screen === "widgetSettings" ? <PrayerWidgetSettings isArabic={isArabic} scope={religionScope || "local"} /> : screen === "adhanLibrary" ? <AdhanLibraryView isArabic={isArabic} scope={religionScope || "local"} /> : <MushafView isArabic={isArabic} />}
+        <ScreenBoundary isArabic={isArabic} onBack={() => setScreen("prayer")}>{screen === "widgetSettings" ? <PrayerWidgetSettings isArabic={isArabic} scope={religionScope || "local"} /> : screen === "adhanLibrary" ? <AdhanLibraryView isArabic={isArabic} scope={religionScope || "local"} /> : <MushafView isArabic={isArabic} />}</ScreenBoundary>
       </View>
     )
     : screen === "habits" ? <HabitsView t={t} isArabic={isArabic} section={habitSection} setSection={setHabitSection} habits={habits} completionCounts={habitCompletionCounts} isPremium={hasPlanningPremium} wheel={wheel} setWheel={setWheel} average={wheelAverage} zenRunning={zenRunning} zenSeconds={zenSeconds} onToggleZen={() => setZenRunning((running) => !running)} onResetZen={() => { setZenRunning(false); setZenSeconds(25 * 60); }} onComplete={completeHabit} onEmergency={(id) => setHabits((current) => current.map((habit) => habit.id === id ? { ...habit, emergency: !habit.emergency } : habit))} onDelete={confirmHabitDeletion} onAdd={() => setPlannerMode("habit")} />
