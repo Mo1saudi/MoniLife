@@ -159,6 +159,7 @@ class PrayerWidgetRenderer(private val context: Context) {
     val nameStyle = config.el("prayers", hex(textStyle.color), 10f, "cairo")
     val timeStyle = config.el("times", hex(textStyle.color), 10.5f, "cairo")
     if (!nameStyle.visible && !timeStyle.visible) return
+    val accent = config.el("next", "#F5B400", 11f, "cairo").color
     if (config.layoutPrayerRow == "single") {
       // Everything on one line per prayer: «الفجر ٥:١١».
       val columnWidth = (width - pad * 2) / cells.size
@@ -194,7 +195,6 @@ class PrayerWidgetRenderer(private val context: Context) {
     val column = (width - pad * 2) / cells.size
     val namePaint = paint(nameStyle, scale, Paint.Align.CENTER, shadow, shadowColor)
     val timePaint = paint(timeStyle, scale, Paint.Align.CENTER, shadow, shadowColor)
-    val accent = config.el("next", "#F5B400", 11f, "cairo").color
     val nameBaseline = height - 30f * scale
     val timeBaseline = height - 11f * scale
     cells.forEachIndexed { index, cell ->
