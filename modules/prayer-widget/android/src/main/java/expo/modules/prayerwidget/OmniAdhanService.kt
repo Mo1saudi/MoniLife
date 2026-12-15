@@ -57,8 +57,15 @@ class OmniAdhanService : Service() {
     return true
   }
 
+  /** الملف الصوتي بنفس معرّف المكتبة (makkah / madinah / adhan-1..3)، ولو مش موجود يرجع لمكة بدل ما يفضل ساكت. */
+  private fun assetName(sound: String, variant: String): String {
+    val suffix = if (variant == "short") "-short" else ""
+    val candidates = listOf("adhan/$sound$suffix.m4a", "adhan/$sound.m4a", "adhan/makkah$suffix.m4a", "adhan/makkah.m4a")
+    return candidates.firstOrNull { name -> try { assets.open(name).close(); true } catch (_: Exception) { false } } ?: "adhan/makkah.m4a"
+  }
+
   private fun play(sound: String, variant: String) {
-    val asset = "adhan/$sound${if (variant == "short") "-short" else ""}.m4a"
+    val asset = assetName(sound, variant)
     try {
       player = MediaPlayer().apply {
         setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())

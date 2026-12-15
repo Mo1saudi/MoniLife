@@ -118,6 +118,7 @@ import { getAndroidBackgroundReliabilityStatus, openAndroidBatteryOptimizationSe
 import { canAccessPremiumFeature, hasPremiumAccess } from "@/lib/subscription-guard";
 import { habitDailyTarget, scheduleHabitReminderTimes, scheduleTaskReminderOffsets, TASK_REMINDER_OPTIONS, type HabitFrequency, type ReminderTier, type TaskReminderOffset } from "@/lib/task-habit-planning";
 import { habitDayKey, habitDayStamp } from "@/lib/task-habit-rules";
+import { scheduleAdhanFromSettings } from "@/lib/adhan-alarms";
 import type { CampaignCard, CampaignLinkClick, OmniNotificationTarget } from "@/lib/notification-routing";
 import { loadMutedSections } from "@/lib/notification-sections";
 import { isSectionDeliverable, notificationSectionLabel, notificationSectionScreen, type NotificationSection } from "../shared/notification-sections";
@@ -689,6 +690,14 @@ export function OmniLifeCenter() {
     if (!prefsHydrated) return;
     void AsyncStorage.setItem(OMNI_PREFS_STORAGE_KEY, JSON.stringify({ isArabic, hapticsEnabled, dailyBriefingEnabled }));
   }, [prefsHydrated, isArabic, hapticsEnabled, dailyBriefingEnabled]);
+
+  // الأذان بيتعاد جدولته كل مرة التطبيق يفتح، مش بس لما المستخدم يدخل تاب العبادة،
+  // عشان الألارمات الدقيقة تفضل مجهّزة أيام قدام.
+  useEffect(() => {
+    if (!religionScope) return;
+    void scheduleAdhanFromSettings(religionScope, new Date(), isArabic).catch(() => null);
+  }, [religionScope, isArabic]);
+
 
   // عدّاد العادات مربوط باليوم: أول ما اليوم يتغيّر بيرجع صفر لوحده.
   useEffect(() => {
