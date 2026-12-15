@@ -116,6 +116,72 @@ ensure_app_foreground() {
   sleep 6
 }
 
+cat > /tmp/tap_edit.py <<'PYEOF'
+import re, sys
+index = int(sys.argv[1])
+try:
+    xml = open("/tmp/ui.xml", encoding="utf-8").read()
+except Exception:
+    sys.exit(1)
+fields = []
+for node in re.findall(r"<node[^>]*>", xml):
+    cls = re.search(r'class="([^"]*)"', node)
+    if not cls or "EditText" not in cls.group(1):
+        continue
+    bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not bounds:
+        continue
+    x1, y1, x2, y2 = map(int, bounds.groups())
+    if x2 - x1 <= 0 or y2 - y1 <= 0:
+        continue
+    fields.append(((y1 + y2) // 2, (x1 + x2) // 2))
+fields.sort()
+if index >= len(fields):
+    sys.exit(1)
+y, x = fields[index]
+print(f"{x} {y}")
+PYEOF
+
+# Types into the nth text field of the current screen.
+fill_edit() {
+  local index="$1"
+  local text="$2"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+  local point
+  point=$(python3 /tmp/tap_edit.py "$index")
+  if [ -z "$point" ]; then
+    echo "field $index not found"
+    return 1
+  fi
+  adb shell input tap $point
+  sleep 1
+  adb shell input text "$text"
+  sleep 1
+  return 0
+}
+
+# The tabs only open behind an account, so the run signs a throwaway one up first.
+sign_up_test_account() {
+  local stamp
+  stamp=$(date +%s)
+  TEST_EMAIL="emulator${stamp}@omnilife.test"
+  echo "signing up $TEST_EMAIL"
+  tap_text "إنشاء حساب جديد" || return 1
+  sleep 3
+  fill_edit 0 "Emulator Test"
+  fill_edit 1 "31"
+  fill_edit 2 "$TEST_EMAIL"
+  fill_edit 3 "01000000000"
+  fill_edit 5 "123456"
+  fill_edit 6 "123456"
+  adb shell input keyevent 4 >/dev/null 2>&1 || true
+  sleep 1
+  tap_text "إنشاء الحساب" || tap_text "إنشاء الحساب" || return 1
+  sleep 12
+  return 0
+}
+
 cat > /tmp/find_text.py <<'PYEOF'
 import re, sys
 label = sys.argv[1]
@@ -178,6 +244,9 @@ adb shell am start -n "$PKG/.MainActivity" || exit 1
 sleep 35
 recover_app
 shot 01-launch
+sign_up_test_account || echo "sign-up did not complete"
+sleep 3
+shot 01a-after-signup
 dismiss_onboarding
 dismiss_dialogs
 ensure_app_foreground

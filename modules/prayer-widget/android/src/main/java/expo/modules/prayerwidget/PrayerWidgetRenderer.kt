@@ -7,6 +7,8 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import java.util.Calendar
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 
@@ -56,7 +58,10 @@ class PrayerWidgetRenderer(private val context: Context) {
    * absolute instants the app pushed, instead of showing a string that froze when the app last ran.
    */
   private fun liveConfig(config: PrayerWidgetConfig, now: Long): PrayerWidgetConfig {
-    if (config.schedule.isEmpty()) return config
+    val clockNow = Calendar.getInstance().apply { timeInMillis = now }
+    val h24 = clockNow.get(Calendar.HOUR_OF_DAY)
+    val liveClock = String.format(Locale.US, "%d:%02d %s", if (h24 % 12 == 0) 12 else h24 % 12, clockNow.get(Calendar.MINUTE), if (h24 < 12) "ص" else "م")
+    if (config.schedule.isEmpty()) return config.copy(contentNow = liveClock)
     val next = config.schedule.firstOrNull { it.at > now } ?: return config
     val remaining = next.at - now
     val totalMinutes = (remaining / 60_000L).coerceAtLeast(0L)
@@ -68,10 +73,16 @@ class PrayerWidgetRenderer(private val context: Context) {
     } else {
       String.format("%d:%02d", hours, minutes)
     }
+    val clock = Calendar.getInstance().apply { timeInMillis = now }
+    val hour24 = clock.get(Calendar.HOUR_OF_DAY)
+    val hour12 = if (hour24 % 12 == 0) 12 else hour24 % 12
+    val meridiem = if (hour24 < 12) "ص" else "م"
+    val currentTime = String.format(Locale.US, "%d:%02d %s", hour12, clock.get(Calendar.MINUTE), meridiem)
     return config.copy(
       contentNextName = next.name,
+      contentNow = currentTime,
       contentCountdown = countdown,
-      contentCountdownLabel = "باقي على ${next.name}",
+      contentCountdownLabel = "باقي على صلاة ${next.name}",
       cells = config.cells.map { it.copy(next = it.name == next.name) },
     )
   }
@@ -254,20 +265,92 @@ class PrayerWidgetRenderer(private val context: Context) {
     drawPrayerRow(canvas, config, width, height, scale, shadow, shadowColor, highlight = false)
   }
 
-  /** Preset "roofa": the countdown dominates the middle and the prayer name is drawn over it. */
+  /**
+   * Preset "roofa": the current time is the hero, the next prayer keeps its calligraphic name, the
+   * remaining time sits in a small chip beside its label, and the five prayers are ordered boxes.
+   */
   private fun drawReference(canvas: Canvas, config: PrayerWidgetConfig, width: Float, height: Float, scale: Float, pad: Float, shadow: Boolean, shadowColor: Int) {
-    drawTopRow(canvas, config, width, 22f * scale, scale, shadow, shadowColor)
+    val textStyle = config.el("text", "#FFFFFF", 11.5f, "cairo")
+    drawTopRow(canvas, config, width, 24f * scale, scale, shadow, shadowColor)
 
-    val countStyle = config.el("countdown", "#F5B400", 96f, "cairo")
-    val nameStyle = config.el("name", "#FFFFFF", 66f, "aref")
-    val countBaseline = height * 0.54f
-    if (countStyle.visible) {
-      canvas.drawText(config.contentCountdown, width / 2f, countBaseline, paint(countStyle, scale, Paint.Align.CENTER, shadow, shadowColor))
+    // «باقي على صلاة الفجر» with the remaining time in a chip right beside it.
+    val labelStyle = config.el("label", hex(textStyle.color), 11f, "cairo")
+    val chipStyle = config.el("countdown", "#25E0C4", 12f, "cairo")
+    val label = if (config.contentCountdownLabel.isNotBlank()) config.contentCountdownLabel else "باقي على صلاة ${config.contentNextName}"
+    val labelPaint = paint(labelStyle, scale, Paint.Align.RIGHT, shadow, shadowColor)
+    val labelY = 56f * scale
+    if (labelStyle.visible) canvas.drawText(label, width - pad, labelY, labelPaint)
+    if (chipStyle.visible && config.contentCountdown.isNotBlank()) {
+      val chipPaint = paint(chipStyle, scale, Paint.Align.CENTER, shadow, shadowColor)
+      val textWidth = chipPaint.measureText(config.contentCountdown)
+      val right = width - pad - (if (labelStyle.visible) labelPaint.measureText(label) else 0f) - 8f * scale
+      val left = right - textWidth - 14f * scale
+      val box = RectF(left, labelY - chipStyle.size * scale * 1.0f, right, labelY + 6f * scale)
+      canvas.drawRoundRect(box, 8f * scale, 8f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(40, 255, 255, 255) })
+      canvas.drawText(config.contentCountdown, (left + right) / 2f, labelY, chipPaint)
     }
+
+    // The current time in gold on the left, the calligraphic name of the next prayer on the right.
+    val clockStyle = config.el("clock", "#F2C14E", 44f, "cairo")
+    if (clockStyle.visible) {
+      canvas.drawText(config.contentNow, pad, 118f * scale, paint(clockStyle, scale, Paint.Align.LEFT, shadow, shadowColor))
+    }
+    val nameStyle = config.el("name", "#FFFFFF", 34f, "aref")
     if (nameStyle.visible) {
-      canvas.drawText(config.contentNextName, width / 2f, countBaseline + nameStyle.size * scale * 0.46f, paint(nameStyle, scale, Paint.Align.CENTER, shadow, shadowColor))
+      canvas.drawText(config.contentNextName, width - pad, 120f * scale, paint(nameStyle, scale, Paint.Align.RIGHT, shadow, shadowColor))
     }
 
-    drawPrayerRow(canvas, config, width, height, scale, shadow, shadowColor, highlight = true)
+    val dividerY = 132f * scale
+    canvas.drawLine(pad, dividerY, width - pad, dividerY, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = if (config.theme == "light") Color.argb(26, 11, 18, 32) else Color.argb(46, 255, 255, 255)
+      strokeWidth = 1f * scale
+    })
+
+    drawPrayerBoxes(canvas, config, width, scale, pad, shadow, shadowColor, textStyle)
+
+    val brand = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = Color.WHITE
+      textSize = 11f * scale
+      typeface = typeface("cairo", true)
+      textAlign = Paint.Align.CENTER
+    }
+    if (shadow) brand.setShadowLayer(6f * scale, 0f, 1.5f * scale, shadowColor)
+    canvas.drawText("OMNI LIFE", width / 2f, 230f * scale, brand)
+  }
+
+  /** The five prayers as ordered boxes: name above time, the next one outlined in gold. */
+  private fun drawPrayerBoxes(canvas: Canvas, config: PrayerWidgetConfig, width: Float, scale: Float, pad: Float, shadow: Boolean, shadowColor: Int, textStyle: ElementStyle) {
+    val cells = config.cells
+    if (cells.isEmpty()) return
+    val nameStyle = config.el("prayers", hex(textStyle.color), 9f, "cairo")
+    val timeStyle = config.el("times", hex(textStyle.color), 10.5f, "cairo")
+    val accent = config.el("next", "#F2C14E", 10.5f, "cairo").color
+    val gap = 4f * scale
+    val top = 142f * scale
+    val bottom = 212f * scale
+    val inner = width - pad * 2
+    val boxWidth = (inner - gap * (cells.size - 1)) / cells.size
+    cells.forEachIndexed { index, cell ->
+      val right = width - pad - index * (boxWidth + gap)
+      val left = right - boxWidth
+      val rect = RectF(left, top, right, bottom)
+      val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = if (cell.next) Color.argb(46, 242, 193, 78) else Color.argb(18, 255, 255, 255)
+      }
+      canvas.drawRoundRect(rect, 10f * scale, 10f * scale, fill)
+      val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1f * scale
+        color = if (cell.next) accent else Color.argb(56, 255, 255, 255)
+      }
+      canvas.drawRoundRect(rect, 10f * scale, 10f * scale, border)
+      val center = (left + right) / 2f
+      val namePaint = paint(nameStyle, scale, Paint.Align.CENTER, shadow, shadowColor)
+      val timePaint = paint(timeStyle, scale, Paint.Align.CENTER, shadow, shadowColor)
+      namePaint.color = if (cell.next) accent else nameStyle.color
+      timePaint.color = if (cell.next) accent else timeStyle.color
+      canvas.drawText(cell.name, center, top + 25f * scale, namePaint)
+      canvas.drawText(cell.time, center, top + 52f * scale, timePaint)
+    }
   }
 }

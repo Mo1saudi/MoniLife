@@ -50,14 +50,15 @@ type Props = {
 };
 
 const SAMPLE_CONTENT: PrayerWidgetContent = {
+  now: "9:04 م",
   city: "مصر",
-  hijri: "٦ رجب ١٤٤٨",
-  weather: "١٩°",
+  hijri: "6 رجب 1448",
+  weather: "21°",
   nextName: "العشاء",
   nextTime: "06:20",
   countdown: "04:22",
   countdownLabel: "باقي على العشاء",
-  prayers: (["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"] as const).map((key, index) => ({
+  prayers: (["fajr", "dhuhr", "asr", "maghrib", "isha"] as const).map((key, index) => ({
     name: PRAYER_LABELS[key].ar,
     time: ["05:11", "06:43", "11:50", "02:39", "04:57", "06:20"][index],
     next: key === "isha",

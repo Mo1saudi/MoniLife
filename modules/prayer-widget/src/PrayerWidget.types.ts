@@ -19,6 +19,8 @@ export type PrayerWidgetBackground = {
 };
 
 export type PrayerWidgetContent = {
+  /** The current time, e.g. "9:04 م"; the widget repaints it every minute. */
+  now: string;
   city: string;
   hijri: string;
   weather: string;

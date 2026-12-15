@@ -133,6 +133,7 @@ export const WIDGET_PRESETS: ReadonlyArray<{ id: PrayerWidgetJson["preset"]; ar:
 ];
 
 export const EMPTY_WIDGET_CONTENT: PrayerWidgetContent = {
+  now: "",
   city: "مصر",
   hijri: "",
   weather: "",

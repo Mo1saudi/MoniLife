@@ -178,6 +178,15 @@ export function ltrNumber(value: string | number) {
   return `\u2066${value}\u2069`;
 }
 
+/** The same clock with Latin digits and the Arabic meridiem, which is what the widget shows. */
+export function formatClockLatin(date: Date | null) {
+  if (!date) return "—";
+  const hours24 = date.getHours();
+  const hours = hours24 % 12 === 0 ? 12 : hours24 % 12;
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  return `${hours}:${minutes} ${hours24 < 12 ? "ص" : "م"}`;
+}
+
 export function formatClock(date: Date | null, isArabic: boolean) {
   if (!date) return isArabic ? "—" : "—";
   const hours24 = date.getHours();

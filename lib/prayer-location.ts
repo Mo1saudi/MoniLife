@@ -28,6 +28,32 @@ export function findPrayerPlace(id: string | null | undefined) {
   return PRAYER_PLACES.find((place) => place.id === id) ?? null;
 }
 
+/** Last city name that came back from the geocoder, so the widget never shows a blank place. */
+let cachedPlaceLabel: { ar: string; en: string } | null = null;
+
+export function lastKnownPlaceLabel() {
+  return cachedPlaceLabel;
+}
+
+/** City name for a coordinate. Falls back to the previous good name, then to a neutral label. */
+async function reversePlaceLabel(latitude: number, longitude: number): Promise<{ ar: string; en: string }> {
+  try {
+    const results = await Location.reverseGeocodeAsync({ latitude, longitude });
+    const hit = results[0];
+    if (hit) {
+      const cityAr = (hit.city ?? hit.subregion ?? hit.region ?? "").trim();
+      const cityEn = (hit.city ?? hit.subregion ?? hit.region ?? "").trim();
+      if (cityAr) {
+        cachedPlaceLabel = { ar: cityAr, en: cityEn };
+        return cachedPlaceLabel;
+      }
+    }
+  } catch {
+    // Offline or the geocoder refused: the cached name is better than a placeholder.
+  }
+  return cachedPlaceLabel ?? { ar: "موقعك", en: "Your location" };
+}
+
 export type ResolvedPlace = { latitude: number; longitude: number; labelAr: string; labelEn: string; source: "gps" | "city" };
 
 /** Device position with a manual-city fallback; never throws, so the screen can always render. */
@@ -38,7 +64,8 @@ export async function resolveDevicePlace(fallback: PrayerPlace | null): Promise<
       const last = await Location.getLastKnownPositionAsync({ maxAge: 10 * 60 * 1000, requiredAccuracy: 5000 });
       const current = last ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
       if (current) {
-        return { latitude: current.coords.latitude, longitude: current.coords.longitude, labelAr: "مكانك الحالي", labelEn: "Your location", source: "gps" };
+        const label = await reversePlaceLabel(current.coords.latitude, current.coords.longitude);
+        return { latitude: current.coords.latitude, longitude: current.coords.longitude, labelAr: label.ar, labelEn: label.en, source: "gps" };
       }
     }
   } catch {

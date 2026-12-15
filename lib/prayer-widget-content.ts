@@ -1,13 +1,13 @@
 import type { PrayerWidgetContent } from "@/modules/prayer-widget/src/PrayerWidget.types";
-import { formatClock, nextPrayer, PRAYER_LABELS, type PrayerKey } from "@/lib/prayer-times";
+import { formatClockLatin, nextPrayer, PRAYER_LABELS, type PrayerKey } from "@/lib/prayer-times";
 
-/** The six rows the widget shows, in reading order. */
-export const WIDGET_PRAYER_KEYS: PrayerKey[] = ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"];
+/** The five rows the widget shows, in reading order. Sunrise is left out on purpose. */
+export const WIDGET_PRAYER_KEYS: PrayerKey[] = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
 
 export type ContentInput = {
   times: Record<PrayerKey, Date | null> | null;
   now: Date;
-  hijri?: { textAr?: string } | null;
+  hijri?: { text?: string; textAr?: string } | null;
   cityLabel: string;
   weather?: string;
   /** Tomorrow's fajr, so the widget keeps counting after isha instead of going blank. */
@@ -23,16 +23,17 @@ export function buildPrayerWidgetContent({ times, now, hijri, cityLabel, weather
     ? "--:--"
     : `${Math.floor(remainingMinutes / 60)}:${String(remainingMinutes % 60).padStart(2, "0")}`;
   return {
+    now: formatClockLatin(now),
     city: cityLabel,
-    hijri: hijri?.textAr ?? "",
+    hijri: hijri?.text ?? hijri?.textAr ?? "",
     weather: weather ?? "",
     nextName: upcoming ? PRAYER_LABELS[upcoming.key].ar : "—",
-    nextTime: upcoming ? formatClock(upcoming.at, true) : "",
+    nextTime: upcoming ? formatClockLatin(upcoming.at) : "",
     countdown,
     countdownLabel: upcoming ? `باقي على ${PRAYER_LABELS[upcoming.key].ar}` : "",
     prayers: WIDGET_PRAYER_KEYS.map((prayer) => ({
       name: PRAYER_LABELS[prayer].ar,
-      time: formatClock(times?.[prayer] ?? null, true),
+      time: formatClockLatin(times?.[prayer] ?? null),
       next: upcoming?.key === prayer,
     })),
     schedule: buildSchedule(times, tomorrowFajr),
