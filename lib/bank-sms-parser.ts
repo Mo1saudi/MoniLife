@@ -1,13 +1,45 @@
+import { canonicalTransactionKey, cleanMerchantName, detectMoneyFlow, extractAccountRef, extractBalance, isPromotionalMessage, normalizeDigits, type MoneyFlow } from "./bank-transaction-normalizer";
+import { matchBankTemplate } from "./bank-sms-templates";
+
 export type BankSmsCategory = "food" | "transport" | "utilities" | "shopping" | "health" | "education" | "entertainment" | "cash" | "transfer" | "income" | "other";
-export type BankSmsTransaction = { fingerprint: string; amount: number; direction: "expense" | "income"; merchant: string; category: BankSmsCategory; occurredAt: string; source: "sms" };
+export type BankSmsTransaction = {
+  fingerprint: string;
+  amount: number;
+  direction: "expense" | "income";
+  merchant: string;
+  category: BankSmsCategory;
+  occurredAt: string;
+  source: "sms";
+  bank: string | null;
+  accountLast4: string | null;
+  accountKind: "card" | "account" | "wallet" | null;
+  balance: number | null;
+  flow: MoneyFlow;
+};
 type DeviceSms = { _id?: number | string; address?: string; date?: number | string; body?: string };
 
 const BANK_MARKERS = /\b(purchase|withdrawal|withdraw|debit|credit|deposit|transfer|salary|egp|cib|nbe|banque misr|qnb|alexbank|fawry|instapay|vodafone cash)\b|مشتريات|شراء|سحب|خصم|إيداع|تحويل|راتب|رصيد|ج\.?\s*م\.?|بنك|فودافون|انستاباي|المحفظة/i;
-const EXPENSE_MARKERS = /\b(purchase|withdrawal|withdraw|debit|paid|payment|cash out)\b|مشتريات|شراء|سحب|خصم|مدفوع/i;
-const INCOME_MARKERS = /\b(credit|deposit|received|salary|cash in)\b|إيداع|تحويل وارد|تم إضافة|راتب|استلام/i;
+const EXPENSE_MARKERS = /\b(purchase|withdrawal|withdraw|debit|paid|payment|cash out|transfer out|sent)\b|مشتريات|شراء|سحب|خصم|مدفوع|تم تحويل|تحويل صادر|حوالة صادرة/i;
+const INCOME_MARKERS = /\b(credit|deposit|received|salary|cash in)\b|إيداع|تحويل وارد|تم إضافة|راتب|استلام|استلمت|وارد/i;
 
-function normalizeDigits(value: string) { return value.replace(/[٠-٩]/g, (digit) => "٠١٢٣٤٥٦٧٨٩".indexOf(digit).toString()).replace(/٫/g, ".").replace(/[٬,،]/g, ""); }
-function parseAmount(body: string): number | null { const normalized = normalizeDigits(body); const patterns = [/(?:amount|amounting to|مبلغ|بقيمة|قيمة)\D{0,16}([0-9]+(?:\.[0-9]{1,2})?)/i, /([0-9]+(?:\.[0-9]{1,2})?)\s*(?:EGP|ج\.?\s*م\.?)/i, /(?:EGP|ج\.?\s*م\.?)\s*([0-9]+(?:\.[0-9]{1,2})?)/i]; for (const pattern of patterns) { const match = normalized.match(pattern); const amount = match ? Number(match[1]) : Number.NaN; if (Number.isFinite(amount) && amount > 0 && amount < 10_000_000) return Math.round(amount * 100) / 100; } return null; }
+function parseAmount(body: string): number | null {
+  // The balance clause is stripped first: "الرصيد 12,430.55" must never become the transaction value.
+  const normalized = normalizeDigits(body).replace(/(?:available balance|balance|الرصيد(?: المتاح)?|رصيد(?:ك)?(?: المتاح)?)\D{0,14}[0-9][0-9,\s]*(?:\.[0-9]{1,2})?/gi, " ");
+  const figure = "(\\d{1,3}(?:[,\\s]\\d{3})+(?:\\.\\d{1,2})?|\\d+(?:\\.\\d{1,2})?)";
+  const patterns = [
+    new RegExp("(?:amount|amounting to|مبلغ|بقيمة|قيمة|بمبلغ)\\D{0,16}" + figure, "i"),
+    new RegExp(figure + "\\s*(?:EGP|E£|LE\\b|جنيه|ج\\.?\\s*م\\.?|جم\\b)", "i"),
+    new RegExp("(?:EGP|E£|LE\\b|جنيه|ج\\.?\\s*م\\.?|جم\\b)\\s*" + figure, "i"),
+  ];
+  for (const pattern of patterns) {
+    const match = normalized.match(pattern);
+    const raw = match ? match[1].replace(/[,\s]/g, "") : "";
+    const amount = raw ? Number(raw) : Number.NaN;
+    if (Number.isFinite(amount) && amount > 0 && amount < 10_000_000) return Math.round(amount * 100) / 100;
+  }
+  return null;
+}
+
 function cleanMerchant(value: string | undefined) { return (value ?? "").replace(/\s+/g, " ").replace(/[.,;:]+$/, "").trim().slice(0, 80); }
 function parseMerchant(body: string) { const patterns = [/(?:at|merchant|لدى|تاجر)\s*[:\-]?\s*([^\n.،؛]{2,80})/i, /(?:from|من)\s*[:\-]?\s*([^\n.،؛]{2,80})/i, /(?:purchase|مشتريات|شراء)\s+(?:at|من|لدى)?\s*([^\n.،؛]{2,80})/i]; for (const pattern of patterns) { const merchant = cleanMerchant(body.match(pattern)?.[1]); if (merchant) return merchant; } return "عملية بنكية"; }
 function fingerprint(input: string) { let hash = 2166136261; for (let index = 0; index < input.length; index += 1) hash = Math.imul(hash ^ input.charCodeAt(index), 16777619); return `sms-${(hash >>> 0).toString(36)}`; }
@@ -36,4 +68,34 @@ export function getBankSmsCategoryLabel(category: BankSmsCategory, isArabic: boo
 }
 
 /** Parses one message in memory. It returns structured financial fields only and never retains the original body. */
-export function parseBankSms(message: DeviceSms): BankSmsTransaction | null { const body = message.body?.trim(); if (!body || !BANK_MARKERS.test(body)) return null; const amount = parseAmount(body); if (amount === null) return null; const direction = INCOME_MARKERS.test(body) && !EXPENSE_MARKERS.test(body) ? "income" : EXPENSE_MARKERS.test(body) ? "expense" : null; if (!direction) return null; const occurredAt = new Date(Number(message.date) || Date.now()).toISOString(); const merchant = parseMerchant(body); return { fingerprint: fingerprint(`${message._id ?? ""}|${message.date ?? ""}|${amount}|${direction}|${merchant}`), amount, direction, merchant, category: classifyBankSmsTransaction(merchant, body, direction), occurredAt, source: "sms" }; }
+export function parseBankSms(message: DeviceSms): BankSmsTransaction | null {
+  const body = message.body?.trim();
+  if (!body || !BANK_MARKERS.test(body)) return null;
+  // An offer that names a percentage is not a movement: recording it would invent a transaction.
+  if (isPromotionalMessage(body)) return null;
+  const amount = parseAmount(body);
+  if (amount === null) return null;
+  const direction = INCOME_MARKERS.test(body) && !EXPENSE_MARKERS.test(body) ? "income" : EXPENSE_MARKERS.test(body) ? "expense" : null;
+  if (!direction) return null;
+  const occurredAt = new Date(Number(message.date) || Date.now()).toISOString();
+  const template = matchBankTemplate({ sender: message.address, body });
+  const merchant = cleanMerchantName(parseMerchant(body)) || parseMerchant(body);
+  const account = extractAccountRef(body);
+  const balance = extractBalance(body);
+  const flow = detectMoneyFlow(body);
+  const displayMerchant = flow === "own-transfer" ? "تحويل بين حساباتك" : flow === "fee" && !/[\p{L}]{2,}/u.test(merchant) ? "رسوم بنكية" : merchant;
+  return {
+    fingerprint: canonicalTransactionKey({ amount, last4: account.last4, merchant: displayMerchant, direction }),
+    amount,
+    direction,
+    merchant: displayMerchant,
+    category: flow === "own-transfer" ? "transfer" : classifyBankSmsTransaction(displayMerchant, body, direction),
+    occurredAt,
+    source: "sms",
+    bank: template?.id ?? null,
+    accountLast4: account.last4,
+    accountKind: account.kind,
+    balance,
+    flow,
+  };
+}

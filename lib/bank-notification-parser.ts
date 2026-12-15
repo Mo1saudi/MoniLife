@@ -1,4 +1,6 @@
 import { classifyBankSmsTransaction, getBankSmsCategoryLabel, type BankSmsCategory } from "./bank-sms-parser";
+import { canonicalTransactionKey, cleanMerchantName, detectMoneyFlow, extractAccountRef, extractBalance, isPromotionalMessage, type MoneyFlow } from "./bank-transaction-normalizer";
+import { matchBankTemplate } from "./bank-sms-templates";
 
 /**
  * Turns one bank/wallet notification into a financial draft.
@@ -19,9 +21,14 @@ export type BankNotificationDraft = {
   confidence: "confident" | "needs_confirmation";
   appLabel: string;
   rawText: string;
+  bank: string | null;
+  accountLast4: string | null;
+  accountKind: "card" | "account" | "wallet" | null;
+  balance: number | null;
+  flow: MoneyFlow;
 };
 
-const EXPENSE_MARKERS = /(?:خصم|مدين|مشتريات|شراء|سحب|دفع|مدفوع|مسحوب|تحويل صادر|حوالة صادرة|purchase|withdrawal|withdraw|debit|paid|payment|cash out|pos|atm)/i;
+const EXPENSE_MARKERS = /(?:خصم|مدين|مشتريات|شراء|سحب|دفع|مدفوع|مسحوب|تم تحويل|تحويل صادر|حوالة صادرة|purchase|withdrawal|withdraw|debit|paid|payment|cash out|pos|atm)/i;
 const INCOME_MARKERS = /(?:إيداع|ايداع|دائن|تحويل وارد|حوالة واردة|راتب|استلام|استلمت|استلم|وصلني|تم إضافة|أضيف|credit|deposit|salary|received|cash in|incoming)/i;
 const BANKISH = /(?:بنك|مصرف|محفظة|فيزا|كارت|حساب|رصيد|معاملة|عملية|مبلغ|جنيه|ج\.?\s*م|egp|le\b|bank|wallet|card|account|balance|transaction|amount)/i;
 
@@ -123,13 +130,16 @@ export function parseBankNotification(notification: BankNotificationInput): Bank
   const combined = `${title} ${body}`.trim();
   if (!combined) return null;
   if (!looksLikeBankNotification(combined)) return null;
+  if (isPromotionalMessage(combined)) return null;
   const amount = extractAmount(combined);
   const direction = detectDirection(combined);
-  const merchant = extractMerchant(combined);
+  const merchant = cleanMerchantName(extractMerchant(combined)) || extractMerchant(combined);
   const confident = amount !== null && direction !== null;
   const occurredAt = new Date(Number(notification.date) || Date.now()).toISOString();
+  const account = extractAccountRef(combined);
+  const template = matchBankTemplate({ sender: notification.app ?? notification.package, body: combined });
   return {
-    fingerprint: hashFingerprint(`${notification.package ?? ""}|${notification.date ?? ""}|${combined}`),
+    fingerprint: canonicalTransactionKey({ amount, last4: account.last4, merchant, direction }),
     amount,
     direction,
     merchant,
@@ -139,6 +149,11 @@ export function parseBankNotification(notification: BankNotificationInput): Bank
     confidence: confident ? "confident" : "needs_confirmation",
     appLabel: (notification.app ?? notification.package ?? "").trim(),
     rawText: combined.slice(0, 240),
+    bank: template?.id ?? null,
+    accountLast4: account.last4,
+    accountKind: account.kind,
+    balance: extractBalance(combined),
+    flow: detectMoneyFlow(combined),
   };
 }
 
