@@ -204,7 +204,7 @@ export function PrayerView({ isArabic, scope, onOpenMushaf, onOpenAdhanLibrary, 
             <Text style={styles.panelTitle}>{t("تنبيه قبل الأذان", "Reminder before the adhan")}</Text>
             <View style={styles.stepper}>
               <Pressable onPress={() => updateSettings({ reminderMinutesBefore: Math.max(0, (settings?.reminderMinutesBefore ?? 10) - 5) })} style={styles.stepBtn}><MaterialIcons name="remove" size={14} color={colors.ink} /></Pressable>
-              <Text style={styles.stepValue}>{settings?.reminderMinutesBefore ?? 10} {t("د", "min")}</Text>
+              <Text style={styles.stepValue}>{ltrNumber(settings?.reminderMinutesBefore ?? 10)} {t("د", "min")}</Text>
               <Pressable onPress={() => updateSettings({ reminderMinutesBefore: Math.min(60, (settings?.reminderMinutesBefore ?? 10) + 5) })} style={styles.stepBtn}><MaterialIcons name="add" size={14} color={colors.ink} /></Pressable>
             </View>
           </View>
