@@ -2027,18 +2027,31 @@ export function OmniLifeCenter() {
     setChat((current) => [...current, userMessage]);
     setChatInput("");
     try {
+      const monthSpend = subs.reduce((total, entry) => entry.kind === "daily_expense" && entry.transactionDirection !== "income" && entry.recordedAt && new Date(entry.recordedAt).getMonth() === new Date().getMonth() ? total + entry.amount : total, 0);
       const response = await productivityCoachMutation.mutateAsync({
         message,
         isArabic,
         energy: dailyEnergy,
         mood: dailyMood,
         tasks: tasks.slice(0, 12).map((task) => ({ title: task.title, detail: task.detail, energy: task.energy, priority: legacyServerPriority(task.priority), done: task.done })),
+        identity: (manualProfile?.email ?? user?.email ?? "").trim() || undefined,
+        // Only the numbers the app already shows the user: no message text, no account numbers.
+        context: {
+          openTasks: tasks.filter((task) => !task.done).length,
+          doneToday: completedTaskCount,
+          todaySpendEgp: dailyExpenseEgp,
+          monthSpendEgp: monthSpend,
+          topCategory: monthlyCategoryReport[0]?.category,
+          habitsDone: completedHabitIds.length,
+          habitsPlanned: habits.length,
+          waterMl: water,
+        },
       });
       setChat((current) => [...current, { id: `a-${Date.now()}`, from: "ai", text: response.message }]);
     } catch {
-      const response = getAdvisorResponse(message, isArabic, water);
-      setChat((current) => [...current, { id: `a-${Date.now()}`, from: "ai", text: response }]);
-      setToast(t("تعذر الاتصال بالمساعد الذكي الآن؛ هذه نصيحة محلية سريعة.", "The AI assistant is unavailable; here is a quick local suggestion."));
+      // No canned answer dressed up as advice: the user is told plainly that the advisor is offline.
+      setChat((current) => [...current, { id: `a-${Date.now()}`, from: "ai", text: t("المستشار مش متاح دلوقتي. اتأكد من الإنترنت وجرب تاني — مش هرد عليك بإجابة جاهزة.", "The advisor is unavailable right now. Check your connection and try again — I will not answer with a canned reply.") }]);
+      setToast(t("المستشار مش متاح دلوقتي.", "The advisor is unavailable right now."));
     }
   };
 

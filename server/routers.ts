@@ -14,6 +14,7 @@ import { sectionForCategory, serializeMutedSections } from "../shared/notificati
 import { isNotificationScreen } from "../shared/notification-screens.js";
 import { storageGetSignedUrl, storagePut } from "./storage";
 import { generateGeminiJson, generateGeminiText } from "./gemini-service";
+import { askAdvisor, consumeAdvisorQuota } from "./advisor";
 import { transcribeAudio } from "./_core/voiceTranscription";
 import { manualLoginSchema, manualRegistrationSchema, telegramPasswordResetConfirmationSchema, telegramPasswordResetRequestSchema } from "../shared/manual-profile-validation.js";
 import * as supabase from "./supabase";
@@ -204,13 +205,37 @@ export const appRouter = router({
       energy: z.enum(["high", "low"]),
       mood: z.enum(["good", "low"]),
       tasks: z.array(z.object({ title: z.string().max(160), detail: z.string().max(500), energy: z.enum(["high", "medium", "low"]), priority: z.enum(["high", "medium"]), done: z.boolean() })).max(12),
+      identity: z.string().trim().max(120).optional(),
+      context: z.object({
+        openTasks: z.number().int().nonnegative().max(2000).optional(),
+        doneToday: z.number().int().nonnegative().max(2000).optional(),
+        todaySpendEgp: z.number().nonnegative().max(10_000_000).optional(),
+        monthSpendEgp: z.number().nonnegative().max(100_000_000).optional(),
+        topCategory: z.string().trim().max(80).optional(),
+        habitsDone: z.number().int().nonnegative().max(2000).optional(),
+        habitsPlanned: z.number().int().nonnegative().max(2000).optional(),
+        nextPrayer: z.string().trim().max(60).optional(),
+        waterMl: z.number().nonnegative().max(20_000).optional(),
+        balanceEgp: z.number().nonnegative().max(100_000_000).optional(),
+      }).optional(),
     })).mutation(async ({ input }) => {
+      const quota = consumeAdvisorQuota(input.identity ?? "anonymous");
+      if (!quota.allowed) {
+        return {
+          message: input.isArabic
+            ? `وصلت للحد اليومي (${quota.limit} رسالة). نكمل بكرة، وأقدر أساعدك دلوقتي بالملخصات الجاهزة في التطبيق.`
+            : `You reached today's limit (${quota.limit} messages). We can continue tomorrow, and the built-in summaries are here meanwhile.`,
+          remaining: 0,
+          limit: quota.limit,
+        };
+      }
+      const context = Object.fromEntries(Object.entries(input.context ?? {}).filter(([, value]) => value !== undefined && value !== null));
       const message = await generateGeminiText({
-        system: `You are OMNI LIFE's calm productivity coach. Reply only in ${input.isArabic ? "Arabic" : "English"}. Give practical, brief, non-medical advice. Help the user choose one immediate next action, reduce procrastination, and respect reported energy and mood. Never diagnose mental health or claim certainty. Begin with a 5–15 minute action, then add at most two short numbered steps.`,
-        prompt: JSON.stringify({ userMessage: input.message, energy: input.energy, mood: input.mood, openTasks: input.tasks.filter((task) => !task.done) }),
+        system: `You are the OMNI LIFE advisor inside a personal life app. Reply only in ${input.isArabic ? "Egyptian Arabic" : "English"}. Be brief and concrete: one observation, then one immediate next action (5–15 minutes), then at most two short steps. You may answer any question about the app or the user's own numbers in the context — use their real numbers when given and never invent one. Respect reported energy and mood. Refuse risky financial advice (investing, loans, speculation) and suggest a professional. Never diagnose mental health. Never mention being a model or a server. At most 500 characters.`,
+        prompt: JSON.stringify({ userMessage: input.message, energy: input.energy, mood: input.mood, openTasks: input.tasks.filter((task) => !task.done), context }),
         maxOutputTokens: 420,
       });
-      return { message };
+      return { message, remaining: quota.remaining, limit: quota.limit };
     }),
   }),
   aiAssistance: router({
@@ -238,6 +263,24 @@ export const appRouter = router({
       if (Object.values(copy).some((items) => items.length !== 3)) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Gemini did not return usable notification copy." });
       return copy;
     }),
+    advisor: publicProcedure.input(z.object({
+      message: z.string().trim().min(1).max(600),
+      isArabic: z.boolean(),
+      userName: z.string().trim().max(80).optional(),
+      identity: z.string().trim().max(120).optional(),
+      context: z.object({
+        openTasks: z.number().int().nonnegative().max(2000).optional(),
+        doneToday: z.number().int().nonnegative().max(2000).optional(),
+        todaySpendEgp: z.number().nonnegative().max(10_000_000).optional(),
+        monthSpendEgp: z.number().nonnegative().max(100_000_000).optional(),
+        topCategory: z.string().trim().max(80).optional(),
+        habitsDone: z.number().int().nonnegative().max(2000).optional(),
+        habitsPlanned: z.number().int().nonnegative().max(2000).optional(),
+        nextPrayer: z.string().trim().max(60).optional(),
+        waterMl: z.number().nonnegative().max(20_000).optional(),
+        balanceEgp: z.number().nonnegative().max(100_000_000).optional(),
+      }).optional(),
+    })).mutation(async ({ input }) => askAdvisor(input)),
     contextualAlert: publicProcedure.input(z.object({ kind: z.enum(["spending", "relationship", "stale_idea"]), isArabic: z.boolean(), userName: z.string().trim().min(1).max(80).optional(), context: z.object({ contactName: z.string().trim().max(160).optional(), purpose: z.string().trim().max(300).optional(), ideaTitle: z.string().trim().max(160).optional(), expenseTotalEgp: z.number().nonnegative().max(1_000_000).optional(), dailyLimitEgp: z.number().positive().max(1_000_000).optional(), reason: z.enum(["daily_limit", "rapid_withdrawals"]).optional() }) })).mutation(async ({ input }) => {
       const promptByKind = input.kind === "spending"
         ? "Write one playful but respectful spending warning. Mention the EGP amount and that the user can pause before the next expense. Never shame, diagnose, or encourage risky financial actions."
