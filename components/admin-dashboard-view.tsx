@@ -62,6 +62,8 @@ export function AdminDashboardView({ isArabic, onToast, recentItems, onQuickEdit
   const ads = trpc.admin.advertisements.list.useQuery(undefined, { enabled: section === "content" });
   const audit = trpc.admin.audit.list.useQuery(undefined, { enabled: section === "audit" });
   const backupOverview = trpc.admin.dashboard.backupOverview.useQuery(undefined, { enabled: section === "backups" });
+  const bugReports = trpc.admin.dashboard.bugReports.useQuery(undefined, { enabled: section === "errors" });
+  const setBugReportStatus = trpc.admin.dashboard.setBugReportStatus.useMutation({ onSuccess: () => { void bugReports.refetch(); } });
   const status = trpc.admin.dashboard.setFeedbackStatus.useMutation({ onSuccess: () => { void feedback.refetch(); void metrics.refetch(); } });
   const addLink = trpc.admin.dashboard.addSupportLink.useMutation();
   const updateLink = trpc.admin.dashboard.updateSupportLink.useMutation();
@@ -209,6 +211,7 @@ export function AdminDashboardView({ isArabic, onToast, recentItems, onQuickEdit
     { key: "content", ar: "المحتوى والدعم", en: "Content & support", hint: "إعلانات · روابط · صفحات", enHint: "Ads · links · pages" },
     { key: "audit", ar: "سجل الإدارة", en: "Admin log", hint: "القرارات والإجراءات", enHint: "Decisions and actions" },
     { key: "backups", ar: "النسخ الاحتياطية", en: "Backups", hint: "صحة النسخ · أرقام مجمّعة", enHint: "Backup health · aggregates" },
+    { key: "errors", ar: "الأخطاء والبلاغات", en: "Bugs & reports", hint: "بلاغات المستخدمين", enHint: "Reports from users" },
   ];
   const visibleUsers = (users.data ?? []).filter((user) => `${user.fullName} ${user.email}`.toLowerCase().includes(userSearch.trim().toLowerCase()));
   const visiblePayments = (subscriptions.data ?? []).filter((item) => paymentStatus === "all" || item.status === paymentStatus);
@@ -263,6 +266,26 @@ export function AdminDashboardView({ isArabic, onToast, recentItems, onQuickEdit
     {section === "promo" && <AdminPromoCodesPanel isArabic={isArabic} codes={(promoCodes.data ?? []) as PromoCodeListItem[]} redemptions={(promoRedemptions.data ?? []) as PromoRedemptionItem[]} isLoading={promoCodes.isLoading || promoRedemptions.isLoading} isError={promoCodes.isError || promoRedemptions.isError} isSaving={createPromoCode.isPending} pendingId={setPromoCodeActive.isPending ? setPromoCodeActive.variables?.id ?? null : null} onCreate={submitPromoCode} onSetActive={(id, active) => { void togglePromoCode(id, active); }} />}
     {section === "grants" && <AdminSubscriptionGrantsPanel isArabic={isArabic} grants={(grants.data ?? []) as GrantListItem[]} candidates={(grantCandidates.data ?? []) as MemberCandidate[]} isLoading={grants.isLoading || grantCandidates.isLoading} isError={grants.isError || grantCandidates.isError} isSaving={createGrant.isPending} pendingId={revokeGrant.isPending ? revokeGrant.variables?.id ?? null : null} onCreate={submitGrant} onRevoke={(id) => { void revokeGrantFor(id); }} />}
     {section === "audit" && <Panel title={t("سجل الإدارة", "Admin log")}>{audit.isLoading ? <Text style={styles.empty}>{t("جاري تحميل السجل…", "Loading the log…")}</Text> : audit.isError ? <Text style={styles.empty}>{t("تعذّر تحميل السجل.", "Could not load the log.")}</Text> : audit.data?.length ? audit.data.map((item) => <View style={styles.listRow} key={item.id}><Text style={styles.listText}>{item.action} · {item.targetType}</Text><Text style={styles.meta}>{new Date(item.createdAt).toLocaleString(isArabic ? "ar-EG" : "en")}</Text></View>) : <Text style={styles.empty}>{t("مفيش إجراءات مسجلة لسه.", "No recorded actions yet.")}</Text>}</Panel>}
+    {section === "errors" && <Panel title={t("بلاغات المستخدمين", "User reports")}>
+      {bugReports.isLoading ? <Text style={styles.empty}>{t("جاري التحميل…", "Loading…")}</Text> : bugReports.isError ? <Text style={styles.empty}>{t("تعذّر تحميل البلاغات.", "Could not load the reports.")}</Text> : (bugReports.data ?? []).length === 0 ? <Text style={styles.empty}>{t("مفيش بلاغات لسه.", "No reports yet.")}</Text> : (bugReports.data ?? []).map((report) => (
+        <View key={report.id} style={{ gap: 6, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: "#17303F" }}>
+          <View style={styles.listRow}>
+            <Text style={styles.listText}>{report.kind === "bug" ? t("عطل", "Bug") : t("اقتراح", "Suggestion")} · {report.status}</Text>
+            <Text style={styles.empty}>{new Date(report.createdAt).toLocaleDateString(isArabic ? "ar-EG" : "en-GB")}</Text>
+          </View>
+          <Text style={styles.listText}>{report.message}</Text>
+          <Text style={styles.empty}>{[report.platform, report.deviceModel, report.appVersion && `v${report.appVersion}`, report.appBuild && `(${report.appBuild})`].filter(Boolean).join(" · ")}</Text>
+          <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+            {(["new", "in_review", "fixed", "closed"] as const).map((status) => (
+              <Pressable key={status} disabled={setBugReportStatus.isPending} onPress={() => setBugReportStatus.mutate({ id: report.id, status })} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: report.status === status ? colors.cyan : "#204057" }}>
+                <Text style={[styles.listText, report.status === status && { color: colors.cyan }]}>{status === "new" ? t("جديد", "New") : status === "in_review" ? t("مراجعة", "In review") : status === "fixed" ? t("اتصلّح", "Fixed") : t("مقفول", "Closed")}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ))}
+    </Panel>}
+
     {section === "backups" && <Panel title={t("صحة النسخ الاحتياطية", "Backup health")}>
       <Text style={styles.empty}>{t("أرقام مجمّعة بس — مفيش إيميلات ولا محتوى نسخ.", "Aggregates only — no emails and no backup contents.")}</Text>
       {backupOverview.isLoading ? <Text style={styles.empty}>{t("جاري الحساب…", "Counting…")}</Text> : backupOverview.isError || !backupOverview.data?.available ? <Text style={styles.empty}>{t("تعذّر قراءة حالة النسخ دلوقتي.", "Could not read backup health right now.")}</Text> : (
