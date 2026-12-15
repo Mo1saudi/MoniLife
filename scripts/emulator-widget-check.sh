@@ -197,6 +197,40 @@ fill_edit() {
   return 0
 }
 
+# After sign-up the app asks for the religion, then walks any remaining first-run screens.
+pass_first_run_gates() {
+  local i=0
+  while [ "$i" -lt 10 ]; do
+    refresh_dump
+    if [ -s /tmp/ui.xml ] && grep -q "العبادة" /tmp/ui.xml; then echo "tabs reached"; return 0; fi
+    if [ ! -s /tmp/ui.xml ]; then sleep 2; i=$((i + 1)); continue; fi
+    if grep -q "ديانتك إيه" /tmp/ui.xml; then
+      echo "religion gate"
+      tap_text "مسلم" || true
+      sleep 2
+      tap_text "متابعة" || true
+    elif grep -q "متابعة" /tmp/ui.xml; then
+      echo "continue gate"
+      tap_text "متابعة" || true
+    elif grep -q "أختار بعدين" /tmp/ui.xml; then
+      echo "later gate"
+      tap_text "أختار بعدين" || true
+    elif grep -q "تخطي" /tmp/ui.xml; then
+      echo "skip gate"
+      tap_text "تخطي الجولة" || tap_text "تخطي" || true
+    elif grep -q "السماح\|Allow" /tmp/ui.xml; then
+      echo "permission gate"
+      tap_text "السماح" || tap_text "Allow" || true
+    else
+      echo "no known gate left"
+      return 1
+    fi
+    sleep 3
+    i=$((i + 1))
+  done
+  return 1
+}
+
 # The tabs only open behind an account, so the run signs a throwaway one up first.
 sign_up_test_account() {
   local stamp
@@ -296,6 +330,9 @@ dump_texts
 sign_up_test_account || { echo "sign-up did not complete"; shot 01b-signup-failed; logcat_dump; exit 1; }
 sleep 4
 shot 01c-after-signup
+pass_first_run_gates || { echo "first-run gates did not clear"; dump_texts; shot 01d-gates-stuck; logcat_dump; exit 1; }
+sleep 2
+shot 01e-ready
 
 echo "== worship tab =="
 recover_app
