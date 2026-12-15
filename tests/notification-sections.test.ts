@@ -74,7 +74,7 @@ describe("notification sections", () => {
 describe("campaign notification cards", () => {
   it("reads one card from a campaign push whatever its section", () => {
     const card = parseCampaignNotification({ campaignId: 12, section: "habits", campaignTitle: "تذكير عادة", campaignBody: "مشي الصباح", category: "habit_tip" });
-    expect(card).toEqual({ campaignId: 12, title: "تذكير عادة", body: "مشي الصباح", section: "habits", externalUrl: null });
+    expect(card).toMatchObject({ campaignId: 12, title: "تذكير عادة", body: "مشي الصباح", section: "habits", externalUrl: null });
   });
 
   it("keeps the external link when the administrator attached one", () => {

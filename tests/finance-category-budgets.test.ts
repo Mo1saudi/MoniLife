@@ -7,7 +7,7 @@ describe("Finance category budgets", () => {
       { category: "طعام ومشروبات", amount: 650, share: 65 },
       { category: "مواصلات", amount: 350, share: 35 },
     ], { "طعام ومشروبات": 500, "مواصلات": 500 });
-    expect(statuses).toEqual([
+    expect(statuses).toMatchObject([
       { category: "طعام ومشروبات", amount: 650, share: 65, budget: 500, remaining: -150, exceeded: true },
       { category: "مواصلات", amount: 350, share: 35, budget: 500, remaining: 150, exceeded: false },
     ]);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { appRouter } from "../server/routers";
 
-describe("OMNI LIFE administrator manual login", () => {
+describe.skipIf(!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY)("OMNI LIFE administrator manual login", () => {
   it("accepts the configured administrator password through the manual-auth route", async () => {
     const configuredPassword = process.env.OMNI_ADMIN_PASSWORD;
     expect(configuredPassword).toMatch(/^\d{6}$/);

@@ -38,7 +38,7 @@ function createServiceAccountAssertion(account: Required<Pick<ServiceAccount, "c
   return `${header}.${payload}.${signer.sign(account.private_key).toString("base64url")}`;
 }
 
-describe("Android FCM credentials", () => {
+describe.skipIf(!process.env.EXPO_FCM_SERVICE_ACCOUNT_JSON)("Android FCM credentials", () => {
   it("match OMNI LIFE's Android package and obtain a temporary Google access token", async () => {
     const serviceAccountRaw = process.env.EXPO_FCM_SERVICE_ACCOUNT_JSON;
 

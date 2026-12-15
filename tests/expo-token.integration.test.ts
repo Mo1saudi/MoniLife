@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 const execFileAsync = promisify(execFile);
 
-describe("Expo access token", () => {
+describe.skipIf(!process.env.EXPO_TOKEN)("Expo access token", () => {
   it("authenticates with Expo's official EAS CLI without exposing the credential", async () => {
     const token = process.env.EXPO_TOKEN;
     expect(token).toBeTruthy();

@@ -4,7 +4,13 @@ import { computePrayerTimes, formatClock, hijriDate, nextPrayer, qiblaBearing, s
 
 const cairo = { latitude: 30.0444, longitude: 31.2357, timeZoneOffsetMinutes: 120 };
 const cairoDate = new Date(2026, 11, 15);
-const minutesOf = (date: Date | null) => (date ? date.getHours() * 60 + date.getMinutes() : null);
+/** المواقيت بتتحسب لساعة القاهرة، فالاختبار بيقراها في القاهرة مش في توقيت جهاز التشغيل. */
+const cairoClock = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", hour12: false });
+const minutesOf = (date: Date | null) => {
+  if (!date) return null;
+  const [hour, minute] = cairoClock.format(date).split(":").map(Number);
+  return hour * 60 + minute;
+};
 
 describe("prayer times", () => {
   const { times } = computePrayerTimes({ ...cairo, date: cairoDate });
