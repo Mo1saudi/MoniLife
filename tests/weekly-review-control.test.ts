@@ -12,9 +12,10 @@ describe("weekly review header control", () => {
     expect(appShell).toContain('setScreen("weeklyReport")');
   });
 
-  it("gives the weekly review control a larger high-contrast purple treatment and a status dot", () => {
+  it("gives the weekly review control a larger high-contrast OMNI treatment and a status dot", () => {
     expect(weeklyStyle).toContain("width: 44");
-    expect(weeklyStyle).toContain('borderColor: "rgba(63,156,147,0.72)"');
-    expect(weeklyStyle).toContain("backgroundColor: \"#DCCFFF\"");
+    expect(weeklyStyle).toContain('borderColor: "rgba(45,212,191,0.55)"');
+    expect(weeklyStyle).toContain('backgroundColor: "rgba(45,212,191,0.14)"');
+    expect(weeklyStyle).toContain('backgroundColor: "#DCCFFF"');
   });
 });

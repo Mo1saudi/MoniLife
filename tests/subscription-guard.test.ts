@@ -6,10 +6,10 @@ import { SUBSCRIPTION_PLANS } from "../shared/subscription-plans";
 describe("OMNI LIFE subscription plans", () => {
   it("uses the approved EGP prices and annual saving", () => {
     expect(SUBSCRIPTION_PLANS.free.priceEgp).toBe(0);
-    expect(SUBSCRIPTION_PLANS.pro_monthly.priceEgp).toBe(150);
-    expect(SUBSCRIPTION_PLANS.pro_annual.priceEgp).toBe(1200);
-    expect(SUBSCRIPTION_PLANS.lifetime.priceEgp).toBe(3000);
-    expect(SUBSCRIPTION_PLANS.pro_annual.savingsText).toContain("600");
+    expect(SUBSCRIPTION_PLANS.pro_monthly.priceEgp).toBe(99);
+    expect(SUBSCRIPTION_PLANS.pro_annual.priceEgp).toBe(799);
+    expect(SUBSCRIPTION_PLANS.lifetime.priceEgp).toBe(1999);
+    expect(SUBSCRIPTION_PLANS.pro_annual.savingsText).toContain("389");
   });
 
   it("blocks Free access but allows paid and complimentary access", () => {

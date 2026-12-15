@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { NATIVE_API_BASE_URL, resolveApiBaseUrl } from "../lib/api-base-url";
 
 describe("API base URL resolution", () => {
-  it("uses the Manus production host for native builds without an override", () => {
+  it("uses the OMNI LIFE API host for native builds without an override", () => {
     expect(resolveApiBaseUrl({ platform: "android" })).toBe(NATIVE_API_BASE_URL);
-    expect(NATIVE_API_BASE_URL).toBe("https://omnilife-lya7kxbz.manus.space");
+    expect(NATIVE_API_BASE_URL).toBe("https://omni-life-api.vercel.app");
   });
 
   it("trims an explicit API override", () => {
