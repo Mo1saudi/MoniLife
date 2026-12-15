@@ -147,9 +147,13 @@ export function WealthView({ t, accounts, debts, snapshots, goals, entries, onSa
                   <MaterialIcons name={ACCOUNT_KINDS.find((kind) => kind.key === account.kind)?.icon ?? "payments"} size={18} color={palette.cyan} />
                   <Text style={styles.rowLabel} numberOfLines={1}>{account.name}</Text>
                   <Text style={styles.rowValue}>{money(account.balance)}</Text>
-                  <Pressable onPress={() => onRemoveAccount(account.id)} style={({ pressed }) => [styles.iconButton, pressed && { opacity: 0.6 }]} accessibilityRole="button">
-                    <MaterialIcons name="delete-outline" size={16} color={palette.coral} />
-                  </Pressable>
+                  {account.id.startsWith("bank-") ? (
+                    <Text style={styles.sectionNote}>{t("من رسايل البنك", "From bank messages")}</Text>
+                  ) : (
+                    <Pressable onPress={() => onRemoveAccount(account.id)} style={({ pressed }) => [styles.iconButton, pressed && { opacity: 0.6 }]} accessibilityRole="button">
+                      <MaterialIcons name="delete-outline" size={16} color={palette.coral} />
+                    </Pressable>
+                  )}
                 </View>
               ))}
               {assetAccounts.length > 0 ? (

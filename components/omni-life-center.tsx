@@ -97,6 +97,7 @@ import { canAddDailyManualTransaction, FREE_DAILY_TRANSACTION_LIMIT, isRecordedO
 import { cancelRecurringFinanceReminders, scheduleRecurringFinanceReminder } from "@/lib/recurring-finance-reminders";
 import { consumeLiveBankSms, scanRecentBankSms, setLiveSmsReceiverEnabled, type BankSmsTransaction } from "@/lib/bank-sms-tracker";
 import { addIgnored, applyCorrection, loadCorrections, loadIgnored, saveCorrection } from "@/lib/bank-corrections";
+import { bankAccountsAsWealth, collectBankAccounts, type BankAccount } from "@/lib/bank-accounts";
 import { isAlreadyRecorded, isSameTransaction, sumSpending } from "@/lib/bank-transaction-merge";
 import { getBankSmsCategoryLabel } from "@/lib/bank-sms-parser";
 import { isSmallPhoneViewport } from "@/lib/responsive-layout";
@@ -2217,7 +2218,7 @@ export function OmniLifeCenter() {
     : screen === "community" ? <CommunityView userName={manualProfile?.fullName ?? user?.name ?? "OMNI LIFE user"} email={manualProfile?.email ?? user?.email ?? ""} isArabic={isArabic} initialPlan={checkoutPlan} onToast={setToast} />
     : screen === "monthlyReport" ? <MonthlyReportView t={t} entries={expenseSubs} cashWithdrawals={cashWithdrawals} money={(amount: number) => t(`${amount.toLocaleString("ar-EG")} ج.م`, `${amount.toLocaleString("en-US")} EGP`)} onOpenFinance={() => setScreen("finance")} />
     : screen === "askMoney" ? <FinanceQaView t={t} entries={expenseSubs.map((entry) => ({ amount: entry.amount, category: entry.category, kind: entry.kind, recordedAt: entry.recordedAt, transactionDirection: entry.transactionDirection }))} money={(amount: number) => t(`${amount.toLocaleString("ar-EG")} ج.م`, `${amount.toLocaleString("en-US")} EGP`)} />
-    : screen === "wealth" ? <WealthView t={t} accounts={wealthAccounts} debts={wealthDebts} snapshots={wealthSnapshots} goals={savingsGoals} entries={subs.map((entry) => ({ id: entry.id, title: entry.title, amount: entry.amount, recordedAt: entry.recordedAt, transactionDirection: entry.transactionDirection, kind: entry.kind }))} onSaveAccount={saveWealthAccount} onRemoveAccount={removeWealthAccount} onCreateGoal={createSavingsGoal} onContribute={contributeToSavingsGoal} onRemoveGoal={removeSavingsGoal} />
+    : screen === "wealth" ? <WealthView t={t} accounts={[...wealthAccounts, ...bankAccountsAsWealth(collectBankAccounts(subs))]} debts={wealthDebts} snapshots={wealthSnapshots} goals={savingsGoals} entries={subs.map((entry) => ({ id: entry.id, title: entry.title, amount: entry.amount, recordedAt: entry.recordedAt, transactionDirection: entry.transactionDirection, kind: entry.kind }))} onSaveAccount={saveWealthAccount} onRemoveAccount={removeWealthAccount} onCreateGoal={createSavingsGoal} onContribute={contributeToSavingsGoal} onRemoveGoal={removeSavingsGoal} />
     : screen === "search" ? <SearchView t={t} query={globalSearch} setQuery={setGlobalSearch} tasks={tasks} habits={habits} contacts={contacts} finance={subs} onOpen={(target) => setScreen(target)} />
     : screen === "weeklyReport" ? <WeeklyReportView t={t} report={weeklyReportQuery.data ?? null} preview={weeklyPreview} persona={weeklyPersona} onPersonaChange={setWeeklyPersona} loading={weeklyReportQuery.isLoading} />
     : screen === "admin" ? (isAdmin ? <AdminDashboardView isArabic={isArabic} onToast={setToast} recentItems={recentAdminItems} onQuickEdit={handleAdminQuickEdit} informationContent={informationContent} onSaveInformationContent={saveEditableInformation} campaignBusy={createCampaignMutation.isPending} onCreateCampaign={(input) => { void handleCreateCampaign(input); }} /> : <View style={styles.emptyState}><Text style={styles.emptyTitle}>{t("هذه الصفحة مخصصة للمدير.", "This screen is restricted to the administrator.")}</Text></View>)
@@ -2655,6 +2656,8 @@ function FinanceCashflowV2({ t, subs, navCard, onDelete, onAddExpense, onAddRecu
   const money = (amount: number) => t(`${amount.toLocaleString("ar-EG")} ج.م`, `${amount.toLocaleString("en-US")} EGP`);
   const dailyExpenses = subs.filter((entry) => entry.kind === "daily_expense").sort((left, right) => Date.parse(right.recordedAt ?? "") - Date.parse(left.recordedAt ?? ""));
   const recurringEntries = subs.filter((entry) => entry.kind !== "daily_expense");
+  // Cards and wallets read from bank messages, so the numbers on this tab come from the bank itself.
+  const bankAccounts = collectBankAccounts(subs);
   const monthlyReport = buildMonthlyCategoryReport(subs.filter((entry) => entry.kind === "daily_expense"), today);
   const todayTotal = sumSpending(dailyExpenses.filter((entry) => isRecordedOnDate(entry.recordedAt, today)));
   const activeRecurringEntries = recurringEntries.filter((entry) => !entry.endsAt || new Date(entry.endsAt).getTime() >= today.getTime());
@@ -2926,7 +2929,14 @@ const financeShortcutStyles = StyleSheet.create({
   row: { flexDirection: "row", gap: 8, marginBottom: 2 },
 });
 
+
 const financeStyles = StyleSheet.create({
+  bankAccountsCard: { backgroundColor: "rgba(13,32,51,0.92)", borderRadius: 18, borderWidth: 1, borderColor: "rgba(45,212,191,0.28)", padding: 14, marginBottom: 12 },
+  bankAccountsRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 },
+  bankAccountChip: { backgroundColor: "rgba(8,24,43,0.9)", borderRadius: 14, borderWidth: 1, borderColor: "rgba(45,212,191,0.22)", paddingHorizontal: 12, paddingVertical: 8 },
+  bankAccountTail: { color: "#2DD4BF", fontSize: 12 },
+  bankAccountBalance: { color: "#FFFFFF", fontSize: 15, fontWeight: "700", marginTop: 2 },
+
   weekEmpty: { alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 26, borderRadius: 14, borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(45,212,191,0.22)", backgroundColor: "rgba(4,14,26,0.35)" },
   weekEmptyText: { color: palette.muted, fontSize: 10.5, textAlign: "center", lineHeight: 16, maxWidth: 250 },
   weekChartCard: { backgroundColor: palette.card, borderRadius: 20, borderWidth: 1, borderColor: "rgba(45,212,191,0.16)", padding: 15, gap: 12 },
