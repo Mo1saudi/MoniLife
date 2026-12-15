@@ -32,14 +32,15 @@ tap_text() {
   return 0
 }
 
+logcat_dump() {
+  adb logcat -d -t 800 > "$OUT/logcat.txt" 2>/dev/null || true
+  echo "== logcat errors =="
+  grep -aE "FATAL EXCEPTION|AndroidRuntime|ReactNativeJS.*[Ee]rror|ANR in" "$OUT/logcat.txt" 2>/dev/null | tail -25 || true
+}
+
 # A slow emulator throws "Pixel Launcher isn't responding" over the app; clear it and come back.
 recover_app() {
-  refresh_dump
-  if [ -s /tmp/ui.xml ] && grep -q "isn't responding\|لا يستجيب\|has stopped\|تم إيقاف" /tmp/ui.xml; then
-    echo "system dialog on screen; dismissing"
-    tap_text "Wait" || tap_text "انتظار" || true
-    sleep 3
-  fi
+  dismiss_dialogs
   ensure_app_foreground
 }
 
@@ -95,13 +96,36 @@ dismiss_onboarding() {
 }
 
 # System ANR / crash dialogs steal the foreground from the app; clear them.
+# A launcher ANR is closed outright (the launcher just restarts) — tapping Wait leaves it looping.
 dismiss_dialogs() {
-  refresh_dump
-  [ -s /tmp/ui.xml ] || return 0
-  if grep -q "isn't responding\|لا يستجيب\|has stopped\|تم إيقاف" /tmp/ui.xml; then
-    tap_text "Wait" || tap_text "انتظار" || tap_text "Close app" || tap_text "إغلاق التطبيق" || true
+  local i=0
+  while [ "$i" -lt 4 ]; do
+    refresh_dump
+    [ -s /tmp/ui.xml ] || return 0
+    grep -q "isn't responding\|لا يستجيب\|has stopped\|تم إيقاف" /tmp/ui.xml || return 0
+    echo "system dialog on screen; dismissing"
+    if grep -q "Launcher" /tmp/ui.xml; then
+      tap_text "Close app" || tap_text "إغلاق التطبيق" || tap_text "Wait" || true
+    else
+      tap_text "Wait" || tap_text "انتظار" || tap_text "Close app" || true
+    fi
     sleep 2
-  fi
+    i=$((i + 1))
+  done
+}
+
+# Taps a label, scrolling the current screen down until it shows up.
+tap_text_scroll() {
+  local label="$1"
+  local tries="${2:-4}"
+  local i=0
+  while [ "$i" -lt "$tries" ]; do
+    tap_text "$label" && return 0
+    adb shell input swipe 360 1250 360 700 250 >/dev/null 2>&1 || true
+    sleep 1
+    i=$((i + 1))
+  done
+  return 1
 }
 
 # Bring the app back if a launcher dialog or another window took over.
@@ -142,14 +166,23 @@ y, x = fields[index]
 print(f"{x} {y}")
 PYEOF
 
-# Types into the nth text field of the current screen.
+# Types into the nth text field of the current screen, scrolling if it is below the fold.
 fill_edit() {
   local index="$1"
   local text="$2"
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
-  local point
-  point=$(python3 /tmp/tap_edit.py "$index")
+  local point=""
+  local tries=0
+  while [ -z "$point" ] && [ "$tries" -lt 4 ]; do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+    point=$(python3 /tmp/tap_edit.py "$index" 2>/dev/null)
+    if [ -z "$point" ]; then
+      echo "field $index off screen; scrolling"
+      adb shell input swipe 360 1250 360 700 250 >/dev/null 2>&1 || true
+      sleep 1
+    fi
+    tries=$((tries + 1))
+  done
   if [ -z "$point" ]; then
     echo "field $index not found"
     return 1
@@ -157,6 +190,9 @@ fill_edit() {
   adb shell input tap $point
   sleep 1
   adb shell input text "$text"
+  sleep 1
+  # Drop the keyboard again so the next field is not hidden behind it.
+  adb shell input keyevent 4 >/dev/null 2>&1 || true
   sleep 1
   return 0
 }
@@ -167,18 +203,25 @@ sign_up_test_account() {
   stamp=$(date +%s)
   TEST_EMAIL="test_widget_verify${stamp}@omnilife.test"
   echo "signing up $TEST_EMAIL"
-  tap_text "إنشاء حساب جديد" || return 1
-  sleep 3
+  tap_text_scroll "إنشاء حساب جديد" 3 || { echo "register entry missing"; dump_texts; return 1; }
+  local i=0
+  while [ "$i" -lt 6 ]; do
+    if grep -q "إنشاء ملفك الشخصي" /tmp/ui.xml 2>/dev/null; then break; fi
+    sleep 2
+    refresh_dump
+    i=$((i + 1))
+  done
+  dump_texts
   fill_edit 0 "test_widget_verify"
   fill_edit 1 "31"
   fill_edit 2 "$TEST_EMAIL"
   fill_edit 3 "01000000000"
   fill_edit 5 "123456"
   fill_edit 6 "123456"
-  adb shell input keyevent 4 >/dev/null 2>&1 || true
   sleep 1
-  tap_text "إنشاء الحساب" || tap_text "إنشاء الحساب" || return 1
+  tap_text_scroll "إنشاء الحساب" 4 || { echo "register submit missing"; dump_texts; return 1; }
   sleep 12
+  dump_texts
   return 0
 }
 
@@ -231,6 +274,8 @@ adb wait-for-device
 adb shell settings put global window_animation_scale 0 || true
 adb shell settings put global transition_animation_scale 0 || true
 adb shell settings put global animator_duration_scale 0 || true
+# Stop the system ANR dialogs (Pixel Launcher on a slow runner) from stealing the app.
+adb shell settings put global hide_error_dialogs 1 || true
 adb emu geo fix 31.2357 30.0444 || true
 
 echo "== install =="
@@ -241,24 +286,24 @@ done
 
 echo "== launch =="
 adb shell am start -n "$PKG/.MainActivity" || exit 1
-sleep 35
+sleep 30
 recover_app
 shot 01-launch
-sign_up_test_account || echo "sign-up did not complete"
-sleep 3
-shot 01a-after-signup
-dismiss_onboarding
-dismiss_dialogs
-ensure_app_foreground
-shot 01b-after-onboarding
+dismiss_onboarding || true
+recover_app
+shot 01a-after-onboarding
+dump_texts
+sign_up_test_account || { echo "sign-up did not complete"; shot 01b-signup-failed; logcat_dump; exit 1; }
+sleep 4
+shot 01c-after-signup
 
 echo "== worship tab =="
-dismiss_dialogs
-ensure_app_foreground
-if ! wait_for "العبادة" 10; then
+recover_app
+if ! wait_for "العبادة" 12; then
   echo "worship tab missing"
   dump_texts
   shot 02-no-tab
+  logcat_dump
   exit 1
 fi
 sleep 2
@@ -266,10 +311,11 @@ shot 02-worship
 
 echo "== widget settings =="
 dismiss_dialogs
-if ! wait_for "الودجت" 6; then
+if ! wait_for "شكل ودجت الشاشة الرئيسية" 8; then
   echo "widget card missing"
   dump_texts
   shot 03-no-widget-card
+  logcat_dump
   exit 1
 fi
 sleep 3
@@ -280,6 +326,7 @@ if ! wait_for "إضافة الويدجت للشاشة" 6 && ! wait_for "Add widg
   echo "add button missing"
   dump_texts
   shot 04-no-add-button
+  logcat_dump
   exit 1
 fi
 sleep 4
