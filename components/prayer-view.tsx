@@ -6,6 +6,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-nati
 import { findPrayerPlace, PRAYER_PLACES, resolveDevicePlace, type ResolvedPlace } from "@/lib/prayer-location";
 import { loadPrayerLog, prayerLoggable, togglePrayerLogged } from "@/lib/prayer-log";
 import { ADHAN_SOUNDS, loadPrayerSettings, savePrayerSettings, type AdhanSound, type PrayerSettings } from "@/lib/prayer-settings";
+import { syncPrayerWidgetFromSettings } from "@/lib/prayer-widget";
 import { adhanAsset } from "@/lib/adhan-library";
 import { QiblaCompass } from "@/components/qibla-compass";
 import { arabicDigits, ltrNumber, computePrayerTimes, formatClock, formatCountdown, hijriDate, nextPrayer, PRAYER_LABELS, PRAYER_METHODS, qiblaBearing, type PrayerKey } from "@/lib/prayer-times";
@@ -81,7 +82,8 @@ export function PrayerView({ isArabic, scope, onOpenMushaf, onOpenAdhanLibrary, 
     setSettings((current) => {
       if (!current) return current;
       const next = { ...current, ...patch };
-      void savePrayerSettings(scope, next);
+      // الويدجت لازم يستقبل المواقيت الجديدة فورًا، مش بعد إعادة تشغيل التطبيق.
+      void savePrayerSettings(scope, next).then(() => syncPrayerWidgetFromSettings(scope));
       return next;
     });
   }, [scope]);

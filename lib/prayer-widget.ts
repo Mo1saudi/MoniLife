@@ -8,14 +8,19 @@ import type {
   PrayerWidgetFont,
   PrayerWidgetJson,
 } from "@/modules/prayer-widget/src/PrayerWidget.types";
-import { formatClock, nextPrayer, PRAYER_LABELS, type PrayerKey } from "@/lib/prayer-times";
+import { findPrayerPlace, resolveDevicePlace } from "@/lib/prayer-location";
+import { loadPrayerSettings } from "@/lib/prayer-settings";
+import { computePrayerTimes, hijriDate, PRAYER_LABELS, type PrayerKey } from "@/lib/prayer-times";
+import { buildPrayerWidgetContent, WIDGET_PRAYER_KEYS, type ContentInput } from "@/lib/prayer-widget-content";
+
+export { buildPrayerWidgetContent, WIDGET_PRAYER_KEYS };
 
 export type { PrayerWidgetContent, PrayerWidgetElement, PrayerWidgetElementKey, PrayerWidgetFont, PrayerWidgetJson };
 
 const KEY_PREFIX = "omni-life:prayer-widget:";
 
 /** The six rows the widget shows, in reading order. */
-export const WIDGET_PRAYER_KEYS: PrayerKey[] = ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"];
+
 
 export const WIDGET_FONTS: ReadonlyArray<{ id: PrayerWidgetFont; ar: string }> = [
   { id: "cairo", ar: "كايرو" },
@@ -182,44 +187,46 @@ export async function savePrayerWidgetConfig(scope: string, config: PrayerWidget
   await AsyncStorage.setItem(key(scope), JSON.stringify(normalizePrayerWidget(config)));
 }
 
-type ContentInput = {
-  times: Record<PrayerKey, Date | null> | null;
-  now: Date;
-  hijri?: { textAr?: string } | null;
-  cityLabel: string;
-  weather?: string;
-};
-
-/** The exact strings the widget paints. Kept in one place so the preview and the widget agree. */
-export function buildPrayerWidgetContent({ times, now, hijri, cityLabel, weather }: ContentInput): PrayerWidgetContent {
-  const upcoming = times ? nextPrayer(times, now) : null;
-  const remainingMinutes = upcoming ? Math.max(0, Math.round((upcoming.at.getTime() - now.getTime()) / 60_000)) : null;
-  const countdown = remainingMinutes === null
-    ? "--:--"
-    : `${Math.floor(remainingMinutes / 60)}:${String(remainingMinutes % 60).padStart(2, "0")}`;
-  return {
-    city: cityLabel,
-    hijri: hijri?.textAr ?? "",
-    weather: weather ?? "",
-    nextName: upcoming ? PRAYER_LABELS[upcoming.key].ar : "—",
-    nextTime: upcoming ? formatClock(upcoming.at, true) : "",
-    countdown,
-    countdownLabel: upcoming ? `باقي على ${PRAYER_LABELS[upcoming.key].ar}` : "",
-    prayers: WIDGET_PRAYER_KEYS.map((prayer) => ({
-      name: PRAYER_LABELS[prayer].ar,
-      time: formatClock(times?.[prayer] ?? null, true),
-      next: upcoming?.key === prayer,
-    })),
-    updatedAt: Date.now(),
-  };
-}
-
 /** Pushes the saved styling plus fresh content to the native widget. Safe to call often. */
 export async function syncPrayerWidget(scope: string, content: PrayerWidgetContent) {
   const config = await loadPrayerWidgetConfig(scope);
   const payload: PrayerWidgetJson = { ...config, content };
   await savePrayerWidgetConfig(scope, payload);
   return configurePrayerWidget(payload);
+}
+
+/**
+ * يبني محتوى الويدجت من إعدادات المستخدم الحقيقية (المكان، طريقة الحساب، الهجري) ويدفعه للويدجت.
+ * من غير الدالة دي الويدجت بيقعد فاضي لأن مفيش حاجة بتبعتله المواقيت.
+ */
+export async function syncPrayerWidgetFromSettings(scope: string, now: Date = new Date()) {
+  if (!scope.trim()) return false;
+  const settings = await loadPrayerSettings(scope);
+  const city = findPrayerPlace(settings.placeId);
+  const place = settings.preferGps
+    ? await resolveDevicePlace(city)
+    : city
+      ? { latitude: city.latitude, longitude: city.longitude, labelAr: city.ar, labelEn: city.en, source: "city" as const }
+      : null;
+  if (!place) return false;
+  const build = (date: Date) => computePrayerTimes({
+    date,
+    latitude: place.latitude,
+    longitude: place.longitude,
+    timeZoneOffsetMinutes: -date.getTimezoneOffset(),
+    methodId: settings.methodId,
+    asrShadowFactor: settings.madhhab === "hanafi" ? 2 : 1,
+  });
+  const today = build(now);
+  const tomorrow = build(new Date(now.getTime() + 24 * 60 * 60 * 1000));
+  const content = buildPrayerWidgetContent({
+    times: today.times,
+    now,
+    hijri: hijriDate(now, settings.hijriAdjustmentDays ?? 0),
+    cityLabel: place.labelAr,
+    tomorrowFajr: tomorrow.times.fajr,
+  });
+  return syncPrayerWidget(scope, content);
 }
 
 export async function pushPrayerWidgetConfig(scope: string, config: PrayerWidgetJson) {

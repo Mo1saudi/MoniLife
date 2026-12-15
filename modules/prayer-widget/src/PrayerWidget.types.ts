@@ -27,6 +27,11 @@ export type PrayerWidgetContent = {
   countdown: string;
   countdownLabel: string;
   prayers: { name: string; time: string; next: boolean }[];
+  /**
+   * The prayers as absolute instants (today's six plus tomorrow's fajr), so the widget can work out
+   * the next prayer and the countdown itself every minute instead of showing a frozen string.
+   */
+  schedule?: { key: string; name: string; at: number }[];
   updatedAt: number;
 };
 

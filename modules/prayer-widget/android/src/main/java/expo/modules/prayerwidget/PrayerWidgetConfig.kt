@@ -21,6 +21,9 @@ data class ElementStyle(
 
 data class PrayerCell(val name: String, val time: String, val next: Boolean)
 
+/** A prayer as an absolute instant, so the widget can move to the next one on its own. */
+data class ScheduleEntry(val name: String, val at: Long)
+
 data class PrayerWidgetConfig(
   val preset: String,
   val theme: String,
@@ -39,6 +42,7 @@ data class PrayerWidgetConfig(
   val contentCountdown: String,
   val contentCountdownLabel: String,
   val cells: List<PrayerCell>,
+  val schedule: List<ScheduleEntry>,
   val updatedAt: Long,
 ) {
   fun el(key: String, color: String, size: Float, font: String, bold: Boolean = true): ElementStyle {
@@ -113,6 +117,17 @@ data class PrayerWidgetConfig(
           .forEach { (name, time) -> cells.add(PrayerCell(name, time, name == "العصر")) }
       }
 
+      val schedule = mutableListOf<ScheduleEntry>()
+      content.optJSONArray("schedule")?.let { list ->
+        for (index in 0 until list.length()) {
+          val item = list.optJSONObject(index) ?: continue
+          val at = item.optLong("at", 0L)
+          val name = item.optString("name").trim()
+          if (at > 0L && name.isNotBlank()) schedule.add(ScheduleEntry(name, at))
+        }
+      }
+      schedule.sortBy { it.at }
+
       return PrayerWidgetConfig(
         preset = root.optString("preset", "roofa"),
         theme = if (root.optString("theme", "dark") == "light") "light" else "dark",
@@ -131,6 +146,7 @@ data class PrayerWidgetConfig(
         contentCountdown = content.optString("countdown", "--:--"),
         contentCountdownLabel = content.optString("countdownLabel", ""),
         cells = cells,
+        schedule = schedule,
         updatedAt = content.optLong("updatedAt", 0L),
       )
     }

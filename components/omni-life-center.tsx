@@ -119,6 +119,7 @@ import { canAccessPremiumFeature, hasPremiumAccess } from "@/lib/subscription-gu
 import { habitDailyTarget, scheduleHabitReminderTimes, scheduleTaskReminderOffsets, TASK_REMINDER_OPTIONS, type HabitFrequency, type ReminderTier, type TaskReminderOffset } from "@/lib/task-habit-planning";
 import { habitDayKey, habitDayStamp } from "@/lib/task-habit-rules";
 import { scheduleAdhanFromSettings } from "@/lib/adhan-alarms";
+import { syncPrayerWidgetFromSettings } from "@/lib/prayer-widget";
 import type { CampaignCard, CampaignLinkClick, OmniNotificationTarget } from "@/lib/notification-routing";
 import { loadMutedSections } from "@/lib/notification-sections";
 import { isSectionDeliverable, notificationSectionLabel, notificationSectionScreen, type NotificationSection } from "../shared/notification-sections";
@@ -743,6 +744,7 @@ export function OmniLifeCenter() {
   useEffect(() => {
     if (!religionScope) return;
     void scheduleAdhanFromSettings(religionScope, new Date(), isArabic).catch(() => null);
+    void syncPrayerWidgetFromSettings(religionScope).catch(() => null);
   }, [religionScope, isArabic]);
 
 

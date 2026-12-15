@@ -10,6 +10,7 @@ import {
   loadPrayerWidgetConfig,
   pinPrayerWidget,
   pushPrayerWidgetConfig,
+  syncPrayerWidgetFromSettings,
   type PrayerWidgetContent,
   type PrayerWidgetJson,
 } from "@/lib/prayer-widget";
@@ -255,6 +256,7 @@ export function PrayerWidgetSettings({ scope, isArabic = true, content, onSaved 
     setBusy(true);
     try {
       await pushPrayerWidgetConfig(scope, config);
+      await syncPrayerWidgetFromSettings(scope);
       setToast(t("اتحفظ واتطبق على الويدجت", "Saved and applied"));
       onSaved?.(config);
     } finally {
@@ -265,6 +267,7 @@ export function PrayerWidgetSettings({ scope, isArabic = true, content, onSaved 
 
   const addWidget = useCallback(async () => {
     await pushPrayerWidgetConfig(scope, config);
+    await syncPrayerWidgetFromSettings(scope);
     await pinPrayerWidget();
   }, [config, scope]);
 

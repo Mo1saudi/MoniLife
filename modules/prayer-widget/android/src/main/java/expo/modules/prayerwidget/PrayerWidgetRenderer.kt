@@ -51,7 +51,33 @@ class PrayerWidgetRenderer(private val context: Context) {
     return text
   }
 
+  /**
+   * The widget repaints every minute, so the countdown and "next prayer" are worked out here from the
+   * absolute instants the app pushed, instead of showing a string that froze when the app last ran.
+   */
+  private fun liveConfig(config: PrayerWidgetConfig, now: Long): PrayerWidgetConfig {
+    if (config.schedule.isEmpty()) return config
+    val next = config.schedule.firstOrNull { it.at > now } ?: return config
+    val remaining = next.at - now
+    val totalMinutes = (remaining / 60_000L).coerceAtLeast(0L)
+    val hours = totalMinutes / 60
+    val minutes = totalMinutes % 60
+    val seconds = (remaining / 1_000L) % 60
+    val countdown = if (config.option("showSeconds", false)) {
+      String.format("%d:%02d:%02d", hours, minutes, seconds)
+    } else {
+      String.format("%d:%02d", hours, minutes)
+    }
+    return config.copy(
+      contentNextName = next.name,
+      contentCountdown = countdown,
+      contentCountdownLabel = "باقي على ${next.name}",
+      cells = config.cells.map { it.copy(next = it.name == next.name) },
+    )
+  }
+
   fun render(config: PrayerWidgetConfig, widthPx: Int, heightPx: Int): Bitmap {
+    val live = liveConfig(config, System.currentTimeMillis())
     val width = max(180, min(widthPx, 1600))
     val height = max(110, min(heightPx, 1600))
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -82,10 +108,10 @@ class PrayerWidgetRenderer(private val context: Context) {
       }
     }
 
-    if (config.preset != "omni") {
-      drawReference(canvas, config, width.toFloat(), height.toFloat(), scale, pad, shadow, shadowColor)
+    if (live.preset != "omni") {
+      drawReference(canvas, live, width.toFloat(), height.toFloat(), scale, pad, shadow, shadowColor)
     } else {
-      drawCalm(canvas, config, width.toFloat(), height.toFloat(), scale, pad, shadow, shadowColor)
+      drawCalm(canvas, live, width.toFloat(), height.toFloat(), scale, pad, shadow, shadowColor)
     }
     return bitmap
   }

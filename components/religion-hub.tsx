@@ -5,6 +5,7 @@ import { AppState, Platform, Pressable, ScrollView, StyleSheet, Text, View } fro
 
 import { getAndroidBackgroundReliabilityStatus, openAndroidBatteryOptimizationSettings, openAndroidExactAlarmSettings, type BackgroundReliabilityStatus } from "@/lib/android-background-reliability";
 import { adhanCanSound, adhanStatusLine, getAdhanStatus, scheduleAdhanFromSettings } from "@/lib/adhan-alarms";
+import { syncPrayerWidgetFromSettings } from "@/lib/prayer-widget";
 
 import { findPrayerPlace, resolveDevicePlace, type ResolvedPlace } from "@/lib/prayer-location";
 import { loadPrayerLog, prayerLoggable, togglePrayerLogged } from "@/lib/prayer-log";
@@ -68,6 +69,8 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
     let alive = true;
     const sync = async () => {
       if (!settings || !place) return;
+      // الويدجت بياخد المواقيت الحقيقية من هنا، مش من شاشة الإعدادات بس.
+      void syncPrayerWidgetFromSettings(scope).catch(() => null);
       const [status, background, permission] = await Promise.all([
         scheduleAdhanFromSettings(scope, new Date(), isArabic).then((result) => result.status).catch(() => getAdhanStatus().catch(() => null)),
         getAndroidBackgroundReliabilityStatus().catch(() => null),
