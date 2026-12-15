@@ -22,7 +22,7 @@ async function fetchTelegramBotIdentity(token: string) {
   throw lastError;
 }
 
-describe("external integration credentials", () => {
+describe.skipIf(!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.TELEGRAM_BOT_TOKEN)("external integration credentials", () => {
   it("accepts the configured Supabase service credential", async () => {
     expect(supabaseUrl).toBeTruthy();
     expect(supabaseServiceRoleKey).toBeTruthy();

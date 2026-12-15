@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 const expoProjectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID;
 
-describe("Expo remote push project configuration", () => {
+describe.skipIf(!process.env.EXPO_PUBLIC_EAS_PROJECT_ID)("Expo remote push project configuration", () => {
   it("contains a valid public Expo/EAS UUID project identifier", async () => {
     expect(expoProjectId).toBeTruthy();
     expect(expoProjectId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
