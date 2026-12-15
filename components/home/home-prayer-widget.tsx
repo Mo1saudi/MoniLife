@@ -109,7 +109,7 @@ export function HomePrayerWidget({ isArabic, scope, tasks, onToggleTask, onOpenP
 const styles = StyleSheet.create({
   card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 22, padding: 16, gap: 10 },
   head: { flexDirection: "row-reverse", alignItems: "flex-start", justifyContent: "space-between", gap: 10 },
-  day: { fontFamily: "Rakkas", fontSize: 30, color: colors.ink, textAlign: "right", writingDirection: "rtl", lineHeight: 42 },
+  day: { fontFamily: "Cairo_700Bold", fontSize: 27, fontWeight: "normal", color: colors.ink, textAlign: "right", writingDirection: "rtl", lineHeight: 40 },
   date: { color: colors.muted, fontSize: 10, textAlign: "right", writingDirection: "rtl", marginTop: 2 },
   tag: { flexDirection: "row-reverse", alignItems: "center", gap: 4, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 999, backgroundColor: "rgba(45,212,191,0.12)", borderWidth: 1, borderColor: "rgba(45,212,191,0.3)" },
   tagText: { color: colors.emerald, fontSize: 9, fontWeight: "700" },

@@ -28,7 +28,9 @@ function withCairo(style: TextishStyle) {
   if (!style || typeof style !== "object") return style;
   if (style.fontFamily && style.fontFamily.startsWith("Cairo")) return style;
   if (style.fontSize === undefined && style.fontWeight === undefined) return style;
-  return { ...style, fontFamily: cairoFaceForWeight(style.fontWeight) };
+  // The weight is chosen by picking the 400/600/700 face. Keeping fontWeight on top of it makes
+  // Android synthesise a second, fake bold, so the weight is normalised away.
+  return { ...style, fontFamily: cairoFaceForWeight(style.fontWeight), fontWeight: "normal" };
 }
 
 let installed = false;

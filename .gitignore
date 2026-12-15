@@ -72,3 +72,6 @@ google-services.json
 _tmp_*
 .vercel
 .env*
+
+# local native build output
+modules/*/android/build/
