@@ -130,6 +130,15 @@ class PrayerWidgetRenderer(private val context: Context) {
   /** The element style carries a parsed colour; the config fallback wants the hex string form. */
   private fun hex(color: Int): String = String.format("#%06X", 0xFFFFFF and color)
 
+  /**
+   * The reference layout owns its own geometry. A widget that was configured before this layout
+   * existed still has the old element sizes stored (the 1.0.96 countdown was a huge number), so the
+   * colour is kept but the size always comes from the layout — otherwise the old giant countdown
+   * and the giant calligraphic name come back and sit on top of the clock and the top row.
+   */
+  private fun fixed(config: PrayerWidgetConfig, key: String, color: String, size: Float, font: String): ElementStyle =
+    config.el(key, color, size, font).copy(size = size)
+
   private fun drawTopRow(canvas: Canvas, config: PrayerWidgetConfig, width: Float, y: Float, scale: Float, shadow: Boolean, shadowColor: Int) {
     val pad = 14f * scale
     val textStyle = config.el("text", "#FFFFFF", 11.5f, "cairo")
@@ -274,8 +283,8 @@ class PrayerWidgetRenderer(private val context: Context) {
     drawTopRow(canvas, config, width, 24f * scale, scale, shadow, shadowColor)
 
     // «باقي على صلاة الفجر» with the remaining time in a chip right beside it.
-    val labelStyle = config.el("label", hex(textStyle.color), 11f, "cairo")
-    val chipStyle = config.el("countdown", "#25E0C4", 12f, "cairo")
+    val labelStyle = fixed(config, "label", hex(textStyle.color), 11f, "cairo")
+    val chipStyle = fixed(config, "countdown", "#25E0C4", 12f, "cairo")
     val label = if (config.contentCountdownLabel.isNotBlank()) config.contentCountdownLabel else "باقي على صلاة ${config.contentNextName}"
     val labelPaint = paint(labelStyle, scale, Paint.Align.RIGHT, shadow, shadowColor)
     val labelY = 56f * scale
@@ -291,11 +300,11 @@ class PrayerWidgetRenderer(private val context: Context) {
     }
 
     // The current time in gold on the left, the calligraphic name of the next prayer on the right.
-    val clockStyle = config.el("clock", "#F2C14E", 44f, "cairo")
+    val clockStyle = fixed(config, "clock", "#F2C14E", 44f, "cairo")
     if (clockStyle.visible) {
       canvas.drawText(config.contentNow, pad, 118f * scale, paint(clockStyle, scale, Paint.Align.LEFT, shadow, shadowColor))
     }
-    val nameStyle = config.el("name", "#FFFFFF", 34f, "aref")
+    val nameStyle = fixed(config, "name", "#FFFFFF", 34f, "aref")
     if (nameStyle.visible) {
       canvas.drawText(config.contentNextName, width - pad, 120f * scale, paint(nameStyle, scale, Paint.Align.RIGHT, shadow, shadowColor))
     }
@@ -322,8 +331,8 @@ class PrayerWidgetRenderer(private val context: Context) {
   private fun drawPrayerBoxes(canvas: Canvas, config: PrayerWidgetConfig, width: Float, scale: Float, pad: Float, shadow: Boolean, shadowColor: Int, textStyle: ElementStyle) {
     val cells = config.cells
     if (cells.isEmpty()) return
-    val nameStyle = config.el("prayers", hex(textStyle.color), 9f, "cairo")
-    val timeStyle = config.el("times", hex(textStyle.color), 10.5f, "cairo")
+    val nameStyle = fixed(config, "prayers", hex(textStyle.color), 9f, "cairo")
+    val timeStyle = fixed(config, "times", hex(textStyle.color), 10.5f, "cairo")
     val accent = config.el("next", "#F2C14E", 10.5f, "cairo").color
     val gap = 4f * scale
     val top = 142f * scale
