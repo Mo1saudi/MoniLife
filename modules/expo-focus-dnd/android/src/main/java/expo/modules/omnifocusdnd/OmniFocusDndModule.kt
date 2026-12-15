@@ -74,6 +74,17 @@ class OmniFocusDndModule : Module() {
       true
     }
 
+    AsyncFunction("setBigSpendThresholdAsync") { value: Double ->
+      val context = context() ?: return@AsyncFunction false
+      OmniBigSpendNotifier.setThreshold(context, value)
+      true
+    }
+
+    AsyncFunction("getBigSpendThresholdAsync") {
+      val context = context() ?: return@AsyncFunction 2000.0
+      OmniBigSpendNotifier.getThreshold(context)
+    }
+
     AsyncFunction("drainIncomingSmsAsync") {
       val context = context() ?: return@AsyncFunction "[]"
       OmniSmsReceiver.drain(context)

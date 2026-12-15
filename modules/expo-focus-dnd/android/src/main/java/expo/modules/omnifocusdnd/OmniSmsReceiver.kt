@@ -57,5 +57,7 @@ class OmniSmsReceiver : BroadcastReceiver() {
     val start = maxOf(0, queue.length() - MAX_QUEUE)
     for (index in start until queue.length()) trimmed.put(queue.get(index))
     prefs.edit().putString(KEY_QUEUE, trimmed.toString()).apply()
+    // A payment at or above the user's threshold raises a real Android notification while the app is closed.
+    OmniBigSpendNotifier.maybeNotify(context, body)
   }
 }
