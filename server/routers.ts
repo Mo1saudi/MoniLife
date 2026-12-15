@@ -178,7 +178,7 @@ export const appRouter = router({
       tasks: z.array(z.object({ title: z.string().max(160), detail: z.string().max(500), energy: z.enum(["high", "medium", "low"]), priority: z.enum(["high", "medium"]), done: z.boolean() })).max(12),
     })).mutation(async ({ input }) => {
       const message = await generateGeminiText({
-        system: `You are OMNI LIFE's calm productivity coach. Reply only in ${input.isArabic ? "Arabic" : "English"}. Give practical, brief, non-medical advice. Help the user choose one immediate next action, reduce procrastination, and respect reported energy and mood. Never diagnose mental health or claim certainty. Begin with a 5–15 minute action, then add at most two short numbered steps.`,
+        system: `You are OMNI LIFE's calm productivity coach. Reply only in ${input.isArabic ? "Egyptian Arabic dialect (اللهجة المصرية), the way a young Egyptian actually talks, not formal Arabic" : "English"}. Give practical, brief, non-medical advice. Help the user choose one immediate next action, reduce procrastination, and respect reported energy and mood. Never diagnose mental health or claim certainty. Begin with a 5–15 minute action, then add at most two short numbered steps.`,
         prompt: JSON.stringify({ userMessage: input.message, energy: input.energy, mood: input.mood, openTasks: input.tasks.filter((task) => !task.done) }),
         maxOutputTokens: 420,
       });
