@@ -2,12 +2,11 @@
 /**
  * Wires the release keystore into the generated Gradle project.
  *
- * `android/` is not committed: Expo regenerates it during prebuild, so the signing
- * configuration has to be applied to the freshly generated file on every CI run.
- * Without the OMNI_* environment variables the release build falls back to the
- * debug key, which keeps a keystore-less run useful instead of broken.
+ * `android/` is not committed: Expo regenerates it during prebuild, so the signing configuration
+ * has to be applied to the freshly generated file on every CI run. Without the OMNI_* environment
+ * variables the release build keeps the debug key, which keeps a keystore-less run useful.
  */
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 const path = "android/app/build.gradle";
 if (!existsSync(path)) {
@@ -21,8 +20,9 @@ if (gradle.includes("OMNI_KEYSTORE_PATH")) {
   process.exit(0);
 }
 
-const anchor = "    signingConfigs {\n";
-if (!gradle.includes(anchor)) {
+const signingConfigsAnchor = "    signingConfigs {";
+const signingConfigsStart = gradle.lastIndexOf(signingConfigsAnchor);
+if (signingConfigsStart === -1) {
   console.error("Could not find the signingConfigs block in android/app/build.gradle.");
   process.exit(1);
 }
@@ -33,20 +33,10 @@ const envReads = `    // CI passes the real release keystore through the environ
     def releaseKeyAlias = System.getenv("OMNI_KEY_ALIAS")
     def releaseKeyPassword = System.getenv("OMNI_KEY_PASSWORD")
 `;
-gradle = gradle.replace(anchor, envReads + anchor);
+gradle = gradle.slice(0, signingConfigsStart) + envReads + gradle.slice(signingConfigsStart);
 
-const debugConfig = `        debug {
-            storeFile file('debug.keystore')
-            storePassword 'android'
-            keyAlias 'androiddebugkey'
-            keyPassword 'android'
-        }
-`;
-if (!gradle.includes(debugConfig)) {
-  console.error("Could not find the debug signing config to anchor the release config.");
-  process.exit(1);
-}
-gradle = gradle.replace(debugConfig, debugConfig + `        if (releaseStorePath && releaseStorePassword && releaseKeyAlias && releaseKeyPassword) {
+const releaseConfig = `    signingConfigs {
+        if (releaseStorePath && releaseStorePassword && releaseKeyAlias && releaseKeyPassword) {
             release {
                 storeFile file(releaseStorePath)
                 storePassword releaseStorePassword
@@ -54,11 +44,13 @@ gradle = gradle.replace(debugConfig, debugConfig + `        if (releaseStorePath
                 keyPassword releaseKeyPassword
             }
         }
-`);
+`;
+const insertAt = signingConfigsStart + envReads.length + signingConfigsAnchor.length;
+gradle = gradle.slice(0, insertAt) + "\n" + releaseConfig.slice(signingConfigsAnchor.length) + gradle.slice(insertAt);
 
-// The Expo template writes `signingConfig signingConfigs.debug` inside the release block.
-// Prepending our line is not enough: the template's own line comes later and wins.
-const releaseStart = gradle.indexOf("        release {");
+// The template writes `signingConfig signingConfigs.debug` inside the release block, so that line
+// has to be replaced: a line added before it would simply be overridden by it.
+const releaseStart = gradle.lastIndexOf("        release {");
 if (releaseStart === -1) {
   console.error("Could not find the release buildType to switch its signing config.");
   process.exit(1);
@@ -70,8 +62,6 @@ gradle = signingOffset === -1
   ? gradle.slice(0, releaseStart + "        release {".length) + "\n            " + replacement + gradle.slice(releaseStart + "        release {".length)
   : gradle.slice(0, signingOffset) + replacement + gradle.slice(signingOffset + templateSigning.length);
 
-const blockStart = gradle.indexOf("        release {");
-console.log(gradle.slice(blockStart, gradle.indexOf("}", blockStart) + 1));
-
 writeFileSync(path, gradle);
 console.log("Release signing wired from the OMNI_* environment variables.");
+console.log(gradle.slice(gradle.lastIndexOf("    signingConfigs {"), gradle.lastIndexOf("    signingConfigs {") + 420));
