@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Drives a booted emulator: installs the release APK, lets the app push the widget data,
-# adds the widget to the home screen and screenshots it. Fails loudly with a dump on any step.
+# adds the widget to the home screen and screenshots it. Fails loudly with the visible text dumped.
 set -uo pipefail
 
 PKG="com.app.omnilifecenter"
@@ -10,17 +10,63 @@ mkdir -p "$OUT"
 
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "shot: $1"; }
 
-# Taps the centre of the first node whose text or content-desc contains the given label.
+dump_texts() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+  python3 /tmp/dump_texts.py
+}
+
+# Taps the centre of the first node whose text or content-desc contains the label.
 tap_text() {
   local label="$1"
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
   local point
-  point=$(python3 - "$label" <<'PY'
+  point=$(python3 /tmp/find_text.py "$label")
+  if [ -z "$point" ]; then
+    return 1
+  fi
+  echo "tap '$label' at $point"
+  adb shell input tap $point
+  sleep 2
+  return 0
+}
+
+wait_for() {
+  local label="$1"
+  local tries="${2:-10}"
+  local i=0
+  while [ "$i" -lt "$tries" ]; do
+    if tap_text "$label"; then
+      echo "found '$label' after ${i} tries"
+      return 0
+    fi
+    sleep 3
+    i=$((i + 1))
+  done
+  return 1
+}
+
+dismiss_onboarding() {
+  local i=0
+  while [ "$i" -lt 8 ]; do
+    if tap_text "تخطي" || tap_text "Skip" || tap_text "ابدأ" || tap_text "Start" || tap_text "التالي" || tap_text "Next"; then
+      echo "onboarding step tapped"
+      sleep 2
+    else
+      return 0
+    fi
+    i=$((i + 1))
+  done
+}
+
+cat > /tmp/find_text.py <<'PYEOF'
 import re, sys
 label = sys.argv[1]
-xml = open("/tmp/ui.xml", encoding="utf-8").read()
-best = None
+try:
+    xml = open("/tmp/ui.xml", encoding="utf-8").read()
+except Exception:
+    sys.exit(0)
 for node in re.findall(r"<node[^>]*>", xml):
     text = re.search(r'text="([^"]*)"', node)
     desc = re.search(r'content-desc="([^"]*)"', node)
@@ -32,20 +78,25 @@ for node in re.findall(r"<node[^>]*>", xml):
         x1, y1, x2, y2 = map(int, bounds.groups())
         if x2 - x1 <= 0 or y2 - y1 <= 0:
             continue
-        best = ((x1 + x2) // 2, (y1 + y2) // 2)
-        break
-if best:
-    print(f"{best[0]} {best[1]}")
-PY
-)
-  if [ -z "$point" ]; then
-    echo "could not find '$label' on screen"
-    return 1
-  fi
-  echo "tap '$label' at $point"
-  adb shell input tap $point
-  sleep 2
-}
+        print(f"{(x1 + x2) // 2} {(y1 + y2) // 2}")
+        sys.exit(0)
+PYEOF
+
+cat > /tmp/dump_texts.py <<'PYEOF'
+import re
+try:
+    xml = open("/tmp/ui.xml", encoding="utf-8").read()
+except Exception:
+    print("VISIBLE: <no dump>")
+    raise SystemExit
+seen = []
+for node in re.findall(r"<node[^>]*>", xml):
+    for attr in ("text", "content-desc"):
+        m = re.search(attr + r'="([^"]+)"', node)
+        if m and m.group(1).strip():
+            seen.append(m.group(1).strip())
+print("VISIBLE:", " | ".join(dict.fromkeys(seen))[:1500])
+PYEOF
 
 echo "== boot =="
 adb wait-for-device
@@ -62,34 +113,51 @@ done
 
 echo "== launch =="
 adb shell am start -n "$PKG/.MainActivity" || exit 1
-sleep 15
+sleep 20
 shot 01-launch
+dismiss_onboarding
+shot 01b-after-onboarding
 
 echo "== worship tab =="
-tap_text "العبادة" || tap_text "Worship" || { shot 02-no-tab; exit 1; }
+if ! wait_for "العبادة" 10; then
+  echo "worship tab missing"
+  dump_texts
+  shot 02-no-tab
+  exit 1
+fi
 sleep 2
 shot 02-worship
 
 echo "== widget settings =="
-tap_text "الودجت" || { shot 03-no-widget-card; exit 1; }
+if ! wait_for "الودجت" 6; then
+  echo "widget card missing"
+  dump_texts
+  shot 03-no-widget-card
+  exit 1
+fi
 sleep 3
 shot 03-widget-settings
 
 echo "== add widget =="
-tap_text "إضافة الويدجت للشاشة" || tap_text "Add widget" || { shot 04-no-add-button; exit 1; }
+if ! wait_for "إضافة الويدجت للشاشة" 6 && ! wait_for "Add widget" 3; then
+  echo "add button missing"
+  dump_texts
+  shot 04-no-add-button
+  exit 1
+fi
 sleep 4
 shot 04-pin-dialog
+dump_texts
 
-# The launcher's confirmation dialog differs per Android version.
 tap_text "إضافة" || tap_text "Add" || tap_text "إضافة إلى الشاشة الرئيسية" || tap_text "Add to Home screen" || true
 sleep 4
 
 echo "== home screen with the widget =="
 adb shell input keyevent KEYCODE_HOME
-sleep 6
+sleep 8
 shot 05-home-widget
 adb shell input keyevent KEYCODE_HOME
-sleep 70
+sleep 75
 shot 06-home-widget-after-a-minute
 
 echo "== done =="
