@@ -67,9 +67,12 @@ class PrayerWidgetModule : Module() {
       val ctx = context() ?: return@AsyncFunction false
       if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return@AsyncFunction false
       val manager = AppWidgetManager.getInstance(ctx) ?: return@AsyncFunction false
-      if (!manager.isRequestPinAppWidgetSupported) return@AsyncFunction false
-      manager.requestPinAppWidget(ComponentName(ctx, OmniPrayerWidgetProvider::class.java), null, null)
-      true
+      val supported = manager.isRequestPinAppWidgetSupported
+      android.util.Log.i("OmniWidget", "pin supported=$supported")
+      if (!supported) return@AsyncFunction false
+      val accepted = manager.requestPinAppWidget(ComponentName(ctx, OmniPrayerWidgetProvider::class.java), null, null)
+      android.util.Log.i("OmniWidget", "pin requested accepted=$accepted")
+      accepted
     }
 
     AsyncFunction("consumeLaunchRouteAsync") {

@@ -367,12 +367,19 @@ widget_bound() {
 add_widget_via_picker() {
   adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
   sleep 5
-  echo "picker: opening the home menu"
-  adb shell input swipe 360 430 360 430 1200 >/dev/null 2>&1 || true
+  echo "picker: long-pressing the app icon"
+  local icon
+  icon=$(python3 /tmp/app_icon.py 2>/dev/null)
+  if [ -z "$icon" ]; then echo "picker: app icon not on the home screen"; return 1; fi
+  adb shell input swipe $icon $icon 1300 >/dev/null 2>&1 || true
   sleep 3
   refresh_dump
   dump_texts
-  tap_text "الويدجت" || tap_text "Widgets" || return 1
+  shot picker-menu
+  if ! tap_text "الودجت" && ! tap_text "Widgets"; then
+    echo "picker: no widget entry in the icon menu"
+    return 1
+  fi
   sleep 4
   refresh_dump
   dump_texts
@@ -417,7 +424,7 @@ for node in re.findall(r"<node[^>]*>", xml):
     if not rid and not cls:
         continue
     ident = (rid.group(1) if rid else "") + " " + (cls.group(1) if cls else "")
-    if "omni_prayer" not in ident and "ImageView" not in ident:
+    if "omni_prayer" not in ident:
         continue
     bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
     if not bounds:
@@ -431,6 +438,32 @@ for node in re.findall(r"<node[^>]*>", xml):
 if best is None:
     sys.exit(1)
 print(best[1], best[2], best[3], best[4])
+PYEOF
+
+
+cat > /tmp/app_icon.py <<'PYEOF'
+import re, sys
+try:
+    xml = open("/tmp/ui.xml", encoding="utf-8").read()
+except Exception:
+    sys.exit(1)
+best = None
+for node in re.findall(r"<node[^>]*>", xml):
+    text = re.search(r'text="([^"]*)"', node)
+    desc = re.search(r'content-desc="([^"]*)"', node)
+    label = ((text.group(1) if text else "") + "|" + (desc.group(1) if desc else "")).upper()
+    if "OMNI LIFE" not in label:
+        continue
+    bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not bounds:
+        continue
+    x1, y1, x2, y2 = map(int, bounds.groups())
+    if x2 - x1 <= 0 or y2 - y1 <= 0:
+        continue
+    best = ((x1 + x2) // 2, (y1 + y2) // 2)
+if best is None:
+    sys.exit(1)
+print(best[0], best[1])
 PYEOF
 
 # Widgets are placed at the launcher's default span; drag the corner handle to hit the other sizes.
@@ -472,6 +505,8 @@ fi
 sleep 5
 shot 04-pin-dialog
 dump_texts
+echo "pin log:"
+adb logcat -d -s OmniWidget:I 2>/dev/null | tail -5 || true
 echo "windows after pin request:"
 adb shell dumpsys window 2>/dev/null | grep -m6 "Window #" || true
 
