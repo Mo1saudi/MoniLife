@@ -199,8 +199,6 @@ export function AdminDashboardView({ isArabic, onToast, recentItems, onQuickEdit
     { key: "stats", ar: "الإحصائيات", en: "Statistics", hint: "الاستخدام والتفاعل", enHint: "Usage and engagement" },
     { key: "content", ar: "المحتوى والدعم", en: "Content & support", hint: "إعلانات · روابط · صفحات", enHint: "Ads · links · pages" },
     { key: "audit", ar: "سجل الإدارة", en: "Admin log", hint: "القرارات والإجراءات", enHint: "Decisions and actions" },
-    { key: "backups", ar: "النسخ الاحتياطية", en: "Backups", hint: "حالة المزامنة · مقترح", enHint: "Sync visibility · proposed" },
-    { key: "errors", ar: "الأخطاء والباجات", en: "Errors & bugs", hint: "تقارير الأعطال · مقترح", enHint: "Crash reports · proposed" },
   ];
   const visibleUsers = (users.data ?? []).filter((user) => `${user.fullName} ${user.email}`.toLowerCase().includes(userSearch.trim().toLowerCase()));
   const visiblePayments = (subscriptions.data ?? []).filter((item) => paymentStatus === "all" || item.status === paymentStatus);
