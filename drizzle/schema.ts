@@ -125,6 +125,8 @@ export const notificationDevices = mysqlTable("notification_devices", {
   expoPushToken: varchar("expoPushToken", { length: 255 }).notNull(),
   platform: varchar("platform", { length: 16 }).notNull(),
   optedIn: boolean("optedIn").default(true).notNull(),
+  /** Comma-separated sections this device muted; the server skips those campaigns for it. */
+  mutedSections: varchar("mutedSections", { length: 120 }).default("").notNull(),
   active: boolean("active").default(true).notNull(),
   lastSeenAt: timestamp("lastSeenAt").defaultNow().notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
@@ -144,6 +146,8 @@ export const notificationCampaigns = mysqlTable("notification_campaigns", {
   body: varchar("body", { length: 500 }).notNull(),
   destinationUrl: varchar("destinationUrl", { length: 1024 }),
   category: mysqlEnum("category", ["announcement", "promotion", "usage_tip", "rating_reminder", "habit_tip", "task_tip"]).notNull(),
+  /** The section the notification belongs to; it decides the tap destination and what the user can mute. */
+  section: mysqlEnum("section", ["tasks", "habits", "relationships", "other"]).default("other").notNull(),
   audience: mysqlEnum("audience", ["all_opted_in", "manual_users", "oauth_users"]).default("all_opted_in").notNull(),
   status: mysqlEnum("status", ["draft", "scheduled", "sending", "sent", "failed", "cancelled"]).default("draft").notNull(),
   scheduledAt: timestamp("scheduledAt"),

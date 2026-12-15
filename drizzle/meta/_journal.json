@@ -99,6 +99,13 @@
       "when": 1797177000000,
       "tag": "0013_promo_codes_and_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "5",
+      "when": 1797270000000,
+      "tag": "0014_notification_sections",
+      "breakpoints": true
     }
   ]
 }

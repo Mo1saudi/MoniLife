@@ -21,6 +21,7 @@ import {
   TextInput,
   View,
   Platform,
+  Linking,
   useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -106,7 +107,9 @@ import { requestFocusDndAccess, setFocusDoNotDisturb } from "@/lib/focus-do-not-
 import { getAndroidBackgroundReliabilityStatus, openAndroidBatteryOptimizationSettings, openAndroidExactAlarmSettings } from "@/lib/android-background-reliability";
 import { canAccessPremiumFeature, hasPremiumAccess } from "@/lib/subscription-guard";
 import { habitDailyTarget, scheduleHabitReminderTimes, scheduleTaskReminderOffsets, TASK_REMINDER_OPTIONS, type HabitFrequency, type ReminderTier, type TaskReminderOffset } from "@/lib/task-habit-planning";
-import type { CampaignLinkClick, OmniNotificationTarget, PromotionBadgeData } from "@/lib/notification-routing";
+import type { CampaignCard, CampaignLinkClick, OmniNotificationTarget } from "@/lib/notification-routing";
+import { loadMutedSections } from "@/lib/notification-sections";
+import { isSectionDeliverable, notificationSectionLabel, notificationSectionScreen, type NotificationSection } from "../shared/notification-sections";
 import { formatPromotionReceivedAt, markPromotionInboxRead, mergePromotionInbox, removePromotionInboxItem, type PromotionInboxItem } from "@/lib/promotion-inbox";
 import { weeklyReviewButtonStyles } from "@/components/weekly-review-button-styles";
 import { startOAuthLogin } from "@/constants/oauth";
@@ -658,6 +661,7 @@ export function OmniLifeCenter() {
   const [editingRecurringEntryId, setEditingRecurringEntryId] = useState<string | null>(null);
   const [notifications, setNotifications] = useState(seedNotifications);
   const [promotionInbox, setPromotionInbox] = useState<PromotionInboxItem[]>([]);
+  const [remotePushToken, setRemotePushToken] = useState<string | null>(null);
   const [taskFilter, setTaskFilter] = useState("all");
   const [habitSection, setHabitSection] = useState<"streaks" | "wheel" | "zen">("streaks");
   const [financeTab, setFinanceTab] = useState<"cashflow" | "ideas" | "contacts">("cashflow");
@@ -803,12 +807,14 @@ export function OmniLifeCenter() {
   const adminAccess = trpc.admin.dashboard.metrics.useQuery(undefined, { enabled: adminCandidate, retry: false, staleTime: 30_000 });
   const isAdmin = adminCandidate && adminAccess.isSuccess;
   const hasReadyIdentity = manualReady && Boolean(manualProfile?.email ?? user?.email);
+  const notificationScope = (manualProfile?.email ?? user?.email ?? "").trim().toLowerCase();
   const isAdminDataScreen = false; // Section queries load on demand in AdminDashboardView.
   const wheelAverage = Math.round(Object.values(wheel).reduce((sum, value) => sum + value, 0) / Object.keys(wheel).length);
   const auditQuery = trpc.admin.audit.list.useQuery(undefined, { enabled: isAdminDataScreen, staleTime: 60_000 });
   const recordAuditMutation = trpc.admin.audit.record.useMutation({ onSuccess: () => { void auditQuery.refetch(); } });
   const registerRemoteDeviceMutation = trpc.notifications.registerDevice.useMutation();
   const recordCampaignLinkClick = trpc.notifications.recordCampaignLinkClick.useMutation().mutateAsync;
+  const setMutedSectionsMutation = trpc.notifications.setMutedSections.useMutation();
   const campaignQuery = trpc.admin.campaigns.list.useQuery(undefined, { enabled: isAdminDataScreen, staleTime: 60_000 });
   const createCampaignMutation = trpc.admin.campaigns.create.useMutation({ onSuccess: () => { void campaignQuery.refetch(); void auditQuery.refetch(); } });
   const inAppAdsQuery = trpc.admin.advertisements.list.useQuery(undefined, { enabled: isAdminDataScreen, staleTime: 60_000 });
@@ -1116,9 +1122,45 @@ export function OmniLifeCenter() {
     void recordCampaignLinkClick(click).catch((error) => console.warn("[Campaign] Link click tracking failed", error));
   }, [recordCampaignLinkClick]);
 
-  const markPromotionBadge = useCallback((promotion: PromotionBadgeData) => {
-    setPromotionInbox((current) => mergePromotionInbox(current, promotion));
-  }, []);
+  const campaignInboxQuery = trpc.notifications.inbox.useQuery(undefined, { enabled: hasReadyIdentity, staleTime: 60_000 });
+
+  useEffect(() => {
+    const items = campaignInboxQuery.data;
+    if (!items || items.length === 0) return;
+    void (async () => {
+      const muted = await loadMutedSections(notificationScope);
+      const deliverable = items.filter((item) => isSectionDeliverable(item.section, muted));
+      setPromotionInbox((current) => deliverable.reduceRight((acc, item) => mergePromotionInbox(acc, { ...item, receivedAt: item.receivedAt ?? undefined }), current));
+    })();
+  }, [campaignInboxQuery.data, notificationScope]);
+
+  const markCampaignCard = useCallback((card: CampaignCard) => {
+    void (async () => {
+      // A muted section stays silent in the app exactly as it does on the phone.
+      const muted = await loadMutedSections(notificationScope);
+      if (!isSectionDeliverable(card.section, muted)) return;
+      setPromotionInbox((current) => mergePromotionInbox(current, card));
+    })();
+  }, [notificationScope]);
+
+  const openCampaignSection = useCallback((section: NotificationSection) => {
+    setScreen(notificationSectionScreen(section));
+    setToast(isArabic ? "تم فتح قسم التنبيه." : "Opened the notification's section.");
+  }, [isArabic]);
+
+  const openPromotionCard = useCallback((item: PromotionInboxItem) => {
+    setPromotionInbox((current) => current.map((entry) => entry.campaignId === item.campaignId ? { ...entry, read: true } : entry));
+    if (item.externalUrl) {
+      void Linking.openURL(item.externalUrl).catch((error) => console.warn("[Campaign] Unable to open campaign link", error));
+      return;
+    }
+    openCampaignSection(item.section ?? "other");
+  }, [openCampaignSection]);
+
+  const syncMutedSections = useCallback((muted: NotificationSection[]) => {
+    if (!remotePushToken) return;
+    setMutedSectionsMutation.mutate({ expoPushToken: remotePushToken, mutedSections: muted });
+  }, [remotePushToken, setMutedSectionsMutation]);
 
   useEffect(() => {
     if (Platform.OS === "web") return;
@@ -1332,10 +1374,15 @@ export function OmniLifeCenter() {
 
   useEffect(() => {
     if (!manualReady || (!manualProfile && !isAuthenticated)) return;
-    void registerOmniRemotePushDevice((registration) => registerRemoteDeviceMutation.mutateAsync(registration)).catch((error) => {
+    void (async () => {
+      // The device carries the user's muted sections, so the server can skip those pushes.
+      const mutedSections = await loadMutedSections(notificationScope);
+      const result = await registerOmniRemotePushDevice((registration) => registerRemoteDeviceMutation.mutateAsync({ ...registration, mutedSections }));
+      if (result.registered) setRemotePushToken(result.expoPushToken);
+    })().catch((error) => {
       console.warn("[RemotePush] Device registration deferred", error);
     });
-  }, [isAuthenticated, manualProfile, manualReady, registerRemoteDeviceMutation]);
+  }, [isAuthenticated, manualProfile, manualReady, notificationScope, registerRemoteDeviceMutation]);
 
   useEffect(() => {
     if (!toast) return;
@@ -2121,7 +2168,7 @@ export function OmniLifeCenter() {
     : screen === "admin" ? (isAdmin ? <AdminDashboardView isArabic={isArabic} onToast={setToast} recentItems={recentAdminItems} onQuickEdit={handleAdminQuickEdit} informationContent={informationContent} onSaveInformationContent={saveEditableInformation} campaignBusy={createCampaignMutation.isPending} onCreateCampaign={(input) => { void handleCreateCampaign(input); }} /> : <View style={styles.emptyState}><Text style={styles.emptyTitle}>{t("هذه الصفحة مخصصة للمدير.", "This screen is restricted to the administrator.")}</Text></View>)
     : screen === "information" ? <InformationPagesView isArabic={isArabic} page={informationPage} content={informationContent} onPageChange={setInformationPage} onBack={() => setScreen("settings")} />
     : screen === "settings" ? <SettingsView cloudSync={{ status: cloudState, email: snapshotScope, onPress: () => { void openCloudPanel(); } }} isArabic={isArabic} religionLabel={religionLabel(religionChoice, isArabic)} onOpenReligion={() => setReligionStepOpen(true)} hapticsEnabled={hapticsEnabled} homeGuidanceEnabled={homeGuidanceProgress?.enabled ?? Boolean(welcomeCompletedAt)} dailyBriefingEnabled={dailyBriefingEnabled} eveningClosureEnabled={eveningClosureEnabled} eveningClosureAt={eveningClosureAt} customNotificationSounds={soundPreferences.useCustomSounds} sleepMode={soundPreferences.sleepMode} pomodoroDurations={pomodoroDurations} focusDndEnabled={focusDndEnabled} backgroundReliability={backgroundReliability} t={t} onToggleLanguage={() => setIsArabic((value) => !value)} onToggleHaptics={setHapticsEnabled} onToggleHomeGuidance={toggleHomeGuidance} onRestartHomeGuidance={restartInteractiveGuidance} onToggleDailyBriefing={setDailyBriefingEnabled} onToggleEveningClosure={setEveningClosureEnabled} onChangeEveningClosureAt={setEveningClosureAt} onOpenEveningClosure={() => setBrainDumpVisible(true)} onToggleCustomNotificationSounds={(value) => updateSoundPreferences({ ...soundPreferences, useCustomSounds: value })} onToggleSleepMode={(enabled) => updateSoundPreferences({ ...soundPreferences, sleepMode: { ...soundPreferences.sleepMode, enabled } })} onChangeSleepModeStart={(startsAtMinutes) => updateSoundPreferences({ ...soundPreferences, sleepMode: { ...soundPreferences.sleepMode, startsAtMinutes } })} onChangeSleepModeEnd={(endsAtMinutes) => updateSoundPreferences({ ...soundPreferences, sleepMode: { ...soundPreferences.sleepMode, endsAtMinutes } })} onPreviewNotificationSound={(section: NotificationSoundSection) => { void previewNotificationSound(section); }} onChangePomodoroDurations={(next) => setPomodoroDurations(normalizePomodoroDurations(next))} onToggleFocusDnd={setFocusDndEnabled} onRequestFocusDndAccess={openFocusDndAccess} onRefreshBackgroundReliability={refreshBackgroundReliability} onOpenExactAlarmSettings={openExactAlarmAccess} onOpenBatteryOptimizationSettings={openBatteryOptimizationAccess} onOpenNotifications={() => setScreen("notifications")} onOpenAdminDashboard={() => { if (isAdmin) setScreen("admin"); }} isAuthenticated={isAuthenticated || Boolean(manualProfile)} isAdmin={isAdmin} adminEmail={adminEmail} onSignIn={() => { void startOAuthLogin(); }} onLogout={() => { void handleLogout(); }} adminBusy={recordAuditMutation.isPending} adminTasks={tasks.map((task) => ({ id: task.id, title: task.title, done: task.done }))} adminHabits={habits.map((habit) => ({ id: habit.id, title: habit.title, complete: completedHabitIds.includes(habit.id) }))} auditEntries={auditQuery.data ?? []} campaigns={campaignQuery.data ?? []} campaignBusy={createCampaignMutation.isPending} onCreateCampaign={(input) => { void handleCreateCampaign(input); }} inAppAds={inAppAdsQuery.data ?? []} inAppAdsBusy={createInAppAdMutation.isPending || setInAppAdActiveMutation.isPending} onCreateInAppAd={(input) => { void handleCreateInAppAd(input); }} onSetInAppAdActive={(id, active) => { void handleSetInAppAdActive(id, active); }} onAdminTaskAction={(id, action) => { void handleAdminTaskAction(id, action); }} onAdminHabitAction={(id, action) => { void handleAdminHabitAction(id, action); }} onAdminBulkAction={(action) => { void handleAdminBulkAction(action); }} informationContent={informationContent} onOpenInformationPage={openInformationPage} onSaveInformationContent={saveEditableInformation} adminSummary={{ activeTasks: tasks.filter((task) => !task.done).length, habits: habits.length, unreadAlerts: unreadCount }} />
-    : <NotificationsView t={t} isArabic={isArabic} notifications={notifications} promotions={promotionInbox} onBack={() => setScreen("dashboard")} onMarkAll={() => { setNotifications((current) => current.map((item) => ({ ...item, read: true }))); setPromotionInbox((current) => markPromotionInboxRead(current)); setToast(t("تم تعليم الإشعارات كمقروءة.", "Notifications marked as read.")); }} onToggle={(id) => setNotifications((current) => current.map((item) => item.id === id ? { ...item, read: !item.read } : item))} onRemovePromotion={(campaignId) => { setPromotionInbox((current) => removePromotionInboxItem(current, campaignId)); setToast(t("تم حذف الإشعار الترويجي.", "Promotional alert deleted.")); }} />;
+    : <NotificationsView t={t} isArabic={isArabic} notifications={notifications} promotions={promotionInbox} onBack={() => setScreen("dashboard")} onMarkAll={() => { setNotifications((current) => current.map((item) => ({ ...item, read: true }))); setPromotionInbox((current) => markPromotionInboxRead(current)); setToast(t("تم تعليم الإشعارات كمقروءة.", "Notifications marked as read.")); }} onToggle={(id) => setNotifications((current) => current.map((item) => item.id === id ? { ...item, read: !item.read } : item))} onRemovePromotion={(campaignId) => { setPromotionInbox((current) => removePromotionInboxItem(current, campaignId)); setToast(t("تم حذف الإشعار.", "Notification deleted.")); }} onOpenPromotion={openPromotionCard} notificationScope={notificationScope} onMutedChange={syncMutedSections} />;
 
   if (screen === "finance") content = <FinanceCashflowV2 navCard={<FinanceSectionNav t={t} onOpenWealth={() => setScreen("wealth")} onOpenAsk={() => setScreen("askMoney")} onOpenReport={() => setScreen("monthlyReport")} />}
  pendingCard={<PendingBankNotificationsCard t={t} money={(amount: number) => t(`${amount.toLocaleString("ar-EG")} ج.م`, `${amount.toLocaleString("en-US")} EGP`)} onResolve={resolveBankNotification} />}
@@ -2157,7 +2204,7 @@ export function OmniLifeCenter() {
 
   return (
     <ScreenContainer edges={["top", "left", "right"]} containerClassName="bg-background" safeAreaClassName="bg-background">
-      <OmniNotificationRoutingBridge onTarget={routeFromNotification} onCampaignLinkClick={trackCampaignLinkClick} onPromotionBadge={markPromotionBadge} />
+      <OmniNotificationRoutingBridge onTarget={routeFromNotification} onCampaignLinkClick={trackCampaignLinkClick} onCampaignCard={markCampaignCard} onCampaignSection={openCampaignSection} />
       <View style={[styles.app, isWebDesktop && websiteStyles.app]}>
         <View style={[styles.header, isSmallPhone && compactShellStyles.header, isWebDesktop && websiteStyles.header, isArabic && { flexDirection: "row-reverse" }]}>
           <Pressable onPress={() => setScreen("dashboard")} style={({ pressed }) => [styles.brand, pressed && styles.pressed]}>
@@ -2171,7 +2218,7 @@ export function OmniLifeCenter() {
           <View style={[styles.headerActions, isSmallPhone && compactShellStyles.headerActions]}>
             <View style={[gamificationStyles.xpPill, isSmallPhone && compactShellStyles.xpPill]}><Icon name="military-tech" size={15} color={palette.amber} /><Text style={gamificationStyles.xpText}>{`Lv.${gamification.level}`}</Text></View>
             <Pressable onPress={() => setIsArabic((value) => !value)} style={({ pressed }) => [styles.languageButton, pressed && styles.pressed]}><Text style={styles.languageText}>{isArabic ? "EN" : "ع"}</Text></Pressable>
-            <Pressable onPress={() => { setPromotionInbox((current) => markPromotionInboxRead(current)); setScreen("notifications"); }} style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t("الإشعارات", "Notifications")} onPress={() => { setPromotionInbox((current) => markPromotionInboxRead(current)); setScreen("notifications"); }} style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
               <Icon name="notifications-none" size={21} color={palette.ink} />
               {unreadCount > 0 ? <View style={styles.badge}><Text style={styles.badgeText}>{unreadCount}</Text></View> : null}
             </Pressable>
@@ -2809,9 +2856,9 @@ function AdvisorView({ t, messages, input, setInput, onSend, onPrompt, isLoading
   </View>;
 }
 
-function NotificationsView({ t, isArabic, notifications, promotions, onBack, onMarkAll, onToggle, onRemovePromotion }: { t: (ar: string, en: string) => string; isArabic: boolean; notifications: typeof seedNotifications; promotions: PromotionInboxItem[]; onBack: () => void; onMarkAll: () => void; onToggle: (id: string) => void; onRemovePromotion: (campaignId: number) => void }) {
+function NotificationsView({ t, isArabic, notifications, promotions, onBack, onMarkAll, onToggle, onRemovePromotion, onOpenPromotion, notificationScope, onMutedChange }: { t: (ar: string, en: string) => string; isArabic: boolean; notifications: typeof seedNotifications; promotions: PromotionInboxItem[]; onBack: () => void; onMarkAll: () => void; onToggle: (id: string) => void; onRemovePromotion: (campaignId: number) => void; onOpenPromotion: (item: PromotionInboxItem) => void; notificationScope: string; onMutedChange: (muted: NotificationSection[]) => void }) {
   const [notificationStatus, setNotificationStatus] = useState("");
-  return <FlatList data={notifications} keyExtractor={(item) => item.id} contentContainerStyle={styles.listContent} ListHeaderComponent={<><View style={styles.notificationHeader}><Pressable onPress={onBack} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name="arrow-forward" size={21} color={palette.ink} /></Pressable><View style={{ flex: 1 }}><Text style={styles.screenTitle}>{t("الإشعارات الذكية", "Smart alerts")}</Text><Text style={styles.screenSubtitle}>{t("رسائل تحافظ على إيقاع يومك.", "Messages that protect your rhythm.")}</Text></View><ActionButton label={t("قراءة الكل", "Read all")} icon="done-all" compact onPress={onMarkAll} /></View><NotificationControlPanel t={t} onStatus={setNotificationStatus} />{notificationStatus ? <Text style={styles.cardCaption}>{notificationStatus}</Text> : null}<View style={styles.pulseCard}><Icon name="notifications-active" size={22} color={palette.cyan} /><View style={{ flex: 1 }}><Text style={styles.cardHeading}>{t("نبضات الانتباه اليومية", "Daily engagement pulses")}</Text><Text style={styles.cardCaption}>{t("تنبيهات التركيز والترطيب مفعّلة محليًا.", "Focus and hydration alerts are locally enabled.")}</Text></View></View>{promotions.length > 0 ? <View style={promotionInboxStyles.section}><View style={promotionInboxStyles.heading}><Icon name="campaign" size={19} color={palette.amber} /><View style={{ flex: 1 }}><Text style={styles.cardHeading}>{t("العروض والتنبيهات الترويجية", "Promotional alerts")}</Text><Text style={styles.cardCaption}>{t("أحدث 3 عروض فقط، دون فتح أي صفحة.", "Only the latest 3 offers, with no screen navigation.")}</Text></View></View>{promotions.map((promotion) => <View key={promotion.campaignId} style={[styles.notificationCard, promotionInboxStyles.card, !promotion.read && styles.notificationUnread]}><View style={[styles.notificationIcon, { backgroundColor: palette.amber + "22" }]}><Icon name="campaign" size={20} color={palette.amber} /></View><View style={{ flex: 1 }}><Text style={[styles.taskTitle, promotion.read && { color: palette.muted }]}>{promotion.title}</Text>{promotion.body ? <Text style={styles.taskDetail}>{promotion.body}</Text> : null}<Text style={styles.notificationTime}>{`${t("وصل", "Received")} · ${formatPromotionReceivedAt(promotion.receivedAt, isArabic)}`}</Text></View><View style={promotionInboxStyles.actions}>{!promotion.read ? <View style={[styles.unreadDot, { backgroundColor: palette.amber }]} /> : null}<Pressable accessibilityRole="button" accessibilityLabel={t("حذف الإشعار الترويجي", "Delete promotional alert")} onPress={() => onRemovePromotion(promotion.campaignId)} style={({ pressed }) => [promotionInboxStyles.deleteButton, pressed && styles.pressed]}><Icon name="close" size={17} color={palette.coral} /></Pressable></View></View>)}</View> : null}</>} renderItem={({ item }) => <Pressable onPress={() => onToggle(item.id)} style={({ pressed }) => [styles.notificationCard, !item.read && styles.notificationUnread, pressed && styles.pressed]}><View style={[styles.notificationIcon, { backgroundColor: item.read ? palette.raised : palette.cyan + "22" }]}><Icon name={item.icon} size={20} color={item.read ? palette.muted : palette.cyan} /></View><View style={{ flex: 1 }}><Text style={[styles.taskTitle, item.read && { color: palette.muted }]}>{item.title}</Text><Text style={styles.taskDetail}>{item.body}</Text><Text style={styles.notificationTime}>{item.read ? t("تمت القراءة", "Read") : t("اضغط للتعليم كمقروء", "Tap to mark read")}</Text></View>{!item.read ? <View style={styles.unreadDot} /> : null}</Pressable>} />;
+  return <FlatList data={notifications} keyExtractor={(item) => item.id} contentContainerStyle={styles.listContent} ListHeaderComponent={<><View style={styles.notificationHeader}><Pressable onPress={onBack} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name="arrow-forward" size={21} color={palette.ink} /></Pressable><View style={{ flex: 1 }}><Text style={styles.screenTitle}>{t("الإشعارات الذكية", "Smart alerts")}</Text><Text style={styles.screenSubtitle}>{t("رسائل تحافظ على إيقاع يومك.", "Messages that protect your rhythm.")}</Text></View><ActionButton label={t("قراءة الكل", "Read all")} icon="done-all" compact onPress={onMarkAll} /></View><NotificationControlPanel t={t} onStatus={setNotificationStatus} scope={notificationScope} isArabic={isArabic} onMutedChange={onMutedChange} />{notificationStatus ? <Text style={styles.cardCaption}>{notificationStatus}</Text> : null}<View style={styles.pulseCard}><Icon name="notifications-active" size={22} color={palette.cyan} /><View style={{ flex: 1 }}><Text style={styles.cardHeading}>{t("نبضات الانتباه اليومية", "Daily engagement pulses")}</Text><Text style={styles.cardCaption}>{t("تنبيهات التركيز والترطيب مفعّلة محليًا.", "Focus and hydration alerts are locally enabled.")}</Text></View></View>{promotions.length > 0 ? <View style={promotionInboxStyles.section}><View style={promotionInboxStyles.heading}><Icon name="campaign" size={19} color={palette.amber} /><View style={{ flex: 1 }}><Text style={styles.cardHeading}>{t("تنبيهات الإدارة", "Admin notifications")}</Text><Text style={styles.cardCaption}>{t("نفس التنبيه بيوصلك هنا وعلى الهاتف — والضغط بيفتح اللينك أو القسم.", "The same alert arrives here and on your phone; a tap opens its link or its section.")}</Text></View></View>{promotions.map((promotion) => <Pressable key={promotion.campaignId} onPress={() => onOpenPromotion(promotion)} style={({ pressed }) => [styles.notificationCard, promotionInboxStyles.card, !promotion.read && styles.notificationUnread, pressed && styles.pressed]}><View style={[styles.notificationIcon, { backgroundColor: palette.amber + "22" }]}><Icon name="campaign" size={20} color={palette.amber} /></View><View style={{ flex: 1 }}><Text style={[styles.notificationTime, { color: palette.cyan }]}>{notificationSectionLabel(promotion.section ?? "other", isArabic)}</Text><Text style={[styles.taskTitle, promotion.read && { color: palette.muted }]}>{promotion.title}</Text>{promotion.body ? <Text style={styles.taskDetail}>{promotion.body}</Text> : null}<Text style={styles.notificationTime}>{`${t("وصل", "Received")} · ${formatPromotionReceivedAt(promotion.receivedAt, isArabic)}`}</Text></View><View style={promotionInboxStyles.actions}>{!promotion.read ? <View style={[styles.unreadDot, { backgroundColor: palette.amber }]} /> : null}<Pressable accessibilityRole="button" accessibilityLabel={t("حذف الإشعار الترويجي", "Delete promotional alert")} onPress={() => onRemovePromotion(promotion.campaignId)} style={({ pressed }) => [promotionInboxStyles.deleteButton, pressed && styles.pressed]}><Icon name="close" size={17} color={palette.coral} /></Pressable></View></Pressable>)}</View> : null}</>} renderItem={({ item }) => <Pressable onPress={() => onToggle(item.id)} style={({ pressed }) => [styles.notificationCard, !item.read && styles.notificationUnread, pressed && styles.pressed]}><View style={[styles.notificationIcon, { backgroundColor: item.read ? palette.raised : palette.cyan + "22" }]}><Icon name={item.icon} size={20} color={item.read ? palette.muted : palette.cyan} /></View><View style={{ flex: 1 }}><Text style={[styles.taskTitle, item.read && { color: palette.muted }]}>{item.title}</Text><Text style={styles.taskDetail}>{item.body}</Text><Text style={styles.notificationTime}>{item.read ? t("تمت القراءة", "Read") : t("اضغط للتعليم كمقروء", "Tap to mark read")}</Text></View>{!item.read ? <View style={styles.unreadDot} /> : null}</Pressable>} />;
 }
 
 function Empty({ text, actionLabel, onAction }: { text: string; actionLabel?: string; onAction?: () => void }) { return <View style={styles.emptyState}><Icon name="check-circle-outline" size={40} color={palette.muted} /><Text style={styles.emptyTitle}>{text}</Text>{actionLabel && onAction ? <ActionButton label={actionLabel} icon="add" tone="cyan" compact onPress={onAction} /> : null}</View>; }

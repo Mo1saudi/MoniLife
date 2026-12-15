@@ -1,7 +1,19 @@
+import { normalizeNotificationSection, type NotificationSection } from "../shared/notification-sections";
+
 export type OmniNotificationTarget = {
   kind: "task" | "habit" | "finance" | "ideas" | "relationships" | "dashboard";
   id: string;
 };
+
+/** One administrator notification, rendered in-app and on the phone from the same payload. */
+export type CampaignNotification = {
+  campaignId: number;
+  title: string;
+  body: string;
+  section: NotificationSection;
+  externalUrl: string | null;
+};
+export type CampaignCard = CampaignNotification & { receivedAt?: string };
 
 export type CampaignLinkClick = { campaignId: number; linkClickToken: string };
 export type PromotionBadgeData = { campaignId: number; title: string; body: string; receivedAt?: string };
@@ -69,4 +81,22 @@ export function parseCampaignLinkClick(data: unknown): CampaignLinkClick | null 
   if (typeof campaignId !== "number" || !Number.isInteger(campaignId) || campaignId <= 0 || typeof linkClickToken !== "string") return null;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(linkClickToken)) return null;
   return { campaignId, linkClickToken };
+}
+
+/** Reads any administrator campaign push, whatever its section, so one card shows in the app and on the phone. */
+export function parseCampaignNotification(data: unknown): CampaignNotification | null {
+  if (!data || typeof data !== "object") return null;
+  const candidate = data as Record<string, unknown>;
+  const campaignId = candidate.campaignId;
+  if (typeof campaignId !== "number" || !Number.isInteger(campaignId) || campaignId <= 0) return null;
+  const title = typeof candidate.campaignTitle === "string" ? candidate.campaignTitle : typeof candidate.promotionTitle === "string" ? candidate.promotionTitle : "";
+  const body = typeof candidate.campaignBody === "string" ? candidate.campaignBody : typeof candidate.promotionBody === "string" ? candidate.promotionBody : "";
+  if (!title.trim() && !body.trim()) return null;
+  return {
+    campaignId,
+    title: title.trim() || "OMNI LIFE",
+    body: body.trim(),
+    section: normalizeNotificationSection(candidate.section),
+    externalUrl: parseCampaignExternalUrl(data),
+  };
 }

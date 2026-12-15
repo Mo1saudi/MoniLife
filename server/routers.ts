@@ -10,6 +10,7 @@ import { z } from "zod";
 import { scryptSync, timingSafeEqual } from "crypto";
 import * as db from "./db";
 import { dispatchNotificationCampaign, sendSubscriptionGrantPush, sendSubscriptionStatusPush } from "./notification-campaign-service";
+import { sectionForCategory, serializeMutedSections } from "../shared/notification-sections.js";
 import { storageGetSignedUrl, storagePut } from "./storage";
 import { generateGeminiJson, generateGeminiText } from "./gemini-service";
 import { transcribeAudio } from "./_core/voiceTranscription";
@@ -28,11 +29,14 @@ const omniAdminProcedure = publicProcedure.use(({ ctx, next }) => {
   return next();
 });
 
+const campaignSectionSchema = z.enum(["tasks", "habits", "relationships", "other"]);
+
 const campaignInputSchema = z.object({
   title: z.string().trim().min(3).max(120),
   body: z.string().trim().min(3).max(500),
   destinationUrl: z.string().trim().url().max(1024).refine((value) => /^https?:\/\//i.test(value), "Only HTTP(S) links are supported.").optional(),
   category: z.enum(["announcement", "promotion", "usage_tip", "rating_reminder", "habit_tip", "task_tip"]),
+  section: campaignSectionSchema.optional(),
   audience: z.enum(["all_opted_in", "manual_users", "oauth_users"]),
   delivery: z.enum(["send_now", "schedule"]),
   scheduledAt: z.date().optional(),
@@ -329,6 +333,7 @@ export const appRouter = router({
       expoPushToken: z.string().regex(/^(ExponentPushToken|ExpoPushToken)\[[^\]]+\]$/, "Invalid Expo push token."),
       platform: z.enum(["ios", "android"]),
       optedIn: z.boolean(),
+      mutedSections: z.array(campaignSectionSchema).max(4).optional(),
     })).mutation(async ({ ctx, input }) => {
       if (!ctx.user?.id && !ctx.manualUserEmail) throw new TRPCError({ code: "UNAUTHORIZED", message: "Sign in before registering this device." });
       return db.upsertNotificationDevice({
@@ -337,13 +342,31 @@ export const appRouter = router({
         expoPushToken: input.expoPushToken,
         platform: input.platform,
         optedIn: input.optedIn,
+        mutedSections: serializeMutedSections(input.mutedSections ?? []),
         active: input.optedIn,
       });
+    }),
+    setMutedSections: publicProcedure.input(z.object({ expoPushToken: z.string().min(20), mutedSections: z.array(campaignSectionSchema).max(4) })).mutation(async ({ ctx, input }) => {
+      if (!ctx.user?.id && !ctx.manualUserEmail) throw new TRPCError({ code: "UNAUTHORIZED", message: "Sign in before updating notification preferences." });
+      await db.setNotificationDeviceMutedSections(input.expoPushToken, serializeMutedSections(input.mutedSections));
+      return { success: true } as const;
     }),
     setDeviceOptIn: publicProcedure.input(z.object({ expoPushToken: z.string().min(20), optedIn: z.boolean() })).mutation(async ({ ctx, input }) => {
       if (!ctx.user?.id && !ctx.manualUserEmail) throw new TRPCError({ code: "UNAUTHORIZED", message: "Sign in before updating notification preferences." });
       await db.setNotificationDeviceOptIn(input.expoPushToken, input.optedIn);
       return { success: true } as const;
+    }),
+    /** The same campaigns the phone receives, so a missed push still shows inside the app. */
+    inbox: publicProcedure.query(async () => {
+      const campaigns = await db.listRecentSentNotificationCampaigns(5);
+      return campaigns.map((campaign) => ({
+        campaignId: campaign.id,
+        title: campaign.title,
+        body: campaign.body,
+        section: campaign.section,
+        externalUrl: campaign.destinationUrl ?? null,
+        receivedAt: (campaign.sentAt ?? campaign.createdAt)?.toISOString() ?? null,
+      }));
     }),
     recordCampaignLinkClick: publicProcedure.input(z.object({ campaignId: z.number().int().positive(), linkClickToken: z.string().uuid() })).mutation(({ input }) => db.recordNotificationCampaignLinkClick(input.campaignId, input.linkClickToken)),
   }),
@@ -419,6 +442,7 @@ export const appRouter = router({
           body: input.body,
           destinationUrl: input.destinationUrl,
           category: input.category,
+          section: input.section ?? sectionForCategory(input.category),
           audience: input.audience,
           status: input.delivery === "schedule" ? "scheduled" : "draft",
           scheduledAt: input.delivery === "schedule" ? input.scheduledAt! : null,

@@ -217,6 +217,19 @@ export async function setNotificationDeviceOptIn(expoPushToken: string, optedIn:
   await database.update(notificationDevices).set({ optedIn, active: optedIn, lastSeenAt: new Date() }).where(eq(notificationDevices.expoPushToken, expoPushToken));
 }
 
+/** The in-app feed: the newest delivered campaigns, newest first. */
+export async function listRecentSentNotificationCampaigns(limit = 5) {
+  const database = await getDb();
+  if (!database) return [];
+  return database.select().from(notificationCampaigns).where(eq(notificationCampaigns.status, "sent")).orderBy(desc(notificationCampaigns.sentAt), desc(notificationCampaigns.id)).limit(limit);
+}
+
+export async function setNotificationDeviceMutedSections(expoPushToken: string, mutedSections: string) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available for device preferences");
+  await database.update(notificationDevices).set({ mutedSections, lastSeenAt: new Date() }).where(eq(notificationDevices.expoPushToken, expoPushToken));
+}
+
 export async function listActiveNotificationDevices(audience: NotificationAudience, _recipientEmails?: string | null) {
   const database = await getDb();
   if (!database) return [];
