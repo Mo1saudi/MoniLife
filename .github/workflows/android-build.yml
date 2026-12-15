@@ -35,6 +35,13 @@ jobs:
       - name: Bake the bundle version
         run: node scripts/write-build-info.mjs
 
+      # android/ is gitignored: Expo regenerates the native project here.
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Wire the release keystore into Gradle
+        run: node scripts/patch-android-signing.mjs
+
       - name: Decode the release keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.OMNI_KEYSTORE_BASE64 }}
