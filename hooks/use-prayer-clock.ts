@@ -41,7 +41,7 @@ export function usePrayerClock(scope: string, enabled = true) {
 
   const times = useMemo(() => {
     if (!place || !settings || !enabled) return null;
-    return computePrayerTimes({ date: now, latitude: place.latitude, longitude: place.longitude, timeZoneOffsetMinutes: -now.getTimezoneOffset(), methodId: settings.methodId }).times;
+    return computePrayerTimes({ date: now, latitude: place.latitude, longitude: place.longitude, timeZoneOffsetMinutes: -now.getTimezoneOffset(), methodId: settings.methodId, asrShadowFactor: settings.madhhab === "hanafi" ? 2 : 1 }).times;
   }, [place, settings, now, enabled]);
 
   const hijri = useMemo(() => hijriDate(now, settings?.hijriAdjustmentDays ?? 0), [now, settings?.hijriAdjustmentDays]);

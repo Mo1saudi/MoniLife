@@ -1,0 +1,197 @@
+package expo.modules.prayerwidget
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * Draws the whole widget onto one bitmap so every element can carry its own font, size and colour.
+ * RemoteViews can only style a TextView with the system faces, so the drawing happens here and the
+ * finished bitmap is handed to the ImageView in the widget layout.
+ */
+class PrayerWidgetRenderer(private val context: Context) {
+
+  private val typefaces = HashMap<String, Typeface>()
+
+  private fun typeface(font: String, bold: Boolean): Typeface {
+    val key = "$font:${if (bold) 1 else 0}"
+    typefaces[key]?.let { return it }
+    val file = when (font) {
+      "aref" -> if (bold) "fonts/aref_ruqaa_bold.ttf" else "fonts/aref_ruqaa.ttf"
+      "amiri" -> if (bold) "fonts/amiri_bold.ttf" else "fonts/amiri.ttf"
+      "reem" -> "fonts/reem_kufi.ttf"
+      "scheherazade" -> "fonts/scheherazade.ttf"
+      "rakkas" -> "fonts/rakkas.ttf"
+      else -> if (bold) "fonts/cairo_bold.ttf" else "fonts/cairo_regular.ttf"
+    }
+    val loaded = try {
+      Typeface.createFromAsset(context.assets, file)
+    } catch (_: Exception) {
+      Typeface.create(if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT, Typeface.NORMAL)
+    }
+    typefaces[key] = loaded
+    return loaded
+  }
+
+  private fun paint(style: ElementStyle, scale: Float, align: Paint.Align, shadow: Boolean, shadowColor: Int): Paint {
+    val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = style.color
+      textSize = max(6f, style.size * scale)
+      typeface = typeface(style.font, style.bold)
+      textAlign = align
+      isSubpixelText = true
+    }
+    if (shadow) text.setShadowLayer(6f * scale, 0f, 1.5f * scale, shadowColor)
+    return text
+  }
+
+  fun render(config: PrayerWidgetConfig, widthPx: Int, heightPx: Int): Bitmap {
+    val width = max(180, min(widthPx, 1600))
+    val height = max(110, min(heightPx, 1600))
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    canvas.drawColor(Color.TRANSPARENT)
+
+    val scale = width / 360f
+    val pad = 14f * scale
+    val dark = config.theme != "light"
+    val shadowColor = if (dark) Color.argb(190, 0, 0, 0) else Color.argb(130, 255, 255, 255)
+    val shadow = config.textShadow && config.backgroundMode == "none"
+
+    if (config.backgroundMode == "color" && config.backgroundOpacity > 0) {
+      val radius = config.cornerRadius * scale
+      val rect = RectF(pad * 0.12f, pad * 0.12f, width - pad * 0.12f, height - pad * 0.12f)
+      val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = config.backgroundColor
+        alpha = (config.backgroundOpacity * 255 / 100).coerceIn(0, 255)
+      }
+      canvas.drawRoundRect(rect, radius, radius, fill)
+      if (config.backgroundOpacity >= 40) {
+        val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+          style = Paint.Style.STROKE
+          strokeWidth = 1f * scale
+          color = if (dark) Color.argb(40, 255, 255, 255) else Color.argb(30, 11, 18, 32)
+        }
+        canvas.drawRoundRect(rect, radius, radius, border)
+      }
+    }
+
+    if (config.preset != "omni") {
+      drawReference(canvas, config, width.toFloat(), height.toFloat(), scale, pad, shadow, shadowColor)
+    } else {
+      drawCalm(canvas, config, width.toFloat(), height.toFloat(), scale, pad, shadow, shadowColor)
+    }
+    return bitmap
+  }
+
+  private fun drawTopRow(canvas: Canvas, config: PrayerWidgetConfig, width: Float, y: Float, scale: Float, shadow: Boolean, shadowColor: Int) {
+    val pad = 14f * scale
+    val textStyle = config.el("text", "#FFFFFF", 11.5f, "cairo")
+    val cityStyle = config.el("city", textStyle.color, textStyle.size, textStyle.font)
+    val dateStyle = config.el("date", textStyle.color, textStyle.size, textStyle.font)
+    val weatherStyle = config.el("weather", textStyle.color, textStyle.size, textStyle.font)
+    if (cityStyle.visible) {
+      canvas.drawText(config.contentCity, width - pad, y, paint(cityStyle, scale, Paint.Align.RIGHT, shadow, shadowColor))
+    }
+    if (dateStyle.visible && config.contentHijri.isNotBlank()) {
+      canvas.drawText(config.contentHijri, width / 2f, y, paint(dateStyle, scale, Paint.Align.CENTER, shadow, shadowColor))
+    }
+    if (weatherStyle.visible && config.contentWeather.isNotBlank()) {
+      canvas.drawText(config.contentWeather, pad, y, paint(weatherStyle, scale, Paint.Align.LEFT, shadow, shadowColor))
+    }
+  }
+
+  private fun drawPrayerRow(canvas: Canvas, config: PrayerWidgetConfig, width: Float, height: Float, scale: Float, shadow: Boolean, shadowColor: Int, highlight: Boolean) {
+    val pad = 14f * scale
+    val cells = config.cells
+    if (cells.isEmpty()) return
+    val textStyle = config.el("text", "#FFFFFF", 10f, "cairo")
+    val nameStyle = config.el("prayers", textStyle.color, 10f, "cairo")
+    val timeStyle = config.el("times", textStyle.color, 10.5f, "cairo")
+    if (!nameStyle.visible && !timeStyle.visible) return
+    val column = (width - pad * 2) / cells.size
+    val namePaint = paint(nameStyle, scale, Paint.Align.CENTER, shadow, shadowColor)
+    val timePaint = paint(timeStyle, scale, Paint.Align.CENTER, shadow, shadowColor)
+    val accent = config.el("next", "#F5B400", 11f, "cairo").color
+    val nameBaseline = height - 30f * scale
+    val timeBaseline = height - 11f * scale
+    cells.forEachIndexed { index, cell ->
+      val center = width - pad - column * (index + 0.5f)
+      if (nameStyle.visible) {
+        namePaint.color = if (cell.next) accent else nameStyle.color
+        canvas.drawText(cell.name, center, nameBaseline, namePaint)
+      }
+      if (!timeStyle.visible) return@forEachIndexed
+      timePaint.color = if (cell.next) accent else timeStyle.color
+      if (cell.next && highlight) {
+        val textWidth = timePaint.measureText(cell.time)
+        val box = RectF(
+          center - textWidth / 2f - 7f * scale,
+          timeBaseline - timeStyle.size * scale * 0.92f,
+          center + textWidth / 2f + 7f * scale,
+          timeBaseline + 4f * scale,
+        )
+        canvas.drawRoundRect(box, 6f * scale, 6f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent })
+        val onAccent = Paint(timePaint).apply {
+          color = Color.parseColor("#22160A")
+          clearShadowLayer()
+        }
+        canvas.drawText(cell.time, center, timeBaseline, onAccent)
+      } else {
+        canvas.drawText(cell.time, center, timeBaseline, timePaint)
+      }
+    }
+  }
+
+  /** Preset "calm": name on the right, countdown on the left, prayer times underneath. */
+  private fun drawCalm(canvas: Canvas, config: PrayerWidgetConfig, width: Float, height: Float, scale: Float, pad: Float, shadow: Boolean, shadowColor: Int) {
+    drawTopRow(canvas, config, width, 26f * scale, scale, shadow, shadowColor)
+
+    val dividerY = height - 44f * scale
+    val divider = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = if (config.theme == "light") Color.argb(26, 11, 18, 32) else Color.argb(28, 255, 255, 255)
+      strokeWidth = 1f * scale
+    }
+    canvas.drawLine(pad, dividerY, width - pad, dividerY, divider)
+
+    val nameStyle = config.el("name", "#EAF2FF", 46f, "amiri")
+    if (nameStyle.visible) {
+      canvas.drawText(config.contentNextName, width - pad, dividerY - 20f * scale, paint(nameStyle, scale, Paint.Align.RIGHT, shadow, shadowColor))
+    }
+
+    val countStyle = config.el("countdown", "#25E0C4", 58f, "cairo")
+    if (countStyle.visible) {
+      val countBaseline = dividerY - 14f * scale
+      canvas.drawText(config.contentCountdown, pad, countBaseline, paint(countStyle, scale, Paint.Align.LEFT, shadow, shadowColor))
+      if (config.contentCountdownLabel.isNotBlank() && config.option("showCountdownLabel", true)) {
+        val label = paint(config.el("label", "#93A6C4", 11f, "cairo"), scale, Paint.Align.LEFT, shadow, shadowColor)
+        canvas.drawText(config.contentCountdownLabel, pad, countBaseline - countStyle.size * scale * 0.92f, label)
+      }
+    }
+
+    drawPrayerRow(canvas, config, width, height, scale, shadow, shadowColor, highlight = false)
+  }
+
+  /** Preset "roofa": the countdown dominates the middle and the prayer name is drawn over it. */
+  private fun drawReference(canvas: Canvas, config: PrayerWidgetConfig, width: Float, height: Float, scale: Float, pad: Float, shadow: Boolean, shadowColor: Int) {
+    drawTopRow(canvas, config, width, 22f * scale, scale, shadow, shadowColor)
+
+    val countStyle = config.el("countdown", "#F5B400", 96f, "cairo")
+    val nameStyle = config.el("name", "#FFFFFF", 66f, "aref")
+    val countBaseline = height * 0.54f
+    if (countStyle.visible) {
+      canvas.drawText(config.contentCountdown, width / 2f, countBaseline, paint(countStyle, scale, Paint.Align.CENTER, shadow, shadowColor))
+    }
+    if (nameStyle.visible) {
+      canvas.drawText(config.contentNextName, width / 2f, countBaseline + nameStyle.size * scale * 0.46f, paint(nameStyle, scale, Paint.Align.CENTER, shadow, shadowColor))
+    }
+
+    drawPrayerRow(canvas, config, width, height, scale, shadow, shadowColor, highlight = true)
+  }
+}

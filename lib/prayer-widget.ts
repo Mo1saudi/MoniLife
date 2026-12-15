@@ -1,0 +1,236 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
+import { configurePrayerWidget, hasPrayerWidgets, requestPinPrayerWidget } from "@/modules/prayer-widget";
+import type {
+  PrayerWidgetContent,
+  PrayerWidgetElement,
+  PrayerWidgetElementKey,
+  PrayerWidgetFont,
+  PrayerWidgetJson,
+} from "@/modules/prayer-widget/src/PrayerWidget.types";
+import { formatClock, nextPrayer, PRAYER_LABELS, type PrayerKey } from "@/lib/prayer-times";
+
+export type { PrayerWidgetContent, PrayerWidgetElement, PrayerWidgetElementKey, PrayerWidgetFont, PrayerWidgetJson };
+
+const KEY_PREFIX = "omni-life:prayer-widget:";
+
+/** The six rows the widget shows, in reading order. */
+export const WIDGET_PRAYER_KEYS: PrayerKey[] = ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"];
+
+export const WIDGET_FONTS: ReadonlyArray<{ id: PrayerWidgetFont; ar: string }> = [
+  { id: "cairo", ar: "كايرو" },
+  { id: "aref", ar: "رقعة" },
+  { id: "amiri", ar: "أميري" },
+  { id: "reem", ar: "ريم كوفي" },
+  { id: "scheherazade", ar: "شهرزاد" },
+  { id: "rakkas", ar: "رقّاص" },
+];
+
+export type WidgetElementDef = {
+  id: string;
+  ar: string;
+  /** Slider bounds in design units (the widget is drawn at a 360dp reference width). */
+  min: number;
+  max: number;
+  step: number;
+  group: "main" | "meta" | "row";
+};
+
+/**
+ * Every element the widget can style. Adding an option means adding a def here plus the matching
+ * draw call in the Android renderer; nothing else in the pipeline is element-specific.
+ */
+export const WIDGET_ELEMENT_DEFS: ReadonlyArray<WidgetElementDef> = [
+  { id: "countdown", ar: "العدّاد", min: 24, max: 140, step: 2, group: "main" },
+  { id: "name", ar: "اسم الصلاة", min: 18, max: 110, step: 2, group: "main" },
+  { id: "label", ar: "سطر «باقي على»", min: 6, max: 24, step: 1, group: "main" },
+  { id: "city", ar: "المدينة", min: 6, max: 24, step: 1, group: "meta" },
+  { id: "date", ar: "التاريخ الهجري", min: 6, max: 24, step: 1, group: "meta" },
+  { id: "weather", ar: "الجو", min: 6, max: 24, step: 1, group: "meta" },
+  { id: "prayers", ar: "أسماء الصلوات", min: 6, max: 22, step: 1, group: "row" },
+  { id: "times", ar: "أوقات الصلوات", min: 6, max: 24, step: 1, group: "row" },
+];
+
+export const WIDGET_ELEMENT_LABELS: Record<string, string> = Object.fromEntries(
+  WIDGET_ELEMENT_DEFS.map((item) => [item.id, item.ar]),
+);
+
+/** Free-form switches; the renderer reads them by id and ignores the ones it does not know. */
+export const WIDGET_OPTION_DEFS: ReadonlyArray<{ id: string; ar: string; fallback: boolean }> = [
+  { id: "showCountdownLabel", ar: "سطر «باقي على»", fallback: true },
+  { id: "showWeather", ar: "درجة الحرارة", fallback: true },
+  { id: "showHijri", ar: "التاريخ الهجري", fallback: true },
+  { id: "showSunrise", ar: "الشروق في الشريط", fallback: true },
+  { id: "showSeconds", ar: "العدّاد بالثواني", fallback: false },
+  { id: "use24Hour", ar: "نظام ٢٤ ساعة", fallback: false },
+];
+
+/** Roofa's eight colours, in Roofa's order: برتقالي، بنفسجي، أزرق، أخضر، أصفر، أحمر، أسود، أبيض. */
+export const WIDGET_PALETTE = ["#F5B400", "#7C3AED", "#3B82F6", "#22C55E", "#FDE047", "#EF4444", "#111114", "#FFFFFF"];
+
+export const WIDGET_PALETTE_NAMES = ["برتقالي", "بنفسجي", "أزرق", "أخضر", "أصفر", "أحمر", "أسود", "أبيض"];
+
+const omniElements: Record<string, PrayerWidgetElement> = {
+  countdown: { color: "#25E0C4", size: 58, font: "cairo", bold: true },
+  name: { color: "#EAF2FF", size: 46, font: "amiri", bold: true },
+  text: { color: "#93A6C4", size: 12, font: "cairo", bold: true },
+  next: { color: "#25E0C4", size: 11, font: "cairo", bold: true },
+  date: { color: "#93A6C4", size: 12, font: "cairo", bold: true },
+  city: { color: "#93A6C4", size: 12, font: "cairo", bold: true },
+  weather: { color: "#93A6C4", size: 12, font: "cairo", bold: true },
+  label: { color: "#93A6C4", size: 11, font: "cairo", bold: true },
+  prayers: { color: "#B9CCE4", size: 10, font: "cairo", bold: true },
+  times: { color: "#DCE7F7", size: 11, font: "cairo", bold: true },
+};
+
+const roofaElements: Record<string, PrayerWidgetElement> = {
+  countdown: { color: "#F5B400", size: 96, font: "cairo", bold: true },
+  name: { color: "#FFFFFF", size: 66, font: "aref", bold: true },
+  text: { color: "#FFFFFF", size: 11, font: "cairo", bold: true },
+  next: { color: "#F5B400", size: 11, font: "cairo", bold: true },
+  date: { color: "#FFFFFF", size: 12, font: "cairo", bold: true },
+  city: { color: "#FFFFFF", size: 12, font: "cairo", bold: true },
+  weather: { color: "#FFFFFF", size: 12, font: "cairo", bold: true },
+  label: { color: "#FFFFFF", size: 11, font: "cairo", bold: true },
+  prayers: { color: "#FFFFFF", size: 9.5, font: "cairo", bold: true },
+  times: { color: "#FFFFFF", size: 11, font: "cairo", bold: true },
+};
+
+export const WIDGET_PRESETS: ReadonlyArray<{ id: PrayerWidgetJson["preset"]; ar: string; elements: Record<string, PrayerWidgetElement>; background: PrayerWidgetJson["background"] }> = [
+  { id: "roofa", ar: "نسخة Roofa (افتراضي)", elements: roofaElements, background: { mode: "color", color: "#4A4A50", opacity: 52, radius: 24 } },
+  { id: "omni", ar: "هادئ بهوية OMNI", elements: omniElements, background: { mode: "color", color: "#050B18", opacity: 88, radius: 24 } },
+];
+
+export const EMPTY_WIDGET_CONTENT: PrayerWidgetContent = {
+  city: "مصر",
+  hijri: "",
+  weather: "",
+  nextName: "—",
+  nextTime: "",
+  countdown: "--:--",
+  countdownLabel: "",
+  prayers: WIDGET_PRAYER_KEYS.map((key) => ({ name: PRAYER_LABELS[key].ar, time: "—", next: false })),
+  updatedAt: 0,
+};
+
+export const DEFAULT_PRAYER_WIDGET: PrayerWidgetJson = {
+  v: 1,
+  preset: "roofa",
+  theme: "dark",
+  background: { mode: "color", color: "#4A4A50", opacity: 52, radius: 24 },
+  textShadow: true,
+  elements: roofaElements,
+  options: { showCountdownLabel: true, showWeather: true, showHijri: true, showSunrise: true, showSeconds: false, use24Hour: false },
+  content: EMPTY_WIDGET_CONTENT,
+};
+
+export function normalizePrayerWidget(raw: unknown): PrayerWidgetJson {
+  const value = (raw ?? {}) as Partial<PrayerWidgetJson>;
+  const preset = value.preset === "omni" ? "omni" : "roofa";
+  const base = WIDGET_PRESETS.find((item) => item.id === preset) ?? WIDGET_PRESETS[0];
+  const elements = { ...base.elements };
+  const incoming = (value.elements ?? {}) as Record<string, Partial<PrayerWidgetElement>>;
+  Object.keys(incoming).forEach((key) => {
+    const item = incoming[key];
+    if (!item) return;
+    const current = elements[key] ?? { color: "#FFFFFF", size: 12, font: "cairo" as PrayerWidgetFont, bold: true };
+    elements[key] = {
+      color: typeof item.color === "string" && /^#[0-9a-fA-F]{6}$/.test(item.color) ? item.color : current.color,
+      size: Number.isFinite(Number(item.size)) ? Math.min(160, Math.max(5, Math.round(Number(item.size)))) : current.size,
+      font: WIDGET_FONTS.some((font) => font.id === item.font) ? (item.font as PrayerWidgetFont) : current.font,
+      bold: item.bold !== false,
+    };
+  });
+  const options = { ...Object.fromEntries(WIDGET_OPTION_DEFS.map((item) => [item.id, item.fallback])) };
+  Object.entries(value.options ?? {}).forEach(([id, on]) => {
+    if (typeof on === "boolean") options[id] = on;
+  });
+  const background = value.background ?? base.background;
+  return {
+    v: 1,
+    preset,
+    theme: value.theme === "light" ? "light" : "dark",
+    background: {
+      mode: background?.mode === "none" ? "none" : "color",
+      color: typeof background?.color === "string" && /^#[0-9a-fA-F]{6}$/.test(background.color) ? background.color : base.background.color,
+      radius: Number.isFinite(Number(background?.radius)) ? Math.min(40, Math.max(0, Math.round(Number(background.radius)))) : base.background.radius,
+      opacity: Number.isFinite(Number(background?.opacity)) ? Math.min(100, Math.max(0, Math.round(Number(background?.opacity)))) : base.background.opacity,
+    },
+    textShadow: value.textShadow !== false,
+    elements,
+    options,
+    content: value.content ?? EMPTY_WIDGET_CONTENT,
+  };
+}
+
+function key(scope: string) {
+  return `${KEY_PREFIX}${scope.trim().toLowerCase()}`;
+}
+
+export async function loadPrayerWidgetConfig(scope: string): Promise<PrayerWidgetJson> {
+  if (!scope.trim()) return DEFAULT_PRAYER_WIDGET;
+  try {
+    const raw = await AsyncStorage.getItem(key(scope));
+    return normalizePrayerWidget(raw ? JSON.parse(raw) : null);
+  } catch {
+    return DEFAULT_PRAYER_WIDGET;
+  }
+}
+
+export async function savePrayerWidgetConfig(scope: string, config: PrayerWidgetJson) {
+  if (!scope.trim()) return;
+  await AsyncStorage.setItem(key(scope), JSON.stringify(normalizePrayerWidget(config)));
+}
+
+type ContentInput = {
+  times: Record<PrayerKey, Date | null> | null;
+  now: Date;
+  hijri?: { textAr?: string } | null;
+  cityLabel: string;
+  weather?: string;
+};
+
+/** The exact strings the widget paints. Kept in one place so the preview and the widget agree. */
+export function buildPrayerWidgetContent({ times, now, hijri, cityLabel, weather }: ContentInput): PrayerWidgetContent {
+  const upcoming = times ? nextPrayer(times, now) : null;
+  const remainingMinutes = upcoming ? Math.max(0, Math.round((upcoming.at.getTime() - now.getTime()) / 60_000)) : null;
+  const countdown = remainingMinutes === null
+    ? "--:--"
+    : `${Math.floor(remainingMinutes / 60)}:${String(remainingMinutes % 60).padStart(2, "0")}`;
+  return {
+    city: cityLabel,
+    hijri: hijri?.textAr ?? "",
+    weather: weather ?? "",
+    nextName: upcoming ? PRAYER_LABELS[upcoming.key].ar : "—",
+    nextTime: upcoming ? formatClock(upcoming.at, true) : "",
+    countdown,
+    countdownLabel: upcoming ? `باقي على ${PRAYER_LABELS[upcoming.key].ar}` : "",
+    prayers: WIDGET_PRAYER_KEYS.map((prayer) => ({
+      name: PRAYER_LABELS[prayer].ar,
+      time: formatClock(times?.[prayer] ?? null, true),
+      next: upcoming?.key === prayer,
+    })),
+    updatedAt: Date.now(),
+  };
+}
+
+/** Pushes the saved styling plus fresh content to the native widget. Safe to call often. */
+export async function syncPrayerWidget(scope: string, content: PrayerWidgetContent) {
+  const config = await loadPrayerWidgetConfig(scope);
+  const payload: PrayerWidgetJson = { ...config, content };
+  await savePrayerWidgetConfig(scope, payload);
+  return configurePrayerWidget(payload);
+}
+
+export async function pushPrayerWidgetConfig(scope: string, config: PrayerWidgetJson) {
+  await savePrayerWidgetConfig(scope, config);
+  return configurePrayerWidget(config);
+}
+
+export async function prayerWidgetExists() {
+  return hasPrayerWidgets();
+}
+
+export async function pinPrayerWidget() {
+  return requestPinPrayerWidget();
+}

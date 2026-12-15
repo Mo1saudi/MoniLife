@@ -1,0 +1,43 @@
+export type PrayerWidgetFont = "cairo" | "aref" | "amiri" | "reem" | "scheherazade" | "rakkas";
+
+export type PrayerWidgetElement = {
+  color: string;
+  size: number;
+  font: PrayerWidgetFont;
+  bold: boolean;
+};
+
+export type PrayerWidgetElementKey = string;
+
+export type PrayerWidgetBackground = {
+  mode: "none" | "color";
+  color: string;
+  /** 0–100. 0 is fully transparent, 100 fully opaque. */
+  opacity: number;
+  /** Card corner radius in dp (0–40). */
+  radius: number;
+};
+
+export type PrayerWidgetContent = {
+  city: string;
+  hijri: string;
+  weather: string;
+  nextName: string;
+  nextTime: string;
+  countdown: string;
+  countdownLabel: string;
+  prayers: { name: string; time: string; next: boolean }[];
+  updatedAt: number;
+};
+
+export type PrayerWidgetJson = {
+  v: 1;
+  preset: "roofa" | "omni";
+  theme: "dark" | "light";
+  background: PrayerWidgetBackground;
+  textShadow: boolean;
+  elements: Record<string, PrayerWidgetElement>;
+  /** Free-form switches so a new option never needs a schema change. */
+  options: Record<string, boolean>;
+  content: PrayerWidgetContent;
+};

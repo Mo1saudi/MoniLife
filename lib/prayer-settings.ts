@@ -4,6 +4,14 @@ import { DEFAULT_PRAYER_METHOD_ID } from "@/lib/prayer-times";
 
 export type AdhanSound = "full" | "short" | "silent";
 
+/** شافعي = ظل ١، حنفي = ظل ٢ (يأثر على العصر فقط). */
+export type Madhhab = "shafi" | "hanafi";
+
+export const MADHHABS: ReadonlyArray<{ id: Madhhab; ar: string; en: string }> = [
+  { id: "shafi", ar: "شافعي", en: "Shafi" },
+  { id: "hanafi", ar: "حنفي", en: "Hanafi" },
+];
+
 export type PrayerSettings = {
   methodId: string;
   adhanSound: AdhanSound;
@@ -13,6 +21,9 @@ export type PrayerSettings = {
   preferGps: boolean;
   /** ±2 days, because the arithmetic calendar can differ from local moon sighting. */
   hijriAdjustmentDays: number;
+  madhhab: Madhhab;
+  /** الصوت المختار من مكتبة الأذان (مضمّن في التطبيق). */
+  adhanId: string;
 };
 
 export const DEFAULT_PRAYER_SETTINGS: PrayerSettings = {
@@ -22,6 +33,8 @@ export const DEFAULT_PRAYER_SETTINGS: PrayerSettings = {
   placeId: "cairo",
   preferGps: true,
   hijriAdjustmentDays: 0,
+  madhhab: "shafi",
+  adhanId: "makkah",
 };
 
 export const ADHAN_SOUNDS: ReadonlyArray<{ id: AdhanSound; ar: string; en: string }> = [
@@ -46,6 +59,8 @@ export function normalizePrayerSettings(raw: unknown): PrayerSettings {
     placeId: typeof value.placeId === "string" && value.placeId ? value.placeId : DEFAULT_PRAYER_SETTINGS.placeId,
     preferGps: value.preferGps !== false,
     hijriAdjustmentDays: Number.isFinite(Number(value.hijriAdjustmentDays)) && Math.abs(Number(value.hijriAdjustmentDays)) <= 2 ? Math.round(Number(value.hijriAdjustmentDays)) : 0,
+    madhhab: value.madhhab === "hanafi" ? "hanafi" : "shafi",
+    adhanId: typeof value.adhanId === "string" && value.adhanId ? value.adhanId : DEFAULT_PRAYER_SETTINGS.adhanId,
   };
 }
 

@@ -6,21 +6,17 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-nati
 import { findPrayerPlace, PRAYER_PLACES, resolveDevicePlace, type ResolvedPlace } from "@/lib/prayer-location";
 import { loadPrayerLog, prayerLoggable, togglePrayerLogged } from "@/lib/prayer-log";
 import { ADHAN_SOUNDS, loadPrayerSettings, savePrayerSettings, type AdhanSound, type PrayerSettings } from "@/lib/prayer-settings";
+import { adhanAsset } from "@/lib/adhan-library";
 import { arabicDigits, ltrNumber, computePrayerTimes, formatClock, formatCountdown, hijriDate, nextPrayer, PRAYER_LABELS, PRAYER_METHODS, qiblaBearing, type PrayerKey } from "@/lib/prayer-times";
 
 const colors = { canvas: "#08182B", card: "#0A1D32", panel: "#0D2033", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "rgba(45,212,191,0.22)", gold: "#F2C14E" };
 
-const ADHAN_ASSETS: Record<Exclude<AdhanSound, "silent">, number> = {
-  full: require("@/assets/audio/adhan_full.mp3"),
-  short: require("@/assets/audio/adhan_short.mp3"),
-};
-
 const ORDER: PrayerKey[] = ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"];
 
-async function previewAdhan(sound: AdhanSound) {
+async function previewAdhan(sound: AdhanSound, adhanId: string) {
   if (sound === "silent") return;
   await setAudioModeAsync({ playsInSilentMode: true }).catch(() => undefined);
-  const player = createAudioPlayer(ADHAN_ASSETS[sound]);
+  const player = createAudioPlayer(adhanAsset(adhanId, sound === "short" ? "short" : "full"));
   player.seekTo(0);
   player.play();
   setTimeout(() => player.remove(), (sound === "short" ? 46 : 88) * 1_000);
@@ -66,7 +62,7 @@ export function PrayerView({ isArabic, scope }: Props) {
   const times = useMemo(() => {
     if (!place || !settings) return null;
     const offset = -now.getTimezoneOffset();
-    return computePrayerTimes({ date: now, latitude: place.latitude, longitude: place.longitude, timeZoneOffsetMinutes: offset, methodId: settings.methodId });
+    return computePrayerTimes({ date: now, latitude: place.latitude, longitude: place.longitude, timeZoneOffsetMinutes: offset, methodId: settings.methodId, asrShadowFactor: settings.madhhab === "hanafi" ? 2 : 1 });
   }, [place, settings, now]);
 
   const upcoming = times ? nextPrayer(times.times, now) : null;
@@ -198,7 +194,7 @@ export function PrayerView({ isArabic, scope }: Props) {
           <View style={styles.sheet}>
             <Text style={styles.sheetTitle}>{t("صوت الأذان", "Adhan sound")}</Text>
             {ADHAN_SOUNDS.map((option) => (
-              <Pressable key={option.id} onPress={() => { updateSettings({ adhanSound: option.id }); setAdhanPickerOpen(false); if (option.id !== "silent") void previewAdhan(option.id); }} style={({ pressed }) => [styles.sheetRow, settings?.adhanSound === option.id && styles.sheetRowOn, pressed && styles.pressed]}>
+              <Pressable key={option.id} onPress={() => { updateSettings({ adhanSound: option.id }); setAdhanPickerOpen(false); if (option.id !== "silent") void previewAdhan(option.id, settings?.adhanId ?? "makkah"); }} style={({ pressed }) => [styles.sheetRow, settings?.adhanSound === option.id && styles.sheetRowOn, pressed && styles.pressed]}>
                 <Text style={styles.sheetText}>{isArabic ? option.ar : option.en}</Text>
                 {settings?.adhanSound === option.id ? <MaterialIcons name="check" size={16} color={colors.cyan} /> : null}
               </Pressable>
