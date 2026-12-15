@@ -1,7 +1,7 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import * as Notifications from "expo-notifications";
 import { useEffect, useMemo, useState } from "react";
-import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { AppState, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { getAndroidBackgroundReliabilityStatus, openAndroidBatteryOptimizationSettings, openAndroidExactAlarmSettings, type BackgroundReliabilityStatus } from "@/lib/android-background-reliability";
 import { adhanCanSound, adhanStatusLine, getAdhanStatus, scheduleAdhanFromSettings } from "@/lib/adhan-alarms";
@@ -161,7 +161,7 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
         ) : null}
       </View>
 
-      {adhanCanSound(settings) && (reliability?.exactAlarmAllowed === false || notificationsDenied) ? (
+      {adhanCanSound(settings) && Platform.OS === "android" && (reliability?.exactAlarmAllowed === false || notificationsDenied) ? (
         <View style={{ backgroundColor: "rgba(242,193,78,0.10)", borderWidth: 1, borderColor: "rgba(242,193,78,0.45)", borderRadius: 16, padding: 12, gap: 8 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <MaterialIcons name="warning-amber" size={18} color={C.gold} />
