@@ -359,7 +359,7 @@ export function OmniLifeCenter() {
   const [selectedBackupId, setSelectedBackupId] = useState<number | null>(null);
   const [cloudPanel, setCloudPanel] = useState(false);
   const [cloudBusy, setCloudBusy] = useState(false);
-  const [cloudPanelError, setCloudPanelError] = useState<"restore" | "export" | "renew" | null>(null);
+  const [cloudPanelError, setCloudPanelError] = useState<"restore" | "export" | "renew" | "conflict-device" | "conflict-cloud" | null>(null);
   const cloudInFlight = useRef(false);
   const cloudRunAgain = useRef(false);
   const checkpointRequested = useRef(false);
@@ -594,6 +594,54 @@ export function OmniLifeCenter() {
       if (cloudRunAgain.current && currentScope.current) { cloudRunAgain.current = false; setCloudRetry((value) => value + 1); }
     }
   };
+  /**
+   * لما النسخة السحابية تتغير من جهاز تاني، المستخدم لازم يقرر — مش يتوقف الرفع للأبد.
+   * القرارين بيحفظوا نسخة محلية الأول، فمفيش حاجة بتضيع في الحالتين.
+   */
+  const resolveConflictWithDevice = async () => {
+    if (cloudInFlight.current || cloudBusy) return;
+    cloudInFlight.current = true;
+    setCloudBusy(true);
+    setCloudPanelError(null);
+    try {
+      const active = baseline.current;
+      if (!active || active.scope !== snapshotScope) throw new Error("No device snapshot");
+      const local = await loadOmniLifeData(snapshotScope);
+      if (local) await preserveLocalBeforeRestore(snapshotScope, local);
+      const remote = await fetchServerSnapshot(snapshotScope);
+      const result = await uploadCloudSnapshot(snapshotScope, active.snapshot, remote?.revision ?? 0);
+      if (result.status !== "stored") throw new Error("Conflict again");
+      for (const edit of await readPendingLifeSnapshots(snapshotScope)) await acknowledgeLifeSnapshot(snapshotScope, edit.id, result.revision);
+      await saveCloudRevision(snapshotScope, result.revision);
+      if (currentScope.current === snapshotScope) setCloudState("synced");
+    } catch { if (currentScope.current === snapshotScope) setCloudPanelError("conflict-device"); }
+    finally { cloudInFlight.current = false; setCloudBusy(false); }
+  };
+
+  const resolveConflictWithCloud = async () => {
+    if (cloudInFlight.current || cloudBusy) return;
+    cloudInFlight.current = true;
+    setCloudBusy(true);
+    setCloudPanelError(null);
+    try {
+      const remote = await fetchServerSnapshot(snapshotScope);
+      if (!remote) throw new Error("No cloud copy");
+      const restored = parseOmniLifeDataSnapshot(JSON.stringify(remote.snapshot));
+      if (!restored) throw new Error("Invalid cloud payload");
+      const local = await loadOmniLifeData(snapshotScope);
+      if (local) await preserveLocalBeforeRestore(snapshotScope, local);
+      for (const edit of await readPendingLifeSnapshots(snapshotScope)) await acknowledgeLifeSnapshot(snapshotScope, edit.id, remote.revision);
+      if (local) await rememberRestoreUndo(snapshotScope, local, restored);
+      const saved = await replaceCleanLocalSnapshot(snapshotScope, local ?? restored, restored);
+      if (!saved) throw new Error("Could not replace the device copy");
+      await saveCloudRevision(snapshotScope, remote.revision);
+      applyMergedData(restored);
+      baseline.current = null;
+      if (currentScope.current === snapshotScope) { setCloudState("synced"); setSnapshotRetry((value) => value + 1); }
+    } catch { if (currentScope.current === snapshotScope) setCloudPanelError("conflict-cloud"); }
+    finally { cloudInFlight.current = false; setCloudBusy(false); }
+  };
+
   const applyMergedData = (value: OmniLifeDataSnapshot) => {
     setTasks(value.tasks as Task[]); setHabits(value.habits as Habit[]); setIdeas(value.ideas as Idea[]);
     setSubs(value.subscriptions as Subscription[]); setContacts((value.contacts ?? []) as Contact[]);
@@ -2428,6 +2476,13 @@ export function OmniLifeCenter() {
               <Text style={backupStyles.account}>{snapshotScope}</Text>
             </View>
             <Text style={backupStyles.status}>{cloudState === "session" ? t("الجلسة انتهت. سجّل دخول بنفس الإيميل. بياناتك لسه على التليفون.", "Your session ended. Sign in with the same email. Your data is still on this device.") : cloudState === "conflict" ? t("النسخة السحابية اتغيرت؛ بيانات تليفونك زي ما هي وما اترفعتش.", "The cloud copy changed. Your device copy was kept and was not uploaded.") : cloudState === "synced" ? t("بياناتك اترفعت للحساب.", "Your data is synced to your account.") : cloudState === "syncing" ? t("جاري رفع التغييرات…", "Uploading changes…") : cloudState === "error" ? t("تعذّر رفع التغييرات. بيانات التليفون محفوظة. جرّب تاني.", "Could not upload changes. Device data is kept. Try again.") : t("في بيانات لسه ما اترفعتش للحساب.", "Some data has not been uploaded to your account yet.")}</Text>
+            {cloudState === "conflict" ? (
+              <View style={{ gap: 8, width: "100%" }}>
+                <Text style={[styles.cardCaption, { textAlign: "center" }]}>{t("النسخة السحابية اتغيّرت من جهاز تاني. اختار أنهي نسخة تكمل بيها — النسختين بيتحفظوا محليًا قبل أي استبدال.", "The cloud copy changed on another device. Pick which copy to continue with — both are saved on this device before anything is replaced.")}</Text>
+                <ActionButton label={t("خلّي نسخة التليفون هي الأساس", "Keep this device’s copy")} icon="phone-android" tone="cyan" disabled={cloudBusy || cloudRenewing} onPress={() => { void resolveConflictWithDevice(); }} />
+                <ActionButton label={t("استخدم النسخة السحابية", "Use the cloud copy")} icon="cloud-done" tone="ghost" disabled={cloudBusy || cloudRenewing} onPress={() => { void resolveConflictWithCloud(); }} />
+              </View>
+            ) : null}
             <ActionButton label={manualBackup === "working" ? t("جاري حفظ النسخة…", "Saving backup…") : t("نسخة احتياطية الآن", "Back up now")} icon="cloud-upload" tone="cyan" disabled={manualBackup === "working" || cloudBusy || cloudRenewing} onPress={requestManualBackup} />
             {manualBackup === "done" && <Text accessibilityLiveRegion="polite" style={[styles.cardCaption, { color: palette.cyan }]}>{t("النسخة الاحتياطية اتحفظت.", "Backup saved.")}</Text>}
             {manualBackup === "recent" && <Text accessibilityLiveRegion="polite" style={[styles.cardCaption, { color: palette.cyan }]}>{t("آخر نسخة من أقل من دقيقة. مفيش تغييرات جديدة.", "Last backup was less than a minute ago. No new changes.")}</Text>}
@@ -2458,7 +2513,7 @@ export function OmniLifeCenter() {
             </View>}
             {hasRestoreUndo && <ActionButton label={t("تراجع عن آخر استرجاع", "Undo last restore")} icon="undo" tone="ghost" disabled={cloudBusy || manualBackup === "working"} onPress={() => { void undoCloudRestore(); }} />}
             {cloudRestoreBlocked && <Text accessibilityRole="alert" style={backupStyles.status}>{t("الاسترجاع اتوقف لحماية التغييرات اللي لسه على التليفون. استنى المزامنة أو صدّر نسخة محلية الأول.", "Restore stopped to protect changes on this device. Wait for sync or export a local copy first.")}</Text>}
-            {cloudPanelError ? <Text accessibilityRole="alert" style={styles.cardCaption}>{cloudPanelError === "renew" ? t("تعذّر تجديد الجلسة. اتأكد من كلمة السر والإنترنت وحاول تاني. بيانات التليفون ما اتغيرتش.", "Could not renew the session. Check your password and connection. Your device data was not changed.") : cloudPanelError === "restore" ? t("تعذّر استرجاع النسخة. ما تعملش استرجاع تاني قبل مراجعة حالة المزامنة.", "Could not restore the backup. Check your sync status before trying again.") : t("تعذّر تصدير الملف المحلي. حاول تاني.", "Could not export the local file. Try again.")}</Text> : null}
+            {cloudPanelError ? <Text accessibilityRole="alert" style={styles.cardCaption}>{cloudPanelError === "renew" ? t("تعذّر تجديد الجلسة. اتأكد من كلمة السر والإنترنت وحاول تاني. بيانات التليفون ما اتغيرتش.", "Could not renew the session. Check your password and connection. Your device data was not changed.") : cloudPanelError === "restore" ? t("تعذّر استرجاع النسخة. ما تعملش استرجاع تاني قبل مراجعة حالة المزامنة.", "Could not restore the backup. Check your sync status before trying again.") : cloudPanelError === "conflict-device" ? t("تعذّر رفع نسخة التليفون. بياناتك زي ما هي على الجهاز — جرّب تاني.", "Could not upload the device copy. Your data is unchanged on this device — try again.") : cloudPanelError === "conflict-cloud" ? t("تعذّر استخدام النسخة السحابية. بيانات التليفون زي ما هي.", "Could not use the cloud copy. Your device data is unchanged.") : t("تعذّر تصدير الملف المحلي. حاول تاني.", "Could not export the local file. Try again.")}</Text> : null}
             {backupList.status === "loading" && <Text accessibilityLiveRegion="polite" style={styles.cardCaption}>{t("جاري تحميل النسخ…", "Loading backups…")}</Text>}
             {backupList.status === "error" && <>
               <Text accessibilityRole="alert" style={[styles.cardCaption, { textAlign: "center" }]}>{backupList.issue === "session" ? t("السيرفر ما قبلش جلسة الدخول. بيانات تليفونك لسه محفوظة.", "The server did not accept your sign-in. Your device data is still saved.") : backupList.issue === "timeout" ? t("سيرفر النسخ اتأخر في الرد. حاول تاني.", "The backup server took too long to respond. Try again.") : backupList.issue === "network" ? t("تعذّر الاتصال بسيرفر النسخ. اتأكد من الإنترنت.", "Could not connect to the backup server. Check your internet connection.") : backupList.issue === "response" ? t("ردّ سيرفر النسخ ما اتقراش. حاول تاني.", "Could not read the backup server response. Try again.") : t("خدمة النسخ مش متاحة دلوقتي. حاول تاني بعد شوية.", "The backup service is unavailable. Try again shortly.")}</Text>
