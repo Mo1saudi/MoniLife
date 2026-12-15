@@ -60,6 +60,22 @@ print("yes" if ("جولة تعريفية" in xml or "onboarding" in xml.lower())
 PYEOF
 }
 
+# A slow emulator pops "isn't responding" dialogs; they steal the screen and every tap afterwards.
+dismiss_dialogs() {
+  tap_text "Wait" >/dev/null 2>&1 || true
+  tap_text "انتظار" >/dev/null 2>&1 || true
+  tap_text "Close app" >/dev/null 2>&1 || true
+  tap_text "إغلاق التطبيق" >/dev/null 2>&1 || true
+  tap_text "OK" >/dev/null 2>&1 || true
+  tap_text "حسنًا" >/dev/null 2>&1 || true
+}
+
+# Brings OMNI LIFE back to the foreground after a dialog or a launcher hiccup.
+ensure_app_foreground() {
+  adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+  sleep 3
+}
+
 dismiss_onboarding() {
   local i=0
   while [ "$i" -lt 12 ]; do
@@ -136,9 +152,13 @@ adb shell am start -n "$PKG/.MainActivity" || exit 1
 sleep 20
 shot 01-launch
 dismiss_onboarding
+dismiss_dialogs
+ensure_app_foreground
 shot 01b-after-onboarding
 
 echo "== worship tab =="
+dismiss_dialogs
+ensure_app_foreground
 if ! wait_for "العبادة" 10; then
   echo "worship tab missing"
   dump_texts
@@ -149,6 +169,7 @@ sleep 2
 shot 02-worship
 
 echo "== widget settings =="
+dismiss_dialogs
 if ! wait_for "الودجت" 6; then
   echo "widget card missing"
   dump_texts
