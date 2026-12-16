@@ -13,6 +13,17 @@ export const WIDGET_DISPLAY_KEYS: PrayerKey[] = ["fajr", "sunrise", "dhuhr", "as
 /** The default order and visibility: all six, in reading order. */
 export const DEFAULT_PRAYER_ORDER: PrayerKey[] = [...WIDGET_DISPLAY_KEYS];
 
+/** أول صف من صفوف الويدجت وقته لسه جاي — الشروق داخل، عشان العدّاد يطابق الصف المعروض. */
+function nextRow(rows: PrayerKey[], times: Record<PrayerKey, Date | null>, now: Date) {
+  let best: { key: PrayerKey; at: Date } | null = null;
+  for (const key of rows) {
+    const at = times[key];
+    if (!at || at.getTime() <= now.getTime()) continue;
+    if (!best || at.getTime() < best.at.getTime()) best = { key, at };
+  }
+  return best;
+}
+
 export type ContentInput = {
   times: Record<PrayerKey, Date | null> | null;
   now: Date;
@@ -29,7 +40,10 @@ export type ContentInput = {
 export function buildPrayerWidgetContent({ times, now, hijri, cityLabel, weather, tomorrowFajr, order }: ContentInput): PrayerWidgetContent {
   const rows = (order && order.length ? order : DEFAULT_PRAYER_ORDER).filter((key) => WIDGET_DISPLAY_KEYS.includes(key));
   // بعد العشاء مفيش صلاة النهاردة، فالويدجت بيعرض فجر بكرة بدل ما يفضل شرطات.
-  const upcoming = (times ? nextPrayer(times, now) : null) ?? (tomorrowFajr ? { key: "fajr" as PrayerKey, at: tomorrowFajr } : null);
+  // The countdown follows the same rows the widget draws, sunrise included, so the highlighted
+  // cell and the «باقي على …» line can never point at different prayers.
+  const rowUpcoming = times ? nextRow(rows, times, now) : null;
+  const upcoming = rowUpcoming ?? (tomorrowFajr ? { key: "fajr" as PrayerKey, at: tomorrowFajr } : null);
   const remainingMinutes = upcoming ? Math.max(0, Math.round((upcoming.at.getTime() - now.getTime()) / 60_000)) : null;
   const countdown = remainingMinutes === null
     ? "--:--"
@@ -48,15 +62,19 @@ export function buildPrayerWidgetContent({ times, now, hijri, cityLabel, weather
       time: formatClockLatin(times?.[prayer] ?? null),
       next: upcoming?.key === prayer,
     })),
-    schedule: buildSchedule(times, tomorrowFajr),
+    schedule: buildSchedule(times, tomorrowFajr, rows),
     updatedAt: Date.now(),
   };
 }
 
-/** كل المواقيت كلحظات مطلقة، ومعاها فجر بكرة — الويدجت بيحسب منها «الصلاة الجاية» والعدّاد بنفسه. */
-function buildSchedule(times: Record<PrayerKey, Date | null> | null, tomorrowFajr?: Date | null) {
+/**
+ * كل المواقيت كلحظات مطلقة، ومعاها فجر بكرة — الويدجت بيحسب منها «الجاي» والعدّاد بنفسه.
+ * الشروق داخل هنا (مش في WIDGET_PRAYER_KEYS) لأن الصف بيعرضه، والعدّاد لازم يعدّ لللي قبله
+ * بالظبط: بعد الفجر الجاي هو الشروق مش الظهر. الإشعارات وتسجيل الصلوات لسه على الصلوات الخمس.
+ */
+function buildSchedule(times: Record<PrayerKey, Date | null> | null, tomorrowFajr?: Date | null, rows: PrayerKey[] = DEFAULT_PRAYER_ORDER) {
   const entries: { key: string; name: string; at: number }[] = [];
-  for (const key of WIDGET_PRAYER_KEYS) {
+  for (const key of rows) {
     const at = times?.[key];
     if (at) entries.push({ key, name: PRAYER_LABELS[key].ar, at: at.getTime() });
   }

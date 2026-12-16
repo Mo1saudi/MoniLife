@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buildPrayerWidgetContent, WIDGET_DISPLAY_KEYS, WIDGET_PRAYER_KEYS } from "../lib/prayer-widget-content";
-import { computePrayerTimes } from "../lib/prayer-times";
+import { computePrayerTimes, nextPrayer } from "../lib/prayer-times";
 
 const cairo = { latitude: 30.0444, longitude: 31.2357, timeZoneOffsetMinutes: 120 };
 
@@ -43,7 +43,7 @@ describe("prayer widget content", () => {
 
   it("ships a schedule the widget can count down from on its own", () => {
     const content = contentAt(19);
-    expect(content.schedule && content.schedule.length).toBe(WIDGET_PRAYER_KEYS.length + 1);
+    expect(content.schedule && content.schedule.length).toBe(WIDGET_DISPLAY_KEYS.length + 1);
     const times = (content.schedule ?? []).map((entry) => entry.at);
     expect(times).toEqual([...times].sort((left, right) => left - right));
     const fajrEntries = (content.schedule ?? []).filter((entry) => entry.key === "fajr");
@@ -56,5 +56,30 @@ describe("prayer widget content", () => {
     const now = new Date(Date.UTC(2026, 11, 15, 23 - 2, 30)).getTime();
     const upcoming = (content.schedule ?? []).find((entry) => entry.at > now);
     expect(upcoming?.name).toBe("الفجر");
+  });
+});
+
+describe("the countdown follows the rows the widget draws", () => {
+  // 5:12 Cairo: fajr (5:11) has just gone, sunrise (6:43) is next in the row.
+  it("counts down to sunrise after fajr, not to dhuhr", () => {
+    const content = contentAt(5, 40);
+    expect(content.nextName).toBe("الشروق");
+    expect(content.prayers.find((item) => item.next)?.name).toBe("الشروق");
+  });
+
+  it("still reports the next prayer for notifications, sunrise excluded", () => {
+    const now = new Date(Date.UTC(2026, 11, 15, 5 - 2, 40));
+    const today = computePrayerTimes({ ...cairo, date: now });
+    expect(nextPrayer(today.times, now)?.key).toBe("dhuhr");
+  });
+
+  it("keeps every instant absolute, so a device in another zone reads the same countdown", () => {
+    const now = new Date(Date.UTC(2026, 11, 15, 5 - 2, 40));
+    const content = contentAt(5, 40);
+    const next = (content.schedule ?? []).find((entry) => entry.at > now.getTime());
+    expect(next?.name).toBe("الشروق");
+    const remaining = Math.round(((next?.at ?? 0) - now.getTime()) / 60000);
+    expect(remaining).toBeGreaterThan(55);
+    expect(remaining).toBeLessThan(70);
   });
 });
