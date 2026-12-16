@@ -121,7 +121,7 @@ tap_text_scroll() {
   local i=0
   while [ "$i" -lt "$tries" ]; do
     tap_text "$label" && return 0
-    adb shell input swipe 360 1250 360 700 250 >/dev/null 2>&1 || true
+    adb shell input swipe 360 1200 360 600 280 >/dev/null 2>&1 || true
     sleep 1
     i=$((i + 1))
   done
@@ -178,7 +178,7 @@ fill_edit() {
     point=$(python3 /tmp/tap_edit.py "$index" 2>/dev/null)
     if [ -z "$point" ]; then
       echo "field $index off screen; scrolling"
-      adb shell input swipe 360 1250 360 700 250 >/dev/null 2>&1 || true
+      adb shell input swipe 360 1200 360 600 280 >/dev/null 2>&1 || true
       sleep 1
     fi
     tries=$((tries + 1))
@@ -348,7 +348,7 @@ shot 02-worship
 
 echo "== widget settings =="
 dismiss_dialogs
-if ! wait_for "شكل ودجت الشاشة الرئيسية" 8; then
+if ! tap_text_scroll "شكل ودجت الشاشة الرئيسية" 8; then
   echo "widget card missing"
   dump_texts
   shot 03-no-widget-card
