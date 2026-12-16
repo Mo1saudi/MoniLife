@@ -92,7 +92,7 @@ const omniElements: Record<string, PrayerWidgetElement> = {
 
 const roofaElements: Record<string, PrayerWidgetElement> = {
   countdown: { color: "#F2C14E", size: 40, font: "cairo", bold: true },
-  name: { color: "#FFFFFF", size: 40, font: "aref", bold: true },
+  name: { color: "#FFFFFF", size: 50, font: "aref", bold: true },
   text: { color: "#FFFFFF", size: 11, font: "cairo", bold: true },
   next: { color: "#F2C14E", size: 11, font: "cairo", bold: true },
   date: { color: "#9FB0C4", size: 10.5, font: "cairo", bold: true },
@@ -149,6 +149,7 @@ export const EMPTY_WIDGET_CONTENT: PrayerWidgetContent = {
 
 export const DEFAULT_PRAYER_WIDGET: PrayerWidgetJson = {
   v: 1,
+  design: 2,
   preset: "roofa",
   layout: DEFAULT_WIDGET_LAYOUT,
   theme: "dark",
@@ -163,8 +164,11 @@ export function normalizePrayerWidget(raw: unknown): PrayerWidgetJson {
   const value = (raw ?? {}) as Partial<PrayerWidgetJson>;
   const preset = value.preset === "omni" ? "omni" : "roofa";
   const base = WIDGET_PRESETS.find((item) => item.id === preset) ?? WIDGET_PRESETS[0];
+  // design 2 is the approved layout. A config saved by the old design keeps its colours but takes
+  // the new element defaults once, so an old 96px counter can never come back as a second clock.
+  const fresh = value.design !== 2;
   const elements = { ...base.elements };
-  const incoming = (value.elements ?? {}) as Record<string, Partial<PrayerWidgetElement>>;
+  const incoming = fresh ? {} : ((value.elements ?? {}) as Record<string, Partial<PrayerWidgetElement>>);
   Object.keys(incoming).forEach((key) => {
     const item = incoming[key];
     if (!item) return;
@@ -177,9 +181,11 @@ export function normalizePrayerWidget(raw: unknown): PrayerWidgetJson {
     };
   });
   const options = { ...Object.fromEntries(WIDGET_OPTION_DEFS.map((item) => [item.id, item.fallback])) };
-  Object.entries(value.options ?? {}).forEach(([id, on]) => {
-    if (typeof on === "boolean") options[id] = on;
-  });
+  if (!fresh) {
+    Object.entries(value.options ?? {}).forEach(([id, on]) => {
+      if (typeof on === "boolean") options[id] = on;
+    });
+  }
   const background = value.background ?? base.background;
   const rawLayout = (value.layout ?? {}) as Partial<PrayerWidgetJson["layout"]>;
   const layout: PrayerWidgetJson["layout"] = {
@@ -193,6 +199,7 @@ export function normalizePrayerWidget(raw: unknown): PrayerWidgetJson {
   };
   return {
     v: 1,
+    design: 2,
     layout,
     preset,
     theme: value.theme === "light" ? "light" : "dark",

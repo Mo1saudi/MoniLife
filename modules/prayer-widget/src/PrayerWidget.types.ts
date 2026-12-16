@@ -49,6 +49,8 @@ export type PrayerWidgetLayout = {
 
 export type PrayerWidgetJson = {
   v: 1;
+  /** Which design the saved element defaults belong to; 2 is the approved layout. */
+  design?: number;
   preset: "roofa" | "omni";
   layout: PrayerWidgetLayout;
   /** The coordinates the widget uses to fetch the weather itself while the app is closed. */
