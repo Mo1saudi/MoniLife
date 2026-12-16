@@ -65,9 +65,26 @@ export function AdhanLibraryView({ isArabic = true, scope, selectedId, variant =
   );
 
   const stop = useCallback(() => {
-    player.current?.remove();
+    const current = player.current;
     player.current = null;
     setPlaying(null);
+    if (!current) return;
+    // pause() cuts the sound the instant the button is pressed; remove() then frees the player.
+    try {
+      current.pause();
+    } catch {
+      // already released
+    }
+    try {
+      current.seekTo(0);
+    } catch {
+      // some formats do not seek while paused
+    }
+    try {
+      current.remove();
+    } catch {
+      // already released
+    }
   }, []);
 
   useEffect(() => () => stop(), [stop]);
