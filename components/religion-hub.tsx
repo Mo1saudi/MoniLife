@@ -58,12 +58,16 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
       setSettings(loaded);
       const city = findPrayerPlace(loaded.placeId);
       const fallback = findPrayerPlace("cairo");
-      // Always have somewhere to compute from: the phone's location, the saved city, or Cairo.
-      const resolved = (loaded.preferGps ? await resolveDevicePlace(city) : null)
-        ?? (city ? { latitude: city.latitude, longitude: city.longitude, labelAr: city.ar, labelEn: city.en, source: "city" as const } : null)
+      // Never leave the card empty while the GPS fix is still coming: show the saved city (or Cairo)
+      // at once, then swap in the device's own place when the location actually resolves.
+      const immediate = (city ? { latitude: city.latitude, longitude: city.longitude, labelAr: city.ar, labelEn: city.en, source: "city" as const } : null)
         ?? (fallback ? { latitude: fallback.latitude, longitude: fallback.longitude, labelAr: fallback.ar, labelEn: fallback.en, source: "city" as const } : null);
       if (!alive) return;
-      setPlace(resolved);
+      setPlace(immediate);
+      if (!loaded.preferGps) return;
+      const device = await resolveDevicePlace(city).catch(() => null);
+      if (!alive || !device) return;
+      setPlace(device);
     });
     void loadPrayerLog(scope, new Date()).then((log) => { if (alive) setLogged(log); });
     return () => { alive = false; };
