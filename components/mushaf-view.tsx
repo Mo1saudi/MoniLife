@@ -51,7 +51,7 @@ export const TAFSIR_EDITIONS = [{ id: "muyassar", name: "تفسير الميسر
 
 type ReciterId = (typeof RECITERS)[number]["id"];
 type Tab = "read" | "tafsir" | "listen";
-type Bookmark = { surah: number; ayah: string; at: number };
+type Bookmark = { surah: number; ayah: string; at: number; /** أول كلمات الآية، عشان تتعرف في القايمة */ text?: string };
 
 type Saved = {
   theme?: "light" | "dark";
@@ -96,6 +96,7 @@ export function MushafView({ isArabic = true, initialSurah = 1 }: Props) {
   const savedOffset = useRef(0);
   const scrollRef = useRef<ScrollView | null>(null);
   const palette = THEMES[theme];
+  const selectedSaved = Boolean(selectedAyah && bookmarks.some((item) => item.surah === surahId && item.ayah === selectedAyah));
   const player = useAudioPlayer(null);
   const status = useAudioPlayerStatus(player);
 
@@ -184,12 +185,12 @@ export function MushafView({ isArabic = true, initialSurah = 1 }: Props) {
   );
 
   const toggleBookmark = useCallback(
-    (ayah: string) => {
+    (ayah: string, text?: string) => {
       setBookmarks((current) => {
         const exists = current.some((item) => item.surah === surahId && item.ayah === ayah);
         const next = exists
           ? current.filter((item) => !(item.surah === surahId && item.ayah === ayah))
-          : [{ surah: surahId, ayah, at: Date.now() }, ...current];
+          : [{ surah: surahId, ayah, at: Date.now(), text: (text ?? "").trim() }, ...current];
         persist({ bookmarks: next });
         setNotice(exists ? t("اتشال من المحفوظات", "Bookmark removed") : t("اتحفظت الآية", "Ayah saved"));
         setTimeout(() => setNotice(""), 1800);
@@ -246,7 +247,7 @@ export function MushafView({ isArabic = true, initialSurah = 1 }: Props) {
               setSelectedAyah(ayah.n);
               if (tab === "listen") void playAyah(ayah.n);
             }}
-            onLongPress={() => toggleBookmark(ayah.n)}
+            onLongPress={() => toggleBookmark(ayah.n, ayah.t)}
             style={[
               styles.ayah,
               { color: palette.ink, fontSize: size, lineHeight: size * 2.05 },
@@ -368,6 +369,26 @@ export function MushafView({ isArabic = true, initialSurah = 1 }: Props) {
         ))}
       </View>
 
+      {selectedAyah ? (
+        <View style={[styles.ayahBar, { backgroundColor: palette.page, borderColor: palette.border }]}>
+          <Text style={[styles.ayahBarText, { color: palette.muted }]}>
+            {t(`الآية ${arabicNumber(selectedAyah)}`, `Ayah ${selectedAyah}`)}
+          </Text>
+          <Pressable
+            style={[styles.ayahSave, { backgroundColor: selectedSaved ? palette.accent : palette.marker }]}
+            onPress={() => toggleBookmark(selectedAyah, ayahs.find((item) => item.n === selectedAyah)?.t)}
+          >
+            <MaterialIcons name={selectedSaved ? "bookmark" : "bookmark-border"} size={16} color={selectedSaved ? "#04211D" : palette.markerInk} />
+            <Text style={[styles.ayahSaveText, { color: selectedSaved ? "#04211D" : palette.markerInk }]}>
+              {selectedSaved ? t("شيل من المحفوظات", "Remove") : t("احفظ الآية", "Save ayah")}
+            </Text>
+          </Pressable>
+          <Pressable onPress={() => setSelectedAyah(null)} hitSlop={10}>
+            <MaterialIcons name="close" size={18} color={palette.muted} />
+          </Pressable>
+        </View>
+      ) : null}
+
       {tab === "listen" ? (
         <View style={styles.listenBar}>
           <Pressable style={[styles.reciterButton, { borderColor: palette.border }]} onPress={() => setRecitersOpen(true)}>
@@ -470,9 +491,16 @@ export function MushafView({ isArabic = true, initialSurah = 1 }: Props) {
                       setTab("read");
                     }}
                   >
-                    <Text style={[styles.modalItemText, { color: palette.ink }]}>
-                      {surahMeta(item.surah)?.name} — {t(`آية ${arabicNumber(item.ayah)}`, `ayah ${item.ayah}`)}
-                    </Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.modalItemText, { color: palette.ink }]}>
+                        {surahMeta(item.surah)?.name} — {t(`آية ${arabicNumber(item.ayah)}`, `ayah ${item.ayah}`)}
+                      </Text>
+                      {item.text ? (
+                        <Text numberOfLines={1} style={[styles.modalItemSub, { color: palette.muted }]}>
+                          {item.text}
+                        </Text>
+                      ) : null}
+                    </View>
                     <Pressable onPress={() => toggleBookmark(item.ayah)}>
                       <MaterialIcons name="delete-outline" size={17} color={palette.muted} />
                     </Pressable>
@@ -564,6 +592,21 @@ const styles = StyleSheet.create({
   modalCard: { borderRadius: 18, borderWidth: 1, padding: 14 },
   modalTitle: { fontSize: 14, fontWeight: "800", textAlign: "right", marginBottom: 10 },
   modalItem: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(255,255,255,0.08)" },
+  ayahBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginHorizontal: 14,
+    marginBottom: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  ayahBarText: { flex: 1, fontSize: 13, textAlign: "right" },
+  ayahSave: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 11 },
+  ayahSaveText: { fontSize: 13, fontWeight: "700" },
+  modalItemSub: { fontSize: 12, marginTop: 3, textAlign: "right" },
   modalItemText: { fontSize: 12.5, fontWeight: "700", textAlign: "right" },
   modalEmpty: { fontSize: 11.5, fontWeight: "600", textAlign: "center", paddingVertical: 18 },
 });
