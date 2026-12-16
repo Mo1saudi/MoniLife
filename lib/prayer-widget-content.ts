@@ -1,8 +1,17 @@
 import type { PrayerWidgetContent } from "@/modules/prayer-widget/src/PrayerWidget.types";
 import { formatClockLatin, nextPrayer, PRAYER_LABELS, type PrayerKey } from "@/lib/prayer-times";
 
-/** The five rows the widget shows, in reading order. Sunrise is left out on purpose. */
+/**
+ * The five prayers the widget counts down to. Sunrise is deliberately not here: it is a time, not a
+ * prayer, so nextPrayer skips it and the schedule must not carry it either.
+ */
 export const WIDGET_PRAYER_KEYS: PrayerKey[] = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
+
+/** Every row the widget can draw, in reading order, sunrise included. */
+export const WIDGET_DISPLAY_KEYS: PrayerKey[] = ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"];
+
+/** The default order and visibility: all six, in reading order. */
+export const DEFAULT_PRAYER_ORDER: PrayerKey[] = [...WIDGET_DISPLAY_KEYS];
 
 export type ContentInput = {
   times: Record<PrayerKey, Date | null> | null;
@@ -12,10 +21,13 @@ export type ContentInput = {
   weather?: string;
   /** Tomorrow's fajr, so the widget keeps counting after isha instead of going blank. */
   tomorrowFajr?: Date | null;
+  /** Which rows to draw and in what order; sunrise may be included here but never in the schedule. */
+  order?: PrayerKey[];
 };
 
 /** The exact strings the widget paints. Kept in one place so the preview and the widget agree. */
-export function buildPrayerWidgetContent({ times, now, hijri, cityLabel, weather, tomorrowFajr }: ContentInput): PrayerWidgetContent {
+export function buildPrayerWidgetContent({ times, now, hijri, cityLabel, weather, tomorrowFajr, order }: ContentInput): PrayerWidgetContent {
+  const rows = (order && order.length ? order : DEFAULT_PRAYER_ORDER).filter((key) => WIDGET_DISPLAY_KEYS.includes(key));
   // بعد العشاء مفيش صلاة النهاردة، فالويدجت بيعرض فجر بكرة بدل ما يفضل شرطات.
   const upcoming = (times ? nextPrayer(times, now) : null) ?? (tomorrowFajr ? { key: "fajr" as PrayerKey, at: tomorrowFajr } : null);
   const remainingMinutes = upcoming ? Math.max(0, Math.round((upcoming.at.getTime() - now.getTime()) / 60_000)) : null;
@@ -31,7 +43,7 @@ export function buildPrayerWidgetContent({ times, now, hijri, cityLabel, weather
     nextTime: upcoming ? formatClockLatin(upcoming.at) : "",
     countdown,
     countdownLabel: upcoming ? `باقي على ${PRAYER_LABELS[upcoming.key].ar}` : "",
-    prayers: WIDGET_PRAYER_KEYS.map((prayer) => ({
+    prayers: rows.map((prayer) => ({
       name: PRAYER_LABELS[prayer].ar,
       time: formatClockLatin(times?.[prayer] ?? null),
       next: upcoming?.key === prayer,

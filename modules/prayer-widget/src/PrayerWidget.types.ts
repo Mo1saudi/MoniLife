@@ -43,6 +43,8 @@ export type PrayerWidgetLayout = {
   dayName: "chip" | "plain" | "none";
   prayerRow: "single" | "twoRows" | "columns";
   topLine: "weather+hijri+city" | "hijri+city" | "hijri";
+  /** Which prayer rows to draw and in what order: any subset of the six, sunrise included. */
+  prayerOrder: string[];
 };
 
 export type PrayerWidgetJson = {

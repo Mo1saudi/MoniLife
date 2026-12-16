@@ -9,6 +9,7 @@ export {
   cancelAdhanAlarms,
   readAdhanStatus,
   refreshPrayerWidget,
+  renderPrayerWidgetPreview,
   requestPinPrayerWidget,
   scheduleAdhanAlarms,
   stopAdhan,

@@ -1,30 +1,28 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Modal, PanResponder, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
 
+import { renderPrayerWidgetPreview } from "@/modules/prayer-widget";
 import {
   DEFAULT_PRAYER_WIDGET,
+  WIDGET_DISPLAY_KEYS,
+  WIDGET_FONTS,
+  WIDGET_OPTION_DEFS,
   WIDGET_PALETTE,
   WIDGET_PALETTE_NAMES,
-  WIDGET_PRESETS,
-  normalizePrayerWidget,
+  buildWidgetContentFromSettings,
   loadPrayerWidgetConfig,
+  normalizePrayerWidget,
   pinPrayerWidget,
   pushPrayerWidgetConfig,
-  syncPrayerWidgetFromSettings,
   type PrayerWidgetContent,
   type PrayerWidgetJson,
-  WIDGET_BACKDROPS,
-  WIDGET_DAY_NAME_SHAPES,
-  WIDGET_PRAYER_ROW_SHAPES,
-  WIDGET_TOP_LINE_OPTIONS,
-  DEFAULT_WIDGET_LAYOUT,
 } from "@/lib/prayer-widget";
-import { MADHHABS, loadPrayerSettings, savePrayerSettings, type PrayerSettings } from "@/lib/prayer-settings";
-import { PRAYER_LABELS, PRAYER_METHODS } from "@/lib/prayer-times";
+import { PRAYER_PLACES, findPrayerPlace } from "@/lib/prayer-location";
+import { PRAYER_LABELS, type PrayerKey } from "@/lib/prayer-times";
+import { loadPrayerSettings, savePrayerSettings } from "@/lib/prayer-settings";
 
-/** هوية OMNI: أسود #050B18، تركواز #25E0C4. لا بنفسجي. */
 const C = {
   bg: "#050B18",
   card: "#0A1D32",
@@ -33,544 +31,351 @@ const C = {
   ink: "#EAF7F8",
   muted: "#7E96A8",
   border: "rgba(37,224,196,0.22)",
-  gold: "#F5B400",
+  gold: "#F2C14E",
 };
-
-
-
-
-
 
 type Props = {
   scope: string;
   isArabic?: boolean;
-  /** المواقيت الحالية من شاشة الصلاة؛ لو مش موجودة بنعرض بيانات نموذجية. */
-  content?: PrayerWidgetContent | null;
   onSaved?: (config: PrayerWidgetJson) => void;
 };
 
-const SAMPLE_CONTENT: PrayerWidgetContent = {
-  now: "9:04 م",
-  city: "مصر",
-  hijri: "6 رجب 1448",
-  weather: "21°",
-  nextName: "العشاء",
-  nextTime: "06:20",
-  countdown: "04:22",
-  countdownLabel: "باقي على العشاء",
-  prayers: (["fajr", "dhuhr", "asr", "maghrib", "isha"] as const).map((key, index) => ({
-    name: PRAYER_LABELS[key].ar,
-    time: ["05:11", "06:43", "11:50", "02:39", "04:57", "06:20"][index],
-    next: key === "isha",
-  })),
-  updatedAt: 0,
-};
+/** The three preview shapes: a 4×2, a 4×3 and a 4×4 cell. The real size is set by dragging on the home screen. */
+const SIZES = [
+  { ar: "صغير", w: 280, h: 130 },
+  { ar: "متوسط", w: 280, h: 196 },
+  { ar: "كبير", w: 280, h: 262 },
+];
 
-function hexToRgba(hex: string, opacity: number) {
-  const value = hex.replace("#", "");
-  const r = parseInt(value.slice(0, 2), 16);
-  const g = parseInt(value.slice(2, 4), 16);
-  const b = parseInt(value.slice(4, 6), 16);
-  return `rgba(${r},${g},${b},${Math.max(0, Math.min(100, opacity)) / 100})`;
-}
-
-/** معاينة الويدجت بنفس نسب الشكل المعتمد. */
-function WidgetPreview({ config, content }: { config: PrayerWidgetJson; content: PrayerWidgetContent }) {
-  const radius = Math.max(0, Math.min(40, config.background.radius));
-  const cardStyle = config.background.mode === "none"
-    ? { backgroundColor: "transparent", borderWidth: 0 }
-    : { backgroundColor: hexToRgba(config.background.color, config.background.opacity), borderWidth: 1, borderColor: "rgba(255,255,255,0.07)" };
-  const countColor = config.elements.countdown?.color ?? C.gold;
-  const textColor = config.elements.text?.color ?? C.ink;
-  const nextColor = config.elements.next?.color ?? C.gold;
-  const nameColor = config.elements.name?.color ?? "#FFFFFF";
-  const nextIndex = content.prayers.findIndex((item) => item.next);
-  const layout = config.layout ?? DEFAULT_WIDGET_LAYOUT;
-  const topLineParts = layout.topLine === "hijri"
-    ? [content.hijri]
-    : layout.topLine === "hijri+city"
-      ? [content.city, content.hijri]
-      : [content.city, content.hijri, content.weather];
-  const parts = topLineParts.filter(Boolean);
-  const backdropColor = layout.backdrop === "black" ? "#050505" : layout.backdrop === "petrol" ? "#07222B" : null;
-
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <View style={[styles.previewCard, cardStyle, backdropColor ? { backgroundColor: backdropColor } : null, { borderRadius: radius }]}>
-      <Text style={[styles.previewTop, { color: textColor }]} numberOfLines={1}>
-        {parts.join("  •  ")}
-      </Text>
-      <View style={styles.previewMid}>
-        <Text
-          style={[styles.previewCount, { color: countColor }]}
-          adjustsFontSizeToFit
-          numberOfLines={1}
-        >
-          {content.countdown}
-        </Text>
-        <Text style={[styles.previewName, { color: nameColor }]} numberOfLines={1}>
-          {content.nextName}
-        </Text>
-      </View>
-      <View style={[styles.previewRow, layout.prayerRow === "columns" && { flexDirection: "row-reverse", alignItems: "stretch" }, layout.prayerRow === "twoRows" && { flexWrap: "wrap" }]}>
-        {content.prayers.map((prayer, index) => (
-          <View key={prayer.name} style={styles.previewCell}>
-            <Text style={[styles.previewCellName, { color: textColor }]}>{prayer.name}</Text>
-            <Text
-              style={[
-                styles.previewCellTime,
-                { color: index === nextIndex ? "#0A1A16" : textColor },
-                index === nextIndex && { backgroundColor: nextColor, borderRadius: 7, paddingHorizontal: 6 },
-              ]}
-            >
-              {prayer.time}
-            </Text>
-          </View>
-        ))}
-      </View>
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {children}
     </View>
   );
 }
 
-function Section({ title }: { title: string }) {
-  return <Text style={styles.sectionTitle}>{title}</Text>;
-}
-
-function Card({ children }: { children: React.ReactNode }) {
-  return <View style={styles.card}>{children}</View>;
-}
-
-function Row({ label, children, note }: { label: string; children: React.ReactNode; note?: string }) {
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <View style={styles.rowWrap}>
-      <View style={styles.row}>
-        <Text style={styles.rowLabel}>{label}</Text>
-        {children}
-      </View>
-      {note ? <Text style={styles.rowNote}>{note}</Text> : null}
+    <View style={styles.row}>
+      <Text style={styles.rowLabel}>{label}</Text>
+      <View style={styles.rowValue}>{children}</View>
     </View>
   );
 }
 
-function Picker<T extends string>({
-  value,
-  options,
-  onChange,
-  width = 168,
-}: {
-  value: T;
-  options: readonly T[];
-  onChange: (next: T) => void;
-  width?: number;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Pressable style={[styles.picker, { width }]} onPress={() => setOpen(true)}>
-        <Text style={styles.pickerValue} numberOfLines={1}>{value}</Text>
-        <MaterialIcons name="keyboard-arrow-down" size={16} color={C.accent} />
-      </Pressable>
-      <Modal transparent visible={open} animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable style={styles.modalBackdrop} onPress={() => setOpen(false)}>
-          <View style={styles.modalCard}>
-            {options.map((option) => (
-              <Pressable
-                key={option}
-                style={styles.modalItem}
-                onPress={() => {
-                  onChange(option);
-                  setOpen(false);
-                }}
-              >
-                <Text style={[styles.modalItemText, option === value && { color: C.accent }]}>{option}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </Pressable>
-      </Modal>
-    </>
-  );
-}
-
-function RadiusSlider({ value, onChange }: { value: number; onChange: (next: number) => void }) {
-  const [width, setWidth] = useState(0);
-  const widthRef = useRef(0);
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
-
-  const responder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onPanResponderGrant: (event) => {
-          const usable = Math.max(1, widthRef.current);
-          onChangeRef.current(Math.round(Math.max(0, Math.min(1, event.nativeEvent.locationX / usable)) * 40));
-        },
-        onPanResponderMove: (event, gesture) => {
-          const usable = Math.max(1, widthRef.current);
-          const x = event.nativeEvent.locationX + gesture.dx * 0;
-          onChangeRef.current(Math.round(Math.max(0, Math.min(1, x / usable)) * 40));
-        },
-      }),
-    [],
-  );
-
-  const ratio = Math.max(0, Math.min(1, value / 40));
-
-  return (
-    <View
-      style={styles.sliderTrack}
-      onLayout={(event) => {
-        widthRef.current = event.nativeEvent.layout.width;
-        setWidth(event.nativeEvent.layout.width);
-      }}
-      {...responder.panHandlers}
-    >
-      <View style={[styles.sliderFill, { width: `${ratio * 100}%` }]} />
-      <View style={[styles.sliderKnob, { left: Math.max(0, ratio * Math.max(0, width) - 8) }]} />
-    </View>
-  );
-}
-
-export function PrayerWidgetSettings({ scope, isArabic = true, content, onSaved }: Props) {
-  const t = (ar: string, en: string) => (isArabic ? ar : en);
+export function PrayerWidgetSettings({ scope, onSaved }: Props) {
   const [config, setConfig] = useState<PrayerWidgetJson>(DEFAULT_PRAYER_WIDGET);
-  const [prayerSettings, setPrayerSettings] = useState<PrayerSettings | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [toast, setToast] = useState("");
+  const [content, setContent] = useState<PrayerWidgetContent | null>(null);
+  const [size, setSize] = useState(1);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [cityLabel, setCityLabel] = useState("");
+  const [cityOpen, setCityOpen] = useState(false);
+  const [pinning, setPinning] = useState(false);
+  const pushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const configRef = useRef(config);
+  configRef.current = config;
+
+  const reloadContent = useCallback(async () => {
+    const built = await buildWidgetContentFromSettings(scope);
+    if (built) {
+      setContent(built.content);
+      setCityLabel(built.cityLabel);
+    }
+  }, [scope]);
 
   useEffect(() => {
     let alive = true;
-    void loadPrayerWidgetConfig(scope).then((loaded) => {
-      if (alive) setConfig(loaded);
-    });
-    void loadPrayerSettings(scope).then((loaded) => {
-      if (alive) setPrayerSettings(loaded);
-    });
+    (async () => {
+      const saved = await loadPrayerWidgetConfig(scope);
+      if (!alive) return;
+      setConfig(saved);
+      await reloadContent();
+    })();
     return () => {
       alive = false;
     };
-  }, [scope]);
+  }, [scope, reloadContent]);
 
-  const preview = content ?? SAMPLE_CONTENT;
+  // The preview is the real renderer's bitmap, so it cannot drift from the home screen.
+  useEffect(() => {
+    let alive = true;
+    const run = async () => {
+      const shape = SIZES[size];
+      const uri = await renderPrayerWidgetPreview({ ...config, content: content ?? config.content }, shape.w, shape.h);
+      if (alive) setPreview(uri);
+    };
+    run();
+    return () => {
+      alive = false;
+    };
+  }, [config, content, size]);
 
-  // أي اختيار بيتحفظ ويتبعت للويدجت فورًا — مش بعد ما المستخدم يدوس «حفظ».
-  const applyConfig = useCallback((next: PrayerWidgetJson) => {
-    setConfig(next);
-    void pushPrayerWidgetConfig(scope, next)
-      .then(() => syncPrayerWidgetFromSettings(scope))
-      .catch(() => undefined);
-  }, [scope]);
+  // Every change is saved and pushed to the widget right away, so the home screen follows along.
+  const apply = useCallback((next: PrayerWidgetJson) => {
+    const clean = normalizePrayerWidget(next);
+    setConfig(clean);
+    if (pushTimer.current) clearTimeout(pushTimer.current);
+    pushTimer.current = setTimeout(() => {
+      pushPrayerWidgetConfig(scope, { ...clean, content: content ?? clean.content }).then(() => onSaved?.(clean));
+    }, 250);
+  }, [scope, content, onSaved]);
 
-  const patchLayout = useCallback(<K extends keyof PrayerWidgetJson["layout"]>(key: K, value: PrayerWidgetJson["layout"][K]) => {
-    applyConfig({ ...config, layout: { ...(config.layout ?? DEFAULT_WIDGET_LAYOUT), [key]: value } });
-  }, [applyConfig, config]);
+  const patch = useCallback((updater: (draft: PrayerWidgetJson) => PrayerWidgetJson) => {
+    apply(updater(configRef.current));
+  }, [apply]);
 
-  const patchElement = useCallback((id: string, patch: { color?: string; size?: number }) => {
-    setConfig((current) => ({
-      ...current,
+  const setOption = (id: string, value: boolean) => {
+    patch((draft) => ({ ...draft, options: { ...draft.options, [id]: value } }));
+  };
+
+  const setClockColor = (color: string) => {
+    patch((draft) => ({
+      ...draft,
       elements: {
-        ...current.elements,
-        [id]: {
-          ...(current.elements[id] ?? { color: "#FFFFFF", size: 12, font: "cairo" as const, bold: true }),
-          ...patch,
-        },
+        ...draft.elements,
+        clock: { ...(draft.elements.clock ?? draft.elements.countdown), color },
+        countdown: { ...(draft.elements.countdown ?? draft.elements.clock), color },
+        next: { ...draft.elements.next, color },
       },
     }));
-  }, []);
+  };
 
-  const save = useCallback(async () => {
-    setBusy(true);
+  const setDayFont = (font: string) => {
+    patch((draft) => ({ ...draft, elements: { ...draft.elements, name: { ...draft.elements.name, font: font as never } } }));
+  };
+
+  const order = (config.layout.prayerOrder ?? [...WIDGET_DISPLAY_KEYS]) as PrayerKey[];
+  const togglePrayer = (key: PrayerKey) => {
+    patch((draft) => {
+      const current = (draft.layout.prayerOrder ?? [...WIDGET_DISPLAY_KEYS]) as PrayerKey[];
+      const next = current.includes(key)
+        ? current.filter((item) => item !== key)
+        : [...WIDGET_DISPLAY_KEYS].filter((item) => current.includes(item) || item === key);
+      return { ...draft, layout: { ...draft.layout, prayerOrder: next } };
+    });
+  };
+  const movePrayer = (key: PrayerKey, delta: number) => {
+    patch((draft) => {
+      const current = [...((draft.layout.prayerOrder ?? [...WIDGET_DISPLAY_KEYS]) as PrayerKey[])];
+      const index = current.indexOf(key);
+      const target = index + delta;
+      if (index < 0 || target < 0 || target >= current.length) return draft;
+      current.splice(index, 1);
+      current.splice(target, 0, key);
+      return { ...draft, layout: { ...draft.layout, prayerOrder: current } };
+    });
+  };
+
+  const pickCity = async (placeId: string) => {
+    setCityOpen(false);
+    const settings = await loadPrayerSettings(scope);
+    await savePrayerSettings(scope, { ...settings, placeId, preferGps: false });
+    const built = await buildWidgetContentFromSettings(scope);
+    if (!built) return;
+    setContent(built.content);
+    setCityLabel(built.cityLabel);
+    const next = { ...configRef.current, content: built.content };
+    setConfig(next);
+    await pushPrayerWidgetConfig(scope, next);
+  };
+
+  const addToHome = async () => {
+    setPinning(true);
     try {
-      await pushPrayerWidgetConfig(scope, config);
-      await syncPrayerWidgetFromSettings(scope);
-      setToast(t("اتحفظ واتطبق على الويدجت", "Saved and applied"));
-      onSaved?.(config);
+      await pinPrayerWidget();
     } finally {
-      setBusy(false);
-      setTimeout(() => setToast(""), 2600);
+      setPinning(false);
     }
-  }, [config, onSaved, scope, t]);
+  };
 
-  const addWidget = useCallback(async () => {
-    await pushPrayerWidgetConfig(scope, config);
-    await syncPrayerWidgetFromSettings(scope);
-    await pinPrayerWidget();
-  }, [config, scope]);
-
-  const updatePrayerSettings = useCallback(
-    async (patch: Partial<PrayerSettings>) => {
-      if (!prayerSettings) return;
-      const next = { ...prayerSettings, ...patch };
-      setPrayerSettings(next);
-      await savePrayerSettings(scope, next);
-    },
-    [prayerSettings, scope],
-  );
-
-  const presetName = WIDGET_PRESETS.find((item) => item.id === config.preset)?.ar ?? "";
+  const shape = SIZES[size];
+  const clockColor = config.elements.clock?.color ?? config.elements.countdown?.color ?? C.gold;
+  const dayFont = config.elements.name?.font ?? "aref";
+  const currentPlace = useMemo(() => findPrayerPlace(null), []);
 
   return (
-    <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <Text style={styles.title}>{t("إعدادات الويدجت", "Widget settings")}</Text>
-        <WidgetPreview config={config} content={preview} />
-
-        <Section title={t("خلفية المعاينة", "Preview backdrop")} />
-        <Card>
-          <Row label={t("خلفية المعاينة", "Preview backdrop")}>
-            <Picker
-              value={WIDGET_BACKDROPS.find((item) => item.id === (config.layout ?? DEFAULT_WIDGET_LAYOUT).backdrop)?.ar ?? WIDGET_BACKDROPS[0].ar}
-              options={WIDGET_BACKDROPS.map((item) => item.ar)}
-              onChange={(label) => {
-                const option = WIDGET_BACKDROPS.find((item) => item.ar === label);
-                if (option) patchLayout("backdrop", option.id);
-              }}
-              width={130}
-            />
-          </Row>
-        </Card>
-
-        <Section title={t("الشكل", "Layout")} />
-        <Card>
-          <Row label={t("شكل اسم اليوم", "Day name style")}>
-            <Picker
-              value={WIDGET_DAY_NAME_SHAPES.find((item) => item.id === (config.layout ?? DEFAULT_WIDGET_LAYOUT).dayName)?.ar ?? WIDGET_DAY_NAME_SHAPES[0].ar}
-              options={WIDGET_DAY_NAME_SHAPES.map((item) => item.ar)}
-              onChange={(label) => {
-                const option = WIDGET_DAY_NAME_SHAPES.find((item) => item.ar === label);
-                if (option) patchLayout("dayName", option.id);
-              }}
-              width={130}
-            />
-          </Row>
-          <Row label={t("شكل مواقيت الصلاة", "Prayer times style")}>
-            <Picker
-              value={WIDGET_PRAYER_ROW_SHAPES.find((item) => item.id === (config.layout ?? DEFAULT_WIDGET_LAYOUT).prayerRow)?.ar ?? WIDGET_PRAYER_ROW_SHAPES[0].ar}
-              options={WIDGET_PRAYER_ROW_SHAPES.map((item) => item.ar)}
-              onChange={(label) => {
-                const option = WIDGET_PRAYER_ROW_SHAPES.find((item) => item.ar === label);
-                if (option) patchLayout("prayerRow", option.id);
-              }}
-              width={130}
-            />
-          </Row>
-          <Row
-            label={t("السطر فوق اسم اليوم", "Line above the day name")}
-            note={t(
-              "في الويدجت: اضغط على السطر ده عشان يتنقل لللي بعده.",
-              "In the widget, tapping this line cycles it.",
-            )}
-          >
-            <Picker
-              value={WIDGET_TOP_LINE_OPTIONS.find((item) => item.id === (config.layout ?? DEFAULT_WIDGET_LAYOUT).topLine)?.ar ?? WIDGET_TOP_LINE_OPTIONS[0].ar}
-              options={WIDGET_TOP_LINE_OPTIONS.map((item) => item.ar)}
-              onChange={(label) => {
-                const option = WIDGET_TOP_LINE_OPTIONS.find((item) => item.ar === label);
-                if (option) patchLayout("topLine", option.id);
-              }}
-              width={168}
-            />
-          </Row>
-          <Row label={t("الشكل العام", "Preset")}>
-            <Picker
-              value={presetName}
-              options={WIDGET_PRESETS.map((item) => item.ar)}
-              onChange={(label) => {
-                const option = WIDGET_PRESETS.find((item) => item.ar === label);
-                if (option) applyConfig(normalizePrayerWidget({ ...config, preset: option.id }));
-              }}
-              width={168}
-            />
-          </Row>
-        </Card>
-
-        <Section title={t("الألوان والكارت", "Colours and card")} />
-        <Card>
-          {[
-            { id: "countdown", label: t("لون الساعة", "Clock colour") },
-            { id: "text", label: t("لون النص", "Text colour") },
-            { id: "next", label: t("لون الصلاة القادمة", "Next prayer colour") },
-          ].map((item) => {
-            const current = config.elements[item.id]?.color ?? C.ink;
-            return (
-              <Row key={item.id} label={item.label}>
-                <View style={styles.swatches}>
-                  {WIDGET_PALETTE.map((hex, index) => (
-                    <Pressable
-                      key={hex}
-                      accessibilityLabel={WIDGET_PALETTE_NAMES[index]}
-                      onPress={() => patchElement(item.id, { color: hex })}
-                      style={[
-                        styles.swatch,
-                        { backgroundColor: hex },
-                        current.toUpperCase() === hex && styles.swatchOn,
-                      ]}
-                    />
-                  ))}
-                </View>
-              </Row>
-            );
-          })}
-          <Row label={t("خلفية الكارت", "Card background")}>
-            <Switch
-              value={config.background.mode !== "none"}
-              onValueChange={(on) =>
-                setConfig((current) => ({
-                  ...current,
-                  background: { ...current.background, mode: on ? "color" : "none" },
-                }))
-              }
-              trackColor={{ false: "#22303F", true: "rgba(37,224,196,0.55)" }}
-              thumbColor={config.background.mode !== "none" ? C.accent : "#7E96A8"}
-            />
-          </Row>
-          <Row label={t("استدارة الحواف", "Corner radius")}>
-            <RadiusSlider
-              value={config.background.radius}
-              onChange={(radius) =>
-                setConfig((current) => ({ ...current, background: { ...current.background, radius } }))
-              }
-            />
-          </Row>
-        </Card>
-
-        <Section title={t("المواقيت", "Times")} />
-        <Card>
-          <Row label={t("الهيئة", "Calculation method")}>
-            <Picker
-              value={PRAYER_METHODS.find((item) => item.id === prayerSettings?.methodId)?.ar ?? PRAYER_METHODS[0].ar}
-              options={PRAYER_METHODS.map((item) => item.ar)}
-              onChange={(label) => {
-                const method = PRAYER_METHODS.find((item) => item.ar === label);
-                if (method) void updatePrayerSettings({ methodId: method.id });
-              }}
-              width={186}
-            />
-          </Row>
-          <Row label={t("المذهب", "Madhhab")}>
-            <Picker
-              value={MADHHABS.find((item) => item.id === (prayerSettings?.madhhab ?? "shafi"))?.ar ?? MADHHABS[0].ar}
-              options={MADHHABS.map((item) => item.ar)}
-              onChange={(label) => {
-                const madhhab = MADHHABS.find((item) => item.ar === label);
-                if (madhhab) void updatePrayerSettings({ madhhab: madhhab.id });
-              }}
-              width={130}
-            />
-          </Row>
-          <Row label={t("ضبط التاريخ الهجري", "Hijri adjustment")}>
-            <View style={styles.stepper}>
-              <Pressable
-                style={styles.stepButton}
-                onPress={() =>
-                  void updatePrayerSettings({
-                    hijriAdjustmentDays: Math.max(-2, (prayerSettings?.hijriAdjustmentDays ?? 0) - 1),
-                  })
-                }
-              >
-                <Text style={styles.stepText}>−</Text>
-              </Pressable>
-              <Text style={styles.stepValue}>{prayerSettings?.hijriAdjustmentDays ?? 0}</Text>
-              <Pressable
-                style={styles.stepButton}
-                onPress={() =>
-                  void updatePrayerSettings({
-                    hijriAdjustmentDays: Math.min(2, (prayerSettings?.hijriAdjustmentDays ?? 0) + 1),
-                  })
-                }
-              >
-                <Text style={styles.stepText}>+</Text>
-              </Pressable>
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <View style={styles.previewCard}>
+        <View style={styles.previewHead}>
+          <Text style={styles.previewTitle}>معاينة حقيقية</Text>
+          <Text style={styles.previewNote}>بنفس دالة رسم الويدجت</Text>
+        </View>
+        <View style={styles.previewBox}>
+          {preview ? (
+            <Image source={{ uri: preview }} style={[styles.previewImage, { aspectRatio: shape.w / shape.h }]} resizeMode="contain" />
+          ) : (
+            <View style={[styles.previewImage, { aspectRatio: shape.w / shape.h }, styles.previewEmpty]}>
+              <ActivityIndicator color={C.accent} />
             </View>
-          </Row>
-          <Pressable
-            style={styles.locateRow}
-            onPress={() => void updatePrayerSettings({ preferGps: true })}
-          >
-            <Text style={styles.locateText}>{t("تحديد موقعي وتحديث البيانات", "Use my location and refresh")}</Text>
-          </Pressable>
-        </Card>
-
-        {toast ? <Text style={styles.toast}>{toast}</Text> : null}
-      </ScrollView>
-
-      <View style={styles.bar}>
-        <Pressable style={[styles.button, styles.buttonPrimary]} onPress={() => void addWidget()}>
-          <Text style={[styles.buttonText, styles.buttonPrimaryText]}>{t("إضافة الويدجت للشاشة", "Add widget")}</Text>
-        </Pressable>
-        <Pressable
-          style={[styles.button, styles.buttonOutline, busy && styles.buttonDisabled]}
-          disabled={busy}
-          onPress={() => void save()}
-        >
-          <Text style={[styles.buttonText, styles.buttonOutlineText]}>{t("حفظ وتطبيق", "Save and apply")}</Text>
-        </Pressable>
+          )}
+        </View>
       </View>
-    </View>
+
+      <Section title="الحجم">
+        <View style={styles.segment}>
+          {SIZES.map((item, index) => (
+            <Pressable key={item.ar} onPress={() => setSize(index)} style={[styles.segmentItem, index === size && styles.segmentOn]}>
+              <Text style={[styles.segmentText, index === size && styles.segmentTextOn]}>{item.ar}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <Text style={styles.hint}>الحجم النهائي بتحدده من الشاشة الرئيسية بالسحب</Text>
+      </Section>
+
+      <Section title="المظهر">
+        <View style={styles.segment}>
+          {[
+            { id: "dark", ar: "غامق" },
+            { id: "light", ar: "فاتح" },
+          ].map((item) => (
+            <Pressable
+              key={item.id}
+              onPress={() => patch((draft) => ({ ...draft, theme: item.id as never }))}
+              style={[styles.segmentItem, config.theme === item.id && styles.segmentOn]}
+            >
+              <Text style={[styles.segmentText, config.theme === item.id && styles.segmentTextOn]}>{item.ar}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </Section>
+
+      <Section title="لون الساعة">
+        <View style={styles.swatches}>
+          {WIDGET_PALETTE.map((color, index) => (
+            <Pressable key={color} onPress={() => setClockColor(color)} style={styles.swatchWrap}>
+              <View style={[styles.swatch, { backgroundColor: color }, clockColor.toLowerCase() === color.toLowerCase() && styles.swatchOn]} />
+              <Text style={styles.swatchName}>{WIDGET_PALETTE_NAMES[index]}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </Section>
+
+      <Section title="خط اسم اليوم">
+        <View style={styles.chips}>
+          {WIDGET_FONTS.map((font) => (
+            <Pressable key={font.id} onPress={() => setDayFont(font.id)} style={[styles.chip, dayFont === font.id && styles.chipOn]}>
+              <Text style={[styles.chipText, dayFont === font.id && styles.chipTextOn]}>{font.ar}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </Section>
+
+      <Section title="عناصر الويدجت">
+        {WIDGET_OPTION_DEFS.map((option) => (
+          <Row key={option.id} label={option.ar}>
+            <Switch
+              value={config.options[option.id] ?? option.fallback}
+              onValueChange={(value) => setOption(option.id, value)}
+              trackColor={{ false: "#1B2E44", true: "rgba(37,224,196,0.45)" }}
+              thumbColor={config.options[option.id] ?? option.fallback ? C.accent : "#6B7F94"}
+            />
+          </Row>
+        ))}
+      </Section>
+
+      <Section title="الصلوات">
+        {WIDGET_DISPLAY_KEYS.map((key) => {
+          const shown = order.includes(key);
+          const index = order.indexOf(key);
+          return (
+            <View key={key} style={styles.prayerRow}>
+              <Switch
+                value={shown}
+                onValueChange={() => togglePrayer(key)}
+                trackColor={{ false: "#1B2E44", true: "rgba(37,224,196,0.45)" }}
+                thumbColor={shown ? C.accent : "#6B7F94"}
+              />
+              <Text style={styles.prayerName}>{PRAYER_LABELS[key].ar}</Text>
+              <View style={styles.prayerArrows}>
+                <Pressable onPress={() => movePrayer(key, -1)} disabled={!shown || index <= 0} style={styles.arrowBtn}>
+                  <MaterialIcons name="keyboard-arrow-up" size={20} color={shown && index > 0 ? C.ink : "#33465C"} />
+                </Pressable>
+                <Pressable onPress={() => movePrayer(key, 1)} disabled={!shown || index === order.length - 1} style={styles.arrowBtn}>
+                  <MaterialIcons name="keyboard-arrow-down" size={20} color={shown && index < order.length - 1 ? C.ink : "#33465C"} />
+                </Pressable>
+              </View>
+            </View>
+          );
+        })}
+        <Text style={styles.hint}>الشروق بيتعرض زي الصلاة بس الويدجت مش بيعدّه صلاة جاية</Text>
+      </Section>
+
+      <Section title="المدينة">
+        <Pressable onPress={() => setCityOpen(true)} style={styles.cityBtn}>
+          <MaterialIcons name="place" size={20} color={C.accent} />
+          <Text style={styles.cityText}>{cityLabel || currentPlace?.ar || "اختار المدينة"}</Text>
+          <MaterialIcons name="expand-more" size={22} color={C.muted} />
+        </Pressable>
+      </Section>
+
+      <Pressable onPress={addToHome} style={styles.addButton} disabled={pinning}>
+        <Text style={styles.addText}>{pinning ? "..." : "إضافة الويدجت للشاشة"}</Text>
+      </Pressable>
+
+      <Modal visible={cityOpen} transparent animationType="fade" onRequestClose={() => setCityOpen(false)}>
+        <Pressable style={styles.modalBack} onPress={() => setCityOpen(false)}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>اختار المدينة</Text>
+            <ScrollView style={styles.modalList}>
+              {PRAYER_PLACES.map((place) => (
+                <Pressable key={place.id} onPress={() => pickCity(place.id)} style={styles.modalRow}>
+                  <Text style={[styles.modalRowText, place.ar === cityLabel && styles.modalRowOn]}>{place.ar}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        </Pressable>
+      </Modal>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
-  scroll: { paddingHorizontal: 14, paddingTop: 8, paddingBottom: 96 },
-  title: { color: C.ink, fontSize: 17, fontWeight: "800", textAlign: "right", marginBottom: 10 },
-  previewCard: {
-    paddingHorizontal: 14,
-    paddingTop: 12,
-    paddingBottom: 10,
-    marginBottom: 6,
-    alignSelf: "stretch",
-  },
-  previewTop: { fontSize: 11, fontWeight: "700", textAlign: "center" },
-  previewMid: { height: 96, justifyContent: "center", alignItems: "center" },
-  previewCount: { fontSize: 54, fontWeight: "800", letterSpacing: -2 },
-  previewName: { fontSize: 26, fontWeight: "700", marginTop: -14, textAlign: "center" },
-  previewRow: { flexDirection: "row-reverse", justifyContent: "space-between", marginTop: 4 },
-  previewCell: { alignItems: "center", flex: 1 },
-  previewCellName: { fontSize: 9.5, fontWeight: "700" },
-  previewCellTime: { fontSize: 10, fontWeight: "800", marginTop: 3, overflow: "hidden" },
-  sectionTitle: { color: C.accent, fontSize: 11.5, fontWeight: "800", textAlign: "right", marginTop: 16, marginBottom: 7 },
-  card: { backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: "rgba(255,255,255,0.05)", overflow: "hidden" },
-  rowWrap: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(255,255,255,0.06)" },
-  row: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", paddingVertical: 12, paddingHorizontal: 14 },
-  rowLabel: { color: C.ink, fontSize: 13.5, fontWeight: "800" },
-  rowNote: { color: C.muted, fontSize: 10, fontWeight: "600", textAlign: "right", paddingHorizontal: 14, paddingBottom: 10, marginTop: -4, lineHeight: 16 },
-  picker: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: C.panel,
-    borderWidth: 1,
-    borderColor: C.border,
-    borderRadius: 12,
-    paddingVertical: 7,
-    paddingHorizontal: 11,
-  },
-  pickerValue: { color: C.accent, fontSize: 11.5, fontWeight: "800", textAlign: "right", flexShrink: 1 },
-  modalBackdrop: { flex: 1, backgroundColor: "rgba(2,6,14,0.72)", justifyContent: "center", paddingHorizontal: 28 },
-  modalCard: { backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.border, overflow: "hidden" },
-  modalItem: { paddingVertical: 13, paddingHorizontal: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(255,255,255,0.06)" },
-  modalItemText: { color: C.ink, fontSize: 13.5, fontWeight: "700", textAlign: "right" },
-  swatches: { flexDirection: "row-reverse", alignItems: "center", gap: 7 },
-  swatch: { width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: "rgba(255,255,255,0.18)" },
-  swatchOn: { borderWidth: 2, borderColor: C.accent },
-  sliderTrack: { width: 168, height: 22, justifyContent: "center" },
-  sliderFill: { position: "absolute", left: 0, height: 4, borderRadius: 3, backgroundColor: C.accent },
-  sliderKnob: { position: "absolute", width: 16, height: 16, borderRadius: 8, backgroundColor: C.accent },
-  stepper: { flexDirection: "row-reverse", alignItems: "center", gap: 10 },
-  stepButton: { width: 30, height: 30, borderRadius: 10, backgroundColor: C.panel, borderWidth: 1, borderColor: C.border, alignItems: "center", justifyContent: "center" },
-  stepText: { color: C.accent, fontSize: 16, fontWeight: "800" },
-  stepValue: { color: C.ink, fontSize: 13, fontWeight: "800", minWidth: 18, textAlign: "center" },
-  locateRow: { paddingVertical: 14, alignItems: "center", backgroundColor: "rgba(37,224,196,0.06)" },
-  locateText: { color: C.accent, fontSize: 12.5, fontWeight: "800" },
-  toast: { color: C.accent, fontSize: 12, fontWeight: "700", textAlign: "center", marginTop: 14 },
-  bar: { position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row-reverse", gap: 10, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 16, backgroundColor: "rgba(5,11,24,0.96)", borderTopWidth: 1, borderTopColor: "rgba(37,224,196,0.12)" },
-  button: { flex: 1, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center" },
-  buttonPrimary: { backgroundColor: C.accent, flex: 1.15 },
-  buttonOutline: { borderWidth: 1, borderColor: "rgba(37,224,196,0.55)", backgroundColor: "rgba(37,224,196,0.07)" },
-  buttonDisabled: { opacity: 0.55 },
-  buttonText: { fontSize: 12.5, fontWeight: "800" },
-  buttonPrimaryText: { color: "#04211D" },
-  buttonOutlineText: { color: C.accent },
+  content: { padding: 20, paddingBottom: 48, gap: 16 },
+  previewCard: { backgroundColor: C.card, borderRadius: 24, borderWidth: 1, borderColor: C.border, padding: 14, gap: 10 },
+  previewHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  previewTitle: { color: C.accent, fontSize: 15, fontWeight: "700" },
+  previewNote: { color: C.muted, fontSize: 12 },
+  previewBox: { borderRadius: 18, overflow: "hidden", backgroundColor: "#0B1B2B" },
+  previewImage: { width: "100%" },
+  previewEmpty: { alignItems: "center", justifyContent: "center" },
+  section: { backgroundColor: C.panel, borderRadius: 20, borderWidth: 1, borderColor: "rgba(255,255,255,0.06)", padding: 14, gap: 10 },
+  sectionTitle: { color: C.ink, fontSize: 15, fontWeight: "700", textAlign: "right" },
+  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 4 },
+  rowLabel: { color: C.ink, fontSize: 14 },
+  rowValue: { flexDirection: "row", alignItems: "center" },
+  segment: { flexDirection: "row", backgroundColor: "rgba(255,255,255,0.05)", borderRadius: 14, padding: 4, gap: 4 },
+  segmentItem: { flex: 1, alignItems: "center", paddingVertical: 9, borderRadius: 11 },
+  segmentOn: { backgroundColor: C.accent },
+  segmentText: { color: C.muted, fontSize: 14, fontWeight: "600" },
+  segmentTextOn: { color: "#05221F" },
+  hint: { color: C.muted, fontSize: 12, textAlign: "right" },
+  swatches: { flexDirection: "row", flexWrap: "wrap", gap: 14, justifyContent: "flex-end" },
+  swatchWrap: { alignItems: "center", gap: 6 },
+  swatch: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: "transparent" },
+  swatchOn: { borderColor: C.accent },
+  swatchName: { color: C.muted, fontSize: 11 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "flex-end" },
+  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.06)" },
+  chipOn: { backgroundColor: "rgba(37,224,196,0.18)", borderWidth: 1, borderColor: C.accent },
+  chipText: { color: C.muted, fontSize: 13 },
+  chipTextOn: { color: C.ink },
+  prayerRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 2 },
+  prayerName: { flex: 1, color: C.ink, fontSize: 14, textAlign: "right" },
+  prayerArrows: { flexDirection: "row", gap: 2 },
+  arrowBtn: { padding: 2 },
+  cityBtn: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "rgba(255,255,255,0.05)", borderRadius: 14, paddingHorizontal: 12, paddingVertical: 12 },
+  cityText: { flex: 1, color: C.ink, fontSize: 14, textAlign: "right" },
+  addButton: { backgroundColor: C.accent, borderRadius: 18, paddingVertical: 15, alignItems: "center" },
+  addText: { color: "#05221F", fontSize: 16, fontWeight: "800" },
+  modalBack: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", padding: 24 },
+  modalCard: { backgroundColor: C.panel, borderRadius: 20, padding: 16, maxHeight: "70%", gap: 10 },
+  modalTitle: { color: C.ink, fontSize: 16, fontWeight: "700", textAlign: "right" },
+  modalList: { maxHeight: 400 },
+  modalRow: { paddingVertical: 12 },
+  modalRowText: { color: C.ink, fontSize: 15, textAlign: "right" },
+  modalRowOn: { color: C.accent, fontWeight: "700" },
 });

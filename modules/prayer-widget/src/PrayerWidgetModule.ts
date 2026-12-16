@@ -14,6 +14,7 @@ declare class PrayerWidgetModule extends NativeModule {
   cancelAdhanAsync(): Promise<boolean>;
   getAdhanStatusAsync(): Promise<{ scheduled?: number; lastScheduledAt?: string; lastFiredAt?: number; exactAlarmAllowed?: boolean; sound?: string; variant?: string }>;
   stopAdhanAsync(): Promise<boolean>;
+  renderPreviewAsync(json: string, widthDp: number, heightDp: number): Promise<string>;
 }
 
 /** Android-only; resolves to null on iOS, web and Expo Go. */
@@ -48,6 +49,13 @@ export async function consumePrayerWidgetLaunchRoute() {
   if (!PrayerWidgetNative) return null;
   const route = await PrayerWidgetNative.consumeLaunchRouteAsync();
   return route === "prayer" ? "prayer" : null;
+}
+
+/** The real renderer's PNG as a data URL, for the settings preview. */
+export async function renderPrayerWidgetPreview(config: PrayerWidgetJson, widthDp = 280, heightDp = 130) {
+  if (!PrayerWidgetNative) return null;
+  const png = await PrayerWidgetNative.renderPreviewAsync(JSON.stringify(config), widthDp, heightDp);
+  return png ? `data:image/png;base64,${png}` : null;
 }
 
 export default PrayerWidgetNative;

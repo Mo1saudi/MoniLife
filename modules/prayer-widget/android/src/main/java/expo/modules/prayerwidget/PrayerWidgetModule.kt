@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.os.Build
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import kotlin.math.roundToInt
 
 class PrayerWidgetModule : Module() {
   private fun context() = appContext.reactContext
@@ -51,6 +52,20 @@ class PrayerWidgetModule : Module() {
       val ctx = context() ?: return@AsyncFunction false
       ctx.startService(android.content.Intent(ctx, OmniAdhanService::class.java).apply { action = OmniAdhanService.ACTION_STOP })
       true
+    }
+
+    /** Draws the widget with the real renderer and hands the PNG back, so the settings preview
+     *  can never drift from what lands on the home screen. */
+    AsyncFunction("renderPreviewAsync") { json: String, widthDp: Int, heightDp: Int ->
+      val ctx = context() ?: return@AsyncFunction ""
+      val density = ctx.resources.displayMetrics.density
+      val width = (widthDp.coerceIn(80, 600) * density).roundToInt()
+      val height = (heightDp.coerceIn(40, 800) * density).roundToInt()
+      val config = PrayerWidgetConfig.fromJson(json)
+      val bitmap = PrayerWidgetRenderer(ctx).render(config, width, height)
+      val out = java.io.ByteArrayOutputStream()
+      bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+      android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
     }
 
     AsyncFunction("getConfigAsync") {

@@ -11,9 +11,9 @@ import type {
 import { findPrayerPlace, resolveDevicePlace } from "@/lib/prayer-location";
 import { loadPrayerSettings } from "@/lib/prayer-settings";
 import { computePrayerTimes, hijriDate, PRAYER_LABELS, type PrayerKey } from "@/lib/prayer-times";
-import { buildPrayerWidgetContent, WIDGET_PRAYER_KEYS, type ContentInput } from "@/lib/prayer-widget-content";
+import { buildPrayerWidgetContent, DEFAULT_PRAYER_ORDER, WIDGET_DISPLAY_KEYS, WIDGET_PRAYER_KEYS, type ContentInput } from "@/lib/prayer-widget-content";
 
-export { buildPrayerWidgetContent, WIDGET_PRAYER_KEYS };
+export { buildPrayerWidgetContent, DEFAULT_PRAYER_ORDER, WIDGET_DISPLAY_KEYS, WIDGET_PRAYER_KEYS };
 
 export type { PrayerWidgetContent, PrayerWidgetElement, PrayerWidgetElementKey, PrayerWidgetFont, PrayerWidgetJson };
 
@@ -62,10 +62,12 @@ export const WIDGET_ELEMENT_LABELS: Record<string, string> = Object.fromEntries(
 
 /** Free-form switches; the renderer reads them by id and ignores the ones it does not know. */
 export const WIDGET_OPTION_DEFS: ReadonlyArray<{ id: string; ar: string; fallback: boolean }> = [
-  { id: "showCountdownLabel", ar: "سطر «باقي على»", fallback: true },
-  { id: "showWeather", ar: "درجة الحرارة", fallback: true },
+  { id: "showCity", ar: "اسم المكان", fallback: true },
   { id: "showHijri", ar: "التاريخ الهجري", fallback: true },
-  { id: "showSunrise", ar: "الشروق في الشريط", fallback: true },
+  { id: "showWeather", ar: "الجو والحرارة", fallback: true },
+  { id: "showClock", ar: "الساعة الكبيرة", fallback: true },
+  { id: "showDayName", ar: "اسم اليوم المزخرف", fallback: true },
+  { id: "showDuration", ar: "سطر «باقي على»", fallback: true },
   { id: "showSeconds", ar: "العدّاد بالثواني", fallback: false },
   { id: "use24Hour", ar: "نظام ٢٤ ساعة", fallback: false },
 ];
@@ -89,19 +91,19 @@ const omniElements: Record<string, PrayerWidgetElement> = {
 };
 
 const roofaElements: Record<string, PrayerWidgetElement> = {
-  countdown: { color: "#F5B400", size: 96, font: "cairo", bold: true },
-  name: { color: "#FFFFFF", size: 66, font: "aref", bold: true },
+  countdown: { color: "#F2C14E", size: 40, font: "cairo", bold: true },
+  name: { color: "#FFFFFF", size: 40, font: "aref", bold: true },
   text: { color: "#FFFFFF", size: 11, font: "cairo", bold: true },
-  next: { color: "#F5B400", size: 11, font: "cairo", bold: true },
-  date: { color: "#FFFFFF", size: 12, font: "cairo", bold: true },
-  city: { color: "#FFFFFF", size: 12, font: "cairo", bold: true },
-  weather: { color: "#FFFFFF", size: 12, font: "cairo", bold: true },
-  label: { color: "#FFFFFF", size: 11, font: "cairo", bold: true },
-  prayers: { color: "#FFFFFF", size: 9.5, font: "cairo", bold: true },
-  times: { color: "#FFFFFF", size: 11, font: "cairo", bold: true },
+  next: { color: "#F2C14E", size: 11, font: "cairo", bold: true },
+  date: { color: "#9FB0C4", size: 10.5, font: "cairo", bold: true },
+  city: { color: "#C6D3E2", size: 11, font: "cairo", bold: true },
+  weather: { color: "#9FB0C4", size: 11, font: "cairo", bold: true },
+  label: { color: "#9FB0C4", size: 9.5, font: "cairo", bold: true },
+  prayers: { color: "#FFFFFF", size: 9, font: "cairo", bold: true },
+  times: { color: "#FFFFFF", size: 11.5, font: "cairo", bold: true },
 };
 
-export const DEFAULT_WIDGET_LAYOUT: PrayerWidgetJson["layout"] = { backdrop: "cloud", dayName: "chip", prayerRow: "single", topLine: "weather+hijri+city" };
+export const DEFAULT_WIDGET_LAYOUT: PrayerWidgetJson["layout"] = { backdrop: "cloud", dayName: "plain", prayerRow: "single", topLine: "weather+hijri+city", prayerOrder: [...DEFAULT_PRAYER_ORDER] };
 
 export const WIDGET_BACKDROPS: ReadonlyArray<{ id: PrayerWidgetJson["layout"]["backdrop"]; ar: string }> = [
   { id: "cloud", ar: "غيم داكن" },
@@ -128,7 +130,7 @@ export const WIDGET_TOP_LINE_OPTIONS: ReadonlyArray<{ id: PrayerWidgetJson["layo
 ];
 
 export const WIDGET_PRESETS: ReadonlyArray<{ id: PrayerWidgetJson["preset"]; ar: string; elements: Record<string, PrayerWidgetElement>; background: PrayerWidgetJson["background"] }> = [
-  { id: "roofa", ar: "نسخة Roofa (افتراضي)", elements: roofaElements, background: { mode: "color", color: "#4A4A50", opacity: 52, radius: 24 } },
+  { id: "roofa", ar: "التصميم المعتمد", elements: roofaElements, background: { mode: "color", color: "#0A1622", opacity: 26, radius: 22 } },
   { id: "omni", ar: "هادئ بهوية OMNI", elements: omniElements, background: { mode: "color", color: "#050B18", opacity: 88, radius: 24 } },
 ];
 
@@ -150,10 +152,10 @@ export const DEFAULT_PRAYER_WIDGET: PrayerWidgetJson = {
   preset: "roofa",
   layout: DEFAULT_WIDGET_LAYOUT,
   theme: "dark",
-  background: { mode: "color", color: "#4A4A50", opacity: 52, radius: 24 },
+  background: { mode: "color", color: "#0A1622", opacity: 26, radius: 22 },
   textShadow: true,
   elements: roofaElements,
-  options: { showCountdownLabel: true, showWeather: true, showHijri: true, showSunrise: true, showSeconds: false, use24Hour: false },
+  options: { showCity: true, showHijri: true, showWeather: true, showClock: true, showDayName: true, showDuration: true, showSeconds: false, use24Hour: false },
   content: EMPTY_WIDGET_CONTENT,
 };
 
@@ -185,6 +187,9 @@ export function normalizePrayerWidget(raw: unknown): PrayerWidgetJson {
     dayName: WIDGET_DAY_NAME_SHAPES.some((item) => item.id === rawLayout.dayName) ? (rawLayout.dayName as PrayerWidgetJson["layout"]["dayName"]) : DEFAULT_WIDGET_LAYOUT.dayName,
     prayerRow: WIDGET_PRAYER_ROW_SHAPES.some((item) => item.id === rawLayout.prayerRow) ? (rawLayout.prayerRow as PrayerWidgetJson["layout"]["prayerRow"]) : DEFAULT_WIDGET_LAYOUT.prayerRow,
     topLine: WIDGET_TOP_LINE_OPTIONS.some((item) => item.id === rawLayout.topLine) ? (rawLayout.topLine as PrayerWidgetJson["layout"]["topLine"]) : DEFAULT_WIDGET_LAYOUT.topLine,
+    prayerOrder: Array.isArray(rawLayout.prayerOrder)
+      ? (rawLayout.prayerOrder as string[]).filter((id) => WIDGET_DISPLAY_KEYS.includes(id as never))
+      : [...DEFAULT_PRAYER_ORDER],
   };
   return {
     v: 1,
@@ -235,8 +240,8 @@ export async function syncPrayerWidget(scope: string, content: PrayerWidgetConte
  * يبني محتوى الويدجت من إعدادات المستخدم الحقيقية (المكان، طريقة الحساب، الهجري) ويدفعه للويدجت.
  * من غير الدالة دي الويدجت بيقعد فاضي لأن مفيش حاجة بتبعتله المواقيت.
  */
-export async function syncPrayerWidgetFromSettings(scope: string, now: Date = new Date()) {
-  if (!scope.trim()) return false;
+export async function buildWidgetContentFromSettings(scope: string, now: Date = new Date()) {
+  if (!scope.trim()) return null;
   const settings = await loadPrayerSettings(scope);
   const city = findPrayerPlace(settings.placeId);
   const place = settings.preferGps
@@ -244,7 +249,7 @@ export async function syncPrayerWidgetFromSettings(scope: string, now: Date = ne
     : city
       ? { latitude: city.latitude, longitude: city.longitude, labelAr: city.ar, labelEn: city.en, source: "city" as const }
       : null;
-  if (!place) return false;
+  if (!place) return null;
   const build = (date: Date) => computePrayerTimes({
     date,
     latitude: place.latitude,
@@ -255,14 +260,31 @@ export async function syncPrayerWidgetFromSettings(scope: string, now: Date = ne
   });
   const today = build(now);
   const tomorrow = build(new Date(now.getTime() + 24 * 60 * 60 * 1000));
+  const widgetConfig = await loadPrayerWidgetConfig(scope);
   const content = buildPrayerWidgetContent({
     times: today.times,
     now,
     hijri: hijriDate(now, settings.hijriAdjustmentDays ?? 0),
     cityLabel: place.labelAr,
     tomorrowFajr: tomorrow.times.fajr,
+    order: (widgetConfig.layout.prayerOrder ?? DEFAULT_PRAYER_ORDER) as never,
   });
-  return syncPrayerWidget(scope, content, { latitude: place.latitude, longitude: place.longitude });
+  return {
+    content,
+    settings,
+    place: { latitude: place.latitude, longitude: place.longitude },
+    cityLabel: place.labelAr,
+  };
+}
+
+/**
+ * يبني محتوى الويدجت من إعدادات المستخدم الحقيقية (المكان، طريقة الحساب، الهجري) ويدفعه للويدجت.
+ * من غير الدالة دي الويدجت بيقعد فاضي لأن مفيش حاجة بتبعتله المواقيت.
+ */
+export async function syncPrayerWidgetFromSettings(scope: string, now: Date = new Date()) {
+  const built = await buildWidgetContentFromSettings(scope, now);
+  if (!built) return false;
+  return syncPrayerWidget(scope, built.content, built.place);
 }
 
 export async function pushPrayerWidgetConfig(scope: string, config: PrayerWidgetJson) {

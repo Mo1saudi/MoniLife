@@ -5,12 +5,18 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Typeface
 import java.util.Calendar
 import java.util.Locale
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * Draws the whole widget onto one bitmap so every element can carry its own font, size and colour.
@@ -75,10 +81,30 @@ class PrayerWidgetRenderer(private val context: Context) {
     return String.format(Locale.US, "%d:%02d %s", if (h24 % 12 == 0) 12 else h24 % 12, c.get(Calendar.MINUTE), if (h24 < 12) "ص" else "م")
   }
 
+  /** «ساعة ونص»، «ساعتين»، «45 دقيقة»: the remaining time in the words Mohamed asked for. */
+  private fun durationWords(minutes: Long): String {
+    val m = minutes.coerceAtLeast(0L)
+    return when {
+      m < 5L -> "دلوقتي"
+      m < 10L -> "$m دقايق"
+      m < 60L -> "${(Math.round(m / 5.0) * 5).coerceIn(10L, 55L)} دقيقة"
+      m < 90L -> "ساعة"
+      m < 120L -> "ساعة ونص"
+      m < 150L -> "ساعتين"
+      m < 180L -> "ساعتين ونص"
+      else -> "${Math.round(m / 60.0)} ساعات"
+    }
+  }
+
   private fun liveConfig(config: PrayerWidgetConfig, now: Long): PrayerWidgetConfig {
+    val use24 = config.option("use24Hour", false)
     val clockNow = Calendar.getInstance().apply { timeInMillis = now }
     val h24 = clockNow.get(Calendar.HOUR_OF_DAY)
-    val liveClock = String.format(Locale.US, "%d:%02d %s", if (h24 % 12 == 0) 12 else h24 % 12, clockNow.get(Calendar.MINUTE), if (h24 < 12) "ص" else "م")
+    val liveClock = if (use24) {
+      String.format(Locale.US, "%d:%02d", h24, clockNow.get(Calendar.MINUTE))
+    } else {
+      String.format(Locale.US, "%d:%02d %s", if (h24 % 12 == 0) 12 else h24 % 12, clockNow.get(Calendar.MINUTE), if (h24 < 12) "ص" else "م")
+    }
     val today = dayName(clockNow)
     if (config.schedule.isEmpty()) return config.copy(contentNow = liveClock, contentDayName = today)
     val next = config.schedule.firstOrNull { it.at > now }
@@ -93,18 +119,14 @@ class PrayerWidgetRenderer(private val context: Context) {
     } else {
       String.format("%d:%02d", hours, minutes)
     }
-    val clock = Calendar.getInstance().apply { timeInMillis = now }
-    val hour24 = clock.get(Calendar.HOUR_OF_DAY)
-    val hour12 = if (hour24 % 12 == 0) 12 else hour24 % 12
-    val meridiem = if (hour24 < 12) "ص" else "م"
-    val currentTime = String.format(Locale.US, "%d:%02d %s", hour12, clock.get(Calendar.MINUTE), meridiem)
     return config.copy(
       contentNextName = next.name,
       contentNextTime = clockText(next.at),
       contentDayName = today,
-      contentNow = currentTime,
+      contentNow = liveClock,
       contentCountdown = countdown,
       contentCountdownLabel = "باقي على صلاة ${next.name} وقت ${clockText(next.at)}",
+      contentDurationWords = durationWords(totalMinutes),
       cells = config.cells.map { it.copy(next = it.name == next.name) },
     )
   }
@@ -142,7 +164,7 @@ class PrayerWidgetRenderer(private val context: Context) {
     }
 
     if (live.preset != "omni") {
-      drawReference(canvas, live, width.toFloat(), height.toFloat(), shadow, shadowColor)
+      drawRoofa(canvas, live, width.toFloat(), height.toFloat(), shadow, shadowColor)
     } else {
       drawCalm(canvas, live, width.toFloat(), height.toFloat(), scale, pad, shadow, shadowColor)
     }
@@ -383,11 +405,14 @@ class PrayerWidgetRenderer(private val context: Context) {
   }
 
   /**
-   * Preset "roofa": the current time is the hero in gold, the next prayer keeps its calligraphic
-   * name, the remaining time sits in a small chip beside its label, and the five prayers are
-   * ordered boxes. Every length comes from the tier and the widget's own size.
+   * The design Mohamed approved: a transparent card, one header line (city + pin on the right,
+   * hijri in the middle, temperature + icon on the left), the current time huge in gold with the
+   * day name in faint calligraphy behind it, the prayers in one row (two rows of three in a tall
+   * widget) with the next one in a gold pill, and the remaining time in words underneath.
+   * Every length comes from the widget's own size; the config only supplies colours, fonts,
+   * visibility and the content strings.
    */
-  private fun drawReference(
+  private fun drawRoofa(
     canvas: Canvas,
     config: PrayerWidgetConfig,
     width: Float,
@@ -395,64 +420,217 @@ class PrayerWidgetRenderer(private val context: Context) {
     shadow: Boolean,
     shadowColor: Int,
   ) {
-    val (m, s) = tierFor(width, height)
-    val pad = m.pad * s
-    val textColor = config.el("text", "#FFFFFF", m.headerSize, "cairo").color
-    val accent = config.el("next", "#F2C14E", m.boxTimeSize, "cairo").color
-    val showLabel = config.el("label", hex(textColor), m.labelSize, "cairo").visible
-    val showChip = config.el("countdown", "#25E0C4", m.chipSize, "cairo").visible
-    val showClock = config.el("clock", "#F2C14E", m.clockSize, "cairo").visible
-    val showName = config.el("name", "#FFFFFF", m.nameSize, "aref").visible
+    val s = width / 280f
+    val pad = 8f * s
+    val dark = config.theme != "light"
+    val textColor = config.el("text", if (dark) "#FFFFFF" else "#0B1220", 11f, "cairo").color
+    val mutedColor = config.el("label", if (dark) "#9FB0C4" else "#4A5A6E", 9.5f, "cairo").color
+    val accent = config.el("next", "#F2C14E", 11f, "cairo").color
+    val clockColor = config.el("clock", "#F2C14E", 40f, "cairo").color
+    val nameStyle = config.el("name", "#FFFFFF", 40f, "aref")
+    val cityColor = config.el("city", hex(mutedColor), 0f, "cairo").color
+    val dateColor = config.el("date", hex(mutedColor), 0f, "cairo").color
+    val weatherColor = config.el("weather", hex(mutedColor), 0f, "cairo").color
+
+    val showCity = config.option("showCity", true) && config.contentCity.isNotBlank()
+    val showHijri = config.option("showHijri", true) && config.contentHijri.isNotBlank()
+    val showWeather = config.option("showWeather", true) && config.contentWeather.isNotBlank()
+    val showHeader = showCity || showHijri || showWeather
+    val showClock = config.option("showClock", true)
+    val showDayName = config.option("showDayName", true) && config.contentDayName.isNotBlank()
+    val showDuration = config.option("showDuration", true) && config.contentDurationWords.isNotBlank()
+
+    val cells = config.cells
+    val inner = width - 2f * pad
+    val tall = height / s >= 200f
+    val rows = if (tall && cells.size > 3) 2 else 1
+    val perRow = if (rows == 2) (cells.size + 1) / 2 else cells.size
+    val colGap = 3f * s
+    val colW = if (perRow > 0) (inner - colGap * (perRow - 1)) / perRow else inner
+
+    val hdrH = if (showHeader) 11f * s else 0f
+    val durH = if (showDuration) 10f * s else 0f
+    val rowGap = 5f * s
+    val avail = height - 2f * pad
+    val gap = 0.028f * avail
+
+    fun metrics(grow: Float): Triple<Float, Float, Float> {
+      var n = min(9f * s * grow, colW * 0.40f)
+      var t = min(11.5f * s * grow, colW * 0.44f)
+      var guard = 0
+      while (guard < 24) {
+        guard += 1
+        var widest = 0f
+        val np = paintAt(textColor, n, "cairo", Paint.Align.CENTER, false, 0)
+        val tp = paintAt(textColor, t, "cairo", Paint.Align.CENTER, false, 0)
+        cells.forEach { cell ->
+          widest = max(widest, max(np.measureText(cell.name), tp.measureText(cell.time)))
+        }
+        if (widest <= colW - 4f * s) break
+        n *= 0.96f
+        t *= 0.96f
+      }
+      return Triple(n, t, n * 1.10f + t * 1.50f + 3f * s)
+    }
+
+    var grow = 0.6f
+    var best = metrics(grow)
+    var band = 0f
+    while (grow <= 2.6f) {
+      val m = metrics(grow)
+      val left = avail - hdrH - rows * m.third - (rows - 1) * rowGap - durH * 1.75f - 3f * gap
+      if (left >= 0.55f * avail) {
+        best = m
+        band = left
+        grow += 0.04f
+      } else {
+        break
+      }
+    }
+    if (band <= 0f) band = 0.30f * avail
+    val ns = best.first
+    val ts = best.second
+    val rowH = best.third
+    val pillH = ts * 1.5f
+
+    // The clock is sized by the width it has to fit, then by the band height. The day name sits
+    // under it in the calligraphic face, so nothing ever overlaps the digits.
+    val clockRef = paintAt(clockColor, 100f, "cairo", Paint.Align.CENTER, false, 0)
+    val clockFit = 100f * (inner * 0.80f) / max(1f, clockRef.measureText(config.contentNow))
+    val heroClockH = if (showDayName) band * 0.62f else band
+    val heroNameH = if (showDayName) band - heroClockH else 0f
+    val clockSize = min(heroClockH * 0.92f, clockFit)
+    val nameRef = paintAt(nameStyle.color, 100f, nameStyle.font, Paint.Align.CENTER, false, 0)
+    val nameFitW = 100f * (inner * 0.92f) / max(1f, nameRef.measureText(config.contentDayName))
+    val nameFitH = 100f * (heroNameH * 0.92f) / max(1f, nameRef.fontMetrics.let { it.descent - it.ascent })
+    val daySize = min(nameFitW, nameFitH)
+
     var y = pad
-
-    if (m.showHeader) {
-      val baseline = y + m.headerH * 0.5f + m.headerSize * s * 0.36f
-      drawHeaderRow(canvas, config, width, baseline, m.headerSize * s, pad, shadow, shadowColor, textColor)
-      y += m.headerH * s
+    if (showHeader) {
+      val baseline = y + 8.5f * s
+      if (showCity) {
+        val p = paintAt(cityColor, 11f * s, "cairo", Paint.Align.RIGHT, shadow, shadowColor)
+        canvas.drawText(config.contentCity, width - pad, baseline, p)
+        val cw = p.measureText(config.contentCity)
+        drawPin(canvas, width - pad - cw - 8.5f * s, baseline - 4f * s, 12.5f * s, accent)
+      }
+      if (showHijri) {
+        val p = paintAt(dateColor, 10.5f * s, "cairo", Paint.Align.CENTER, shadow, shadowColor)
+        canvas.drawText(config.contentHijri, width / 2f, baseline, p)
+      }
+      if (showWeather) {
+        val p = paintAt(weatherColor, 11f * s, "cairo", Paint.Align.LEFT, shadow, shadowColor)
+        canvas.drawText(config.contentWeather, pad, baseline, p)
+        val ww = p.measureText(config.contentWeather)
+        drawWeather(canvas, pad + ww + 12f * s, baseline - 4f * s, 11.5f * s, accent)
+      }
+      y += hdrH
     }
+    y += gap
 
-    val label = if (config.contentCountdownLabel.isNotBlank()) config.contentCountdownLabel else "باقي على صلاة ${config.contentNextName}"
-    val chipBaseline = y + m.chipH * 0.5f + m.chipSize * s * 0.36f
-    val labelPaint = paintAt(config.el("label", hex(textColor), m.labelSize, "cairo").color, m.labelSize * s, "cairo", Paint.Align.RIGHT, shadow, shadowColor)
-    if (showLabel) canvas.drawText(label, width - pad, chipBaseline, labelPaint)
-    if (showChip && config.contentCountdown.isNotBlank()) {
-      val chipPaint = paintAt(config.el("countdown", "#25E0C4", m.chipSize, "cairo").color, m.chipSize * s, "cairo", Paint.Align.CENTER, shadow, shadowColor)
-      val textWidth = chipPaint.measureText(config.contentCountdown)
-      val right = width - pad - (if (showLabel) labelPaint.measureText(label) else 0f) - 6f * s
-      val left = right - textWidth - 12f * s
-      val box = RectF(left, chipBaseline - m.chipSize * s * 1.05f, right, chipBaseline + m.chipSize * s * 0.35f)
-      canvas.drawRoundRect(box, 7f * s, 7f * s, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(44, 255, 255, 255) })
-      canvas.drawText(config.contentCountdown, (left + right) / 2f, chipBaseline, chipPaint)
-    }
-    y += m.chipH * s
-
-    val heroBaseline = y + m.heroH * 0.5f + m.clockSize * s * 0.36f
+    val clockMid = y + heroClockH / 2f
     if (showClock) {
-      val clockColor = config.el("clock", "#F2C14E", m.clockSize, "cairo").color
-      canvas.drawText(config.contentNow, pad, heroBaseline, paintAt(clockColor, m.clockSize * s, "cairo", Paint.Align.LEFT, shadow, shadowColor))
+      val p = paintAt(clockColor, clockSize, "cairo", Paint.Align.CENTER, false, 0)
+      val fm = p.fontMetrics
+      canvas.drawText(config.contentNow, width / 2f, clockMid - (fm.ascent + fm.descent) / 2f, p)
     }
-    if (showName) {
-      val nameColor = config.el("name", "#FFFFFF", m.nameSize, "aref").color
-      val dayText = if (config.contentDayName.isNotBlank()) config.contentDayName else config.contentNextName
-      canvas.drawText(dayText, width - pad, heroBaseline, paintAt(nameColor, m.nameSize * s, "aref", Paint.Align.RIGHT, shadow, shadowColor))
+    if (showDayName) {
+      val p = paintAt(nameStyle.color, daySize, nameStyle.font, Paint.Align.CENTER, false, 0)
+      val fm = p.fontMetrics
+      val nameMid = y + heroClockH + heroNameH / 2f
+      canvas.drawText(config.contentDayName, width / 2f, nameMid - (fm.ascent + fm.descent) / 2f, p)
     }
-    y += m.heroH * s
+    y += band + gap
 
-    if (m.divider) {
-      val lineY = y + m.gapAfterHero * 0.5f * s
-      canvas.drawLine(pad, lineY, width - pad, lineY, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = if (config.theme == "light") Color.argb(26, 11, 18, 32) else Color.argb(46, 255, 255, 255)
-        strokeWidth = max(1f, 1f * s)
-      })
+    val namePaint = paintAt(textColor, ns, "cairo", Paint.Align.CENTER, shadow, shadowColor)
+    val timePaint = paintAt(textColor, ts, "cairo", Paint.Align.CENTER, shadow, shadowColor)
+    val nextNamePaint = paintAt(accent, ns, "cairo", Paint.Align.CENTER, shadow, shadowColor)
+    val onPill = paintAt(Color.parseColor("#08182B"), ts, "cairo", Paint.Align.CENTER, false, 0)
+    for (r in 0 until rows) {
+      val rowTop = y + r * (rowH + rowGap)
+      val nameBase = rowTop + ns
+      val timeBase = nameBase + ts * 0.74f + pillH * 0.60f
+      for (i in 0 until perRow) {
+        val cell = cells.getOrNull(r * perRow + i) ?: continue
+        val right = width - pad - i * (colW + colGap)
+        val cx = right - colW / 2f
+        canvas.drawText(cell.name, cx, nameBase, if (cell.next) nextNamePaint else namePaint)
+        if (cell.next) {
+          val tw = timePaint.measureText(cell.time)
+          val pill = RectF(
+            cx - tw / 2f - 4.5f * s,
+            timeBase - pillH * 0.80f,
+            cx + tw / 2f + 4.5f * s,
+            timeBase + pillH * 0.20f,
+          )
+          canvas.drawRoundRect(pill, pillH * 0.5f, pillH * 0.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent })
+          canvas.drawText(cell.time, cx, timeBase, onPill)
+        } else {
+          canvas.drawText(cell.time, cx, timeBase, timePaint)
+        }
+      }
     }
-    y += m.gapAfterHero * s
+    y += rows * rowH + (rows - 1) * rowGap
 
-    drawPrayerBoxes(canvas, config, width, y, m.boxesH * s, m, s, pad, shadow, shadowColor, accent, textColor)
-    y += m.boxesH * s
-
-    if (m.showBrand) {
-      canvas.drawText("OMNI LIFE", width / 2f, y + m.brandH * 0.5f + m.brandSize * s * 0.36f, paintAt(Color.WHITE, m.brandSize * s, "cairo", Paint.Align.CENTER, shadow, shadowColor))
+    if (showDuration) {
+      val label = "باقي على ${config.contentNextName}"
+      val value = config.contentDurationWords
+      val lp = paintAt(mutedColor, 9.5f * s, "cairo", Paint.Align.RIGHT, shadow, shadowColor)
+      val vp = paintAt(accent, 9.5f * s, "cairo", Paint.Align.RIGHT, shadow, shadowColor)
+      val lw = lp.measureText(label)
+      val vw = vp.measureText(value)
+      val space = 4f * s
+      val total = lw + vw + space
+      val baseline = y + gap * 1.3f + 9.5f * s
+      canvas.drawText(label, width / 2f + total / 2f, baseline, lp)
+      canvas.drawText(value, width / 2f + total / 2f - lw - space, baseline, vp)
     }
+  }
+
+  /** The little map pin beside the city, with a transparent hole in the middle. */
+  private fun drawPin(canvas: Canvas, cx: Float, cy: Float, h: Float, color: Int) {
+    val r = h * 0.34f
+    val top = cy - h * 0.5f + r
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+    canvas.drawCircle(cx, top, r, paint)
+    val path = Path().apply {
+      moveTo(cx - r * 0.66f, top + r * 0.62f)
+      lineTo(cx + r * 0.66f, top + r * 0.62f)
+      lineTo(cx, cy + h * 0.5f)
+      close()
+    }
+    canvas.drawPath(path, paint)
+    val hole = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      this.color = Color.TRANSPARENT
+      xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+    }
+    canvas.drawCircle(cx, top, r * 0.36f, hole)
+  }
+
+  /** Sun behind a cloud, drawn with plain circles so no icon font has to be bundled. */
+  private fun drawWeather(canvas: Canvas, cx: Float, cy: Float, h: Float, sunColor: Int) {
+    val sunPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = sunColor }
+    val sr = h * 0.23f
+    val sx = cx + h * 0.16f
+    val sy = cy - h * 0.24f
+    for (i in 0 until 8) {
+      val angle = Math.toRadians(i * 45.0)
+      canvas.drawLine(
+        sx + cos(angle).toFloat() * sr * 1.30f,
+        sy + sin(angle).toFloat() * sr * 1.30f,
+        sx + cos(angle).toFloat() * sr * 1.72f,
+        sy + sin(angle).toFloat() * sr * 1.72f,
+        Paint(Paint.ANTI_ALIAS_FLAG).apply { color = sunColor; strokeWidth = max(1f, h * 0.05f) },
+      )
+    }
+    canvas.drawCircle(sx, sy, sr, sunPaint)
+    val cloud = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; alpha = 240 }
+    val cr = h * 0.25f
+    val cy2 = cy + h * 0.14f
+    canvas.drawCircle(cx - h * 0.42f, cy2, cr, cloud)
+    canvas.drawCircle(cx - h * 0.10f, cy2 - cr * 0.12f, cr * 1.12f, cloud)
+    canvas.drawCircle(cx + h * 0.24f, cy2, cr * 0.88f, cloud)
+    canvas.drawRoundRect(RectF(cx - h * 0.42f, cy2 - h * 0.01f, cx + h * 0.25f, cy2 + cr * 0.92f), cr * 0.92f, cr * 0.92f, cloud)
   }
 
   /** The five prayers as ordered boxes: name above time, the next one outlined in gold. */
