@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "updatedAt": "2026-12-15",
+  "updatedAt": "2026-12-16",
   "note": "الأصوات كلها مضمّنة جوّه التطبيق (assets/audio/adhan) بصيغة AAC مونو 64k. الاختيار بيتم من غير أي تنزيل، ومفيش أي اعتماد على سيرفر.",
   "sounds": [
     {
@@ -67,6 +67,110 @@
       "license": "CC0",
       "sourceUrl": "https://commons.wikimedia.org/wiki/File:Adhan.ogg",
       "shortSizeBytes": 95455
+    },
+    {
+      "id": "haram-fajr",
+      "name": "أذان الحرم المكي — الفجر",
+      "file": "haram-fajr.m4a",
+      "full": "haram-fajr.m4a",
+      "short": "haram-fajr-short.m4a",
+      "sizeBytes": 1987582,
+      "shortSizeBytes": 289329,
+      "rights": "user-approved",
+      "author": "Haram Makkah (archive.org)",
+      "license": "غير مرخّص — المصدر مذكور",
+      "sourceUrl": "https://archive.org/details/AdhanAlharamAlmakki"
+    },
+    {
+      "id": "haram-maghrib",
+      "name": "أذان الحرم المكي — المغرب",
+      "file": "haram-maghrib.m4a",
+      "full": "haram-maghrib.m4a",
+      "short": "haram-maghrib-short.m4a",
+      "sizeBytes": 1577600,
+      "shortSizeBytes": 288942,
+      "rights": "user-approved",
+      "author": "Haram Makkah (archive.org)",
+      "license": "غير مرخّص — المصدر مذكور",
+      "sourceUrl": "https://archive.org/details/AlharamAlmakki_20150622_1657"
+    },
+    {
+      "id": "madinah-fajr",
+      "name": "أذان المسجد النبوي — الفجر",
+      "file": "madinah-fajr.m4a",
+      "full": "madinah-fajr.m4a",
+      "short": "madinah-fajr-short.m4a",
+      "sizeBytes": 2474238,
+      "shortSizeBytes": 290934,
+      "rights": "user-approved",
+      "author": "Madeenah Fajr (archive.org)",
+      "license": "غير مرخّص — المصدر مذكور",
+      "sourceUrl": "https://archive.org/details/November52013MadeenahFajr"
+    },
+    {
+      "id": "hassan2",
+      "name": "أذان مسجد الحسن الثاني",
+      "file": "hassan2.m4a",
+      "full": "hassan2.m4a",
+      "short": "hassan2-short.m4a",
+      "sizeBytes": 1445665,
+      "shortSizeBytes": 288969,
+      "rights": "licensed",
+      "author": "Wikimedia Commons",
+      "license": "CC BY-SA",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Llamada_a_oraci%C3%B3n_Mezquita_Hassan_II.wav"
+    },
+    {
+      "id": "sabah",
+      "name": "أذان الشيخ صباح فخري",
+      "file": "sabah.m4a",
+      "full": "sabah.m4a",
+      "short": "sabah-short.m4a",
+      "sizeBytes": 1304226,
+      "shortSizeBytes": 290643,
+      "rights": "licensed",
+      "author": "Wikimedia Commons",
+      "license": "CC BY-SA",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Call_to_prayer_by_Sabah_Fakhry.mp3"
+    },
+    {
+      "id": "azan",
+      "name": "أذان — تسجيل ٤",
+      "file": "azan.m4a",
+      "full": "azan.m4a",
+      "short": "azan-short.m4a",
+      "sizeBytes": 1517985,
+      "shortSizeBytes": 290787,
+      "rights": "licensed",
+      "author": "Wikimedia Commons",
+      "license": "CC BY-SA",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Azan.ogg"
+    },
+    {
+      "id": "adhanwiki",
+      "name": "أذان — تسجيل ٥",
+      "file": "adhanwiki.m4a",
+      "full": "adhanwiki.m4a",
+      "short": "adhanwiki-short.m4a",
+      "sizeBytes": 223307,
+      "shortSizeBytes": 223307,
+      "rights": "licensed",
+      "author": "Wikimedia Commons",
+      "license": "CC BY-SA",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Adhan_wiki.oga"
+    },
+    {
+      "id": "islamic-call",
+      "name": "أذان — تسجيل ٦",
+      "file": "islamic-call.m4a",
+      "full": "islamic-call.m4a",
+      "short": "islamic-call-short.m4a",
+      "sizeBytes": 1750359,
+      "shortSizeBytes": 290210,
+      "rights": "licensed",
+      "author": "Wikimedia Commons",
+      "license": "CC BY-SA",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Islamic_call_to_worship.oga"
     }
   ]
 }

@@ -27,6 +27,17 @@ type Props = {
   onChange?: (id: string, variant: AdhanVariant) => void;
 };
 
+/** The site each recording came from, printed under the sound so its origin is never a mystery. */
+function sourceName(url: string) {
+  if (url.includes("archive.org")) return "archive.org";
+  if (url.includes("wikimedia.org")) return "ويكيميديا كومنز";
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return url;
+  }
+}
+
 export function AdhanLibraryView({ isArabic = true, scope, selectedId, variant = "full", onChange }: Props) {
   const t = (ar: string, en: string) => (isArabic ? ar : en);
   const [settings, setSettings] = useState<PrayerSettings | null>(null);
@@ -148,12 +159,10 @@ export function AdhanLibraryView({ isArabic = true, scope, selectedId, variant =
                   }}
                 >
                   <Text style={styles.cardTitle}>{entry.name}</Text>
-                  {entry.rights === "licensed" ? (
-                    <Text style={styles.badge}>
-                      {entry.license}
-                      {entry.author ? ` • ${entry.author}` : ""}
-                    </Text>
-                  ) : null}
+                  <Text style={styles.badge}>
+                    {entry.license}
+                    {entry.author ? ` • ${entry.author}` : ""}
+                  </Text>
                 </Pressable>
                 <View style={styles.cardAction}>
                   <Pressable style={styles.playButton} onPress={() => void preview(entry.id)}>
@@ -180,10 +189,10 @@ export function AdhanLibraryView({ isArabic = true, scope, selectedId, variant =
               <Text style={styles.sizeLine}>
                 {currentVariant === "short" ? formatSize(entry.shortSizeBytes) : formatSize(entry.sizeBytes)}
               </Text>
-              {entry.rights === "licensed" && entry.sourceUrl ? (
+              {entry.sourceUrl ? (
                 <Pressable onPress={() => void Linking.openURL(entry.sourceUrl)}>
                   <Text style={styles.sourceLine} numberOfLines={1}>
-                    {t("المصدر: ويكيميديا كومنز", "Source: Wikimedia Commons")}
+                    {t(`المصدر: ${sourceName(entry.sourceUrl)}`, `Source: ${sourceName(entry.sourceUrl)}`)}
                   </Text>
                 </Pressable>
               ) : null}
@@ -195,8 +204,8 @@ export function AdhanLibraryView({ isArabic = true, scope, selectedId, variant =
           <Text style={styles.footerTitle}>{t("مصادر الأصوات", "Sound sources")}</Text>
           <Text style={styles.footerText}>
             {t(
-              "الأصوات المعلّمة بترخيص مصدرها ويكيميديا كومنز (CC BY 3.0 أو CC0)، واسم المؤلف والرخصة مكتوبين تحت كل صوت.",
-              "Badged sounds come from Wikimedia Commons (CC BY 3.0 or CC0); author and licence are shown under each one.",
+              "كل صوت مكتوب تحته مصدره ورخصته. اللي من ويكيميديا كومنز مرخّص (CC BY 3.0 أو CC0)، واللي من archive.org مصدره مذكور ومحمد وافق على استخدامه.",
+              "Every sound prints its source and licence. Wikimedia Commons recordings are licensed (CC BY 3.0 or CC0); archive.org ones list their source.",
             )}
           </Text>
         </View>
