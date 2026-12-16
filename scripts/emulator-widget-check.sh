@@ -318,6 +318,16 @@ for perm in android.permission.ACCESS_FINE_LOCATION android.permission.ACCESS_CO
   adb shell pm grant "$PKG" "$perm" >/dev/null 2>&1 || true
 done
 
+# The emulator boots in UTC, so the widget clock and the Cairo prayer times would sit two hours
+# apart and the screenshot would read as a bug that isn't one. Put the device in the same zone as
+# the city it shows.
+echo "== device timezone =="
+adb root >/dev/null 2>&1 || true
+sleep 3
+adb shell setprop persist.sys.timezone Africa/Cairo >/dev/null 2>&1 || true
+sleep 1
+adb shell date >/dev/null 2>&1
+
 echo "== launch =="
 adb shell am start -n "$PKG/.MainActivity" || exit 1
 sleep 30
@@ -348,6 +358,21 @@ shot 02-worship
 
 echo "== widget settings =="
 dismiss_dialogs
+# Park the clock seven minutes before sunrise so the countdown has to be in minutes (3 to 10 take
+# the plural), and the clock, the sunrise time and the countdown all come from the same instant.
+# Android's toybox date sets time from MMDDhhmmCCYY.ss in the device zone, which is Cairo by now.
+stamp=$(python3 - <<'PYT'
+import datetime, zoneinfo
+cairo = zoneinfo.ZoneInfo("Africa/Cairo")
+target = datetime.datetime.now(cairo).replace(hour=6, minute=37, second=0, microsecond=0)
+print(target.strftime("%m%d%H%M%Y.00"))
+PYT
+)
+echo "setting the clock to 06:37 Cairo ($stamp)"
+adb shell su 0 date "$stamp" >/dev/null 2>&1 || adb shell date "$stamp" >/dev/null 2>&1 || echo "clock not set"
+sleep 2
+adb shell date
+
 # The widget settings screen has its own launch route, which is far steadier than tapping through
 # the worship tab on a slow emulator.
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
