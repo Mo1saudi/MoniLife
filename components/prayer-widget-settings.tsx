@@ -142,6 +142,10 @@ export function PrayerWidgetSettings({ scope, onSaved }: Props) {
     }));
   };
 
+  const setDaySize = (size: number) => {
+    patch((draft) => ({ ...draft, elements: { ...draft.elements, name: { ...draft.elements.name, size } } }));
+  };
+
   const setDayFont = (font: string) => {
     patch((draft) => ({ ...draft, elements: { ...draft.elements, name: { ...draft.elements.name, font: font as never } } }));
   };
@@ -193,6 +197,7 @@ export function PrayerWidgetSettings({ scope, onSaved }: Props) {
   const shape = SIZES[size];
   const clockColor = config.elements.clock?.color ?? config.elements.countdown?.color ?? C.gold;
   const dayFont = config.elements.name?.font ?? "aref";
+  const daySize = config.elements.name?.size ?? 40;
   const currentPlace = useMemo(() => findPrayerPlace(null), []);
 
   return (
@@ -252,11 +257,23 @@ export function PrayerWidgetSettings({ scope, onSaved }: Props) {
         </View>
       </Section>
 
-      <Section title="خط اسم اليوم">
+      <Section title="اسم اليوم: الخط والحجم">
         <View style={styles.chips}>
           {WIDGET_FONTS.map((font) => (
             <Pressable key={font.id} onPress={() => setDayFont(font.id)} style={[styles.chip, dayFont === font.id && styles.chipOn]}>
               <Text style={[styles.chipText, dayFont === font.id && styles.chipTextOn]}>{font.ar}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <Text style={styles.hint}>حجم اسم اليوم</Text>
+        <View style={styles.segment}>
+          {[
+            { ar: "صغير", value: 30 },
+            { ar: "متوسط", value: 40 },
+            { ar: "كبير", value: 52 },
+          ].map((item) => (
+            <Pressable key={item.ar} onPress={() => setDaySize(item.value)} style={[styles.segmentItem, daySize === item.value && styles.segmentOn]}>
+              <Text style={[styles.segmentText, daySize === item.value && styles.segmentTextOn]}>{item.ar}</Text>
             </Pressable>
           ))}
         </View>

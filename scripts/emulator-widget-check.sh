@@ -495,7 +495,7 @@ resize_widget() {
 }
 
 echo "== add widget =="
-if ! wait_for "إضافة الويدجت للشاشة" 6 && ! wait_for "Add widget" 3; then
+if ! tap_text_scroll "إضافة الويدجت للشاشة" 6 && ! tap_text_scroll "Add widget" 3; then
   echo "add button missing"
   dump_texts
   shot 04-no-add-button

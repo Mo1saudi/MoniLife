@@ -497,13 +497,16 @@ class PrayerWidgetRenderer(private val context: Context) {
     // under it in the calligraphic face, so nothing ever overlaps the digits.
     val clockRef = paintAt(clockColor, 100f, "cairo", Paint.Align.CENTER, false, 0)
     val clockFit = 100f * (inner * 0.80f) / max(1f, clockRef.measureText(config.contentNow))
-    val heroClockH = if (showDayName) band * 0.62f else band
+    val heroClockH = if (showDayName) band * 0.72f else band
     val heroNameH = if (showDayName) band - heroClockH else 0f
     val clockSize = min(heroClockH * 0.92f, clockFit)
     val nameRef = paintAt(nameStyle.color, 100f, nameStyle.font, Paint.Align.CENTER, false, 0)
     val nameFitW = 100f * (inner * 0.92f) / max(1f, nameRef.measureText(config.contentDayName))
     val nameFitH = 100f * (heroNameH * 0.92f) / max(1f, nameRef.fontMetrics.let { it.descent - it.ascent })
-    val daySize = min(nameFitW, nameFitH)
+    // The element's size is the user's scale for the day name: 40 is the design default, so a
+    // bigger number makes the calligraphy bigger without ever taking over the clock.
+    val nameScale = (nameStyle.size / 40f).coerceIn(0.6f, 1.8f)
+    val daySize = min(min(nameFitW, nameFitH) * nameScale, band * 0.46f)
 
     var y = pad
     if (showHeader) {
