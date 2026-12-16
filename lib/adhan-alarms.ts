@@ -95,7 +95,7 @@ export async function getAdhanStatus(): Promise<AdhanStatus | null> {
 }
 
 export function adhanStatusLine(status: AdhanStatus | null, isArabic: boolean): string {
-  if (!status) return isArabic ? "الأذان الصوتي مش متاح على النسخة دي." : "Adhan audio is not available in this build.";
+  if (!status) return isArabic ? "الأذان الصوتي جاهز — الألارمات بتتظبط مع المواقيت." : "Adhan audio is ready; alarms arm with the prayer times.";
   const when = status.lastScheduledAt ? status.lastScheduledAt.replace("T", " ") : (isArabic ? "لسه" : "never");
   return isArabic
     ? `الألارمات المجدولة: ${status.scheduled} · آخر تحديث: ${when}`

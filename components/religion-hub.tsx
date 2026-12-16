@@ -57,7 +57,11 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
       if (!alive) return;
       setSettings(loaded);
       const city = findPrayerPlace(loaded.placeId);
-      const resolved = loaded.preferGps ? await resolveDevicePlace(city) : city ? { latitude: city.latitude, longitude: city.longitude, labelAr: city.ar, labelEn: city.en, source: "city" as const } : null;
+      const fallback = findPrayerPlace("cairo");
+      // Always have somewhere to compute from: the phone's location, the saved city, or Cairo.
+      const resolved = (loaded.preferGps ? await resolveDevicePlace(city) : null)
+        ?? (city ? { latitude: city.latitude, longitude: city.longitude, labelAr: city.ar, labelEn: city.en, source: "city" as const } : null)
+        ?? (fallback ? { latitude: fallback.latitude, longitude: fallback.longitude, labelAr: fallback.ar, labelEn: fallback.en, source: "city" as const } : null);
       if (!alive) return;
       setPlace(resolved);
     });
@@ -137,6 +141,9 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
       </View>
 
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 10, marginTop: 14 }}>
+        <Pressable onPress={onOpenDetails} hitSlop={8}>
+          <Text style={{ color: C.muted, fontSize: 11 }}>{place ? (isArabic ? place.labelAr : place.labelEn) : t("اختار المدينة", "Pick a city")}</Text>
+        </Pressable>
         <View style={{ borderWidth: 1, borderColor: "rgba(242,193,78,0.35)", backgroundColor: "rgba(242,193,78,0.08)", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 }}>
           <Text style={{ color: C.gold, fontSize: 11, fontWeight: "700" }}>{hijriLabel}</Text>
         </View>
@@ -164,7 +171,7 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
           </>
         ) : (
           <Text style={{ color: C.muted, fontSize: 12.5, textAlign: "center", lineHeight: 21 }}>
-            {t("محتاجين مكان عشان نحسب المواقيت — اختار مدينتك من «المواقيت والإعدادات».", "We need a place to compute the times — pick your city in times & settings.")}
+            {t("بنجهّز المواقيت…", "Preparing the times…")}
           </Text>
         )}
         {times ? (

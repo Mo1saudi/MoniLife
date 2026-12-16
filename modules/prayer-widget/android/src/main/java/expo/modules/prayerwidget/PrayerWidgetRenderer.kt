@@ -533,9 +533,23 @@ class PrayerWidgetRenderer(private val context: Context) {
 
     val clockMid = y + heroClockH / 2f
     if (showClock) {
-      val p = paintAt(clockColor, clockSize, "cairo", Paint.Align.CENTER, false, 0)
-      val fm = p.fontMetrics
-      canvas.drawText(config.contentNow, width / 2f, clockMid - (fm.ascent + fm.descent) / 2f, p)
+      // The digits are the hero; «ص»/«م» sits beside them at about 40% of their height so it reads
+      // as a marker rather than a second number.
+      val raw = config.contentNow.trim()
+      val parts = raw.split(" ")
+      val hasMeridiem = parts.size == 2 && (parts[1] == "ص" || parts[1] == "م")
+      val digits = if (hasMeridiem) parts[0] else raw
+      val meridiem = if (hasMeridiem) parts[1] else ""
+      val numPaint = paintAt(clockColor, clockSize, "cairo", Paint.Align.RIGHT, false, 0)
+      val merPaint = paintAt(clockColor, clockSize * 0.40f, "cairo", Paint.Align.RIGHT, false, 0)
+      val numW = numPaint.measureText(digits)
+      val merW = if (meridiem.isNotBlank()) merPaint.measureText(meridiem) else 0f
+      val gap = if (meridiem.isNotBlank()) clockSize * 0.08f else 0f
+      val fm = numPaint.fontMetrics
+      val baseline = clockMid - (fm.ascent + fm.descent) / 2f
+      val rightEdge = width / 2f + (numW + gap + merW) / 2f
+      canvas.drawText(digits, rightEdge, baseline, numPaint)
+      if (meridiem.isNotBlank()) canvas.drawText(meridiem, rightEdge - numW - gap, baseline, merPaint)
     }
     if (showDayName) {
       val p = paintAt(nameStyle.color, daySize, nameStyle.font, Paint.Align.CENTER, false, 0)

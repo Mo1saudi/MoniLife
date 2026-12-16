@@ -251,11 +251,10 @@ export async function buildWidgetContentFromSettings(scope: string, now: Date = 
   if (!scope.trim()) return null;
   const settings = await loadPrayerSettings(scope);
   const city = findPrayerPlace(settings.placeId);
-  const place = settings.preferGps
-    ? await resolveDevicePlace(city)
-    : city
-      ? { latitude: city.latitude, longitude: city.longitude, labelAr: city.ar, labelEn: city.en, source: "city" as const }
-      : null;
+  const fallback = findPrayerPlace("cairo");
+  const place = (settings.preferGps ? await resolveDevicePlace(city) : null)
+    ?? (city ? { latitude: city.latitude, longitude: city.longitude, labelAr: city.ar, labelEn: city.en, source: "city" as const } : null)
+    ?? (fallback ? { latitude: fallback.latitude, longitude: fallback.longitude, labelAr: fallback.ar, labelEn: fallback.en, source: "city" as const } : null);
   if (!place) return null;
   const build = (date: Date) => computePrayerTimes({
     date,
