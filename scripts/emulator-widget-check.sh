@@ -348,7 +348,18 @@ shot 02-worship
 
 echo "== widget settings =="
 dismiss_dialogs
-if ! tap_text_scroll "شكل ودجت الشاشة الرئيسية" 8; then
+# The widget settings screen has its own launch route, which is far steadier than tapping through
+# the worship tab on a slow emulator.
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 2
+adb shell am start -n "$PKG/.MainActivity" --es omni-route widgetSettings >/dev/null 2>&1 || true
+sleep 12
+recover_app
+if wait_for "لون الساعة" 6; then
+  echo "launch route opened the widget settings"
+elif tap_text_scroll "شكل ودجت الشاشة الرئيسية" 3; then
+  :
+else
   echo "widget card missing"
   dump_texts
   shot 03-no-widget-card

@@ -66,6 +66,7 @@ import { PrayerView } from "@/components/prayer-view";
 import { ReligionHub } from "@/components/religion-hub";
 import { ScreenBoundary } from "@/components/screen-boundary";
 import { PrayerWidgetSettings } from "@/components/prayer-widget-settings";
+import { consumePrayerWidgetLaunchRoute } from "@/modules/prayer-widget";
 import { ReportsView } from "@/components/reports-view";
 import { AdhanLibraryView } from "@/components/adhan-library-view";
 import { MushafView } from "@/components/mushaf-view";
@@ -298,6 +299,18 @@ export function OmniLifeCenter() {
   }, [religionScope]);
 
   const [screen, setScreen] = useState<Screen>("dashboard");
+
+  // Opening the app from the home-screen widget's settings shortcut lands straight on that screen.
+  useEffect(() => {
+    let alive = true;
+    void consumePrayerWidgetLaunchRoute().then((route) => {
+      if (!alive || !route) return;
+      setScreen(route === "widgetSettings" ? "widgetSettings" : "prayer");
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
   const [informationPage, setInformationPage] = useState<InformationPageKey>("privacy");
   const [informationContent, setInformationContent] = useState<InformationContent>(DEFAULT_INFORMATION_CONTENT);
   const [informationHydrated, setInformationHydrated] = useState(false);

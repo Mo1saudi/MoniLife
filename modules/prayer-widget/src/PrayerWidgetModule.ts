@@ -48,7 +48,7 @@ export async function requestPinPrayerWidget() {
 export async function consumePrayerWidgetLaunchRoute() {
   if (!PrayerWidgetNative) return null;
   const route = await PrayerWidgetNative.consumeLaunchRouteAsync();
-  return route === "prayer" ? "prayer" : null;
+  return route === "prayer" || route === "widgetSettings" ? route : null;
 }
 
 /** The real renderer's PNG as a data URL, for the settings preview. */
