@@ -81,13 +81,19 @@ class PrayerWidgetRenderer(private val context: Context) {
     return String.format(Locale.US, "%d:%02d %s", if (h24 % 12 == 0) 12 else h24 % 12, c.get(Calendar.MINUTE), if (h24 < 12) "ص" else "م")
   }
 
-  /** «ساعة ونص»، «ساعتين»، «45 دقيقة»: the remaining time in the words Mohamed asked for. */
+  /**
+   * The remaining time in words. Minutes are never rounded: the clock and this line are both read
+   * from the same instant, so they have to agree exactly.
+   * Arabic number agreement: 1 دقيقة, 2 دقيقتين, 3-10 دقايق, 11 and up دقيقة.
+   */
   private fun durationWords(minutes: Long): String {
     val m = minutes.coerceAtLeast(0L)
     return when {
-      m < 5L -> "دلوقتي"
-      m < 10L -> "$m دقايق"
-      m < 60L -> "${(Math.round(m / 5.0) * 5).coerceIn(10L, 55L)} دقيقة"
+      m < 1L -> "دلوقتي"
+      m == 1L -> "دقيقة"
+      m == 2L -> "دقيقتين"
+      m <= 10L -> "$m دقايق"
+      m < 60L -> "$m دقيقة"
       m < 90L -> "ساعة"
       m < 120L -> "ساعة ونص"
       m < 150L -> "ساعتين"
@@ -110,7 +116,10 @@ class PrayerWidgetRenderer(private val context: Context) {
     val next = config.schedule.firstOrNull { it.at > now }
       ?: return config.copy(contentNow = liveClock, contentDayName = today)
     val remaining = next.at - now
-    val totalMinutes = (remaining / 60_000L).coerceAtLeast(0L)
+    // One instant, one number. The clock is cut to the minute and the prayer time is exact, so the
+    // remaining minutes round up: that is the same difference the two times on screen show, and it
+    // never claims a prayer is further away than it is.
+    val totalMinutes = if (remaining <= 0L) 0L else (remaining + 59_999L) / 60_000L
     val hours = totalMinutes / 60
     val minutes = totalMinutes % 60
     val seconds = (remaining / 1_000L) % 60

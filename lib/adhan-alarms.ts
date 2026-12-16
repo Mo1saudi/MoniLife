@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
+import { arabicMinutes } from "@/lib/arabic-durations";
 import { cancelScheduledOmniNotification, scheduleHighPriorityNotification } from "@/lib/omni-notifications";
 import { findPrayerPlace, resolveDevicePlace } from "@/lib/prayer-location";
 import { loadPrayerSettings, type PrayerSettings } from "@/lib/prayer-settings";
@@ -56,7 +57,7 @@ async function schedulePreAdhanReminders(plan: AdhanPlan, minutesBefore: number,
         const identifier = await scheduleHighPriorityNotification(
           {
             title: isArabic ? `اقتربت صلاة ${label}` : `${label} is close`,
-            body: isArabic ? `فاضل ${minutesBefore} دقيقة للأذان — جهّز نفسك.` : `${minutesBefore} minutes to the adhan — get ready.`,
+            body: isArabic ? `فاضل ${arabicMinutes(minutesBefore)} للأذان — جهّز نفسك.` : `${minutesBefore} minutes to the adhan — get ready.`,
             target: { kind: "dashboard", id: "prayer" },
           },
           at,
