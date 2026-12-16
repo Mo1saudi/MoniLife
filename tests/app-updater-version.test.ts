@@ -41,10 +41,12 @@ describe("installed version detection", () => {
   });
 
   it("still reads the embedded config when it is the newer of the two", () => {
-    embeddedConfig.version = "1.0.99";
-    embeddedConfig.android.versionCode = 10099;
-    expect(currentVersionCode()).toBe(10099);
-    expect(currentVersionName()).toBe("1.0.99");
+    // Written relative to the bundle so a version bump cannot break the intent of the test:
+    // the embedded config here is the newer of the two.
+    embeddedConfig.version = "9.9.9";
+    embeddedConfig.android.versionCode = BUILD_VERSION_CODE + 1;
+    expect(currentVersionCode()).toBe(BUILD_VERSION_CODE + 1);
+    expect(currentVersionName()).toBe("9.9.9");
   });
 
   it("falls back to the display version when the config has no integer code", () => {
