@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildPrayerWidgetContent, WIDGET_PRAYER_KEYS } from "../lib/prayer-widget-content";
+import { buildPrayerWidgetContent, WIDGET_DISPLAY_KEYS, WIDGET_PRAYER_KEYS } from "../lib/prayer-widget-content";
 import { computePrayerTimes } from "../lib/prayer-times";
 
 const cairo = { latitude: 30.0444, longitude: 31.2357, timeZoneOffsetMinutes: 120 };
@@ -23,7 +23,8 @@ describe("prayer widget content", () => {
   it("carries the real times, not blanks", () => {
     const content = contentAt(9);
     expect(content.city).toBe("القاهرة");
-    expect(content.prayers).toHaveLength(WIDGET_PRAYER_KEYS.length);
+    // The widget draws all six rows by default, sunrise included; the schedule still holds five.
+    expect(content.prayers).toHaveLength(WIDGET_DISPLAY_KEYS.length);
     for (const prayer of content.prayers) {
       expect(prayer.name).not.toBe("");
       expect(prayer.time).not.toBe("—");
