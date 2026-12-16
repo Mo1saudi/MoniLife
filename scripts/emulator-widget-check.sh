@@ -495,7 +495,22 @@ resize_widget() {
 }
 
 echo "== add widget =="
-if ! tap_text_scroll "إضافة الويدجت للشاشة" 6 && ! tap_text_scroll "Add widget" 3; then
+# The add button sits at the bottom of a long settings screen; scroll it into view first.
+scroll_to_add() {
+  local i=0
+  while [ "$i" -lt 8 ]; do
+    refresh_dump
+    if grep -q "إضافة الويدجت للشاشة" /tmp/ui.xml 2>/dev/null; then
+      if tap_text "إضافة الويدجت للشاشة"; then return 0; fi
+    fi
+    adb shell input swipe 360 1300 360 500 320 >/dev/null 2>&1 || true
+    sleep 2
+    i=$((i + 1))
+  done
+  return 1
+}
+
+if ! scroll_to_add && ! tap_text_scroll "Add widget" 3; then
   echo "add button missing"
   dump_texts
   shot 04-no-add-button
