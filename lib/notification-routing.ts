@@ -2,7 +2,7 @@ import { normalizeNotificationSection, type NotificationSection } from "../share
 import { isNotificationScreen } from "../shared/notification-screens";
 
 export type OmniNotificationTarget = {
-  kind: "task" | "habit" | "finance" | "ideas" | "relationships" | "dashboard";
+  kind: "task" | "habit" | "finance" | "ideas" | "relationships" | "dashboard" | "health";
   id: string;
 };
 
@@ -57,7 +57,7 @@ export function parseOmniNotificationTarget(data: unknown): OmniNotificationTarg
   if (!candidate || typeof candidate !== "object") return null;
 
   const { kind, id } = candidate as Record<string, unknown>;
-  if ((kind !== "task" && kind !== "habit" && kind !== "finance" && kind !== "ideas" && kind !== "relationships" && kind !== "dashboard") || typeof id !== "string" || !id.trim()) return null;
+  if ((kind !== "task" && kind !== "habit" && kind !== "finance" && kind !== "ideas" && kind !== "relationships" && kind !== "dashboard" && kind !== "health") || typeof id !== "string" || !id.trim()) return null;
   return { kind, id };
 }
 

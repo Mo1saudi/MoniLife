@@ -53,7 +53,6 @@ export function MeHubView({ t, name, counts, onOpen }: {
         ))}
       </View>
 
-      <Text style={styles.footNote}>{t("الأهداف والمناسبات هييجوا هنا كمان أول ما يتبنوا.", "Goals and occasions land here once they are built.")}</Text>
     </ScrollView>
   );
 }

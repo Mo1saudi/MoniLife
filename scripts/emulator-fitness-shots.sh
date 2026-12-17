@@ -442,16 +442,16 @@ go_fitness() {
   while [ "$i" -lt 5 ]; do
     ensure_app_foreground
     if [ "$i" -ge 2 ]; then
-      echo "tap fitness tab at fixed position"
-      adb shell input tap 742 2270
+      echo "tap health tab at fixed position"
+      adb shell input tap 324 2270
     else
-      tap_exact "اللياقة" >/dev/null 2>&1 || tap_text "اللياقة" >/dev/null 2>&1 || true
+      tap_exact "الصحة" >/dev/null 2>&1 || tap_text "الصحة" >/dev/null 2>&1 || true
     fi
     sleep 4
-    if fitness_visible; then echo "fitness tab open"; return 0; fi
+    if fitness_visible; then echo "health tab open"; return 0; fi
     i=$((i + 1))
   done
-  echo "MISSING: fitness tab"
+  echo "MISSING: health tab"
   return 1
 }
 
@@ -514,6 +514,18 @@ echo "== fitness tab =="
 go_fitness || { shot 02-fitness-FAILED; dump_texts; logcat_dump; exit 1; }
 shot 01-fitness-empty
 dump_texts
+
+echo "== health segments: meds and appointments =="
+tap_exact "الأدوية" >/dev/null 2>&1 || tap_text "الأدوية" >/dev/null 2>&1 || echo "meds segment missing"
+sleep 2
+shot 05-health-meds
+dump_texts
+tap_exact "المواعيد" >/dev/null 2>&1 || tap_text "المواعيد" >/dev/null 2>&1 || echo "appointments segment missing"
+sleep 2
+shot 06-health-appointments
+dump_texts
+tap_exact "اللياقة" >/dev/null 2>&1 || tap_text "اللياقة" >/dev/null 2>&1 || echo "fitness segment missing"
+sleep 2
 
 echo "== open the three-day plan =="
 tap_exact "جيم ٣ أيام" >/dev/null 2>&1 || tap_text "جيم ٣ أيام" >/dev/null 2>&1 || echo "template card missing"

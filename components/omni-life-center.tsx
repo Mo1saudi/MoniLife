@@ -51,8 +51,11 @@ import { addContribution, goalsNeedingNudge, type SavingsGoal } from "@/lib/savi
 import { PendingBankNotificationsCard, type PendingResolution } from "@/components/pending-bank-notifications-card";
 import { FitnessView } from "@/components/fitness-view";
 import { MeHubView } from "@/components/me-hub-view";
+import { HealthView } from "@/components/health-view";
 import { EMPTY_FITNESS, type FitnessState } from "@/lib/fitness";
 import { loadFitness, saveFitness } from "@/lib/fitness-store";
+import { EMPTY_HEALTH, loadHealth, saveHealth, type HealthAppointment, type HealthState, type Medication } from "@/lib/health-store";
+import { scheduleHabitReminderNotification } from "@/lib/omni-notifications";
 import { consumeBankNotifications, isDuplicateOfExisting } from "@/lib/bank-notifications";
 import { loadInbox, mergeDrafts, saveInbox, type InboxItem } from "@/lib/bank-notification-store";
 import { InformationPagesView } from "@/components/information-pages-view";
@@ -310,6 +313,29 @@ export function OmniLifeCenter() {
   const updateFitness = (next: FitnessState) => {
     setFitness(next);
     void saveFitness(next);
+  };
+  const [health, setHealth] = useState<HealthState>(EMPTY_HEALTH);
+  useEffect(() => {
+    void loadHealth().then(setHealth);
+  }, []);
+  const updateHealth = (next: HealthState) => {
+    setHealth(next);
+    void saveHealth(next);
+  };
+  // A medication rings every day at its own time; an appointment rings once, an hour before.
+  const scheduleMedicationReminder = (medication: Medication) => {
+    for (const time of medication.times) {
+      const [hours, minutes] = time.split(":").map((value) => Number.parseInt(value, 10) || 0);
+      const at = new Date();
+      at.setHours(hours, minutes, 0, 0);
+      if (at.getTime() <= Date.now()) at.setDate(at.getDate() + 1);
+      void scheduleHabitReminderNotification({ title: t("وقت الدواء", "Medication time"), body: `${medication.name}${medication.dose ? ` · ${medication.dose}` : ""}`, target: { kind: "health", id: medication.id }, section: "tasks" }, at, "daily").catch(() => null);
+    }
+  };
+  const scheduleAppointmentReminder = (appointment: HealthAppointment) => {
+    const at = new Date(new Date(appointment.at).getTime() - 60 * 60 * 1000);
+    if (at.getTime() <= Date.now()) return;
+    void scheduleHabitReminderNotification({ title: t("موعد قريب", "Appointment soon"), body: appointment.title, target: { kind: "health", id: appointment.id }, section: "tasks" }, at, "once").catch(() => null);
   };
   const [ayahTafsirRequest, setAyahTafsirRequest] = useState(false);
   const [mushafReaderRequest, setMushafReaderRequest] = useState(false);
@@ -2409,7 +2435,8 @@ export function OmniLifeCenter() {
         <ScreenBoundary isArabic={isArabic} onBack={() => setScreen("prayer")}>{screen === "widgetSettings" ? <PrayerWidgetSettings isArabic={isArabic} scope={religionScope || "local"} /> : screen === "adhanLibrary" ? <AdhanLibraryView isArabic={isArabic} scope={religionScope || "local"} /> : <MushafView isArabic={isArabic} openReader={mushafReaderRequest} />}</ScreenBoundary>
       </View>
     )
-    : screen === "fitness" || screen === "health" ? <FitnessView t={t} state={fitness} onChange={updateFitness} />
+    : screen === "fitness" ? <FitnessView t={t} state={fitness} onChange={updateFitness} />
+    : screen === "health" ? <HealthView t={t} health={health} onHealthChange={updateHealth} fitness={fitness} onFitnessChange={updateFitness} onScheduleMedication={scheduleMedicationReminder} onScheduleAppointment={scheduleAppointmentReminder} />
     : screen === "me" ? <MeHubView t={t} name={manualProfile?.fullName ?? user?.email ?? ""} counts={{ tasks: tasks.filter((task) => !task.done).length, habits: habits.length }} onOpen={(target) => setScreen(target)} />
     : screen === "habits" ? <HabitsView t={t} isArabic={isArabic} section={habitSection} setSection={setHabitSection} habits={habits} completionCounts={todayHabitCounts} isPremium={hasPlanningPremium} wheel={wheel} setWheel={setWheel} average={wheelAverage} zenRunning={zenRunning} zenSeconds={zenSeconds} onToggleZen={() => setZenRunning((running) => !running)} onResetZen={() => { setZenRunning(false); setZenSeconds(25 * 60); }} onComplete={completeHabit} onEmergency={(id) => setHabits((current) => current.map((habit) => habit.id === id ? { ...habit, emergency: !habit.emergency } : habit))} onDelete={confirmHabitDeletion} onAdd={() => setPlannerMode("habit")} />
     : screen === "finance" ? <><FinanceSectionNav t={t} onOpenWealth={() => setScreen("wealth")} onOpenAsk={() => setScreen("askMoney")} onOpenReport={() => setScreen("monthlyReport")} /><FinanceView t={t} tab="cashflow" setTab={() => undefined} pendingCard={<PendingBankNotificationsCard t={t} money={(amount: number) => t(`\u2066${amount.toLocaleString("ar-EG-u-nu-latn")}\u2069 ج.م`, `${amount.toLocaleString("en-US")} EGP`)} onResolve={resolveBankNotification} />} subs={subs} ideas={ideas} contacts={contacts} onOpenIdeas={() => setScreen("ideas")} onOpenRelationships={() => setScreen("relationships")} onImportContact={() => { void handleImportContact(); }} importingContact={isImportingContact} onToggleWaste={(id) => setSubs((current) => current.map((sub) => sub.id === id ? { ...sub, wasteful: !sub.wasteful } : sub))} onDelete={confirmRecurringFinanceDeletion} onAddRecurring={openRecurringFinanceEditor} onEditRecurring={editRecurringFinance} onToggleRecurringReminder={toggleRecurringFinanceReminder} onConvert={(idea) => { setTasks((current) => [{ id: `task-${Date.now()}`, title: idea.title, detail: idea.detail, energy: "medium", priority: "high", done: false, reschedules: 0 }, ...current]); setIdeas((current) => current.map((item) => item.id === idea.id ? { ...item, archived: true } : item)); setToast(t("تحولت الفكرة إلى مهمة في قائمة العمل.", "Idea converted to a task.")); }} onArchive={(id) => setIdeas((current) => current.map((idea) => idea.id === id ? { ...idea, archived: true } : idea))} onAdd={openDailyExpenseComposer} smsTracker={{ enabled: smsTrackerEnabled, dailyLimit: smsDailyLimit, scanning: isSmsScanRunning, onToggle: toggleBankSmsTracker, onDailyLimitChange: setSmsDailyLimit, onScan: () => { void importBankSmsTransactions(); }, summary: smsScanSummary }} /></>
@@ -2492,7 +2519,7 @@ export function OmniLifeCenter() {
 
 
         {screen === "dashboard" ? <VoiceCaptureButton isArabic={isArabic} onCapture={handleVoiceCapture} /> : null}
-        {!isWebDesktop && screen !== "notifications" ? <View style={[styles.tabBar, isSmallPhone && compactShellStyles.tabBar, { paddingBottom: tabBottomInset, minHeight: 59 + tabBottomInset }]}>
+        {!isWebDesktop && screen !== "notifications" ? <View style={[styles.tabBar, isSmallPhone && compactShellStyles.tabBar, isArabic && { flexDirection: "row-reverse" }, { paddingBottom: tabBottomInset, minHeight: 59 + tabBottomInset }]}>
           {(isArabic ? [...navItems].reverse() : navItems).map((item) => {
             const active = screen === item.key;
             return <Pressable key={item.key} onPress={() => setScreen(item.key)} style={({ pressed }) => [styles.navItem, isSmallPhone && compactShellStyles.navItem, active && styles.navItemActive, pressed && styles.pressed]}>
