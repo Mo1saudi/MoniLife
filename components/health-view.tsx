@@ -92,7 +92,7 @@ export function HealthView({ t, health, onHealthChange, fitness, onFitnessChange
       {section === "fitness" ? <FitnessView t={t} state={fitness} onChange={onFitnessChange} /> : null}
 
       {section === "meds" ? (
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[styles.scroll, health.medications.length === 0 && styles.scrollCentered]} showsVerticalScrollIndicator={false}>
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{t("الدواء الجاي", "Next dose")}</Text>
             {health.medications.length === 0 ? (
@@ -141,7 +141,7 @@ export function HealthView({ t, health, onHealthChange, fitness, onFitnessChange
       ) : null}
 
       {section === "appointments" ? (
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[styles.scroll, health.appointments.length === 0 && styles.scrollCentered]} showsVerticalScrollIndicator={false}>
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{t("الموعد الجاي", "Next appointment")}</Text>
             {next ? (
@@ -210,6 +210,7 @@ const styles = StyleSheet.create({
   rowMain: { flex: 1 },
   rowTitle: { color: palette.ink, fontSize: 12.5, fontWeight: "800" },
   trash: { width: 30, height: 30, borderRadius: 9, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: palette.border },
+  scrollCentered: { flexGrow: 1, justifyContent: "center" },
   fieldLabel: { color: palette.muted, fontSize: 10.5, fontWeight: "800", marginBottom: 4 },
   input: { minHeight: 38, borderRadius: 10, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.raised, color: palette.ink, paddingHorizontal: 10, fontSize: 12, textAlign: "right" },
   rowInputs: { flexDirection: "row-reverse", gap: 8 },
