@@ -209,7 +209,7 @@ pass_first_run_gates() {
   local i=0
   while [ "$i" -lt 10 ]; do
     refresh_dump
-    if [ -s /tmp/ui.xml ] && grep -q "العبادة" /tmp/ui.xml; then echo "tabs reached"; return 0; fi
+    if [ -s /tmp/ui.xml ] && grep -q "العبادة\|الفلوس" /tmp/ui.xml; then echo "tabs reached"; return 0; fi
     if [ ! -s /tmp/ui.xml ]; then sleep 2; i=$((i + 1)); continue; fi
     if grep -q "ديانتك إيه" /tmp/ui.xml; then
       echo "religion gate"
@@ -229,8 +229,11 @@ pass_first_run_gates() {
       echo "permission gate"
       tap_text "السماح" || tap_text "Allow" || true
     else
+      # A dump taken mid-animation looks empty of gates; give the app another moment before giving up.
       echo "no known gate left"
-      return 1
+      sleep 4
+      refresh_dump
+      if [ -s /tmp/ui.xml ] && grep -q "العبادة\|الفلوس" /tmp/ui.xml; then echo "tabs reached late"; return 0; fi
     fi
     sleep 3
     i=$((i + 1))
