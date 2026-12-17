@@ -36,3 +36,28 @@ describe("adhan assets shipped inside the APK", () => {
     });
   }
 });
+
+describe("adhan catalog copy", () => {
+  // المكتبة بتعمل require لملفات الصوت، فبيتفشل استيرادها في vitest؛ بنقرا النص ونتأكد منه.
+  const source = readFileSync(join(process.cwd(), "lib", "adhan-library.ts"), "utf8");
+  const names = [...source.matchAll(/^    name: "([^"]+)",$/gm)].map((match) => match[1]);
+  const licenses = [...source.matchAll(/^    license: "([^"]+)",$/gm)].map((match) => match[1]);
+
+  it("gives every sound its own name, so the two Haram recordings never look the same", () => {
+    expect(names.length).toBe(8);
+    expect(new Set(names).size).toBe(names.length);
+    expect(names.filter((name) => name.includes("الحرم المكي"))).toEqual([
+      "أذان الحرم المكي — الفجر",
+      "أذان الحرم المكي — غير الفجر",
+    ]);
+  });
+
+  it("keeps the credit line short enough for one row", () => {
+    expect(licenses.length).toBe(8);
+    for (const license of licenses) {
+      expect(license.length).toBeLessThanOrEqual(40);
+      expect(license).toContain("بموافقة المطور");
+      expect(license).not.toContain("بموافقة محمد");
+    }
+  });
+});

@@ -159,10 +159,10 @@ export function AdhanLibraryView({ isArabic = true, scope, selectedId, variant =
                   }}
                 >
                   <Text style={styles.cardTitle}>{entry.name}</Text>
-                  <Text style={styles.badge}>
-                    {entry.license}
-                    {entry.author ? ` • ${entry.author}` : ""}
-                  </Text>
+                  <Text style={styles.badge}>{entry.license}</Text>
+                  {entry.author && !entry.name.includes(entry.author) ? (
+                    <Text style={styles.cardAuthor}>{entry.author}</Text>
+                  ) : null}
                 </Pressable>
                 <View style={styles.cardAction}>
                   <Pressable style={styles.playButton} onPress={() => void preview(entry.id)}>
@@ -230,6 +230,7 @@ const styles = StyleSheet.create({
   cardTitleWrap: { flex: 1 },
   cardTitle: { color: C.ink, fontSize: 13.5, fontWeight: "800", textAlign: "right" },
   badge: { color: C.gold, fontSize: 10, fontWeight: "700", textAlign: "right", marginTop: 3 },
+  cardAuthor: { color: C.muted, fontSize: 10, fontWeight: "600", textAlign: "right", marginTop: 2 },
   cardAction: { flexDirection: "row-reverse", alignItems: "center", gap: 8 },
   playButton: { width: 34, height: 34, borderRadius: 12, backgroundColor: C.accent, alignItems: "center", justifyContent: "center" },
   pickButton: { flexDirection: "row-reverse", alignItems: "center", gap: 5, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)", borderRadius: 12, paddingVertical: 7, paddingHorizontal: 10 },

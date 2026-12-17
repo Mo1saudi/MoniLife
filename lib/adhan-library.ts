@@ -33,19 +33,19 @@ export const ADHAN_CATALOG: ReadonlyArray<CatalogEntry> = [
     shortSizeBytes: 268148,
     rights: "user-approved",
     author: "الحرم المكي، مكة",
-    license: "المصدر مطبوع — ترخيص غير واضح، بموافقة المطور",
+    license: "ترخيص غير واضح — بموافقة المطور",
     sourceUrl: "https://archive.org/details/AdzanDariMasjidAlHaramMakkah",
   },
   {
     id: "haram",
-    name: "أذان الحرم المكي",
+    name: "أذان الحرم المكي — غير الفجر",
     full: require("@/assets/audio/adhan/haram.m4a"),
     short: require("@/assets/audio/adhan/haram-short.m4a"),
     sizeBytes: 2923940,
     shortSizeBytes: 289212,
     rights: "user-approved",
     author: "الحرم المكي، مكة",
-    license: "المصدر مطبوع — ترخيص غير واضح، بموافقة المطور",
+    license: "ترخيص غير واضح — بموافقة المطور",
     sourceUrl: "https://archive.org/details/AzanAlHaram",
   },
   {
@@ -57,7 +57,7 @@ export const ADHAN_CATALOG: ReadonlyArray<CatalogEntry> = [
     shortSizeBytes: 289686,
     rights: "user-approved",
     author: "المسجد النبوي، المدينة",
-    license: "المصدر مطبوع — ترخيص غير واضح، بموافقة المطور",
+    license: "ترخيص غير واضح — بموافقة المطور",
     sourceUrl: "https://archive.org/details/full-madinah.mp3",
   },
   {
@@ -69,7 +69,7 @@ export const ADHAN_CATALOG: ReadonlyArray<CatalogEntry> = [
     shortSizeBytes: 288633,
     rights: "user-approved",
     author: "مشاري راشد العفاسي",
-    license: "المصدر مطبوع — ترخيص غير واضح، بموافقة المطور",
+    license: "ترخيص غير واضح — بموافقة المطور",
     sourceUrl: "https://archive.org/details/adhan_202303",
   },
   {
@@ -81,7 +81,7 @@ export const ADHAN_CATALOG: ReadonlyArray<CatalogEntry> = [
     shortSizeBytes: 288967,
     rights: "user-approved",
     author: "تسجيل حجازي ٢٠١٠",
-    license: "المصدر مطبوع — ترخيص غير واضح، بموافقة المطور",
+    license: "ترخيص غير واضح — بموافقة المطور",
     sourceUrl: "https://archive.org/details/Adhans",
   },
   {
@@ -93,7 +93,7 @@ export const ADHAN_CATALOG: ReadonlyArray<CatalogEntry> = [
     shortSizeBytes: 288683,
     rights: "user-approved",
     author: "الشيخ محمد الطبلاوي",
-    license: "المصدر مطبوع — ترخيص غير واضح، بموافقة المطور",
+    license: "ترخيص غير واضح — بموافقة المطور",
     sourceUrl: "https://archive.org/details/adhan_202303",
   },
   {
@@ -105,7 +105,7 @@ export const ADHAN_CATALOG: ReadonlyArray<CatalogEntry> = [
     shortSizeBytes: 273806,
     rights: "user-approved",
     author: "رياض الجزائري",
-    license: "المصدر مطبوع — ترخيص غير واضح، بموافقة المطور",
+    license: "ترخيص غير واضح — بموافقة المطور",
     sourceUrl: "https://archive.org/details/Adhans",
   },
   {
@@ -117,7 +117,7 @@ export const ADHAN_CATALOG: ReadonlyArray<CatalogEntry> = [
     shortSizeBytes: 289523,
     rights: "user-approved",
     author: "الشيخ أحمد الحداد",
-    license: "المصدر مطبوع — ترخيص غير واضح، بموافقة المطور",
+    license: "ترخيص غير واضح — بموافقة المطور",
     sourceUrl: "https://archive.org/details/adhan_202303",
   },
 ];
