@@ -20,8 +20,17 @@ export function usePrayerClock(scope: string, enabled = true) {
       if (!alive) return;
       setSettings(loaded);
       const city = findPrayerPlace(loaded.placeId);
-      const resolved = loaded.preferGps ? await resolveDevicePlace(city) : (city ? { latitude: city.latitude, longitude: city.longitude, labelAr: city.ar, labelEn: city.en, source: "city" as const } : null);
-      if (alive) setPlace(resolved);
+      const fallback = findPrayerPlace("cairo");
+      // Show the saved city (or Cairo) at once, so the card is never left empty while the GPS fix
+      // is still coming, then swap in the device's own place when the location actually resolves.
+      const immediate = (city ? { latitude: city.latitude, longitude: city.longitude, labelAr: city.ar, labelEn: city.en, source: "city" as const } : null)
+        ?? (fallback ? { latitude: fallback.latitude, longitude: fallback.longitude, labelAr: fallback.ar, labelEn: fallback.en, source: "city" as const } : null);
+      if (!alive) return;
+      setPlace(immediate);
+      if (!loaded.preferGps) return;
+      const device = await resolveDevicePlace(city).catch(() => null);
+      if (!alive || !device) return;
+      setPlace(device);
     });
     return () => { alive = false; };
   }, [scope, enabled]);

@@ -8,6 +8,7 @@ import { getDailyEncouragement, type DailyEnergyLevel, type DailyMood } from "@/
 import { XP_PER_LEVEL, type GamificationState } from "@/lib/gamification";
 import type { HomeGuidanceTip } from "@/lib/home-guidance";
 import type { TaskPriority } from "@/lib/task-priority";
+import { ltrNumber } from "@/lib/prayer-times";
 import { isSmallPhoneViewport } from "@/lib/responsive-layout";
 
 type Task = {
@@ -76,13 +77,13 @@ export function FocusedDashboard({ isArabic, prayer, isSyncing, tasks, habits, c
   const encouragement = getDailyEncouragement();
   const today = new Date().toLocaleDateString(isArabic ? "ar-EG" : "en-US", { weekday: "long", day: "numeric", month: "long" });
   const format = (value: number) => new Intl.NumberFormat(isArabic ? "ar-EG" : "en", { maximumFractionDigits: 2 }).format(value);
+  const habitsDone = habits.filter((habit) => completedHabitIds.includes(habit.id)).length;
   const levelProgress = (gamification.xp % XP_PER_LEVEL) / XP_PER_LEVEL;
 
   return (
     <ScrollView contentContainerStyle={[styles.content, isCompact && styles.contentCompact]} showsVerticalScrollIndicator={false}>
       <View style={styles.greetingRow}>
         <View>
-          <Text style={styles.date}>{today}</Text>
           <Text style={[styles.greeting, isCompact && styles.greetingCompact]}>{t("اليوم", "Today")}</Text>
         </View>
         <View style={[styles.avatar, isCompact && styles.avatarCompact]}><Text style={styles.avatarText}>م</Text></View>
@@ -93,7 +94,7 @@ export function FocusedDashboard({ isArabic, prayer, isSyncing, tasks, habits, c
       <View style={styles.todayCard}>
         <Text style={styles.weeklyTitle}>{t("خطة اليوم", "Today’s plan")}</Text>
         {todayTasks.length ? todayTasks.map((task, index) => <View key={task.id} style={[styles.todayLine, isArabic && { flexDirection: "row-reverse" }]}><Text style={styles.todayNumber}>{format(index + 1)}</Text><Text style={[styles.todayText, { textAlign: isArabic ? "right" : "left" }]} numberOfLines={2}>{task.title}</Text></View>) : <Text style={styles.todayEmpty}>{t("مفيش مهام لليوم. ابدأ بمهمة واحدة صغيرة.", "No tasks for today. Start with one small task.")}</Text>}
-        <Text style={styles.todayStats}>{t(`${format(habits.filter((habit) => completedHabitIds.includes(habit.id)).length)} من ${format(habits.length)} عادات اكتملت · ${format(todaySpend)} ج.م مصروف اليوم`, `${format(habits.filter((habit) => completedHabitIds.includes(habit.id)).length)} of ${format(habits.length)} habits done · ${format(todaySpend)} EGP spent today`)}</Text>
+        <Text style={styles.todayStats}>{isArabic ? `عادات اكتملت ${ltrNumber(format(habitsDone))} من ${ltrNumber(format(habits.length))} · مصروف اليوم ${ltrNumber(format(todaySpend))} ج.م` : `${format(habitsDone)} of ${format(habits.length)} habits done · ${format(todaySpend)} EGP spent today`}</Text>
       </View>
       {!tasks.length && !habits.length && <View style={styles.todayCard}>
         <Text style={styles.weeklyTitle}>{t("ابدأ بخطوة واحدة", "Start with one step")}</Text>
@@ -145,7 +146,7 @@ export function FocusedDashboard({ isArabic, prayer, isSyncing, tasks, habits, c
       </View>
 
       <View style={styles.dailyQuoteCard}>
-        <View style={styles.dailyQuoteHead}><View style={styles.dailyQuoteIcon}><MaterialIcons name="auto-awesome" size={20} color={colors.amber} /></View><Text style={styles.dailyQuoteLabel}>{t("حكمة اليوم", "Today’s encouragement")}</Text><View style={{ flex: 1 }} />{!isCompact ? <Text style={styles.dailyQuoteDate}>{today}</Text> : null}</View>
+        <View style={styles.dailyQuoteHead}><View style={styles.dailyQuoteIcon}><MaterialIcons name="auto-awesome" size={20} color={colors.amber} /></View><Text style={styles.dailyQuoteLabel}>{t("حكمة اليوم", "Today’s encouragement")}</Text><View style={{ flex: 1 }} /></View>
         <Text style={[styles.dailyQuoteText, isCompact && styles.dailyQuoteTextCompact]}>{encouragement}</Text>
         <Text style={styles.dailyQuoteFooter}>{t("خذ منها خطوة صغيرة الآن.", "Turn it into one small action now.")}</Text>
       </View>

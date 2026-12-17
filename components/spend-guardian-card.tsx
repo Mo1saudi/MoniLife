@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react
 import { OmniText as Text } from "@/components/omni-text";
 
 import { getGeminiKey, setGeminiKey, testGeminiKey } from "@/lib/gemini";
+import { arabicDigits } from "@/lib/prayer-times";
 import { DEFAULT_SPEND_GUARDIAN, loadSpendGuardian, saveSpendGuardian, type SpendGuardianSettings } from "@/lib/spend-guardian";
 
 const palette = { canvas: "#08182B", card: "#0A1D32", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56", amber: "#F2C14E", coral: "#EF5350" };
@@ -52,7 +53,7 @@ export function SpendGuardianCard({ t }: { t: (ar: string, en: string) => string
           <Text style={styles.title}>{t("حارس الصرف", "Spend guardian")}</Text>
           <Text style={styles.caption}>
             {settings.enabled
-              ? t(`ينبهك لو مصروف عدّى ${settings.bigExpenseEgp} جنيه أو الشهر عدّى ${settings.monthlyLimitEgp} جنيه.`, `Alerts when one purchase passes ${settings.bigExpenseEgp} EGP or the month passes ${settings.monthlyLimitEgp} EGP.`)
+              ? t(`ينبهك لو مصروف عدّى ${arabicDigits(settings.bigExpenseEgp)} جنيه أو الشهر عدّى ${arabicDigits(settings.monthlyLimitEgp)} جنيه.`, `Alerts when one purchase passes ${settings.bigExpenseEgp} EGP or the month passes ${settings.monthlyLimitEgp} EGP.`)
               : t("متوقف — مفيش تنبيهات صرف.", "Off — no spending alerts.")}
           </Text>
         </View>

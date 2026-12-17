@@ -6,9 +6,17 @@ import { trpc } from "@/lib/trpc";
 
 export type InAppAdPlacement = "home" | "tasks" | "habits" | "finance";
 
+const PLACEHOLDER_TEXT = /^(test|testing|تجريبي|تجريبى|placeholder|asdf|foo|bar)$/i;
+
+/** A banner with no link, no copy, or placeholder copy is not something a user should ever see. */
+function isPlaceholderAd(value: string | null | undefined) {
+  const text = (value ?? "").trim();
+  return text.length === 0 || PLACEHOLDER_TEXT.test(text) || /تجريبي|placeholder|lorem ipsum/i.test(text);
+}
+
 export function InAppAdSlot({ placement, isArabic }: { placement: InAppAdPlacement; isArabic: boolean }) {
   const ads = trpc.advertisements.active.useQuery({ placement }, { staleTime: 60_000 });
-  const ad = ads.data?.[0];
+  const ad = (ads.data ?? []).find((item) => Boolean(item.destinationUrl) && !isPlaceholderAd(item.title) && !isPlaceholderAd(item.body));
   if (!ad) return null;
 
   const open = async () => {

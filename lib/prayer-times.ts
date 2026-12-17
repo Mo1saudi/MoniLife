@@ -132,11 +132,15 @@ export function nextPrayer(times: Record<PrayerKey, Date | null>, now: Date): { 
   return null;
 }
 
-export function formatCountdown(target: Date, now: Date) {
+/** Countdown text; the digits follow the interface language so they match the prayer times beside them. */
+export function formatCountdown(target: Date, now: Date, isArabic = false) {
   const totalMinutes = Math.max(0, Math.round((target.getTime() - now.getTime()) / 60_000));
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
-  return { hours, minutes, text: `${hours}س:${String(minutes).padStart(2, "0")}د` };
+  const latinMinutes = String(minutes).padStart(2, "0");
+  const h = isArabic ? arabicDigits(hours) : String(hours);
+  const m = isArabic ? arabicDigits(latinMinutes) : latinMinutes;
+  return { hours, minutes, text: isArabic ? `${h}س:${m}د` : `${h}:${m}` };
 }
 
 /** Great-circle bearing from a point to the Kaaba, in degrees clockwise from true north. */

@@ -96,10 +96,10 @@ export async function getAdhanStatus(): Promise<AdhanStatus | null> {
 }
 
 export function adhanStatusLine(status: AdhanStatus | null, isArabic: boolean): string {
-  if (!status) return isArabic ? "الأذان الصوتي جاهز — الألارمات بتتظبط مع المواقيت." : "Adhan audio is ready; alarms arm with the prayer times.";
+  if (!status) return isArabic ? "الأذان الصوتي جاهز — المنبهات بتتظبط مع المواقيت." : "Adhan audio is ready; alarms arm with the prayer times.";
   const when = status.lastScheduledAt ? status.lastScheduledAt.replace("T", " ") : (isArabic ? "لسه" : "never");
   return isArabic
-    ? `الألارمات المجدولة: ${status.scheduled} · آخر تحديث: ${when}`
+    ? `المنبهات المجدولة: ${status.scheduled} · آخر تحديث: ${when}`
     : `Scheduled alarms: ${status.scheduled} · last update: ${when}`;
 }
 

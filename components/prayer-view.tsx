@@ -189,7 +189,7 @@ export function PrayerView({ isArabic, scope, onOpenMushaf, onOpenAdhanLibrary, 
 
         {onOpenWidgetSettings ? (
           <Pressable onPress={onOpenWidgetSettings} style={({ pressed }) => [styles.panel, styles.panelRow, pressed && styles.pressed]}>
-            <Text style={styles.panelTitle}>{t("إعدادات الودجت", "Widget settings")}</Text>
+            <Text style={styles.panelTitle}>{t("إعدادات الويدجت", "Widget settings")}</Text>
             <View style={styles.panelValue}><Text style={styles.valueText}>{t("شكل ودجت الصلاة على الشاشة الرئيسية", "How the prayer widget looks on your home screen")}</Text><MaterialIcons name="chevron-left" size={16} color={colors.muted} /></View>
           </Pressable>
         ) : null}

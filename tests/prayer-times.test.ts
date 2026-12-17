@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { computePrayerTimes, formatClock, gregorianDate, hijriDate, nextPrayer, qiblaBearing, solarPosition, julianDay } from "../lib/prayer-times";
+import { computePrayerTimes, formatClock, formatCountdown, gregorianDate, hijriDate, nextPrayer, qiblaBearing, solarPosition, julianDay } from "../lib/prayer-times";
 
 const cairo = { latitude: 30.0444, longitude: 31.2357, timeZoneOffsetMinutes: 120 };
 const cairoDate = new Date(2026, 11, 15);
@@ -77,5 +77,20 @@ describe("prayer times", () => {
     expect(formatClock(new Date(2026, 11, 15, 5, 11), true)).toBe("\u2066٥:١١\u2069 ص");
     expect(formatClock(new Date(2026, 11, 15, 18, 2), false)).toBe("6:02 PM");
     expect(formatClock(null, true)).toBe("—");
+  });
+});
+
+describe("formatCountdown", () => {
+  it("keeps Latin digits in English and switches to Arabic-Indic digits in Arabic", () => {
+    const now = new Date(2026, 11, 17, 15, 0, 0);
+    const target = new Date(2026, 11, 17, 16, 44, 0);
+    expect(formatCountdown(target, now).text).toBe("1:44");
+    expect(formatCountdown(target, now, true).text).toBe("١س:٤٤د");
+  });
+
+  it("never goes negative once the prayer time has passed", () => {
+    const now = new Date(2026, 11, 17, 16, 0, 0);
+    const target = new Date(2026, 11, 17, 15, 0, 0);
+    expect(formatCountdown(target, now, true)).toMatchObject({ hours: 0, minutes: 0 });
   });
 });

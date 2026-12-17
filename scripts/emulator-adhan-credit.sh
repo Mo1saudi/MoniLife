@@ -333,33 +333,41 @@ adb shell wm size 1080x2400 >/dev/null 2>&1 || true
 adb shell wm density 420 >/dev/null 2>&1 || true
 sleep 3
 
+echo "== restart after resize =="
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 2
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+sleep 14
+recover_app
+shot 05-after-resize
+dump_texts
+
 echo "== adhan library =="
 tap_text "العبادة" >/dev/null 2>&1 || true
 sleep 4
 shot 10-worship-tab
 dump_texts
 
-# the prayer screen carries the library entry
-if ! tap_text "مكتبة الأذان"; then
-  tap_text "الصلاة" || true
-  sleep 3
-  tap_text_scroll "مكتبة الأذان" 4 || echo "adhan library entry not found"
-fi
+# the hub row is titled «الأذان» with the note «8 صوت · اختيار المؤذن»
+tap_text_scroll "الأذان" 5 || echo "adhan row not found"
 sleep 4
+ensure_app_foreground
 shot 11-adhan-library
 dump_texts
 
-# the credit line sits under the first voice; scroll so a full badge is on screen and shoot again
 adb shell input swipe 540 1600 540 1000 350 >/dev/null 2>&1 || true
 sleep 3
+ensure_app_foreground
 shot 12-adhan-credit
 dump_texts
 
-# one more frame deeper in the list, in case the first card's badge was clipped
 adb shell input swipe 540 1600 540 1100 350 >/dev/null 2>&1 || true
 sleep 3
+ensure_app_foreground
 shot 13-adhan-credit-2
 dump_texts
+
+logcat_dump
 
 echo "== credit wording on screen =="
 if grep -q "بموافقة المطور" /tmp/ui.xml; then
