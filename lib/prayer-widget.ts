@@ -79,7 +79,9 @@ export const WIDGET_PALETTE_NAMES = ["برتقالي", "بنفسجي", "أزرق
 
 const omniElements: Record<string, PrayerWidgetElement> = {
   countdown: { color: "#25E0C4", size: 58, font: "cairo", bold: true },
-  name: { color: "#EAF2FF", size: 46, font: "amiri", bold: true },
+  // The day name follows the rest of the widget: the calligraphic faces drew «الخميس» as
+  // scattered letters at widget size, so the hero name is Cairo bold like everything else.
+  name: { color: "#EAF2FF", size: 46, font: "cairo", bold: true },
   text: { color: "#93A6C4", size: 12, font: "cairo", bold: true },
   next: { color: "#25E0C4", size: 11, font: "cairo", bold: true },
   date: { color: "#93A6C4", size: 12, font: "cairo", bold: true },
@@ -92,7 +94,7 @@ const omniElements: Record<string, PrayerWidgetElement> = {
 
 const roofaElements: Record<string, PrayerWidgetElement> = {
   countdown: { color: "#F2C14E", size: 40, font: "cairo", bold: true },
-  name: { color: "#FFFFFF", size: 50, font: "aref", bold: true },
+  name: { color: "#FFFFFF", size: 50, font: "cairo", bold: true },
   text: { color: "#FFFFFF", size: 11, font: "cairo", bold: true },
   next: { color: "#F2C14E", size: 11, font: "cairo", bold: true },
   date: { color: "#9FB0C4", size: 10.5, font: "cairo", bold: true },
@@ -149,7 +151,7 @@ export const EMPTY_WIDGET_CONTENT: PrayerWidgetContent = {
 
 export const DEFAULT_PRAYER_WIDGET: PrayerWidgetJson = {
   v: 1,
-  design: 2,
+  design: 3,
   preset: "roofa",
   layout: DEFAULT_WIDGET_LAYOUT,
   theme: "dark",
@@ -166,7 +168,7 @@ export function normalizePrayerWidget(raw: unknown): PrayerWidgetJson {
   const base = WIDGET_PRESETS.find((item) => item.id === preset) ?? WIDGET_PRESETS[0];
   // design 2 is the approved layout. A config saved by the old design keeps its colours but takes
   // the new element defaults once, so an old 96px counter can never come back as a second clock.
-  const fresh = value.design !== 2;
+  const fresh = value.design !== 2 && value.design !== 3;
   const elements = { ...base.elements };
   const incoming = fresh ? {} : ((value.elements ?? {}) as Record<string, Partial<PrayerWidgetElement>>);
   Object.keys(incoming).forEach((key) => {
@@ -180,6 +182,10 @@ export function normalizePrayerWidget(raw: unknown): PrayerWidgetJson {
       bold: item.bold !== false,
     };
   });
+  // One-time: configs saved before design 3 keep the calligraphic day-name face they were given
+  // («رقعة» / «أميري»), which reads as loose letters at widget size. The name moves to Cairo once;
+  // after that the settings picker owns the choice again.
+  if (value.design !== 3 && elements.name) elements.name = { ...elements.name, font: "cairo" };
   const options = { ...Object.fromEntries(WIDGET_OPTION_DEFS.map((item) => [item.id, item.fallback])) };
   if (!fresh) {
     Object.entries(value.options ?? {}).forEach(([id, on]) => {
@@ -199,7 +205,7 @@ export function normalizePrayerWidget(raw: unknown): PrayerWidgetJson {
   };
   return {
     v: 1,
-    design: 2,
+    design: 3,
     layout,
     preset,
     theme: value.theme === "light" ? "light" : "dark",

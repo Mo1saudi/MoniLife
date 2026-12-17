@@ -443,7 +443,7 @@ class PrayerWidgetRenderer(private val context: Context) {
     val mutedColor = config.el("label", if (dark) "#9FB0C4" else "#4A5A6E", 9.5f, "cairo").color
     val accent = config.el("next", "#F2C14E", 11f, "cairo").color
     val clockColor = config.el("clock", "#F2C14E", 40f, "cairo").color
-    val nameStyle = config.el("name", "#FFFFFF", 40f, "aref")
+    val nameStyle = config.el("name", "#FFFFFF", 40f, "cairo")
     val cityColor = config.el("city", hex(mutedColor), 0f, "cairo").color
     val dateColor = config.el("date", hex(mutedColor), 0f, "cairo").color
     val weatherColor = config.el("weather", hex(mutedColor), 0f, "cairo").color
@@ -465,8 +465,10 @@ class PrayerWidgetRenderer(private val context: Context) {
     val colGap = 3f * s
     val colW = if (perRow > 0) (inner - colGap * (perRow - 1)) / perRow else inner
 
-    // التاريخ الميلادي بينزل سطر تاني تحت سطر المدينة والهجري، فالرأس بياخد ارتفاعه.
-    val hdrH = if (showHeader) (if (showGregorian) 21f else 11f) * s else 0f
+    // التاريخ الميلادي بينزل سطر تاني تحت سطر المدينة والهجري، فالرأس بياخد ارتفاعه. الويدجت
+    // القصير مالوش مساحة للسطر الزيادة، فالميلادي يقعد جنب الهجري على نفس السطر.
+    val inlineDates = !tall && showHijri && showGregorian
+    val hdrH = if (showHeader) (if (showGregorian && !inlineDates) 21f else 11f) * s else 0f
     val durH = if (showDuration) 10f * s else 0f
     val rowGap = 5f * s
     val avail = height - 2f * pad
@@ -491,12 +493,16 @@ class PrayerWidgetRenderer(private val context: Context) {
       return Triple(n, t, n * 1.10f + t * 1.50f + 3f * s)
     }
 
+    // What the «باقي على» line really covers: its own ink plus the small gap above it. Reserving
+    // more than this leaves a dead strip at the bottom of the widget.
+    val durBlock = if (showDuration) durH * 1.25f + gap * 1.3f else 0f
+    val fixedGaps = 2f * gap
     var grow = 0.6f
     var best = metrics(grow)
     while (grow <= 2.6f) {
       val m = metrics(grow)
-      val left = avail - hdrH - rows * m.third - (rows - 1) * rowGap - durH * 1.75f - 3f * gap
-      if (left >= 0.42f * avail) {
+      val left = avail - hdrH - rows * m.third - (rows - 1) * rowGap - durBlock - fixedGaps
+      if (left >= 0.38f * avail) {
         best = m
         grow += 0.04f
       } else {
@@ -509,7 +515,7 @@ class PrayerWidgetRenderer(private val context: Context) {
     val pillH = ts * 1.5f
     // The clock and the day name take everything the rows leave, so the hero fills the widget at
     // every size instead of leaving an empty strip under the countdown.
-    val band = (avail - hdrH - rows * rowH - (rows - 1) * rowGap - durH * 1.75f - 3f * gap)
+    val band = (avail - hdrH - rows * rowH - (rows - 1) * rowGap - durBlock - fixedGaps)
       .coerceAtLeast(0.20f * avail)
 
     // The clock and the day name split the hero band. The calligraphic face carries a small ink box
@@ -554,7 +560,8 @@ class PrayerWidgetRenderer(private val context: Context) {
       }
       if (showHijri) {
         val p = paintAt(dateColor, 10.5f * s, "cairo", Paint.Align.CENTER, shadow, shadowColor)
-        canvas.drawText(config.contentHijri, width / 2f, baseline, p)
+        val text = if (inlineDates) "${config.contentHijri} · ${config.contentGregorian}" else config.contentHijri
+        canvas.drawText(text, width / 2f, baseline, p)
       }
       if (showWeather) {
         val p = paintAt(weatherColor, 11f * s, "cairo", Paint.Align.LEFT, shadow, shadowColor)
@@ -562,7 +569,7 @@ class PrayerWidgetRenderer(private val context: Context) {
         val ww = p.measureText(config.contentWeather)
         drawWeather(canvas, pad + ww + 12f * s, baseline - 4f * s, 11.5f * s, accent)
       }
-      if (showGregorian) {
+      if (showGregorian && !inlineDates) {
         // «17 ديسمبر 2026» — بأرقام إنجليزي زي ما محمد طلب، والشهر بالعربي.
         val p = paintAt(dateColor, 10f * s, "cairo", Paint.Align.CENTER, shadow, shadowColor)
         canvas.drawText(config.contentGregorian, width / 2f, baseline + 10.5f * s, p)

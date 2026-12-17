@@ -197,7 +197,7 @@ export function PrayerWidgetSettings({ scope, onSaved }: Props) {
 
   const shape = SIZES[size];
   const clockColor = config.elements.clock?.color ?? config.elements.countdown?.color ?? C.gold;
-  const dayFont = config.elements.name?.font ?? "aref";
+  const dayFont = config.elements.name?.font ?? "cairo";
   const daySize = config.elements.name?.size ?? 50;
   const currentPlace = useMemo(() => findPrayerPlace(null), []);
 
