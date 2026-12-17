@@ -15,8 +15,9 @@ import { surahAyahs, surahMeta } from "@/lib/quran-data";
 const ARABIC_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
 
 /** أرقام عربية-هندية زي المطبوع. الأرقام في واجهة عربي بتفضل LTR جوه السطر RTL. */
+/** Page and ayah numbers are Latin like every other number in the app (Mohamed, Dec 17, 2026). */
 export function arabicNumber(value: number | string) {
-  return String(value).replace(/\d/g, (digit) => ARABIC_DIGITS[Number(digit)]);
+  return String(value);
 }
 
 /** علامة آخر آية في خط حفص: بترسم النجمة الذهبية والرقم جوّاها زي المصحف المطبوع. */

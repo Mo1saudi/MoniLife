@@ -20,7 +20,7 @@ export async function scheduleRecurringFinanceReminder(input: {
 }) {
   const occurrences = buildRecurringFinanceReminderOccurrences({ reminderAt: input.reminderAt, frequency: input.frequency, endsAt: input.endsAt, limit: MAX_FINANCE_REMINDER_OCCURRENCES });
   const identifiers = await Promise.all(occurrences.flatMap((dueAt) => {
-    const amount = input.amount.toLocaleString(input.isArabic ? "ar-EG" : "en-US");
+    const amount = input.amount.toLocaleString(input.isArabic ? "ar-EG-u-nu-latn" : "en-US");
     const key = `${input.entryId}:${dueAt.toISOString()}`;
     const notifications = [scheduleHighPriorityNotification(
       {

@@ -26,7 +26,7 @@ describe("habit psychology", () => {
   it("celebrates a finished day and names tomorrow", () => {
     const copy = habitMomentumCopy(habitMomentum(habit(), today), true);
     expect(copy.title).toBe("خلصت!");
-    expect(copy.body).toContain("٦");
+    expect(copy.body).toContain("6");
   });
 
   it("keeps the next milestone in view while a streak is running", () => {
@@ -37,7 +37,7 @@ describe("habit psychology", () => {
 
   it("turns a prayer habit into a step small enough to start", () => {
     expect(smallestStep(habit(), true)).toContain("ركعتين");
-    expect(smallestStep({ ...habit(), title: "مشي الصباح" }, true)).toContain("٥ دقايق");
+    expect(smallestStep({ ...habit(), title: "مشي الصباح" }, true)).toContain("5 دقايق");
   });
 
   it("summarises the week without counting the same day twice", () => {

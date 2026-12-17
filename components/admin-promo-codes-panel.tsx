@@ -49,7 +49,7 @@ export function AdminPromoCodesPanel({ isArabic, codes, redemptions, isLoading, 
     <View style={[styles.typeRow, { flexDirection: rowDir }]}>
       {(["percent", "fixed"] as const).map((kind) => <Pressable key={kind} accessibilityRole="button" accessibilityState={{ selected: discountType === kind }} onPress={() => setDiscountType(kind)} style={[styles.type, discountType === kind && styles.typeActive]}><Text style={styles.typeText}>{kind === "percent" ? t("نسبة %", "Percent %") : t("مبلغ ثابت", "Fixed amount")}</Text></Pressable>)}
     </View>
-    <TextInput value={discountValue} onChangeText={setDiscountValue} keyboardType="number-pad" placeholder={discountType === "percent" ? t("النسبة من ١ لـ٩٩", "Percent from 1 to 99") : t("المبلغ بالجنيه، أقل من ٩٩", "Amount in EGP, below 99")} placeholderTextColor={colors.muted} style={[styles.input, { textAlign: alignment }]} />
+    <TextInput value={discountValue} onChangeText={setDiscountValue} keyboardType="number-pad" placeholder={discountType === "percent" ? t("النسبة من 1 لـ99", "Percent from 1 to 99") : t("المبلغ بالجنيه، أقل من 99", "Amount in EGP, below 99")} placeholderTextColor={colors.muted} style={[styles.input, { textAlign: alignment }]} />
     <TextInput value={maxUses} onChangeText={setMaxUses} keyboardType="number-pad" placeholder={t("عدد الاستخدامات، سيبه فاضي = غير محدود", "Max uses, leave empty for unlimited")} placeholderTextColor={colors.muted} style={[styles.input, { textAlign: alignment }]} />
     <TextInput value={expiresAt} onChangeText={setExpiresAt} placeholder={t("تاريخ الانتهاء YYYY-MM-DD، اختياري", "Expiry YYYY-MM-DD, optional")} placeholderTextColor={colors.muted} style={[styles.input, { textAlign: alignment }]} />
     {formError ? <Text style={styles.error}>{formError}</Text> : null}
@@ -63,7 +63,7 @@ export function AdminPromoCodesPanel({ isArabic, codes, redemptions, isLoading, 
       return <View key={item.id} style={[styles.row, { flexDirection: rowDir }]}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={[styles.rowTitle, { textAlign: side }]}>{item.code} · {value}</Text>
-          <Text style={[styles.meta, { textAlign: side }]}>{t("استُخدم", "Used")} {item.uses}{item.maxUses ? ` / ${item.maxUses}` : ""}{item.expiresAt ? ` · ${t("ينتهي", "ends")} ${new Date(item.expiresAt).toLocaleDateString(isArabic ? "ar-EG" : "en-GB")}` : ` · ${t("بدون تاريخ انتهاء", "no expiry")}`}</Text>
+          <Text style={[styles.meta, { textAlign: side }]}>{t("استُخدم", "Used")} {item.uses}{item.maxUses ? ` / ${item.maxUses}` : ""}{item.expiresAt ? ` · ${t("ينتهي", "ends")} ${new Date(item.expiresAt).toLocaleDateString(isArabic ? "ar-EG-u-nu-latn" : "en-GB")}` : ` · ${t("بدون تاريخ انتهاء", "no expiry")}`}</Text>
         </View>
         <Text style={[styles.status, { color: tone }]}>{isArabic ? promoStatusLabels[status].ar : promoStatusLabels[status].en}</Text>
         <Pressable accessibilityRole="button" disabled={pendingId === item.id} onPress={() => onSetActive(item.id, !item.active)} style={({ pressed }) => [styles.toggle, (pressed || pendingId === item.id) && styles.pressed]}><MaterialIcons name={item.active ? "pause-circle-outline" : "play-circle-outline"} size={16} color={item.active ? colors.amber : colors.cyan} /></Pressable>
@@ -71,7 +71,7 @@ export function AdminPromoCodesPanel({ isArabic, codes, redemptions, isLoading, 
     }) : <Text style={styles.empty}>{t("مفيش أكواد لسه. أول كود تحفظه هيظهر هنا.", "No codes yet. The first code you save appears here.")}</Text>}
 
     <Text style={[styles.panelTitle, { textAlign: side }]}>{t("مين استخدم الأكواد", "Who used a code")}</Text>
-    {redemptions.length ? redemptions.slice(0, 12).map((item) => <View key={item.id} style={[styles.row, { flexDirection: rowDir }]}><View style={{ flex: 1, minWidth: 0 }}><Text style={[styles.rowTitle, { textAlign: side }]}>{item.code ?? "—"}</Text><Text style={[styles.meta, { textAlign: side }]}>{item.email} · {new Date(item.createdAt).toLocaleDateString(isArabic ? "ar-EG" : "en-GB")}</Text></View><Text style={styles.discount}>−{item.discountEgp} {t("ج.م", "EGP")}</Text></View>) : <Text style={styles.empty}>{t("لسه محدش استخدم كود.", "Nobody has used a code yet.")}</Text>}
+    {redemptions.length ? redemptions.slice(0, 12).map((item) => <View key={item.id} style={[styles.row, { flexDirection: rowDir }]}><View style={{ flex: 1, minWidth: 0 }}><Text style={[styles.rowTitle, { textAlign: side }]}>{item.code ?? "—"}</Text><Text style={[styles.meta, { textAlign: side }]}>{item.email} · {new Date(item.createdAt).toLocaleDateString(isArabic ? "ar-EG-u-nu-latn" : "en-GB")}</Text></View><Text style={styles.discount}>−{item.discountEgp} {t("ج.م", "EGP")}</Text></View>) : <Text style={styles.empty}>{t("لسه محدش استخدم كود.", "Nobody has used a code yet.")}</Text>}
   </View>;
 }
 

@@ -21,8 +21,8 @@ const colors = { canvas: "#08182B", card: "#0A1D32", ink: "#EAF7F8", muted: "#7E
 
 function formatValue(value: Date | null, mode: PickerMode, isArabic: boolean, placeholder?: string) {
   if (!value) return placeholder ?? (isArabic ? "اختر" : "Select");
-  if (mode === "time") return value.toLocaleTimeString(isArabic ? "ar-EG" : "en-GB", { hour: "2-digit", minute: "2-digit" });
-  return value.toLocaleDateString(isArabic ? "ar-EG" : "en-CA", { year: "numeric", month: "2-digit", day: "2-digit" });
+  if (mode === "time") return value.toLocaleTimeString(isArabic ? "ar-EG-u-nu-latn" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+  return value.toLocaleDateString(isArabic ? "ar-EG-u-nu-latn" : "en-CA", { year: "numeric", month: "2-digit", day: "2-digit" });
 }
 
 function mergeValue(current: Date, selected: Date, mode: PickerMode) {

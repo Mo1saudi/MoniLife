@@ -103,7 +103,7 @@ export function ReportsView({ isArabic, screen, onBack }: { isArabic: boolean; s
               <OmniTextAlias style={{ color: status.color, fontSize: 11, fontWeight: "800" }}>{isArabic ? status.ar : status.en}</OmniTextAlias>
             </View>
             <OmniTextAlias style={{ color: C.ink, fontSize: 12, lineHeight: 19 }}>{report.message}</OmniTextAlias>
-            <OmniTextAlias style={{ color: C.muted, fontSize: 10 }}>{new Date(report.createdAt).toLocaleString(isArabic ? "ar-EG" : "en-GB")}</OmniTextAlias>
+            <OmniTextAlias style={{ color: C.muted, fontSize: 10 }}>{new Date(report.createdAt).toLocaleString(isArabic ? "ar-EG-u-nu-latn" : "en-GB")}</OmniTextAlias>
           </View>
         );
       })}

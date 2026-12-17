@@ -89,7 +89,7 @@ export function AdminSubscriptionGrantsPanel({ isArabic, grants, candidates, isL
     {isLoading ? <Text style={styles.empty}>{t("جارٍ تحميل المنح…", "Loading grants…")}</Text> : isError ? <Text style={styles.empty}>{t("تعذّر تحميل المنح.", "Could not load grants.")}</Text> : grants.length ? grants.slice(0, 20).map((item) => {
       const status: GrantStatus = grantStatus(item);
       const tone = status === "active" ? colors.emerald : status === "revoked" ? colors.coral : colors.muted;
-      const end = item.expiresAt ? new Date(item.expiresAt).toLocaleDateString(isArabic ? "ar-EG" : "en-GB") : t("بدون نهاية", "no end date");
+      const end = item.expiresAt ? new Date(item.expiresAt).toLocaleDateString(isArabic ? "ar-EG-u-nu-latn" : "en-GB") : t("بدون نهاية", "no end date");
       return <View key={item.id} style={[styles.row, { flexDirection: rowDir }]}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={[styles.rowTitle, { textAlign: side }]}>{item.email}</Text>

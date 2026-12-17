@@ -62,7 +62,7 @@ export function QiblaCompass({ t, bearing }: { t: (ar: string, en: string) => st
       : aligned
         ? t("اتظبطت على القبلة", "You are facing the Qibla")
         : weak
-          ? t("دقة الحساس ضعيفة — حرّك الموبايل على شكل رقم ٨ لمعايرته.", "The sensor is not accurate — move the phone in a figure 8 to calibrate it.")
+          ? t("دقة الحساس ضعيفة — حرّك الموبايل على شكل رقم 8 لمعايرته.", "The sensor is not accurate — move the phone in a figure 8 to calibrate it.")
           : t(`لف الموبايل ${Math.abs(delta ?? 0)}° ${(delta ?? 0) > 0 ? "يمين" : "شمال"}`, `Turn ${Math.abs(delta ?? 0)}° ${(delta ?? 0) > 0 ? "right" : "left"}`);
 
   return (

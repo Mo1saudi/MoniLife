@@ -34,15 +34,15 @@ export type PromoValidation = { ok: true; value: PromoCodeInput } | { ok: false;
 
 export function validatePromoCodeInput(input: { code: string; discountType: string; discountValue: number; maxUses?: number | null; expiresAt?: string | null }, now: Date = new Date()): PromoValidation {
   const code = normalizePromoCode(input.code ?? "");
-  if (code.length < 3 || code.length > 24) return { ok: false, error: "الكود لازم يكون بين ٣ و٢٤ حرف." };
+  if (code.length < 3 || code.length > 24) return { ok: false, error: "الكود لازم يكون بين 3 و24 حرف." };
   if (!/^[A-Z0-9_-]+$/.test(code)) return { ok: false, error: "الكود بيقبل حروف إنجليزي وأرقام وشرطة بس." };
   if (input.discountType !== "percent" && input.discountType !== "fixed") return { ok: false, error: "نوع الخصم لازم نسبة أو مبلغ ثابت." };
   const value = Math.round(Number(input.discountValue));
   if (!Number.isFinite(value) || value <= 0) return { ok: false, error: "قيمة الخصم لازم تكون أكبر من صفر." };
-  if (input.discountType === "percent" && (value < 1 || value > 99)) return { ok: false, error: "النسبة لازم تكون من ١ لـ٩٩. للوصول المجاني استخدم منح الاشتراكات." };
-  if (input.discountType === "fixed" && value > 98) return { ok: false, error: "المبلغ الثابت لازم يكون أقل من ٩٩ جنيه. للوصول المجاني استخدم منح الاشتراكات." };
+  if (input.discountType === "percent" && (value < 1 || value > 99)) return { ok: false, error: "النسبة لازم تكون من 1 لـ99. للوصول المجاني استخدم منح الاشتراكات." };
+  if (input.discountType === "fixed" && value > 98) return { ok: false, error: "المبلغ الثابت لازم يكون أقل من 99 جنيه. للوصول المجاني استخدم منح الاشتراكات." };
   const maxUses = input.maxUses === null || input.maxUses === undefined || Number.isNaN(Number(input.maxUses)) ? null : Math.round(Number(input.maxUses));
-  if (maxUses !== null && (maxUses < 1 || maxUses > 100000)) return { ok: false, error: "عدد الاستخدامات لازم يكون من ١ لـ١٠٠٠٠٠، أو سيبه فاضي لعدد غير محدود." };
+  if (maxUses !== null && (maxUses < 1 || maxUses > 100000)) return { ok: false, error: "عدد الاستخدامات لازم يكون من 1 لـ100000، أو سيبه فاضي لعدد غير محدود." };
   let expiresAt: string | null = null;
   if (input.expiresAt) {
     const parsed = new Date(input.expiresAt);
@@ -114,7 +114,7 @@ export type GrantValidation = { ok: true; value: { tier: GrantTier; durationDays
 export function validateGrantInput(input: { tier: string; durationDays?: number | null; reason?: string | null }, now: Date = new Date()): GrantValidation {
   if (input.tier !== "pro" && input.tier !== "elite") return { ok: false, error: "اختار برو أو إيليت." };
   const duration = input.durationDays === null || input.durationDays === undefined ? null : Math.round(Number(input.durationDays));
-  if (duration !== null && (duration < 1 || duration > 3650)) return { ok: false, error: "المدة لازم تكون من يوم لـ١٠ سنين، أو سيبة فاضي لاشتراك إيليت بدون نهاية." };
+  if (duration !== null && (duration < 1 || duration > 3650)) return { ok: false, error: "المدة لازم تكون من يوم لـ10 سنين، أو سيبة فاضي لاشتراك إيليت بدون نهاية." };
   const reason = input.reason?.trim() ? input.reason.trim().slice(0, 300) : null;
   const expiresAt = duration === null ? null : new Date(now.getTime() + duration * 24 * 60 * 60 * 1000).toISOString();
   return { ok: true, value: { tier: input.tier, durationDays: duration, expiresAt, reason } };

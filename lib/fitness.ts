@@ -51,7 +51,7 @@ const day = (name: string, sets: number, reps: number): FitnessTemplateExercise 
 export const FITNESS_TEMPLATES: FitnessTemplate[] = [
   {
     id: "gym-3",
-    titleAr: "جيم ٣ أيام",
+    titleAr: "جيم 3 أيام",
     titleEn: "Gym · 3 days",
     subtitleAr: "دفع / سحب / أرجل",
     subtitleEn: "Push / pull / legs",
@@ -63,9 +63,9 @@ export const FITNESS_TEMPLATES: FitnessTemplate[] = [
   },
   {
     id: "gym-4",
-    titleAr: "جيم ٤ أيام",
+    titleAr: "جيم 4 أيام",
     titleEn: "Gym · 4 days",
-    subtitleAr: "علوي / سفلي ×٢",
+    subtitleAr: "علوي / سفلي ×2",
     subtitleEn: "Upper / lower ×2",
     days: [
       [day("بنش برس", 4, 8), day("سحب علوي", 4, 10), day("كتف جانبي", 3, 12), day("بايسبس", 3, 12)],
@@ -78,7 +78,7 @@ export const FITNESS_TEMPLATES: FitnessTemplate[] = [
     id: "home",
     titleAr: "بيت من غير أدوات",
     titleEn: "Home · no equipment",
-    subtitleAr: "٣ أيام بوزن الجسم",
+    subtitleAr: "3 أيام بوزن الجسم",
     subtitleEn: "3 bodyweight days",
     days: [
       [day("سكوات بوزن الجسم", 4, 15), day("ضغط", 4, 10), day("بلانك (ثواني)", 3, 40)],

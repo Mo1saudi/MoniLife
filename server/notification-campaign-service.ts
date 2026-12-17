@@ -237,7 +237,7 @@ export async function sendSubscriptionGrantPush(input: { email: string; tier: "p
   const devices = await db.listActiveNotificationDevicesForManualEmail(input.email);
   if (devices.length === 0) return { recipients: 0 };
   const tierLabel = input.tier === "elite" ? "إيليت" : "برو";
-  const days = input.durationDays === null ? null : Number(input.durationDays).toLocaleString("ar-EG");
+  const days = input.durationDays === null ? null : Number(input.durationDays).toLocaleString("ar-EG-u-nu-latn");
   const title = "تم منحك اشتراك";
   const body = days === null ? `تم منحك اشتراك ${tierLabel} في OMNI LIFE بدون تاريخ انتهاء.` : `تم منحك اشتراك ${tierLabel} في OMNI LIFE لمدة ${days} يوم.`;
   const presentation = formatAdministratorRemoteNotification({ title, body });

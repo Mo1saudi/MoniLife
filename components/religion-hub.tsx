@@ -22,11 +22,11 @@ const C = {
 };
 
 const AYAHS: { text: string; ref: string; surah: number; ayah: number }[] = [
-  { text: "﴿وَأَقِمِ الصَّلَاةَ لِذِكْرِي﴾", ref: "طه ١٤", surah: 20, ayah: 14 },
-  { text: "﴿إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَّوْقُوتًا﴾", ref: "النساء ١٠٣", surah: 4, ayah: 103 },
-  { text: "﴿وَاسْتَعِينُوا بِالصَّبْرِ وَالصَّلَاةِ﴾", ref: "البقرة ٤٥", surah: 2, ayah: 45 },
-  { text: "﴿فَاذْكُرُونِي أَذْكُرْكُمْ﴾", ref: "البقرة ١٥٢", surah: 2, ayah: 152 },
-  { text: "﴿وَمَن يَتَّقِ اللَّهَ يَجْعَل لَّهُ مَخْرَجًا﴾", ref: "الطلاق ٢", surah: 65, ayah: 2 },
+  { text: "﴿وَأَقِمِ الصَّلَاةَ لِذِكْرِي﴾", ref: "طه 14", surah: 20, ayah: 14 },
+  { text: "﴿إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَّوْقُوتًا﴾", ref: "النساء 103", surah: 4, ayah: 103 },
+  { text: "﴿وَاسْتَعِينُوا بِالصَّبْرِ وَالصَّلَاةِ﴾", ref: "البقرة 45", surah: 2, ayah: 45 },
+  { text: "﴿فَاذْكُرُونِي أَذْكُرْكُمْ﴾", ref: "البقرة 152", surah: 2, ayah: 152 },
+  { text: "﴿وَمَن يَتَّقِ اللَّهَ يَجْعَل لَّهُ مَخْرَجًا﴾", ref: "الطلاق 2", surah: 65, ayah: 2 },
 ];
 
 const ORDER: PrayerKey[] = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
@@ -131,7 +131,7 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
   };
 
   const cards = [
-    { id: "mushaf", title: t("المصحف", "Mushaf"), note: t("١١٤ سورة · تفسير · استماع", "114 surahs · tafsir · listening"), icon: "menu-book", color: C.cyan, onPress: onOpenMushaf },
+    { id: "mushaf", title: t("المصحف", "Mushaf"), note: t("114 سورة · تفسير · استماع", "114 surahs · tafsir · listening"), icon: "menu-book", color: C.cyan, onPress: onOpenMushaf },
     { id: "adhan", title: t("الأذان", "Adhan"), note: t(`${ADHAN_CATALOG.length} صوت · اختيار المؤذن`, `${ADHAN_CATALOG.length} voices · pick the muezzin`), icon: "notifications-active", color: C.gold, onPress: onOpenAdhan },
     { id: "qibla", title: t("القبلة", "Qibla"), note: t("بوصلة لايف مع اهتزاز", "Live compass with haptics"), icon: "explore", color: C.purple, onPress: onOpenQibla },
     { id: "widget", title: t("الويدجت", "Widget"), note: t("شكل ودجت الشاشة الرئيسية", "How the home-screen widget looks"), icon: "widgets", color: C.emerald, onPress: onOpenWidget },
@@ -256,7 +256,7 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ color: C.ink, fontSize: 14, fontWeight: "700" }}>{t("تسجيل صلوات النهاردة", "Log today's prayers")}</Text>
-            <Text style={{ color: C.muted, fontSize: 10.5, marginTop: 3 }}>{t(`${doneCount} من ٥ — دوس على الصلاة اللي صليتها`, `${doneCount} of 5 — tap a prayer you prayed`)}</Text>
+            <Text style={{ color: C.muted, fontSize: 10.5, marginTop: 3 }}>{t(`${doneCount} من 5 — دوس على الصلاة اللي صليتها`, `${doneCount} of 5 — tap a prayer you prayed`)}</Text>
           </View>
         </View>
         <View style={{ flexDirection: "row", gap: 7, marginTop: 14 }}>

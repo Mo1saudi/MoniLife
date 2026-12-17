@@ -108,7 +108,7 @@ export function pickLocalSpendLine(input: { level: SpendAlertLevel; amount: numb
 function buildPrompt(input: { level: SpendAlertLevel; amount: number; todayTotal: number; monthTotal: number; limit: number; category: string; variant: number }) {
   return [
     "انت مساعد مالي مصري بيحب صاحبه وبيكلمه بالعامية المصرية.",
-    "اكتب جملة واحدة قصيرة (أقل من ٢٥ كلمة) بتلومه فيها بلطف ودم خفيف على مصروف كبير.",
+    "اكتب جملة واحدة قصيرة (أقل من 25 كلمة) بتلومه فيها بلطف ودم خفيف على مصروف كبير.",
     "ممنوع أي تهديد أو إهانة أو كلام عن الصحة. ممنوع رموز تعبيرية. اكتب عربي عامي مصري بس، من غير مقدمات.",
     `المصروف: ${Math.round(input.amount)} جنيه. فئة: ${input.category}.`,
     `إجمالي اليوم: ${Math.round(input.todayTotal)} جنيه. إجمالي الشهر: ${Math.round(input.monthTotal)} جنيه. الحد الشهري: ${Math.round(input.limit)} جنيه.`,

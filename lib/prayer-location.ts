@@ -21,7 +21,7 @@ export const PRAYER_PLACES: ReadonlyArray<PrayerPlace> = [
   { id: "aswan", ar: "أسوان", en: "Aswan", latitude: 24.0889, longitude: 32.8998 },
   { id: "hurghada", ar: "الغردقة", en: "Hurghada", latitude: 27.2579, longitude: 33.8116 },
   { id: "sharm", ar: "شرم الشيخ", en: "Sharm El Sheikh", latitude: 27.9158, longitude: 34.33 },
-  { id: "october", ar: "٦ أكتوبر", en: "6th of October", latitude: 29.9285, longitude: 30.9188 },
+  { id: "october", ar: "6 أكتوبر", en: "6th of October", latitude: 29.9285, longitude: 30.9188 },
 ];
 
 export function findPrayerPlace(id: string | null | undefined) {

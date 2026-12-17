@@ -69,7 +69,7 @@ export const WIDGET_OPTION_DEFS: ReadonlyArray<{ id: string; ar: string; fallbac
   { id: "showDayName", ar: "اسم اليوم المزخرف", fallback: true },
   { id: "showDuration", ar: "سطر «باقي على»", fallback: true },
   { id: "showSeconds", ar: "العدّاد بالثواني", fallback: false },
-  { id: "use24Hour", ar: "نظام ٢٤ ساعة", fallback: false },
+  { id: "use24Hour", ar: "نظام 24 ساعة", fallback: false },
 ];
 
 /** Roofa's eight colours, in Roofa's order: برتقالي، بنفسجي، أزرق، أخضر، أصفر، أحمر، أسود، أبيض. */

@@ -55,7 +55,7 @@ describe("prayer times", () => {
     expect(hijri.year).toBe(1448);
     expect(hijri.month).toBe(7);
     expect(hijri.text).toContain("رَجَب");
-    expect(hijri.textAr).toBe("\u2066٥\u2069 رَجَب \u2066١٤٤٨\u2069");
+    expect(hijri.textAr).toBe("\u20665\u2069 رَجَب \u20661448\u2069");
   });
 
   it("keeps the solar helpers sane", () => {
@@ -73,19 +73,19 @@ describe("prayer times", () => {
   });
 
   it("formats the clock in arabic and english", () => {
-    expect(formatClock(new Date(2026, 11, 15, 18, 2), true)).toBe("\u2066٦:٠٢\u2069 م");
-    expect(formatClock(new Date(2026, 11, 15, 5, 11), true)).toBe("\u2066٥:١١\u2069 ص");
+    expect(formatClock(new Date(2026, 11, 15, 18, 2), true)).toBe("\u20666:02\u2069 م");
+    expect(formatClock(new Date(2026, 11, 15, 5, 11), true)).toBe("\u20665:11\u2069 ص");
     expect(formatClock(new Date(2026, 11, 15, 18, 2), false)).toBe("6:02 PM");
     expect(formatClock(null, true)).toBe("—");
   });
 });
 
 describe("formatCountdown", () => {
-  it("keeps Latin digits in English and switches to Arabic-Indic digits in Arabic", () => {
+  it("keeps Latin digits in both languages, as the app shows them", () => {
     const now = new Date(2026, 11, 17, 15, 0, 0);
     const target = new Date(2026, 11, 17, 16, 44, 0);
     expect(formatCountdown(target, now).text).toBe("1:44");
-    expect(formatCountdown(target, now, true).text).toBe("١س:٤٤د");
+    expect(formatCountdown(target, now, true).text).toBe("1س:44د");
   });
 
   it("never goes negative once the prayer time has passed", () => {
@@ -99,10 +99,10 @@ describe("formatCountdownWords", () => {
   const at = (h: number, m: number) => new Date(2026, 11, 17, h, m, 0);
 
   it("reads as words in Arabic, never mixing letters into the digits", () => {
-    expect(formatCountdownWords(at(16, 58), at(14, 39), true)).toBe("بعد ساعتين و\u2066١٩\u2069 دقيقة");
-    expect(formatCountdownWords(at(16, 58), at(15, 39), true)).toBe("بعد ساعة و\u2066١٩\u2069 دقيقة");
-    expect(formatCountdownWords(at(16, 58), at(16, 39), true)).toBe("بعد \u2066١٩\u2069 دقيقة");
-    expect(formatCountdownWords(at(19, 30), at(14, 39), true)).toBe("بعد \u2066٤\u2069 ساعات و\u2066٥١\u2069 دقيقة");
+    expect(formatCountdownWords(at(16, 58), at(14, 39), true)).toBe("بعد ساعتين و\u206619\u2069 دقيقة");
+    expect(formatCountdownWords(at(16, 58), at(15, 39), true)).toBe("بعد ساعة و\u206619\u2069 دقيقة");
+    expect(formatCountdownWords(at(16, 58), at(16, 39), true)).toBe("بعد \u206619\u2069 دقيقة");
+    expect(formatCountdownWords(at(19, 30), at(14, 39), true)).toBe("بعد \u20664\u2069 ساعات و\u206651\u2069 دقيقة");
     expect(formatCountdownWords(at(16, 58), at(15, 58), true)).toBe("بعد ساعة");
     expect(formatCountdownWords(at(16, 58), at(16, 58), true)).toBe("بعد أقل من دقيقة");
   });
@@ -122,7 +122,7 @@ describe("formatCountdownWords", () => {
     expect(shownGap).toBe(2 * 60 + 19);
     expect(formatCountdownWords(maghrib, now, false)).toBe("in 2h 19m");
     // الأرقام بتتحاط في عزل LTR جوه السطر العربي، وده المطلوب.
-    expect(formatCountdownWords(maghrib, now, true)).toBe("بعد ساعتين و\u2066١٩\u2069 دقيقة");
+    expect(formatCountdownWords(maghrib, now, true)).toBe("بعد ساعتين و\u206619\u2069 دقيقة");
   });
 });
 

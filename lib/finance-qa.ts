@@ -100,7 +100,7 @@ export function parseRange(question: string, now: Date = new Date()): QaRange {
   const lastDays = text.match(/(?:اخر|آخر)\s*(\d{1,3})\s*(?:يوم|days?)/);
   if (lastDays) {
     const days = Math.min(365, Math.max(1, Number(lastDays[1])));
-    return { from: addDays(today, -(days - 1)), to: tomorrow, label: `آخر ${days.toLocaleString("ar-EG")} يوم` };
+    return { from: addDays(today, -(days - 1)), to: tomorrow, label: `آخر ${days.toLocaleString("ar-EG-u-nu-latn")} يوم` };
   }
   const monthNumber = text.match(/(?:شهر)\s*(\d{1,2})/);
   if (monthNumber) {
@@ -150,16 +150,16 @@ function inRange(entries: QaEntry[], range: QaRange, category: string | null): Q
 }
 
 function countLabel(count: number): string {
-  const words = count === 1 ? "عملية واحدة" : count === 2 ? "عمليتين" : count >= 3 && count <= 10 ? `${count.toLocaleString("ar-EG")} عمليات` : `${count.toLocaleString("ar-EG")} عملية`;
+  const words = count === 1 ? "عملية واحدة" : count === 2 ? "عمليتين" : count >= 3 && count <= 10 ? `${count.toLocaleString("ar-EG-u-nu-latn")} عمليات` : `${count.toLocaleString("ar-EG-u-nu-latn")} عملية`;
   return words;
 }
 
 function money(amount: number): string {
-  return `${amount.toLocaleString("ar-EG", { maximumFractionDigits: 2 })} ج.م`;
+  return `${amount.toLocaleString("ar-EG-u-nu-latn", { maximumFractionDigits: 2 })} ج.م`;
 }
 
 function dayLabel(date: Date): string {
-  return date.toLocaleDateString("ar-EG", { day: "numeric", month: "short" });
+  return date.toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "short" });
 }
 
 export function answerFinanceQuestion(question: string, entries: QaEntry[], now: Date = new Date()): QaAnswer {
@@ -203,7 +203,7 @@ export function answerFinanceQuestion(question: string, entries: QaEntry[], now:
     detail = `بإجمالي ${money(total)}.`;
   } else if (metric === "average") {
     headline = `متوسط مصروفك اليومي${scope} في ${range.label} هو ${money(Math.round((total / days) * 100) / 100)}`;
-    detail = `الإجمالي ${money(total)} على ${days.toLocaleString("ar-EG")} يوم.`;
+    detail = `الإجمالي ${money(total)} على ${days.toLocaleString("ar-EG-u-nu-latn")} يوم.`;
   } else if (metric === "max") {
     const top = matches.reduce((best, entry) => (entry.amount > best.amount ? entry : best), matches[0]);
     headline = `أعلى عملية${scope} في ${range.label} هي ${money(top.amount)}`;
@@ -251,5 +251,5 @@ export const FINANCE_QA_SUGGESTIONS = [
   "إجمالي مصروفي الأسبوع ده؟",
   "أعلى عملية الشهر اللي فات؟",
   "قارن مصروف الترفيه بالشهر اللي فات",
-  "متوسط مصروفي اليومي آخر ٣٠ يوم",
+  "متوسط مصروفي اليومي آخر 30 يوم",
 ];

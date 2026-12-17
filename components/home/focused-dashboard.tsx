@@ -75,7 +75,7 @@ export function FocusedDashboard({ isArabic, prayer, isSyncing, tasks, habits, c
   const isCompact = isSmallPhoneViewport(width);
   const pending = tasks.filter((task) => !task.done).length;
   const encouragement = getDailyEncouragement();
-  const format = (value: number) => new Intl.NumberFormat(isArabic ? "ar-EG" : "en", { maximumFractionDigits: 2 }).format(value);
+  const format = (value: number) => new Intl.NumberFormat(isArabic ? "ar-EG-u-nu-latn" : "en", { maximumFractionDigits: 2 }).format(value);
   const habitsDone = habits.filter((habit) => completedHabitIds.includes(habit.id)).length;
   const levelProgress = (gamification.xp % XP_PER_LEVEL) / XP_PER_LEVEL;
 
@@ -175,7 +175,7 @@ export function FocusedDashboard({ isArabic, prayer, isSyncing, tasks, habits, c
           <SectionCard label={t("المهام", "Tasks")} hint={`${pending} ${t("متبقية", "pending")}`} icon="task-alt" color={colors.cyan} onPress={onOpenTasks} />
           <SectionCard label={t("العادات", "Habits")} hint={`${habits.length} ${t("عادة", "habits")}`} icon="local-fire-department" color={colors.amber} onPress={onOpenHabits} />
           <SectionCard label={t("المال", "Finance")} hint={t("التزاماتك", "Recurring entries")} icon="account-balance-wallet" color={colors.emerald} onPress={onOpenFinance} />
-          <SectionCard label={t("ثروتك", "Net worth")} hint={netWorth === null || netWorth === undefined ? t("ابدأ برصيد", "Add a balance") : `${netWorth.toLocaleString(isArabic ? "ar-EG" : "en-US")} ${t("ج.م", "EGP")}`} icon="savings" color={colors.cyan} onPress={onOpenWealth ?? onOpenFinance} />
+          <SectionCard label={t("ثروتك", "Net worth")} hint={netWorth === null || netWorth === undefined ? t("ابدأ برصيد", "Add a balance") : `${netWorth.toLocaleString(isArabic ? "ar-EG-u-nu-latn" : "en-US")} ${t("ج.م", "EGP")}`} icon="savings" color={colors.cyan} onPress={onOpenWealth ?? onOpenFinance} />
           <SectionCard label={t("الأفكار", "Ideas")} hint={t("حوّلها لمهام", "Turn into tasks")} icon="lightbulb" color={colors.amber} onPress={onOpenIdeas} />
           <SectionCard label={t("العلاقات", "Relationships")} hint={t("جهاتك المهمة", "Your key contacts")} icon="groups" color={colors.purple} onPress={onOpenRelationships} />
           <SectionCard label={t("المستشار", "Advisor")} hint={t("خطوة عملية", "Next practical step")} icon="psychology" color={colors.cyan} onPress={onOpenAdvisor} />

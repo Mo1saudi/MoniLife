@@ -176,7 +176,7 @@ export function PrayerView({ isArabic, scope, onOpenMushaf, onOpenAdhanLibrary, 
         {onOpenMushaf ? (
           <Pressable onPress={onOpenMushaf} style={({ pressed }) => [styles.panel, styles.panelRow, pressed && styles.pressed]}>
             <Text style={styles.panelTitle}>{t("المصحف", "Mushaf")}</Text>
-            <View style={styles.panelValue}><Text style={styles.valueText}>{t("١١٤ سورة · تفسير · استماع", "114 surahs · tafsir · listening")}</Text><MaterialIcons name="chevron-left" size={16} color={colors.muted} /></View>
+            <View style={styles.panelValue}><Text style={styles.valueText}>{t("114 سورة · تفسير · استماع", "114 surahs · tafsir · listening")}</Text><MaterialIcons name="chevron-left" size={16} color={colors.muted} /></View>
           </Pressable>
         ) : null}
 

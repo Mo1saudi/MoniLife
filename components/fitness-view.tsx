@@ -289,7 +289,7 @@ export function FitnessView({ t, state, onChange }: { t: (ar: string, en: string
               <View style={{ flex: 1 }}>
                 <Text style={styles.historyTitle}>{session.title}</Text>
                 <Text style={styles.historyMeta}>
-                  {new Date(session.finishedAt ?? session.startedAt).toLocaleDateString("ar-EG", { day: "numeric", month: "long" })}
+                  {new Date(session.finishedAt ?? session.startedAt).toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "long" })}
                   {" · "}
                   {t(`${completedSetCount(session)} سِت`, `${completedSetCount(session)} sets`)}
                   {sessionVolume(session) > 0 ? ` · ${sessionVolume(session)} ${t("كجم", "kg")}` : ""}

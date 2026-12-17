@@ -86,10 +86,10 @@ export const ADHAN_CATALOG: ReadonlyArray<CatalogEntry> = [
     sizeBytes: 2937948,
     shortSizeBytes: 288967,
     rights: "user-approved",
-    author: "تسجيل حجازي ٢٠١٠",
+    author: "تسجيل حجازي 2010",
     license: "ترخيص غير واضح — بموافقة المطور",
     sourceUrl: "https://archive.org/details/Adhans/Al-fajerHejaz2010.mp3",
-    sourceLabel: "أرشيف — أذان فجر حجازي ٢٠١٠",
+    sourceLabel: "أرشيف — أذان فجر حجازي 2010",
   },
   {
     id: "tablawi",

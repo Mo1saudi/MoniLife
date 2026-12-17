@@ -79,7 +79,7 @@ export function smallestStep(habit: HabitLike, isArabic: boolean): string {
   if (/فجر|fajr/i.test(title)) return isArabic ? "ركعتين بس قبل ما تسيب السرير." : "Just two rakats before you leave the bed.";
   if (/صلا|prayer|salah/i.test(title)) return isArabic ? "صلاة واحدة في وقتها — مش كل الفروض مرة واحدة." : "One prayer on time, not all of them at once.";
   if (/قرآن|quran|ورد|قراءة/i.test(title)) return isArabic ? "آية واحدة تقراها وتفهمها." : "One verse, read and understood.";
-  if (/رياضة|تمرين|مشي|جيم|walk|gym|run/i.test(title)) return isArabic ? "٥ دقايق حركة بس." : "Just five minutes of movement.";
+  if (/رياضة|تمرين|مشي|جيم|walk|gym|run/i.test(title)) return isArabic ? "5 دقايق حركة بس." : "Just five minutes of movement.";
   if (/مذاكرة|قراية|study|read/i.test(title)) return isArabic ? "صفحة واحدة بس." : "Just one page.";
   return isArabic ? "خطوة واحدة صغيرة، وبس." : "One small step, nothing more.";
 }
@@ -120,7 +120,7 @@ export function weekdayName(weekday: number, isArabic: boolean) {
 }
 
 export function habitMomentumCopy(momentum: HabitMomentum, isArabic: boolean) {
-  const days = (value: number) => value.toLocaleString(isArabic ? "ar-EG" : "en-US");
+  const days = (value: number) => value.toLocaleString(isArabic ? "ar-EG-u-nu-latn" : "en-US");
   if (momentum.kind === "celebrate") {
     return {
       title: isArabic ? "خلصت!" : "Done!",

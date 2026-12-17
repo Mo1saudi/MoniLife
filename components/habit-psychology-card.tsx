@@ -28,7 +28,7 @@ export function HabitPsychologyCard({ t, isArabic, habits, onComplete, onReset }
 
   const copy = habitMomentumCopy(momentum, isArabic);
   const letters = isArabic ? WEEKDAY_LETTERS_AR : WEEKDAY_LETTERS_EN;
-  const days = (value: number) => value.toLocaleString(isArabic ? "ar-EG" : "en-US");
+  const days = (value: number) => value.toLocaleString(isArabic ? "ar-EG-u-nu-latn" : "en-US");
   const bestDay = stats.bestWeekday === null ? t("لسه", "not yet") : weekdayName(stats.bestWeekday, isArabic);
 
   return <View style={styles.wrap}>
@@ -83,7 +83,7 @@ export function HabitPsychologyCard({ t, isArabic, habits, onComplete, onReset }
     <View style={styles.summary}>
       <Text style={styles.summaryTitle}>{t("الأسبوع ده", "This week")}</Text>
       <View style={styles.summaryRow}>
-        <View style={styles.summaryCell}><Text style={styles.summaryValue}>{isArabic ? `${days(stats.completedOf7)} من ٧` : `${days(stats.completedOf7)} of 7`}</Text><Text style={styles.summaryLabel}>{t("أيام اتسجلت", "days logged")}</Text></View>
+        <View style={styles.summaryCell}><Text style={styles.summaryValue}>{isArabic ? `${days(stats.completedOf7)} من 7` : `${days(stats.completedOf7)} of 7`}</Text><Text style={styles.summaryLabel}>{t("أيام اتسجلت", "days logged")}</Text></View>
         <View style={styles.summaryCell}><Text style={styles.summaryValue}>{days(stats.longestStreak)}</Text><Text style={styles.summaryLabel}>{t("أطول سلسلة", "longest streak")}</Text></View>
         <View style={styles.summaryCell}><Text style={styles.summaryValue}>{bestDay}</Text><Text style={styles.summaryLabel}>{t("أفضل يوم", "best day")}</Text></View>
       </View>

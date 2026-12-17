@@ -46,7 +46,7 @@ export function WealthView({ t, accounts, debts, snapshots, goals, entries, onSa
   const [contributionFor, setContributionFor] = useState<string | null>(null);
   const [contributionAmount, setContributionAmount] = useState("");
 
-  const money = (amount: number) => t(`${amount.toLocaleString("ar-EG", { maximumFractionDigits: 0 })} ج.م`, `${amount.toLocaleString("en-US", { maximumFractionDigits: 0 })} EGP`);
+  const money = (amount: number) => t(`${amount.toLocaleString("ar-EG-u-nu-latn", { maximumFractionDigits: 0 })} ج.م`, `${amount.toLocaleString("en-US", { maximumFractionDigits: 0 })} EGP`);
   const wealth = useMemo(() => computeWealth(accounts, debts), [accounts, debts]);
   const delta = useMemo(() => changeSinceLastMonth(snapshots, wealth.net), [snapshots, wealth.net]);
   const movements = useMemo(() => wealthMovements(accounts, entries), [accounts, entries]);
@@ -93,7 +93,7 @@ export function WealthView({ t, accounts, debts, snapshots, goals, entries, onSa
               <View style={styles.deltaRow}>
                 <MaterialIcons name={delta === null ? "remove" : delta >= 0 ? "trending-up" : "trending-down"} size={16} color={delta === null ? palette.muted : delta >= 0 ? palette.emerald : palette.coral} />
                 <Text style={[styles.deltaText, { color: delta === null ? palette.muted : delta >= 0 ? palette.emerald : palette.coral }]}>
-                  {delta === null ? t("أول قراءة للشهر ده", "First reading this month") : t(`${delta >= 0 ? "+" : "−"}${Math.abs(delta).toLocaleString("ar-EG")} ج.م من الشهر اللي فات`, `${delta >= 0 ? "+" : "−"}${Math.abs(delta).toLocaleString("en-US")} EGP since last month`)}
+                  {delta === null ? t("أول قراءة للشهر ده", "First reading this month") : t(`${delta >= 0 ? "+" : "−"}${Math.abs(delta).toLocaleString("ar-EG-u-nu-latn")} ج.م من الشهر اللي فات`, `${delta >= 0 ? "+" : "−"}${Math.abs(delta).toLocaleString("en-US")} EGP since last month`)}
                 </Text>
               </View>
             ) : (
@@ -225,7 +225,7 @@ export function WealthView({ t, accounts, debts, snapshots, goals, entries, onSa
                   <Text style={styles.statLabel}>{t("فاضل للوصول", "Left to reach")}</Text>
                 </View>
                 <View style={styles.stat}>
-                  <Text style={styles.statValue}>{goalTotals.nearest?.targetDate ? new Date(goalTotals.nearest.targetDate).toLocaleDateString("ar-EG", { month: "short", year: "numeric" }) : t("مفتوح", "Open")}</Text>
+                  <Text style={styles.statValue}>{goalTotals.nearest?.targetDate ? new Date(goalTotals.nearest.targetDate).toLocaleDateString("ar-EG-u-nu-latn", { month: "short", year: "numeric" }) : t("مفتوح", "Open")}</Text>
                   <Text style={styles.statLabel}>{t("أقرب موعد", "Nearest date")}</Text>
                 </View>
               </View>
@@ -263,7 +263,7 @@ export function WealthView({ t, accounts, debts, snapshots, goals, entries, onSa
                   <View style={styles.goalHead}>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.goalName}>{goal.name}</Text>
-                      <Text style={styles.goalMeta}>{money(progress.saved)} / {money(goal.target)} · {progress.percent.toLocaleString("ar-EG")}%</Text>
+                      <Text style={styles.goalMeta}>{money(progress.saved)} / {money(goal.target)} · {progress.percent.toLocaleString("ar-EG-u-nu-latn")}%</Text>
                     </View>
                     <Pressable onPress={() => onRemoveGoal(goal.id)} style={({ pressed }) => [styles.iconButton, pressed && { opacity: 0.6 }]} accessibilityRole="button">
                       <MaterialIcons name="delete-outline" size={16} color={palette.coral} />
@@ -274,7 +274,7 @@ export function WealthView({ t, accounts, debts, snapshots, goals, entries, onSa
                     {progress.done
                       ? t("الهدف اكتمل 🎉", "Goal reached 🎉")
                       : progress.projectedDate
-                        ? t(`بمعدلك الحالي توصل في ${new Date(progress.projectedDate).toLocaleDateString("ar-EG", { month: "long", year: "numeric" })}`, `At your current pace you finish ${new Date(progress.projectedDate).toLocaleDateString("en-US", { month: "long", year: "numeric" })}`)
+                        ? t(`بمعدلك الحالي توصل في ${new Date(progress.projectedDate).toLocaleDateString("ar-EG-u-nu-latn", { month: "long", year: "numeric" })}`, `At your current pace you finish ${new Date(progress.projectedDate).toLocaleDateString("en-US", { month: "long", year: "numeric" })}`)
                         : t("ابدأ بإيداع عشان نقدر نتوقع موعد الوصول.", "Add a deposit so we can project the finish date.")}
                     {progress.requiredMonthly !== null ? t(` · محتاج ${money(progress.requiredMonthly)}/شهر`, ` · needs ${money(progress.requiredMonthly)}/month`) : ""}
                   </Text>

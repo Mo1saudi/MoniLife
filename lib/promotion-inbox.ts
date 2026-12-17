@@ -34,7 +34,7 @@ export function removePromotionInboxItem(items: PromotionInboxItem[], campaignId
 export function formatPromotionReceivedAt(receivedAt: string, isArabic: boolean) {
   const date = new Date(receivedAt);
   if (Number.isNaN(date.getTime())) return isArabic ? "وقت الوصول غير متاح" : "Arrival time unavailable";
-  return new Intl.DateTimeFormat(isArabic ? "ar-EG" : "en-GB", {
+  return new Intl.DateTimeFormat(isArabic ? "ar-EG-u-nu-latn" : "en-GB", {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(date);

@@ -12,7 +12,7 @@ type DateChoice = "none" | "today" | "tomorrow" | "keep";
 
 /** Arabic counted noun: 1 مهمة، 2 مهمتين، 3-10 مهام، 11+ مهمة. */
 function arabicCount(count: number) {
-  const digits = count.toLocaleString("ar-EG", { maximumFractionDigits: 0 });
+  const digits = count.toLocaleString("ar-EG-u-nu-latn", { maximumFractionDigits: 0 });
   if (count === 1) return `${digits} مهمة`;
   if (count === 2) return "مهمتين";
   if (count >= 3 && count <= 10) return `${digits} مهام`;
@@ -54,8 +54,8 @@ export function BulkCaptureReview({ drafts, isArabic, onClose, onConfirm }: { dr
   const dateLabel = (dueAt: string | null) => {
     if (!dueAt) return t("بدون وقت", "No time");
     const date = new Date(dueAt);
-    const day = date.toLocaleDateString(isArabic ? "ar-EG" : "en-GB", { weekday: "short", day: "numeric", month: "short" });
-    const time = date.toLocaleTimeString(isArabic ? "ar-EG" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+    const day = date.toLocaleDateString(isArabic ? "ar-EG-u-nu-latn" : "en-GB", { weekday: "short", day: "numeric", month: "short" });
+    const time = date.toLocaleTimeString(isArabic ? "ar-EG-u-nu-latn" : "en-GB", { hour: "2-digit", minute: "2-digit" });
     return `${day} · ${time}`;
   };
 

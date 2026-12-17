@@ -64,7 +64,7 @@ export function FinanceQaView({ t, entries, money }: { t: (ar: string, en: strin
           {answer.ok ? (
             <View style={styles.statsRow}>
               <View style={styles.stat}><Text style={styles.statValue}>{money(answer.total)}</Text><Text style={styles.statLabel}>{t("الإجمالي", "Total")}</Text></View>
-              <View style={styles.stat}><Text style={styles.statValue}>{answer.count.toLocaleString("ar-EG")}</Text><Text style={styles.statLabel}>{t("عمليات", "Entries")}</Text></View>
+              <View style={styles.stat}><Text style={styles.statValue}>{answer.count.toLocaleString("ar-EG-u-nu-latn")}</Text><Text style={styles.statLabel}>{t("عمليات", "Entries")}</Text></View>
               <View style={styles.stat}><Text style={styles.statValue}>{answer.range.label}</Text><Text style={styles.statLabel}>{t("الفترة", "Period")}</Text></View>
             </View>
           ) : null}

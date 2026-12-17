@@ -37,7 +37,7 @@ export function HomePrayerWidget({ isArabic, scope, tasks, onToggleTask, onOpenP
   const { times, hijri, now, upcoming, place, logged } = usePrayerClock(scope);
   const weekday = WEEKDAYS[now.getDay()];
   const bearing = place ? Math.round(qiblaBearing(place.latitude, place.longitude)) : null;
-  const gregorian = now.toLocaleDateString(isArabic ? "ar-EG" : "en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const gregorian = now.toLocaleDateString(isArabic ? "ar-EG-u-nu-latn" : "en-GB", { day: "numeric", month: "long", year: "numeric" });
   const open = tasks.filter((task) => !task.done).slice(0, 3);
   const loggedCount = logged.filter((item) => SHOWN.includes(item)).length;
 

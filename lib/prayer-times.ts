@@ -216,9 +216,13 @@ export function hijriDate(date: Date, adjustmentDays = 0) {
 
 const ARABIC_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
 
-/** Arabic-Indic digits for Arabic copy. */
+/**
+ * Numbers are Latin in every screen, Arabic copy or not (Mohamed, Dec 17, 2026: «خلي الأرقام
+ * إنجليزي»). The helper keeps its name so the call sites read the same, and returns the value
+ * untouched: the only digits the app draws are 0-9.
+ */
 export function arabicDigits(value: string | number) {
-  return String(value).replace(/[0-9]/g, (digit) => ARABIC_DIGITS[Number(digit)]);
+  return String(value);
 }
 
 /** Digits isolated left-to-right, so a number inside an Arabic sentence keeps its order. */
