@@ -431,6 +431,15 @@ if [ -z "$found" ]; then
   shot 06-picker-no-omni
 else
   sleep 3
+  # Tapping the row only expands it; its two widgets sit below the fold, so the list has to be
+  # scrolled before there is anything to carry.
+  for _ in 1 2 3 4; do
+    adb shell input swipe 540 1750 540 950 320 >/dev/null 2>&1 || true
+    sleep 2
+    refresh_dump
+    cell=$(python3 /tmp/find_size.py)
+    [ -n "$cell" ] && break
+  done
   shot 06-widget-preview
   dump_texts
   cell=$(python3 /tmp/find_size.py)
