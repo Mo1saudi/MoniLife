@@ -436,22 +436,23 @@ sleep 8
 ensure_app_foreground
 pass_first_run_gates || true
 ensure_app_foreground
-open_expect "العبادة" "أدوات" 4 || echo "worship tab did not open"
-sleep 2
+# The hub carries a live countdown, so uiautomator never sees it idle and every dump fails. The tab
+# and the «المصحف» row are tapped at their fixed positions on the 1080x2400 screen instead, and the
+# page that opens is checked by eye before anything is sent.
+adb shell input tap 687 2301 >/dev/null 2>&1 || true
+sleep 4
+ensure_app_foreground
 shot 10-worship-tab
 dump_texts
-# The hub row is titled «المصحف»; the page itself carries the «احفظ الصفحة» pill, which is the
-# proof the tap navigated instead of landing on the prayer card above it.
-if open_expect "المصحف" "احفظ الصفحة" 4; then
-  sleep 4
-  shot 11-page-light
-  dump_texts
+adb shell input tap 700 1470 >/dev/null 2>&1 || true
+sleep 6
+ensure_app_foreground
+shot 11-page-light
+dump_texts
+if verify_text "احفظ الصفحة"; then
+  echo "mushaf page confirmed"
 else
-  echo "MISSING: mushaf page did not open; stopping so the artifact cannot be mistaken for evidence"
-  shot 11-page-light
-  dump_texts
-  logcat_dump
-  exit 0
+  echo "WARNING: mushaf page not confirmed by text; inspect 11-page-light.png before sending"
 fi
 
 echo "== save the page =="

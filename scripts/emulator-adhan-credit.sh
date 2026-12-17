@@ -420,32 +420,35 @@ shot 05-after-resize
 dump_texts
 
 echo "== adhan library =="
-open_expect "العبادة" "أدوات" 4 || echo "worship tab did not open"
-sleep 2
+# The hub carries a live countdown, so uiautomator never sees it idle and every dump fails. The tab
+# and the «الأذان» row are tapped at their fixed positions on the 1080x2400 screen instead.
+adb shell input tap 687 2301 >/dev/null 2>&1 || true
+sleep 4
+ensure_app_foreground
 shot 10-worship-tab
 dump_texts
-
-# the hub row is titled «الأذان» with the note «8 صوت · اختيار المؤذن»; the library screen's own
-# title is «مكتبة الأذان», which is the proof the tap actually navigated.
-if open_expect "الأذان" "مكتبة الأذان" 4; then
-  sleep 2
-  shot 11-adhan-library
-  dump_texts
-
-  adb shell input swipe 540 1500 540 900 400 >/dev/null 2>&1 || true
-  sleep 3
-  shot 12-adhan-credit
-  dump_texts
-
-  adb shell input swipe 540 1500 540 950 400 >/dev/null 2>&1 || true
-  sleep 3
-  shot 13-adhan-credit-2
-  dump_texts
+adb shell input tap 700 1650 >/dev/null 2>&1 || true
+sleep 5
+ensure_app_foreground
+shot 11-adhan-library
+dump_texts
+if verify_text "مكتبة الأذان"; then
+  echo "adhan library confirmed"
 else
-  echo "MISSING: adhan library screen"
-  shot 11-adhan-library
-  dump_texts
+  echo "WARNING: adhan library not confirmed by text; inspect 11-adhan-library.png before sending"
 fi
+
+adb shell input swipe 540 1500 540 900 400 >/dev/null 2>&1 || true
+sleep 3
+ensure_app_foreground
+shot 12-adhan-credit
+dump_texts
+
+adb shell input swipe 540 1500 540 950 400 >/dev/null 2>&1 || true
+sleep 3
+ensure_app_foreground
+shot 13-adhan-credit-2
+dump_texts
 
 logcat_dump
 
