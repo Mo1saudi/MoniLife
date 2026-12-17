@@ -123,8 +123,14 @@ export function HealthView({ t, health, onHealthChange, fitness, onFitnessChange
             <Text style={styles.cardTitle}>{t("ضيف دواء", "Add a medication")}</Text>
             <TextInput value={medName} onChangeText={setMedName} placeholder={t("اسم الدواء", "Medication name")} placeholderTextColor={palette.muted} style={styles.input} />
             <View style={styles.rowInputs}>
-              <TextInput value={medDose} onChangeText={setMedDose} placeholder={t("الجرعة (قرص)", "Dose (1 tablet)")} placeholderTextColor={palette.muted} style={[styles.input, { flex: 1 }]} />
-              <TextInput value={medTime} onChangeText={setMedTime} placeholder="21:00" placeholderTextColor={palette.muted} style={[styles.input, { width: 90, textAlign: "center" }]} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.fieldLabel}>{t("الجرعة", "Dose")}</Text>
+                <TextInput value={medDose} onChangeText={setMedDose} placeholder={t("قرص", "1 tablet")} placeholderTextColor={palette.muted} style={styles.input} />
+              </View>
+              <View style={{ width: 96 }}>
+                <Text style={styles.fieldLabel}>{t("وقت التذكير", "Reminder time")}</Text>
+                <TextInput value={medTime} onChangeText={setMedTime} placeholder="21:00" placeholderTextColor={palette.muted} style={[styles.input, { textAlign: "center" }]} />
+              </View>
             </View>
             <Pressable onPress={addMedication} style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
               <MaterialIcons name="add" size={16} color={palette.canvas} />
@@ -169,8 +175,14 @@ export function HealthView({ t, health, onHealthChange, fitness, onFitnessChange
             <TextInput value={apptTitle} onChangeText={setApptTitle} placeholder={t("اسم الموعد (تحليل دم مثلًا)", "Appointment name")} placeholderTextColor={palette.muted} style={styles.input} />
             <TextInput value={apptPlace} onChangeText={setApptPlace} placeholder={t("المكان (اختياري)", "Place (optional)")} placeholderTextColor={palette.muted} style={styles.input} />
             <View style={styles.rowInputs}>
-              <TextInput value={apptDate} onChangeText={setApptDate} placeholder="2026-12-20" placeholderTextColor={palette.muted} style={[styles.input, { flex: 1, textAlign: "center" }]} />
-              <TextInput value={apptTime} onChangeText={setApptTime} placeholder="11:00" placeholderTextColor={palette.muted} style={[styles.input, { width: 90, textAlign: "center" }]} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.fieldLabel}>{t("التاريخ (سنة-شهر-يوم)", "Date (year-month-day)")}</Text>
+                <TextInput value={apptDate} onChangeText={setApptDate} placeholder="2026-12-20" placeholderTextColor={palette.muted} style={[styles.input, { textAlign: "center" }]} />
+              </View>
+              <View style={{ width: 96 }}>
+                <Text style={styles.fieldLabel}>{t("الوقت", "Time")}</Text>
+                <TextInput value={apptTime} onChangeText={setApptTime} placeholder="11:00" placeholderTextColor={palette.muted} style={[styles.input, { textAlign: "center" }]} />
+              </View>
             </View>
             <Pressable onPress={addAppointment} style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
               <MaterialIcons name="add" size={16} color={palette.canvas} />
@@ -198,6 +210,7 @@ const styles = StyleSheet.create({
   rowMain: { flex: 1 },
   rowTitle: { color: palette.ink, fontSize: 12.5, fontWeight: "800" },
   trash: { width: 30, height: 30, borderRadius: 9, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: palette.border },
+  fieldLabel: { color: palette.muted, fontSize: 10.5, fontWeight: "800", marginBottom: 4 },
   input: { minHeight: 38, borderRadius: 10, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.raised, color: palette.ink, paddingHorizontal: 10, fontSize: 12, textAlign: "right" },
   rowInputs: { flexDirection: "row-reverse", gap: 8 },
   primary: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 7, minHeight: 42, borderRadius: 12, backgroundColor: palette.cyan },
