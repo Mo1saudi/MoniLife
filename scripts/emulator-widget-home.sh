@@ -409,12 +409,11 @@ for node in re.findall(r"<node[^>]*>", xml):
         continue
     x1, y1, x2, y2 = map(int, bounds.groups())
     w, h = x2 - x1, y2 - y1
-    if w < 700 or h < 300:
+    if w < 600 or h < 260:
         continue
     if y1 < 900:
         continue
-    if "long-clickable=\"true\"" not in node and "clickable=\"true\"" not in node:
-        continue
+
     area = w * h
     if area > best_area:
         best_area = area
@@ -475,8 +474,17 @@ else
   if [ -n "$cell" ]; then
     set -- $cell
     # Press, carry and release: one swipe with a long duration is a drag on this launcher.
-    # Carry the cell up onto the empty workspace; a tap alone only previews it on this launcher.
-    adb shell input swipe "$1" "$2" 540 700 1800 >/dev/null 2>&1 || true
+    # A real drag: press, hold past the long-press threshold, move in steps, release. `input swipe`
+    # moves too fast for this launcher to treat it as carrying a widget.
+    adb shell input motionevent DOWN "$1" "$2" >/dev/null 2>&1 || true
+    sleep 2
+    adb shell input motionevent MOVE "$1" "$(( $2 - 200 ))" >/dev/null 2>&1 || true
+    sleep 1
+    adb shell input motionevent MOVE 540 1200 >/dev/null 2>&1 || true
+    sleep 1
+    adb shell input motionevent MOVE 540 800 >/dev/null 2>&1 || true
+    sleep 1
+    adb shell input motionevent UP 540 800 >/dev/null 2>&1 || true
     sleep 6
     if [ "$(adb shell dumpsys appwidget 2>/dev/null | grep -c 'com.app.omnilifecenter' || true)" -lt 3 ]; then
       echo "drag did not bind, trying a plain tap on the cell"
