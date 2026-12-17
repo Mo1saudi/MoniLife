@@ -406,6 +406,32 @@ fi
 tap_text "متوسط" >/dev/null 2>&1 || true
 sleep 2
 
+# آية اليوم: محمد بيقول إن التطبيق بيقفل لما يدوس عليها. بنعيد نفس الدوسة وبنشوف لو العملية لسه عايشة.
+echo "== ayah of the day =="
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 2
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+sleep 12
+recover_app
+tap_text "العبادة" >/dev/null 2>&1 || true
+sleep 4
+if tap_text_scroll "آية اليوم" 4; then
+  sleep 8
+  if adb shell pidof "$PKG" >/dev/null 2>&1; then
+    echo "app still running after the ayah tap"
+    shot 09-ayah-opened
+    dump_texts
+  else
+    echo "APP CRASHED on the ayah tap"
+    shot 09-ayah-crashed
+    logcat_dump
+  fi
+else
+  echo "ayah card not found"
+  shot 09-no-ayah-card
+  dump_texts
+fi
+
 # The provider is only on the home screen when the launcher has bound a host for it.
 widget_bound() {
   adb shell dumpsys appwidget 2>/dev/null | grep -c "provider=ComponentInfo{com.app.omnilifecenter" || true
