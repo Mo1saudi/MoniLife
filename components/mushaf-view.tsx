@@ -76,14 +76,16 @@ export function reciterUrl(reciter: ReciterId, surah: number, ayah: string | num
 type Props = {
   isArabic?: boolean;
   initialSurah?: number;
+  /** يفتح على الصفحات مباشرة، لما التطبيق يتفتح من مسار مباشر للاختبار. */
+  openReader?: boolean;
 };
 
-export function MushafView({ isArabic = true, initialSurah = 1 }: Props) {
+export function MushafView({ isArabic = true, initialSurah = 1, openReader = false }: Props) {
   const t = (ar: string, en: string) => (isArabic ? ar : en);
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [size, setSize] = useState(24);
   const [surahId, setSurahId] = useState(initialSurah);
-  const [mode, setMode] = useState<"index" | "reader">("index");
+  const [mode, setMode] = useState<"index" | "reader">(openReader ? "reader" : "index");
   const [tab, setTab] = useState<Tab>("pages");
   const [query, setQuery] = useState("");
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);

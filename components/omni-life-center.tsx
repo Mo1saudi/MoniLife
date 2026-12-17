@@ -300,6 +300,7 @@ export function OmniLifeCenter() {
 
   const [screen, setScreen] = useState<Screen>("dashboard");
   const [ayahTafsirRequest, setAyahTafsirRequest] = useState(false);
+  const [mushafReaderRequest, setMushafReaderRequest] = useState(false);
 
   // Opening the app from the home-screen widget's settings shortcut lands straight on that screen.
   useEffect(() => {
@@ -308,6 +309,10 @@ export function OmniLifeCenter() {
       if (!alive || !route) return;
       if (route === "widgetSettings") setScreen("widgetSettings");
       else if (route === "mushaf") setScreen("mushaf");
+      else if (route === "mushaf-page") {
+        setMushafReaderRequest(true);
+        setScreen("mushaf");
+      }
       else if (route === "ayah-tafsir") {
         setAyahTafsirRequest(true);
         setScreen("prayer");
@@ -2380,7 +2385,7 @@ export function OmniLifeCenter() {
           <Icon name="arrow-forward" size={18} color={palette.cyan} />
           <Text style={{ color: palette.cyan, fontSize: 13, fontWeight: "800" }}>{t("رجوع للصلاة", "Back to prayer")}</Text>
         </Pressable>
-        <ScreenBoundary isArabic={isArabic} onBack={() => setScreen("prayer")}>{screen === "widgetSettings" ? <PrayerWidgetSettings isArabic={isArabic} scope={religionScope || "local"} /> : screen === "adhanLibrary" ? <AdhanLibraryView isArabic={isArabic} scope={religionScope || "local"} /> : <MushafView isArabic={isArabic} />}</ScreenBoundary>
+        <ScreenBoundary isArabic={isArabic} onBack={() => setScreen("prayer")}>{screen === "widgetSettings" ? <PrayerWidgetSettings isArabic={isArabic} scope={religionScope || "local"} /> : screen === "adhanLibrary" ? <AdhanLibraryView isArabic={isArabic} scope={religionScope || "local"} /> : <MushafView isArabic={isArabic} openReader={mushafReaderRequest} />}</ScreenBoundary>
       </View>
     )
     : screen === "habits" ? <HabitsView t={t} isArabic={isArabic} section={habitSection} setSection={setHabitSection} habits={habits} completionCounts={todayHabitCounts} isPremium={hasPlanningPremium} wheel={wheel} setWheel={setWheel} average={wheelAverage} zenRunning={zenRunning} zenSeconds={zenSeconds} onToggleZen={() => setZenRunning((running) => !running)} onResetZen={() => { setZenRunning(false); setZenSeconds(25 * 60); }} onComplete={completeHabit} onEmergency={(id) => setHabits((current) => current.map((habit) => habit.id === id ? { ...habit, emergency: !habit.emergency } : habit))} onDelete={confirmHabitDeletion} onAdd={() => setPlannerMode("habit")} />

@@ -469,7 +469,7 @@ sweep_tab "إعدادات" settings
 echo "== mushaf =="
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 2
-adb shell am start -n "$PKG/.MainActivity" --es omni-route mushaf >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --es omni-route mushaf-page >/dev/null 2>&1 || true
 sleep 15
 recover_app
 if adb shell pidof "$PKG" >/dev/null 2>&1; then
