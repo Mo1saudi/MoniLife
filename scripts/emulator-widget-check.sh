@@ -465,6 +465,65 @@ sweep_tab "العبادة" worship
 sweep_tab "المجتمع" community
 sweep_tab "إعدادات" settings
 
+# فحص أعمق: بندخل كل تاب وندوس على كل عنصر ظاهر لوحده، لقطة لكل واحد، ونرجع. أي شاشة بتوقع
+# أو بتطلع فاضية أو مكسورة بتظهر في اللقطات.
+
+cat > /tmp/next_label.py <<'PYEOF'
+import re, sys
+index = int(sys.argv[1]); skip = sys.argv[2] if len(sys.argv) > 2 else ""
+try:
+    xml = open("/tmp/ui.xml", encoding="utf-8").read()
+except Exception:
+    sys.exit(0)
+IGNORE = {"المهام", "العادات", "اليوم", "المال", "العبادة", "مجتمع", "إعدادات", skip,
+          "OMNI LIFE", "CENTER · LIFE OS", "رجوع للصلاة", "رجوع للعبادة", "رجوع لتسجيل الدخول"}
+seen = []
+for node in re.findall(r"<node[^>]*>", xml):
+    text = re.search(r'text="([^"]*)"', node)
+    desc = re.search(r'content-desc="([^"]*)"', node)
+    clickable = re.search(r'clickable="true"', node) is not None
+    value = (text.group(1) if text else "") or (desc.group(1) if desc else "")
+    value = value.strip()
+    if not clickable or not value or value in IGNORE or len(value) > 40:
+        continue
+    if value in seen:
+        continue
+    seen.append(value)
+if index < len(seen):
+    print(seen[index])
+PYEOF
+
+echo "== deep sweep =="
+deep_sweep() {
+  local tab="$1"; local name="$2"
+  tap_text "$tab" >/dev/null 2>&1 || return 0
+  sleep 3
+  local i=0
+  while [ "$i" -lt 8 ]; do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+    local label
+    label=$(python3 /tmp/next_label.py "$i" "$tab")
+    if [ -z "$label" ]; then break; fi
+    if tap_text "$label"; then
+      sleep 4
+      shot "12-$name-$i"
+      adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+      sleep 2
+      adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+      sleep 2
+      tap_text "$tab" >/dev/null 2>&1 || true
+      sleep 2
+    fi
+    i=$((i + 1))
+  done
+}
+
+deep_sweep "المال" money
+deep_sweep "العبادة" worship
+deep_sweep "المهام" tasks
+deep_sweep "إعدادات" settings
+
 # المصحف: نفس الشاشة اللي محمد دخلها ووقع، بنفتحها من مسار مباشر.
 echo "== mushaf =="
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
