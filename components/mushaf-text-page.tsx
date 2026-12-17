@@ -5,6 +5,11 @@ import { OmniText as Text } from "@/components/omni-text";
 
 import { ayahsOnPage } from "@/lib/mushaf-page-map";
 import { MUSHAF_PAGE_COUNT } from "@/lib/mushaf-pages-meta";
+import { MUSHAF_PALETTE } from "@/lib/mushaf-palette";
+import type { MushafTheme } from "@/lib/mushaf-palette";
+
+export { MUSHAF_PALETTE } from "@/lib/mushaf-palette";
+export type { MushafPalette, MushafTheme } from "@/lib/mushaf-palette";
 import { surahAyahs, surahMeta } from "@/lib/quran-data";
 
 const ARABIC_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
@@ -39,63 +44,6 @@ export function reciterUrl(reciter: ReciterId, surah: number, ayah: number | str
   const entry = RECITERS.find((item) => item.id === reciter) ?? RECITERS[0];
   return `https://everyayah.com/data/${entry.folder}/${String(surah).padStart(3, "0")}${String(ayah).padStart(3, "0")}.mp3`;
 }
-
-export type MushafTheme = "light" | "dark";
-
-export type MushafPalette = {
-  /** خلفية الشاشة حوالين الورقة. */
-  canvas: string;
-  /** الورقة نفسها. */
-  paper: string;
-  ink: string;
-  gold: string;
-  goldLine: string;
-  muted: string;
-  highlight: string;
-  chip: string;
-  chipInk: string;
-  accent: string;
-  onAccent: string;
-  panel: string;
-  border: string;
-};
-
-/**
- * الفاتح = ورقة كريمي زي المطبوع على خلفية التطبيق الغامقة.
- * الغامق = صفحة غامقة ونص أبيض وأرقام ذهبي فاتح.
- */
-export const MUSHAF_PALETTE: Record<MushafTheme, MushafPalette> = {
-  light: {
-    canvas: "#08182B",
-    paper: "#FBF6EC",
-    ink: "#14202B",
-    gold: "#B8862B",
-    goldLine: "rgba(184,134,43,0.55)",
-    muted: "#6E7A85",
-    highlight: "rgba(184,134,43,0.18)",
-    chip: "#FFF4D6",
-    chipInk: "#8A6520",
-    accent: "#1F7A6B",
-    onAccent: "#04211D",
-    panel: "#0D2033",
-    border: "rgba(184,134,43,0.35)",
-  },
-  dark: {
-    canvas: "#050F1C",
-    paper: "#112637",
-    ink: "#F5FAFC",
-    gold: "#F2C14E",
-    goldLine: "rgba(242,193,78,0.45)",
-    muted: "#8FA2B4",
-    highlight: "rgba(242,193,78,0.22)",
-    chip: "#123A32",
-    chipInk: "#F2C14E",
-    accent: "#2DD4BF",
-    onAccent: "#04211D",
-    panel: "#0D2033",
-    border: "rgba(242,193,78,0.28)",
-  },
-};
 
 const PAGE_CACHE = new Map<number, AyahLine[]>();
 

@@ -370,7 +370,7 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
           <MaterialIcons name="bookmarks" size={15} color={palette.accent} />
         </Pressable>
         <Pressable onPress={() => setJumpOpen(true)} style={[styles.pagePill, { backgroundColor: palette.panel }]}>
-          <Text style={[styles.pagePillText, { color: palette.ink }]}>
+          <Text style={[styles.pagePillText, { color: palette.panelInk }]}>
             {t(`صفحة ${arabicNumber(page)} من ${arabicNumber(MUSHAF_PAGE_COUNT)}`, `Page ${page} of ${MUSHAF_PAGE_COUNT}`)}
           </Text>
         </Pressable>
@@ -461,7 +461,7 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
                 <MaterialIcons name="close" size={18} color={palette.muted} />
               </Pressable>
             </View>
-            <Text style={{ color: palette.ink, fontFamily: "KFGQPC_Hafs", fontSize: 19, lineHeight: 36, textAlign: "right" }}>
+            <Text style={{ color: palette.panelInk, fontFamily: "KFGQPC_Hafs", fontSize: 19, lineHeight: 36, textAlign: "right" }}>
               {sheetAyah?.text ?? ""}
             </Text>
             <View style={{ flexDirection: "row-reverse", gap: 10 }}>
@@ -473,7 +473,7 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
                 style={[styles.sheetAction, { borderColor: palette.border, backgroundColor: sheetSaved ? "rgba(242,193,78,0.14)" : "transparent" }]}
               >
                 <MaterialIcons name={sheetSaved ? "bookmark" : "bookmark-add"} size={18} color={palette.gold} />
-                <Text style={[styles.sheetActionText, { color: palette.ink }]}>{sheetSaved ? t("شيل العلامة", "Unsave") : t("علّم الآية", "Save ayah")}</Text>
+                <Text style={[styles.sheetActionText, { color: palette.panelInk }]}>{sheetSaved ? t("شيل العلامة", "Unsave") : t("علّم الآية", "Save ayah")}</Text>
               </Pressable>
               <Pressable
                 onPress={() => {
@@ -483,7 +483,7 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
                 style={[styles.sheetAction, { borderColor: palette.border }]}
               >
                 <MaterialIcons name="article" size={18} color={palette.gold} />
-                <Text style={[styles.sheetActionText, { color: palette.ink }]}>{t("تفسير الآية", "Tafsir")}</Text>
+                <Text style={[styles.sheetActionText, { color: palette.panelInk }]}>{t("تفسير الآية", "Tafsir")}</Text>
               </Pressable>
               <Pressable
                 onPress={() => {
@@ -493,7 +493,7 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
                 style={[styles.sheetAction, { borderColor: palette.border }]}
               >
                 <MaterialIcons name="play-circle-outline" size={18} color={palette.gold} />
-                <Text style={[styles.sheetActionText, { color: palette.ink }]}>{t("اسمع الآية", "Listen")}</Text>
+                <Text style={[styles.sheetActionText, { color: palette.panelInk }]}>{t("اسمع الآية", "Listen")}</Text>
               </Pressable>
             </View>
           </Pressable>
@@ -513,10 +513,10 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
               </Pressable>
             </View>
             <ScrollView showsVerticalScrollIndicator={false}>
-              <Text style={{ color: palette.ink, fontFamily: "KFGQPC_Hafs", fontSize: 17, lineHeight: 34, textAlign: "right", marginBottom: 10 }}>
+              <Text style={{ color: palette.panelInk, fontFamily: "KFGQPC_Hafs", fontSize: 17, lineHeight: 34, textAlign: "right", marginBottom: 10 }}>
                 {tafsirAyah?.text ?? ""}
               </Text>
-              <Text style={{ color: palette.ink, fontSize: 13.5, lineHeight: 24, textAlign: "right" }}>
+              <Text style={{ color: palette.panelInk, fontSize: 13.5, lineHeight: 24, textAlign: "right" }}>
                 {tafsirAyah
                   ? muyassarFor(tafsirAyah.surah, tafsirAyah.ayah) || t("مفيش تفسير محفوظ للآية دي.", "No tafsir stored for this ayah.")
                   : ""}
@@ -542,7 +542,7 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
             >
               <MaterialIcons name="arrow-forward" size={16} color={palette.accent} />
             </Pressable>
-            <Text style={{ color: palette.ink, fontSize: 16, fontWeight: "800", flex: 1, textAlign: "right" }}>
+            <Text style={{ color: palette.panelInk, fontSize: 16, fontWeight: "800", flex: 1, textAlign: "right" }}>
               {t("المحفوظات", "Saved")}
             </Text>
             <View style={[styles.countPill, { borderColor: palette.border }]}>
@@ -585,7 +585,7 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
                         </View>
                         <Text style={{ color: palette.muted, fontSize: 12, fontWeight: "700" }}>{t("صفحة", "Page")}</Text>
                       </View>
-                      <Text style={{ color: palette.ink, fontSize: 13, fontWeight: "700", textAlign: "right" }}>
+                      <Text style={{ color: palette.panelInk, fontSize: 13, fontWeight: "700", textAlign: "right" }}>
                         {names.map(shortSurahName).join(" · ")}
                       </Text>
                       <Text style={{ color: palette.muted, fontSize: 11, textAlign: "right" }}>{detail}</Text>
@@ -611,10 +611,10 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
                 };
                 return (
                   <View key={`${item.surah}:${item.ayah}`} style={[styles.ayahCard, { backgroundColor: palette.panel, borderColor: palette.border }]}>
-                    <Text style={{ color: palette.ink, fontSize: 12.5, fontWeight: "700", textAlign: "right" }}>
+                    <Text style={{ color: palette.panelInk, fontSize: 12.5, fontWeight: "700", textAlign: "right" }}>
                       {`${shortSurahName(line.surahName)} · ${t("آية", "ayah")} ${arabicNumber(item.ayah)}`}
                     </Text>
-                    <Text numberOfLines={2} style={{ color: palette.ink, fontFamily: "KFGQPC_Hafs", fontSize: 16, lineHeight: 30, textAlign: "right" }}>
+                    <Text numberOfLines={2} style={{ color: palette.panelInk, fontFamily: "KFGQPC_Hafs", fontSize: 16, lineHeight: 30, textAlign: "right" }}>
                       {line.text}
                     </Text>
                     <View style={{ flexDirection: "row-reverse", gap: 14 }}>
@@ -641,7 +641,7 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
             )}
 
             <View style={[styles.howTo, { backgroundColor: palette.panel, borderColor: palette.border }]}>
-              <Text style={{ color: palette.ink, fontSize: 12.5, fontWeight: "800", textAlign: "right" }}>{t("إزاي تحفظ", "How to save")}</Text>
+              <Text style={{ color: palette.panelInk, fontSize: 12.5, fontWeight: "800", textAlign: "right" }}>{t("إزاي تحفظ", "How to save")}</Text>
               <Text style={{ color: palette.muted, fontSize: 11.5, textAlign: "right", lineHeight: 19 }}>
                 {t(
                   "دوس على أي آية واختار «علّم الآية»، و«احفظ الصفحة» من الشريط فوق. كل المحفوظ بيظهر هنا وبيشتغل أوفلاين.",
@@ -652,7 +652,7 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
 
             <View style={[styles.resumeCard, { backgroundColor: palette.panel, borderColor: palette.accent }]}>
               <Text style={{ color: palette.gold, fontSize: 13, fontWeight: "800", textAlign: "right" }}>{t("متابعة القراءة", "Continue reading")}</Text>
-              <Text style={{ color: palette.ink, fontSize: 12.5, fontWeight: "700", textAlign: "right" }}>
+              <Text style={{ color: palette.panelInk, fontSize: 12.5, fontWeight: "700", textAlign: "right" }}>
                 {t(`صفحة ${arabicNumber(page)} · ${shortSurahName(pageSurah?.surahName ?? "")}`, `Page ${page} · ${shortSurahName(pageSurah?.surahName ?? "")}`)}
               </Text>
               <View style={{ height: 8, borderRadius: 999, backgroundColor: palette.border, overflow: "hidden", marginTop: 2 }}>
@@ -682,10 +682,13 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
               style={[styles.howTo, { backgroundColor: palette.panel, borderColor: palette.border, flexDirection: "row-reverse", alignItems: "center", gap: 8 }]}
             >
               <MaterialIcons name="download" size={16} color={palette.accent} />
-              <Text style={{ color: palette.ink, fontSize: 12, fontWeight: "700", flex: 1, textAlign: "right" }}>
+              <Text style={{ color: palette.panelInk, fontSize: 12, fontWeight: "700", flex: 1, textAlign: "right" }}>
                 {bulk
                   ? t(`بينزّل ${arabicNumber(bulk.done)} من ${arabicNumber(MUSHAF_PAGE_COUNT)}`, `Downloading ${bulk.done} of ${MUSHAF_PAGE_COUNT}`)
-                  : t(`حمّل المصحف أوفلاين (~${arabicNumber(Math.round((AVERAGE_PAGE_BYTES * MUSHAF_PAGE_COUNT) / (1024 * 1024)))} م.ب) — متخزن ${arabicNumber(cached)}`, `Download offline (~${Math.round((AVERAGE_PAGE_BYTES * MUSHAF_PAGE_COUNT) / (1024 * 1024))} MB) — ${cached} saved`)}
+                  : t(
+                      `نزّل صور المصحف أوفلاين (~${arabicNumber(Math.round((AVERAGE_PAGE_BYTES * MUSHAF_PAGE_COUNT) / (1024 * 1024)))} م.ب) — محمّل ${arabicNumber(cached)} من ${arabicNumber(MUSHAF_PAGE_COUNT)} صفحة`,
+                      `Download the page images (~${Math.round((AVERAGE_PAGE_BYTES * MUSHAF_PAGE_COUNT) / (1024 * 1024))} MB) — ${cached} of ${MUSHAF_PAGE_COUNT} pages saved`,
+                    )}
               </Text>
             </Pressable>
           </ScrollView>
@@ -696,7 +699,7 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
       <Modal visible={jumpOpen} transparent animationType="fade" onRequestClose={() => setJumpOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setJumpOpen(false)}>
           <Pressable style={[styles.sheet, { backgroundColor: palette.panel, borderColor: palette.border, maxHeight: "80%" }]} onPress={() => undefined}>
-            <Text style={{ color: palette.ink, fontSize: 15, fontWeight: "800", textAlign: "right" }}>{t("اذهب إلى", "Go to")}</Text>
+            <Text style={{ color: palette.panelInk, fontSize: 15, fontWeight: "800", textAlign: "right" }}>{t("اذهب إلى", "Go to")}</Text>
             <View style={{ flexDirection: "row-reverse", gap: 8 }}>
               <TextInput
                 value={jumpValue}
@@ -704,7 +707,7 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
                 keyboardType="number-pad"
                 placeholder={`1 - ${MUSHAF_PAGE_COUNT}`}
                 placeholderTextColor={palette.muted}
-                style={{ flex: 1, borderWidth: 1, borderColor: palette.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 9, color: palette.ink, textAlign: "right" }}
+                style={{ flex: 1, borderWidth: 1, borderColor: palette.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 9, color: palette.panelInk, textAlign: "right" }}
               />
               <Pressable
                 onPress={() => {
@@ -723,7 +726,7 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
               onChangeText={setSurahQuery}
               placeholder={t("دوّر على سورة…", "Search a surah…")}
               placeholderTextColor={palette.muted}
-              style={{ borderWidth: 1, borderColor: palette.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 9, color: palette.ink, textAlign: "right" }}
+              style={{ borderWidth: 1, borderColor: palette.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 9, color: palette.panelInk, textAlign: "right" }}
             />
             <ScrollView style={{ maxHeight: 340 }} showsVerticalScrollIndicator={false}>
               {filteredSurahs.map((item) => (
@@ -736,7 +739,7 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
                   }}
                   style={{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border }}
                 >
-                  <Text style={{ color: palette.ink, fontSize: 13, fontWeight: "700", textAlign: "right" }}>{item.name}</Text>
+                  <Text style={{ color: palette.panelInk, fontSize: 13, fontWeight: "700", textAlign: "right" }}>{item.name}</Text>
                   <Text style={{ color: palette.muted, fontSize: 11 }}>{t(`${arabicNumber(item.ayahCount)} آية`, `${item.ayahCount} ayahs`)}</Text>
                 </Pressable>
               ))}
@@ -749,7 +752,7 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
       <Modal visible={recitersOpen} transparent animationType="fade" onRequestClose={() => setRecitersOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setRecitersOpen(false)}>
           <Pressable style={[styles.sheet, { backgroundColor: palette.panel, borderColor: palette.border }]} onPress={() => undefined}>
-            <Text style={{ color: palette.ink, fontSize: 15, fontWeight: "800", textAlign: "right" }}>{t("اختار القارئ", "Choose reciter")}</Text>
+            <Text style={{ color: palette.panelInk, fontSize: 15, fontWeight: "800", textAlign: "right" }}>{t("اختار القارئ", "Choose reciter")}</Text>
             {RECITERS.map((item) => (
               <Pressable
                 key={item.id}
@@ -761,7 +764,7 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
                 }}
                 style={{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border }}
               >
-                <Text style={{ color: item.id === reciter ? palette.accent : palette.ink, fontSize: 13, fontWeight: "700" }}>{item.name}</Text>
+                <Text style={{ color: item.id === reciter ? palette.accent : palette.panelInk, fontSize: 13, fontWeight: "700" }}>{item.name}</Text>
                 {item.id === reciter ? <MaterialIcons name="check" size={16} color={palette.accent} /> : null}
               </Pressable>
             ))}
