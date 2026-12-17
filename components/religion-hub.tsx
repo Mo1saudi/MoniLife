@@ -1,7 +1,7 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import * as Notifications from "expo-notifications";
 import { useEffect, useMemo, useState } from "react";
-import { AppState, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { AppState, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
 
 import { getAndroidBackgroundReliabilityStatus, openAndroidBatteryOptimizationSettings, openAndroidExactAlarmSettings, type BackgroundReliabilityStatus } from "@/lib/android-background-reliability";
@@ -10,6 +10,7 @@ import { syncPrayerWidgetFromSettings } from "@/lib/prayer-widget";
 import { ADHAN_CATALOG } from "@/lib/adhan-library";
 
 import { findPrayerPlace, resolveDevicePlace, type ResolvedPlace } from "@/lib/prayer-location";
+import { muyassarFor } from "@/lib/tafsir-data";
 import { loadPrayerLog, prayerLoggable, togglePrayerLogged } from "@/lib/prayer-log";
 import { computePrayerTimes, formatClock, formatCountdown, hijriDate, nextPrayer, PRAYER_LABELS, type PrayerKey } from "@/lib/prayer-times";
 import { loadPrayerSettings, type PrayerSettings } from "@/lib/prayer-settings";
@@ -20,12 +21,12 @@ const C = {
   ink: "#EAF7F8", muted: "#7E96A8", gold: "#F2C14E", purple: "#B59CFF", border: "rgba(255,255,255,0.06)",
 };
 
-const AYAHS: { text: string; ref: string }[] = [
-  { text: "﴿وَأَقِمِ الصَّلَاةَ لِذِكْرِي﴾", ref: "طه ١٤" },
-  { text: "﴿إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَّوْقُوتًا﴾", ref: "النساء ١٠٣" },
-  { text: "﴿وَاسْتَعِينُوا بِالصَّبْرِ وَالصَّلَاةِ﴾", ref: "البقرة ٤٥" },
-  { text: "﴿فَاذْكُرُونِي أَذْكُرْكُمْ﴾", ref: "البقرة ١٥٢" },
-  { text: "﴿وَمَن يَتَّقِ اللَّهَ يَجْعَل لَّهُ مَخْرَجًا﴾", ref: "الطلاق ٢" },
+const AYAHS: { text: string; ref: string; surah: number; ayah: number }[] = [
+  { text: "﴿وَأَقِمِ الصَّلَاةَ لِذِكْرِي﴾", ref: "طه ١٤", surah: 20, ayah: 14 },
+  { text: "﴿إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَّوْقُوتًا﴾", ref: "النساء ١٠٣", surah: 4, ayah: 103 },
+  { text: "﴿وَاسْتَعِينُوا بِالصَّبْرِ وَالصَّلَاةِ﴾", ref: "البقرة ٤٥", surah: 2, ayah: 45 },
+  { text: "﴿فَاذْكُرُونِي أَذْكُرْكُمْ﴾", ref: "البقرة ١٥٢", surah: 2, ayah: 152 },
+  { text: "﴿وَمَن يَتَّقِ اللَّهَ يَجْعَل لَّهُ مَخْرَجًا﴾", ref: "الطلاق ٢", surah: 65, ayah: 2 },
 ];
 
 const ORDER: PrayerKey[] = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
@@ -119,6 +120,7 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
   const hijri = hijriDate(now, settings?.hijriAdjustmentDays ?? 0);
   const hijriLabel = isArabic ? hijri.textAr : hijri.text;
   const ayah = AYAHS[now.getDate() % AYAHS.length];
+  const [tafsirOpen, setTafsirOpen] = useState(false);
   const loggedToday = ORDER;
   const doneCount = loggedToday.filter((key) => logged.includes(key)).length;
 
@@ -280,11 +282,40 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
       </Pressable>
 
       {/* آية اليوم بخط المصحف، في إطار دهبي هادي */}
-      <Pressable onPress={onOpenMushaf} style={({ pressed }) => [{ marginTop: 16, backgroundColor: C.raised, borderWidth: 1, borderColor: "rgba(242,193,78,0.28)", borderRadius: 22, padding: 18, alignItems: "center", gap: 8 }, pressed && { opacity: 0.85 }]}>
+      <Pressable onPress={() => setTafsirOpen(true)} style={({ pressed }) => [{ marginTop: 16, backgroundColor: C.raised, borderWidth: 1, borderColor: "rgba(242,193,78,0.28)", borderRadius: 22, padding: 18, alignItems: "center", gap: 8 }, pressed && { opacity: 0.85 }]}>
         <Text style={{ color: C.gold, fontSize: 11, fontWeight: "800", letterSpacing: 1 }}>{t("آية اليوم", "Ayah of the day")}</Text>
         <Text style={{ color: C.ink, fontSize: 20, lineHeight: 38, textAlign: "center", fontFamily: "KFGQPC_Hafs" }}>{ayah.text}</Text>
         <Text style={{ color: C.muted, fontSize: 11 }}>{ayah.ref}</Text>
+        <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 4, marginTop: 2 }}>
+          <MaterialIcons name="menu-book" size={13} color={C.gold} />
+          <Text style={{ color: C.gold, fontSize: 10.5, fontWeight: "700" }}>{t("اضغط للتفسير", "Tap for tafsir")}</Text>
+        </View>
       </Pressable>
+
+      <Modal transparent visible={tafsirOpen} animationType="fade" onRequestClose={() => setTafsirOpen(false)}>
+        <Pressable style={{ flex: 1, backgroundColor: "rgba(2,8,16,0.65)", justifyContent: "center", padding: 22 }} onPress={() => setTafsirOpen(false)}>
+          <Pressable onPress={() => undefined} style={{ backgroundColor: C.raised, borderRadius: 24, borderWidth: 1, borderColor: "rgba(242,193,78,0.35)", padding: 20, gap: 14 }}>
+            <View style={{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between" }}>
+              <Text style={{ color: C.gold, fontSize: 12, fontWeight: "800" }}>{t("تفسير الآية", "Ayah tafsir")}</Text>
+              <Pressable onPress={() => setTafsirOpen(false)} hitSlop={10}>
+                <MaterialIcons name="close" size={18} color={C.muted} />
+              </Pressable>
+            </View>
+            <Text style={{ color: C.ink, fontSize: 19, lineHeight: 34, textAlign: "center", fontFamily: "KFGQPC_Hafs" }}>{ayah.text}</Text>
+            <Text style={{ color: C.muted, fontSize: 11, textAlign: "center" }}>{ayah.ref}</Text>
+            <View style={{ height: 1, backgroundColor: "rgba(242,193,78,0.22)" }} />
+            <ScrollView style={{ maxHeight: 260 }} showsVerticalScrollIndicator={false}>
+              <Text style={{ color: C.ink, fontSize: 14, lineHeight: 26, textAlign: "right" }}>
+                {muyassarFor(ayah.surah, ayah.ayah) || t("مفيش تفسير محفوظ للآية دي.", "No tafsir stored for this ayah.")}
+              </Text>
+            </ScrollView>
+            <Text style={{ color: C.muted, fontSize: 10.5, textAlign: "right" }}>{t("المصدر: تفسير الميسر — مجمع الملك فهد لطباعة المصحف الشريف", "Source: Muyassar tafsir, King Fahd Quran Printing Complex")}</Text>
+            <Pressable onPress={() => { setTafsirOpen(false); onOpenMushaf(); }} style={{ backgroundColor: C.gold, borderRadius: 14, paddingVertical: 11, alignItems: "center" }}>
+              <Text style={{ color: "#08182B", fontWeight: "800", fontSize: 13 }}>{t("افتح في المصحف", "Open in the mushaf")}</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </ScrollView>
   );
 }
