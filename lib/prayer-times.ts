@@ -176,7 +176,10 @@ export function formatCountdownWords(target: Date, now: Date, isArabic = false, 
     const body = totalMinutes === 0 ? "under a minute" : hours === 0 ? `${minutes}m` : minutes === 0 ? `${hours}h` : `${hours}h ${minutes}m`;
     return withPrefix ? `in ${body}` : body;
   }
-  const body = totalMinutes === 0 ? "أقل من دقيقة" : hours === 0 ? minutesWord(minutes) : minutes === 0 ? hoursWord(hours) : `${hoursWord(hours)} و${minutesWord(minutes)}`;
+  // A conjunction between two isolated numbers reads as «25و» at small sizes, so a countdown with
+  // both hours and minutes is written as a clock: «بعد 7:25 ساعة» leaves nothing to misread.
+  const clockBody = `${ltrNumber(`${hours}:${String(minutes).padStart(2, "0")}`)} ساعة`;
+  const body = totalMinutes === 0 ? "أقل من دقيقة" : hours === 0 ? minutesWord(minutes) : minutes === 0 ? hoursWord(hours) : clockBody;
   return withPrefix ? `بعد ${body}` : body;
 }
 

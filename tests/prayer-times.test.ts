@@ -99,10 +99,10 @@ describe("formatCountdownWords", () => {
   const at = (h: number, m: number) => new Date(2026, 11, 17, h, m, 0);
 
   it("reads as words in Arabic, never mixing letters into the digits", () => {
-    expect(formatCountdownWords(at(16, 58), at(14, 39), true)).toBe("بعد ساعتين و\u206619\u2069 دقيقة");
-    expect(formatCountdownWords(at(16, 58), at(15, 39), true)).toBe("بعد ساعة و\u206619\u2069 دقيقة");
+    expect(formatCountdownWords(at(16, 58), at(14, 39), true)).toBe("بعد \u20662:19\u2069 ساعة");
+    expect(formatCountdownWords(at(16, 58), at(15, 39), true)).toBe("بعد \u20661:19\u2069 ساعة");
     expect(formatCountdownWords(at(16, 58), at(16, 39), true)).toBe("بعد \u206619\u2069 دقيقة");
-    expect(formatCountdownWords(at(19, 30), at(14, 39), true)).toBe("بعد \u20664\u2069 ساعات و\u206651\u2069 دقيقة");
+    expect(formatCountdownWords(at(19, 30), at(14, 39), true)).toBe("بعد \u20664:51\u2069 ساعة");
     expect(formatCountdownWords(at(16, 58), at(15, 58), true)).toBe("بعد ساعة");
     expect(formatCountdownWords(at(16, 58), at(16, 58), true)).toBe("بعد أقل من دقيقة");
   });
@@ -122,7 +122,7 @@ describe("formatCountdownWords", () => {
     expect(shownGap).toBe(2 * 60 + 19);
     expect(formatCountdownWords(maghrib, now, false)).toBe("in 2h 19m");
     // الأرقام بتتحاط في عزل LTR جوه السطر العربي، وده المطلوب.
-    expect(formatCountdownWords(maghrib, now, true)).toBe("بعد ساعتين و\u206619\u2069 دقيقة");
+    expect(formatCountdownWords(maghrib, now, true)).toBe("بعد \u20662:19\u2069 ساعة");
   });
 });
 

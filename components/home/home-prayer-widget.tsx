@@ -79,7 +79,7 @@ export function HomePrayerWidget({ isArabic, scope, tasks, onToggleTask, onOpenP
 
       <View style={styles.metaRow}>
         <View style={styles.metaItem}><MaterialIcons name="explore" size={13} color={colors.cyan} /><Text style={styles.metaText}>{t("القبلة", "Qibla")} {bearing === null ? "—" : ltrNumber(`${arabicDigits(bearing)}°`)}</Text></View>
-        <View style={[styles.metaItem, { flexShrink: 1 }]}><MaterialIcons name="alarm" size={13} color={colors.cyan} /><Text style={styles.metaText} numberOfLines={1}>{t("المنبّه الجاي", "Next alarm")} {nextReminder ? `${nextReminder.title} · ${formatClock(nextReminder.at, isArabic)}` : t("مفيش", "None")}</Text></View>
+        <View style={[styles.metaItem, { flexShrink: 1 }]}><MaterialIcons name="alarm" size={13} color={colors.cyan} /><Text style={styles.metaText} numberOfLines={1}>{t("المنبه الجاي", "Next alarm")} {nextReminder ? `${nextReminder.title} · ${formatClock(nextReminder.at, isArabic)}` : t("مفيش", "None")}</Text></View>
       </View>
 
       <View style={styles.dotsRow}>
