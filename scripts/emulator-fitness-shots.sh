@@ -498,6 +498,18 @@ add_expense() {
   return 0
 }
 
+echo "== five-tab shell =="
+shot 00-today-five-tabs
+tap_exact "أنا" >/dev/null 2>&1 || tap_text "أنا" >/dev/null 2>&1 || echo "me tab missing"
+sleep 3
+shot 00b-me-hub
+dump_texts
+tap_exact "المهام" >/dev/null 2>&1 || tap_text "المهام" >/dev/null 2>&1 || echo "tasks tile missing"
+sleep 3
+shot 00c-tasks-from-me
+tap_exact "أنا" >/dev/null 2>&1 || tap_text "أنا" >/dev/null 2>&1 || true
+sleep 2
+
 echo "== fitness tab =="
 go_fitness || { shot 02-fitness-FAILED; dump_texts; logcat_dump; exit 1; }
 shot 01-fitness-empty
