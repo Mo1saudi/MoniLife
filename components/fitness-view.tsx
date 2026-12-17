@@ -205,6 +205,7 @@ export function FitnessView({ t, state, onChange }: { t: (ar: string, en: string
                   <Pressable
                     onPress={() => toggleSet(entry.id, index)}
                     accessibilityRole="checkbox"
+                    accessibilityLabel={set.done ? t("سِت مكتمل", "Set done") : t("تم", "Done")}
                     accessibilityState={{ checked: set.done }}
                     style={({ pressed }) => [styles.setCheck, set.done && styles.setCheckDone, pressed && styles.pressed]}
                   >
