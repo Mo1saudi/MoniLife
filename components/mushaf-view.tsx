@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
 
+import { MushafPagesView } from "@/components/mushaf-pages-view";
 import { QURAN_INDEX, surahAyahs, surahMeta } from "@/lib/quran-data";
 import { muyassarFor } from "@/lib/tafsir-data";
 
@@ -50,7 +51,7 @@ export const RECITERS = [
 export const TAFSIR_EDITIONS = [{ id: "muyassar", name: "تفسير الميسر" }] as const;
 
 type ReciterId = (typeof RECITERS)[number]["id"];
-type Tab = "read" | "tafsir" | "listen";
+type Tab = "pages" | "read" | "tafsir" | "listen";
 type Bookmark = { surah: number; ayah: string; at: number; /** أول كلمات الآية، عشان تتعرف في القايمة */ text?: string };
 
 type Saved = {
@@ -83,7 +84,7 @@ export function MushafView({ isArabic = true, initialSurah = 1 }: Props) {
   const [size, setSize] = useState(24);
   const [surahId, setSurahId] = useState(initialSurah);
   const [mode, setMode] = useState<"index" | "reader">("index");
-  const [tab, setTab] = useState<Tab>("read");
+  const [tab, setTab] = useState<Tab>("pages");
   const [query, setQuery] = useState("");
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [reciter, setReciter] = useState<ReciterId>(RECITERS[0].id);
@@ -351,6 +352,7 @@ export function MushafView({ isArabic = true, initialSurah = 1 }: Props) {
 
       <View style={[styles.tabs, { borderBottomColor: palette.border }]}>
         {([
+          { id: "pages", label: t("المصحف", "Mushaf"), icon: "menu-book" },
           { id: "read", label: t("قراءة", "Read"), icon: "auto-stories" },
           { id: "tafsir", label: t("تفسير", "Tafsir"), icon: "article" },
           { id: "listen", label: t("استماع", "Listen"), icon: "headphones" },
@@ -409,6 +411,9 @@ export function MushafView({ isArabic = true, initialSurah = 1 }: Props) {
         </View>
       ) : null}
 
+      {tab === "pages" ? (
+        <MushafPagesView isArabic={isArabic} theme={theme} />
+      ) : (
       <ScrollView
         ref={(node) => {
           scrollRef.current = node;
@@ -467,6 +472,7 @@ export function MushafView({ isArabic = true, initialSurah = 1 }: Props) {
           )}
         </Text>
       </ScrollView>
+      )}
 
       {notice ? (
         <View style={[styles.notice, { backgroundColor: palette.page, borderColor: palette.border }]}>
