@@ -8,7 +8,7 @@ OUT="${OUT_DIR:-/tmp/emulator-shots}"
 APK="${APK_PATH:-android/app/build/outputs/apk/release/app-release.apk}"
 mkdir -p "$OUT"
 
-shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "shot: $1"; }
+shot() { ensure_app_foreground >/dev/null 2>&1 || true; sleep 1; adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "shot: $1"; }
 
 dump_texts() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
@@ -29,6 +29,73 @@ tap_text() {
   adb shell input tap $point
   sleep 2
   return 0
+}
+
+# «الأذان» is a substring of «صوت الأذان» and «تنبيه قبل الأذان», so a contains-match can land on
+# the settings row instead of the library. These two only ever match the whole label.
+cat > /tmp/find_exact.py <<'PYEOF'
+import re, sys
+label = sys.argv[1].strip()
+try:
+    xml = open("/tmp/ui.xml", encoding="utf-8").read()
+except Exception:
+    sys.exit(0)
+candidates = []
+for node in re.findall(r"<node[^>]*>", xml):
+    text = (re.search(r'text="([^"]*)"', node) or [None, ""])[1].strip()
+    desc = (re.search(r'content-desc="([^"]*)"', node) or [None, ""])[1].strip()
+    if label not in (text, desc):
+        continue
+    bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not bounds:
+        continue
+    x1, y1, x2, y2 = map(int, bounds.groups())
+    if x2 - x1 <= 0 or y2 - y1 <= 0:
+        continue
+    clickable = re.search(r'clickable="true"', node) is not None
+    candidates.append((0 if clickable else 1, (x1 + x2) // 2, (y1 + y2) // 2))
+if candidates:
+    candidates.sort()
+    print(f"{candidates[0][1]} {candidates[0][2]}")
+PYEOF
+
+tap_exact() {
+  local label="$1"
+  refresh_dump
+  local point
+  point=$(python3 /tmp/find_exact.py "$label")
+  if [ -z "$point" ]; then
+    return 1
+  fi
+  echo "tap exact '$label' at $point"
+  adb shell input tap $point
+  sleep 2
+  return 0
+}
+
+verify_text() {
+  refresh_dump
+  [ -s /tmp/ui.xml ] && grep -q "$1" /tmp/ui.xml
+}
+
+# Tap a label and prove the target screen arrived. A tap that lands while the app is still
+# animating does nothing and leaves the shot on the previous screen, which is how the first
+# adhan run photographed the hub instead of the library.
+open_expect() {
+  local label="$1" expect="$2" tries="${3:-4}" i=0
+  while [ "$i" -lt "$tries" ]; do
+    ensure_app_foreground
+    if tap_exact "$label"; then
+      sleep 3
+      if verify_text "$expect"; then echo "opened '$expect' via '$label'"; return 0; fi
+      echo "'$expect' not on screen after tapping '$label'"
+    else
+      echo "'$label' not found on screen"
+    fi
+    i=$((i + 1))
+    sleep 2
+  done
+  return 1
 }
 
 logcat_dump() {
@@ -343,29 +410,32 @@ shot 05-after-resize
 dump_texts
 
 echo "== adhan library =="
-tap_text "العبادة" >/dev/null 2>&1 || true
-sleep 4
+open_expect "العبادة" "أدوات" 4 || echo "worship tab did not open"
+sleep 2
 shot 10-worship-tab
 dump_texts
 
-# the hub row is titled «الأذان» with the note «8 صوت · اختيار المؤذن»
-tap_text_scroll "الأذان" 5 || echo "adhan row not found"
-sleep 4
-ensure_app_foreground
-shot 11-adhan-library
-dump_texts
+# the hub row is titled «الأذان» with the note «8 صوت · اختيار المؤذن»; the library screen's own
+# title is «مكتبة الأذان», which is the proof the tap actually navigated.
+if open_expect "الأذان" "مكتبة الأذان" 4; then
+  sleep 2
+  shot 11-adhan-library
+  dump_texts
 
-adb shell input swipe 540 1600 540 1000 350 >/dev/null 2>&1 || true
-sleep 3
-ensure_app_foreground
-shot 12-adhan-credit
-dump_texts
+  adb shell input swipe 540 1500 540 900 400 >/dev/null 2>&1 || true
+  sleep 3
+  shot 12-adhan-credit
+  dump_texts
 
-adb shell input swipe 540 1600 540 1100 350 >/dev/null 2>&1 || true
-sleep 3
-ensure_app_foreground
-shot 13-adhan-credit-2
-dump_texts
+  adb shell input swipe 540 1500 540 950 400 >/dev/null 2>&1 || true
+  sleep 3
+  shot 13-adhan-credit-2
+  dump_texts
+else
+  echo "MISSING: adhan library screen"
+  shot 11-adhan-library
+  dump_texts
+fi
 
 logcat_dump
 

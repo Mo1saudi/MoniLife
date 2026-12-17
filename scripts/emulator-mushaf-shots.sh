@@ -33,6 +33,73 @@ tap_text() {
   return 0
 }
 
+# «الأذان» is a substring of «صوت الأذان» and «تنبيه قبل الأذان», so a contains-match can land on
+# the settings row instead of the library. These two only ever match the whole label.
+cat > /tmp/find_exact.py <<'PYEOF'
+import re, sys
+label = sys.argv[1].strip()
+try:
+    xml = open("/tmp/ui.xml", encoding="utf-8").read()
+except Exception:
+    sys.exit(0)
+candidates = []
+for node in re.findall(r"<node[^>]*>", xml):
+    text = (re.search(r'text="([^"]*)"', node) or [None, ""])[1].strip()
+    desc = (re.search(r'content-desc="([^"]*)"', node) or [None, ""])[1].strip()
+    if label not in (text, desc):
+        continue
+    bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not bounds:
+        continue
+    x1, y1, x2, y2 = map(int, bounds.groups())
+    if x2 - x1 <= 0 or y2 - y1 <= 0:
+        continue
+    clickable = re.search(r'clickable="true"', node) is not None
+    candidates.append((0 if clickable else 1, (x1 + x2) // 2, (y1 + y2) // 2))
+if candidates:
+    candidates.sort()
+    print(f"{candidates[0][1]} {candidates[0][2]}")
+PYEOF
+
+tap_exact() {
+  local label="$1"
+  refresh_dump
+  local point
+  point=$(python3 /tmp/find_exact.py "$label")
+  if [ -z "$point" ]; then
+    return 1
+  fi
+  echo "tap exact '$label' at $point"
+  adb shell input tap $point
+  sleep 2
+  return 0
+}
+
+verify_text() {
+  refresh_dump
+  [ -s /tmp/ui.xml ] && grep -q "$1" /tmp/ui.xml
+}
+
+# Tap a label and prove the target screen arrived. A tap that lands while the app is still
+# animating does nothing and leaves the shot on the previous screen, which is how the first
+# adhan run photographed the hub instead of the library.
+open_expect() {
+  local label="$1" expect="$2" tries="${3:-4}" i=0
+  while [ "$i" -lt "$tries" ]; do
+    ensure_app_foreground
+    if tap_exact "$label"; then
+      sleep 3
+      if verify_text "$expect"; then echo "opened '$expect' via '$label'"; return 0; fi
+      echo "'$expect' not on screen after tapping '$label'"
+    else
+      echo "'$label' not found on screen"
+    fi
+    i=$((i + 1))
+    sleep 2
+  done
+  return 1
+}
+
 logcat_dump() {
   adb logcat -d -t 800 > "$OUT/logcat.txt" 2>/dev/null || true
   echo "== logcat errors =="
@@ -359,17 +426,26 @@ sleep 8
 ensure_app_foreground
 pass_first_run_gates || true
 ensure_app_foreground
-tap_text "العبادة" >/dev/null 2>&1 || true
-sleep 4
+open_expect "العبادة" "أدوات" 4 || echo "worship tab did not open"
+sleep 2
 shot 10-worship-tab
 dump_texts
-tap_text_scroll "المصحف" 4 || echo "mushaf entry not found"
-sleep 6
-shot 11-page-light
-dump_texts
+# The hub row is titled «المصحف»; the page itself carries the «احفظ الصفحة» pill, which is the
+# proof the tap navigated instead of landing on the prayer card above it.
+if open_expect "المصحف" "احفظ الصفحة" 4; then
+  sleep 4
+  shot 11-page-light
+  dump_texts
+else
+  echo "MISSING: mushaf page did not open; stopping so the artifact cannot be mistaken for evidence"
+  shot 11-page-light
+  dump_texts
+  logcat_dump
+  exit 0
+fi
 
 echo "== save the page =="
-tap_text "احفظ الصفحة" || echo "save-page pill not found"
+tap_exact "احفظ الصفحة" || echo "save-page pill not found"
 sleep 3
 shot 12-page-saved-light
 dump_texts
@@ -378,13 +454,13 @@ echo "== ayah sheet, light =="
 open_ayah_sheet || true
 shot 13-ayah-sheet-light
 dump_texts
-tap_text "علّم الآية" || echo "save-ayah action not found"
+tap_exact "علّم الآية" || echo "save-ayah action not found"
 sleep 3
 shot 14-ayah-saved-light
 dump_texts
 
 echo "== dark mode =="
-tap_text "المظهر" || echo "theme toggle not found"
+tap_exact "المظهر" || echo "theme toggle not found"
 sleep 3
 shot 20-page-dark
 dump_texts
@@ -393,7 +469,7 @@ echo "== ayah sheet, dark =="
 open_ayah_sheet || true
 shot 21-ayah-sheet-dark
 dump_texts
-tap_text "تفسير الآية" || echo "tafsir action not found"
+tap_exact "تفسير الآية" || echo "tafsir action not found"
 sleep 3
 shot 22-tafsir-dark
 dump_texts
@@ -401,7 +477,7 @@ adb shell input keyevent 4 >/dev/null 2>&1 || true
 sleep 2
 
 echo "== saved screen =="
-tap_text "المحفوظات" || echo "saved entry not found"
+tap_exact "المحفوظات" || echo "saved entry not found"
 sleep 3
 shot 30-saved-dark
 dump_texts
@@ -409,22 +485,22 @@ adb shell input keyevent 4 >/dev/null 2>&1 || true
 sleep 2
 
 echo "== printed page image =="
-tap_text "صورة الصفحة" || echo "image pill not found"
+tap_exact "صورة الصفحة" || echo "image pill not found"
 sleep 10
 shot 40-image-dark
 dump_texts
-tap_text "المظهر" || true
+tap_exact "المظهر" || true
 sleep 3
 shot 41-image-light
 dump_texts
-tap_text "المصحف" || true
+tap_exact "المصحف" || true
 sleep 3
 shot 42-page-light-again
 dump_texts
 
 echo "== listening: the ayah being recited is highlighted =="
 open_ayah_sheet || true
-tap_text "اسمع الآية" || echo "listen action not found"
+tap_exact "اسمع الآية" || echo "listen action not found"
 sleep 10
 shot 50-playing
 dump_texts
