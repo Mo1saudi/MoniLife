@@ -541,10 +541,12 @@ adb shell pm grant "$PKG" android.permission.RECEIVE_SMS >/dev/null 2>&1 || true
 adb shell appops set "$PKG" READ_SMS allow >/dev/null 2>&1 || true
 
 echo "== the bank message =="
-send_bank_sms "بنك مصر: تم خصم مبلغ 385.00 ج.م من بطاقتك المنتهية بـ 1234 لدى TALABAT بتاريخ 15/12. الرصيد المتاح 12,430.55 ج.م."
+# Dated today in Cairo, so the entry lands on today's bar in the week chart instead of a past day.
+TODAY_DM=$(TZ=Africa/Cairo date +%d/%m)
+send_bank_sms "بنك مصر: تم خصم مبلغ 385.00 ج.م من بطاقتك المنتهية بـ 1234 لدى TALABAT بتاريخ ${TODAY_DM}. الرصيد المتاح 12,430.55 ج.م."
 if ! adb shell content query --uri content://sms/inbox --projection body 2>/dev/null | grep -q "بنك مصر"; then
   echo "arabic body did not survive the console, sending the english form"
-  send_bank_sms "Banque Misr: A purchase of EGP 385.00 was made at TALABAT on 15/12 card ending 1234. Available balance EGP 12,430.55."
+  send_bank_sms "Banque Misr: A purchase of EGP 385.00 was made at TALABAT on ${TODAY_DM} card ending 1234. Available balance EGP 12,430.55."
 fi
 
 echo "== money tab =="
@@ -558,6 +560,13 @@ sleep 2
 tap_switch || { shot 03-tracker-no-switch; dump_texts; }
 sleep 3
 shot 03-tracker-on
+dump_texts
+
+# The summary line sits under the two limit fields, so the panel needs one more swipe before the
+# frame carries both the toggle and «قرأ 1 رسالة بنكية واستورد 1 معاملة».
+adb shell input swipe 540 1700 540 1250 300 >/dev/null 2>&1 || true
+sleep 2
+shot 03b-tracker-panel
 dump_texts
 
 echo "== scan now =="
