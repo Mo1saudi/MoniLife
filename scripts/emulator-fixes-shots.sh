@@ -8,7 +8,7 @@ OUT="${OUT_DIR:-/tmp/emulator-shots}"
 APK="${APK_PATH:-android/app/build/outputs/apk/release/app-release.apk}"
 mkdir -p "$OUT"
 
-shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "shot: $1"; }
+shot() { ensure_app_foreground >/dev/null 2>&1 || true; sleep 1; adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "shot: $1"; }
 
 dump_texts() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
@@ -29,6 +29,73 @@ tap_text() {
   adb shell input tap $point
   sleep 2
   return 0
+}
+
+# «الأذان» is a substring of «صوت الأذان» and «تنبيه قبل الأذان», so a contains-match can land on
+# the settings row instead of the library. These two only ever match the whole label.
+cat > /tmp/find_exact.py <<'PYEOF'
+import re, sys
+label = sys.argv[1].strip()
+try:
+    xml = open("/tmp/ui.xml", encoding="utf-8").read()
+except Exception:
+    sys.exit(0)
+candidates = []
+for node in re.findall(r"<node[^>]*>", xml):
+    text = (re.search(r'text="([^"]*)"', node) or [None, ""])[1].strip()
+    desc = (re.search(r'content-desc="([^"]*)"', node) or [None, ""])[1].strip()
+    if label not in (text, desc):
+        continue
+    bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not bounds:
+        continue
+    x1, y1, x2, y2 = map(int, bounds.groups())
+    if x2 - x1 <= 0 or y2 - y1 <= 0:
+        continue
+    clickable = re.search(r'clickable="true"', node) is not None
+    candidates.append((0 if clickable else 1, (x1 + x2) // 2, (y1 + y2) // 2))
+if candidates:
+    candidates.sort()
+    print(f"{candidates[0][1]} {candidates[0][2]}")
+PYEOF
+
+tap_exact() {
+  local label="$1"
+  refresh_dump
+  local point
+  point=$(python3 /tmp/find_exact.py "$label")
+  if [ -z "$point" ]; then
+    return 1
+  fi
+  echo "tap exact '$label' at $point"
+  adb shell input tap $point
+  sleep 2
+  return 0
+}
+
+verify_text() {
+  refresh_dump
+  [ -s /tmp/ui.xml ] && grep -q "$1" /tmp/ui.xml
+}
+
+# Tap a label and prove the target screen arrived. A tap that lands while the app is still
+# animating does nothing and leaves the shot on the previous screen, which is how the first
+# adhan run photographed the hub instead of the library.
+open_expect() {
+  local label="$1" expect="$2" tries="${3:-4}" i=0
+  while [ "$i" -lt "$tries" ]; do
+    ensure_app_foreground
+    if tap_exact "$label"; then
+      sleep 3
+      if verify_text "$expect"; then echo "opened '$expect' via '$label'"; return 0; fi
+      echo "'$expect' not on screen after tapping '$label'"
+    else
+      echo "'$label' not found on screen"
+    fi
+    i=$((i + 1))
+    sleep 2
+  done
+  return 1
 }
 
 logcat_dump() {
@@ -341,15 +408,30 @@ sleep 14
 recover_app
 dump_texts
 
+# A tab tap that lands while the app is still animating changes nothing and the next shot is a
+# photograph of the previous tab. Every switch has to prove the screen actually moved.
 go() {
-  tap_text "$1" >/dev/null 2>&1 || echo "tab '$1' not tapped"
-  sleep 4
-  ensure_app_foreground
-  sleep 1
+  local label="$1" expect="${2:-}" i=0 before after
+  if [ -n "$expect" ] && verify_text "$expect"; then echo "already on '$label'"; return 0; fi
+  refresh_dump; before=$(md5sum /tmp/ui.xml 2>/dev/null | cut -d" " -f1)
+  while [ "$i" -lt 4 ]; do
+    ensure_app_foreground
+    tap_exact "$label" >/dev/null 2>&1 || tap_text "$label" >/dev/null 2>&1 || true
+    sleep 4
+    refresh_dump
+    if [ -n "$expect" ] && verify_text "$expect"; then echo "tab '$label' open ($expect)"; return 0; fi
+    after=$(md5sum /tmp/ui.xml 2>/dev/null | cut -d" " -f1)
+    if [ -s /tmp/ui.xml ] && [ "$after" != "$before" ]; then echo "tab '$label' changed the screen"; return 0; fi
+    echo "tab '$label' did not change the screen"
+    i=$((i + 1))
+    sleep 2
+  done
+  echo "TAB FAILED: $label"
+  return 1
 }
 
 echo "== today =="
-go "اليوم"
+go "اليوم" "صلوات النهاردة"
 shot 02-today
 dump_texts
 adb shell input swipe 540 1500 540 900 320 >/dev/null 2>&1 || true
@@ -358,7 +440,7 @@ shot 03-today-plan
 dump_texts
 
 echo "== worship =="
-go "العبادة"
+go "العبادة" "أدوات"
 shot 04-worship
 dump_texts
 adb shell input swipe 540 1600 540 1000 320 >/dev/null 2>&1 || true
@@ -375,6 +457,9 @@ dump_texts
 
 echo "== money =="
 go "المال"
+sleep 2
+shot 07a-money-top
+dump_texts
 adb shell input swipe 540 1500 540 1000 320 >/dev/null 2>&1 || true
 sleep 2
 shot 07-money
