@@ -8,7 +8,9 @@ OUT="${OUT_DIR:-/tmp/emulator-shots}"
 APK="${APK_PATH:-android/app/build/outputs/apk/release/app-release.apk}"
 mkdir -p "$OUT"
 
-shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "shot: $1"; }
+# Every shot pulls the app back to the front first: a dialog, a system screen or a rotation can
+# leave the launcher on top and every frame after that is the launcher.
+shot() { ensure_app_foreground >/dev/null 2>&1 || true; sleep 1; adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "shot: $1"; }
 
 dump_texts() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
@@ -350,6 +352,13 @@ open_ayah_sheet() {
 }
 
 echo "== mushaf =="
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 2
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+sleep 8
+ensure_app_foreground
+pass_first_run_gates || true
+ensure_app_foreground
 tap_text "العبادة" >/dev/null 2>&1 || true
 sleep 4
 shot 10-worship-tab
