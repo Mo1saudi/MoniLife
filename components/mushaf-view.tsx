@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
+import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
@@ -98,8 +98,21 @@ export function MushafView({ isArabic = true, initialSurah = 1 }: Props) {
   const scrollRef = useRef<ScrollView | null>(null);
   const palette = THEMES[theme];
   const selectedSaved = Boolean(selectedAyah && bookmarks.some((item) => item.surah === surahId && item.ayah === selectedAyah));
-  const player = useAudioPlayer(null);
-  const status = useAudioPlayerStatus(player);
+  // مش بنفتح مشغّل صوت native غير لما المستخدم يدوس تشغيل فعلًا. فتحه مع الشاشة كان
+  // بيعرّض التطبيق لاستثناء native من محرّك الصوت لحظة الدخول للمصحف.
+  const playerRef = useRef<ReturnType<typeof createAudioPlayer> | null>(null);
+  const [finishedTick, setFinishedTick] = useState(0);
+
+  const ensurePlayer = useCallback(() => {
+    if (!playerRef.current) {
+      const created = createAudioPlayer(null);
+      created.addListener("playbackStatusUpdate", (event: { didJustFinish?: boolean }) => {
+        if (event?.didJustFinish) setFinishedTick((tick) => tick + 1);
+      });
+      playerRef.current = created;
+    }
+    return playerRef.current;
+  }, []);
 
   useEffect(() => {
     void AsyncStorage.getItem(STATE_KEY).then((raw) => {
@@ -148,9 +161,9 @@ export function MushafView({ isArabic = true, initialSurah = 1 }: Props) {
   }, [query]);
 
   const stopPlayback = useCallback(() => {
-    player.pause();
+    playerRef.current?.pause();
     setPlayingAyah(null);
-  }, [player]);
+  }, []);
 
   const openSurah = useCallback(
     (id: number) => {
@@ -209,8 +222,9 @@ export function MushafView({ isArabic = true, initialSurah = 1 }: Props) {
         // التشغيل بيكمل برضه.
       }
       try {
-        player.replace({ uri: reciterUrl(reciter, surahId, ayah) });
-        player.play();
+        const audio = ensurePlayer();
+        audio.replace({ uri: reciterUrl(reciter, surahId, ayah) });
+        audio.play();
         setPlayingAyah(ayah);
         setNotice("");
       } catch {
@@ -218,7 +232,7 @@ export function MushafView({ isArabic = true, initialSurah = 1 }: Props) {
         setTimeout(() => setNotice(""), 2600);
       }
     },
-    [player, reciter, surahId, t],
+    [ensurePlayer, reciter, surahId, t],
   );
 
   const nextAyah = useCallback(() => {
@@ -230,11 +244,14 @@ export function MushafView({ isArabic = true, initialSurah = 1 }: Props) {
   }, [ayahs, playAyah, playingAyah, stopPlayback]);
 
   useEffect(() => {
-    if (status.didJustFinish) nextAyah();
+    if (finishedTick > 0) nextAyah();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status.didJustFinish]);
+  }, [finishedTick]);
 
-  useEffect(() => () => player.pause(), [player]);
+  useEffect(() => () => {
+    playerRef.current?.pause();
+    playerRef.current = null;
+  }, []);
 
   const body = useMemo(
     () =>
