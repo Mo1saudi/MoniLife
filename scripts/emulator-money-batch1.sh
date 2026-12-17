@@ -204,15 +204,26 @@ tap_text_scroll() {
   return 1
 }
 
+# Cold start on the CI emulator sometimes takes longer than one sleep, and a launch that loses the
+# race leaves every later step photographing the launcher. Retry until the app really is focused.
 ensure_app_foreground() {
-  local focus
+  local focus i=0
+  while [ "$i" -lt 4 ]; do
+    focus=$(adb shell dumpsys window 2>/dev/null | grep -m1 "mCurrentFocus" || true)
+    case "$focus" in
+      *"$PKG"*) return 0 ;;
+    esac
+    echo "foreground was: ${focus:-unknown}"
+    adb shell am start -W -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+    sleep 8
+    i=$((i + 1))
+  done
   focus=$(adb shell dumpsys window 2>/dev/null | grep -m1 "mCurrentFocus" || true)
   case "$focus" in
     *"$PKG"*) return 0 ;;
   esac
   echo "foreground was: ${focus:-unknown}"
-  adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
-  sleep 6
+  return 1
 }
 
 cat > /tmp/tap_edit.py <<'PYEOF'
@@ -293,6 +304,9 @@ pass_first_run_gates() {
     elif grep -q "السماح\|Allow" /tmp/ui.xml; then
       echo "permission gate"
       tap_text "السماح" || tap_text "Allow" || true
+    elif grep -qi "nexuslauncher\|launcher" /tmp/ui.xml; then
+      echo "launcher is showing; bringing the app back"
+      ensure_app_foreground >/dev/null 2>&1 || true
     else
       echo "no known gate left"
       return 1
