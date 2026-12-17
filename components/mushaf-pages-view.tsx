@@ -1,9 +1,12 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, TextInput, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, FlatList, Modal, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from "react-native";
 import { Image } from "expo-image";
 import { OmniText as Text } from "@/components/omni-text";
+import { ayahsOnPage } from "@/lib/mushaf-page-map";
+import { muyassarFor } from "@/lib/tafsir-data";
+import { surahMeta } from "@/lib/quran-data";
 
 import {
   AVERAGE_PAGE_BYTES,
@@ -19,6 +22,10 @@ const PAGE_KEY = "omni-life:mushaf:page";
 const PAPER = "#FBF6EC";
 
 const ARABIC_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
+function surahName(id: number) {
+  return surahMeta(id)?.name ?? String(id);
+}
+
 function arabicNumber(value: number | string) {
   return String(value).replace(/\d/g, (digit) => ARABIC_DIGITS[Number(digit)]);
 }
@@ -43,6 +50,7 @@ export function MushafPagesView({ isArabic = true, theme }: Props) {
   const [failed, setFailed] = useState<Record<number, boolean>>({});
   const [cached, setCached] = useState(0);
   const [jumpOpen, setJumpOpen] = useState(false);
+  const [tafsirOpen, setTafsirOpen] = useState(false);
   const [jumpValue, setJumpValue] = useState("");
   const [bulk, setBulk] = useState<{ running: boolean; done: number } | null>(null);
   const stopBulk = useRef(false);
@@ -123,14 +131,18 @@ export function MushafPagesView({ isArabic = true, theme }: Props) {
     ({ item }: { item: number }) => {
       const uri = uris[item];
       return (
-        <View style={{ width, flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 8 }}>
+        <View style={{ width, flex: 1, alignItems: "center", justifyContent: "center" }}>
           {uri ? (
-            <Image
-              source={{ uri }}
-              style={{ width: width - 12, height: height - 210, borderRadius: 10 }}
-              contentFit="contain"
-              transition={120}
-            />
+            // الصفحة بتترسم على لون الورق في الوضعين: الصور خلفيتها شفافة وخطها غامق، فلو حطيناها
+            // على خلفية الدارك مود الغامقة الآيات بتختفي. الوضع الليلي بيغمّق الورقة شوية بس.
+            <View style={{ backgroundColor: PAPER, borderRadius: 4, paddingHorizontal: 2, paddingVertical: 2 }}>
+              <Image
+                source={{ uri }}
+                style={{ width: width - 8, height: height - 200, opacity: dark ? 0.86 : 1 }}
+                contentFit="contain"
+                transition={120}
+              />
+            </View>
           ) : failed[item] ? (
             <Pressable onPress={() => void load(item, true)} style={{ alignItems: "center", gap: 10 }}>
               <MaterialIcons name="cloud-off" size={26} color={muted} />
@@ -152,13 +164,17 @@ export function MushafPagesView({ isArabic = true, theme }: Props) {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: dark ? "#050B18" : "#F1EBDD" }}>
+    <View style={{ flex: 1, backgroundColor: dark ? "#050B18" : "#E7DECB" }}>
       <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: border }}>
         <Pressable onPress={() => setJumpOpen(true)} style={{ flexDirection: "row-reverse", alignItems: "center", gap: 6, borderWidth: 1, borderColor: border, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}>
           <MaterialIcons name="search" size={14} color={accent} />
           <Text style={{ color: ink, fontSize: 12, fontWeight: "700" }}>
             {t(`صفحة ${arabicNumber(page)} من ${arabicNumber(MUSHAF_PAGE_COUNT)}`, `Page ${page} of ${MUSHAF_PAGE_COUNT}`)}
           </Text>
+        </Pressable>
+        <Pressable onPress={() => setTafsirOpen(true)} style={{ flexDirection: "row-reverse", alignItems: "center", gap: 6, borderWidth: 1, borderColor: border, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}>
+          <MaterialIcons name="article" size={14} color={accent} />
+          <Text style={{ color: ink, fontSize: 12, fontWeight: "700" }}>{t("تفسير", "Tafsir")}</Text>
         </Pressable>
         <View style={{ flex: 1 }} />
         <Pressable onPress={() => void startBulk()} style={{ flexDirection: "row-reverse", alignItems: "center", gap: 6, borderWidth: 1, borderColor: border, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}>
@@ -207,7 +223,7 @@ export function MushafPagesView({ isArabic = true, theme }: Props) {
         initialNumToRender={2}
         maxToRenderPerBatch={2}
         removeClippedSubviews
-        style={{ backgroundColor: dark ? "#050B18" : "#F1EBDD" }}
+        style={{ backgroundColor: dark ? "#050B18" : "#E7DECB" }}
       />
 
       <View style={{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 8 }}>
@@ -221,6 +237,36 @@ export function MushafPagesView({ isArabic = true, theme }: Props) {
           <MaterialIcons name="chevron-left" size={20} color={accent} />
         </Pressable>
       </View>
+
+      <Modal visible={tafsirOpen} transparent animationType="fade" onRequestClose={() => setTafsirOpen(false)}>
+        <Pressable style={styles.backdrop} onPress={() => setTafsirOpen(false)}>
+          <Pressable style={[styles.sheet, { backgroundColor: panel, borderColor: border, maxHeight: "80%" }]} onPress={() => undefined}>
+            <View style={{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between" }}>
+              <Text style={{ color: accent, fontSize: 14, fontWeight: "800" }}>
+                {t(`تفسير صفحة ${arabicNumber(page)}`, `Tafsir of page ${page}`)}
+              </Text>
+              <Pressable onPress={() => setTafsirOpen(false)} hitSlop={10}>
+                <MaterialIcons name="close" size={18} color={muted} />
+              </Pressable>
+            </View>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {ayahsOnPage(page).map((ref) => (
+                <View key={`${ref.surah}:${ref.ayah}`} style={{ paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: border, gap: 6 }}>
+                  <Text style={{ color: muted, fontSize: 11 }}>
+                    {t(`سورة ${surahName(ref.surah)} · آية ${arabicNumber(ref.ayah)}`, `Surah ${surahName(ref.surah)} · ayah ${ref.ayah}`)}
+                  </Text>
+                  <Text style={{ color: ink, fontSize: 13.5, lineHeight: 24, textAlign: "right" }}>
+                    {muyassarFor(ref.surah, ref.ayah) || t("مفيش تفسير محفوظ للآية دي.", "No tafsir stored for this ayah.")}
+                  </Text>
+                </View>
+              ))}
+            </ScrollView>
+            <Text style={{ color: muted, fontSize: 10.5, textAlign: "right" }}>
+              {t("المصدر: تفسير الميسر — مجمع الملك فهد لطباعة المصحف الشريف", "Source: Muyassar tafsir, King Fahd Quran Printing Complex")}
+            </Text>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       <Modal visible={jumpOpen} transparent animationType="fade" onRequestClose={() => setJumpOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setJumpOpen(false)}>
