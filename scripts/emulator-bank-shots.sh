@@ -399,7 +399,7 @@ sleep 3
 adb shell pm grant "$PKG" android.permission.READ_SMS >/dev/null 2>&1 || true
 adb emu sms send "+201000000001" "CIB: تم خصم EGP 245.00 من بطاقتك المنتهية 4321 لدى سوبر ماركت النور في 17/12/2026 10:42. الرصيد المتاح EGP 3120.55" >/dev/null 2>&1 || echo "sms 1 not injected"
 sleep 3
-adb emu sms send "+201000000002" "بنك مصر: عملية على حسابك بمبلغ 189.75 جنيه يوم 17/12. للاستفسار اتصل بالبنك" >/dev/null 2>&1 || echo "sms 2 not injected"
+adb emu sms send "+201000000002" "بنك مصر: عملية بمبلغ 189.75 جنيه على حسابك يوم 17/12. للاستفسار اتصل بالبنك" >/dev/null 2>&1 || echo "sms 2 not injected"
 sleep 4
 
 tap_text "المال" >/dev/null 2>&1 || true
@@ -425,7 +425,18 @@ else
 fi
 
 # the message that needs review shows the bank text inside the app
-tap_text_scroll "محتاجة تأكيد" 4 && sleep 3 && shot 21-bank-message && dump_texts
+for i in 1 2 3 4 5 6; do
+  if tap_text "محتاجة تأكيد"; then
+    sleep 3
+    shot 21-bank-message
+    dump_texts
+    break
+  fi
+  adb shell input swipe 540 1900 540 900 350 >/dev/null 2>&1 || true
+  sleep 2
+done
+shot 21b-review-area
+dump_texts
 
 if tap_text "أضف " || tap_text "اكتب المبلغ"; then
   sleep 4
