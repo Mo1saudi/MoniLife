@@ -143,6 +143,36 @@ export function formatCountdown(target: Date, now: Date, isArabic = false) {
   return { hours, minutes, text: isArabic ? `${h}س:${m}د` : `${h}:${m}` };
 }
 
+function minutesWord(minutes: number) {
+  if (minutes === 1) return "دقيقة";
+  if (minutes === 2) return "دقيقتين";
+  if (minutes <= 10) return `${ltrNumber(arabicDigits(minutes))} دقائق`;
+  return `${ltrNumber(arabicDigits(minutes))} دقيقة`;
+}
+
+function hoursWord(hours: number) {
+  if (hours === 1) return "ساعة";
+  if (hours === 2) return "ساعتين";
+  if (hours <= 10) return `${ltrNumber(arabicDigits(hours))} ساعات`;
+  return `${ltrNumber(arabicDigits(hours))} ساعة`;
+}
+
+/**
+ * The countdown as words: «بعد ساعة و١٩ دقيقة». Letters and digits mixed in one run («١س:١٩د»)
+ * interleave under bidi and read as noise, which is why the card never uses that form.
+ */
+export function formatCountdownWords(target: Date, now: Date, isArabic = false, withPrefix = true) {
+  const totalMinutes = Math.max(0, Math.round((target.getTime() - now.getTime()) / 60_000));
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (!isArabic) {
+    const body = totalMinutes === 0 ? "under a minute" : hours === 0 ? `${minutes}m` : minutes === 0 ? `${hours}h` : `${hours}h ${minutes}m`;
+    return withPrefix ? `in ${body}` : body;
+  }
+  const body = totalMinutes === 0 ? "أقل من دقيقة" : hours === 0 ? minutesWord(minutes) : minutes === 0 ? hoursWord(hours) : `${hoursWord(hours)} و${minutesWord(minutes)}`;
+  return withPrefix ? `بعد ${body}` : body;
+}
+
 /** Great-circle bearing from a point to the Kaaba, in degrees clockwise from true north. */
 export function qiblaBearing(latitude: number, longitude: number) {
   const kaabaLat = 21.4225;

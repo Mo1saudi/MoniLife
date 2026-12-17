@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { computePrayerTimes, formatClock, formatCountdown, gregorianDate, hijriDate, nextPrayer, qiblaBearing, solarPosition, julianDay } from "../lib/prayer-times";
+import { computePrayerTimes, formatClock, formatCountdown, formatCountdownWords, gregorianDate, hijriDate, nextPrayer, qiblaBearing, solarPosition, julianDay } from "../lib/prayer-times";
 
 const cairo = { latitude: 30.0444, longitude: 31.2357, timeZoneOffsetMinutes: 120 };
 const cairoDate = new Date(2026, 11, 15);
@@ -92,5 +92,33 @@ describe("formatCountdown", () => {
     const now = new Date(2026, 11, 17, 16, 0, 0);
     const target = new Date(2026, 11, 17, 15, 0, 0);
     expect(formatCountdown(target, now, true)).toMatchObject({ hours: 0, minutes: 0 });
+  });
+});
+
+describe("formatCountdownWords", () => {
+  const at = (h: number, m: number) => new Date(2026, 11, 17, h, m, 0);
+
+  it("reads as words in Arabic, never mixing letters into the digits", () => {
+    expect(formatCountdownWords(at(16, 58), at(14, 39), true)).toBe("بعد ساعتين و\u2066١٩\u2069 دقيقة");
+    expect(formatCountdownWords(at(16, 58), at(15, 39), true)).toBe("بعد ساعة و\u2066١٩\u2069 دقيقة");
+    expect(formatCountdownWords(at(16, 58), at(16, 39), true)).toBe("بعد \u2066١٩\u2069 دقيقة");
+    expect(formatCountdownWords(at(19, 30), at(14, 39), true)).toBe("بعد \u2066٤\u2069 ساعات و\u2066٥١\u2069 دقيقة");
+    expect(formatCountdownWords(at(16, 58), at(15, 58), true)).toBe("بعد ساعة");
+    expect(formatCountdownWords(at(16, 58), at(16, 58), true)).toBe("بعد أقل من دقيقة");
+  });
+
+  it("keeps the short English form", () => {
+    expect(formatCountdownWords(at(16, 58), at(14, 39), false)).toBe("in 2h 19m");
+    expect(formatCountdownWords(at(16, 58), at(16, 39), false)).toBe("in 19m");
+  });
+
+  it("always agrees with the clock times printed beside it", () => {
+    const { times } = computePrayerTimes({ ...cairo, date: new Date(2026, 11, 17) });
+    const maghrib = times.maghrib as Date;
+    const now = new Date(2026, 11, 17, 14, 39, 0);
+    const shownGap = Math.round((maghrib.getTime() - now.getTime()) / 60_000);
+    expect(formatCountdownWords(maghrib, now, false)).toBe(`in ${Math.floor(shownGap / 60)}h ${shownGap % 60}m`);
+    // 4:58 م بالمغرب و2:39 م دلوقتي = ساعتين و19 دقيقة، والكارت لازم يقول كده بالظبط
+    expect(shownGap).toBe(2 * 60 + 19);
   });
 });

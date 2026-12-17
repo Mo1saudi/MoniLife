@@ -10,7 +10,7 @@ import { ADHAN_SOUNDS, loadPrayerSettings, savePrayerSettings, type AdhanSound, 
 import { syncPrayerWidgetFromSettings } from "@/lib/prayer-widget";
 import { adhanAsset } from "@/lib/adhan-library";
 import { QiblaCompass } from "@/components/qibla-compass";
-import { arabicDigits, ltrNumber, computePrayerTimes, formatClock, formatCountdown, hijriDate, nextPrayer, PRAYER_LABELS, PRAYER_METHODS, qiblaBearing, type PrayerKey } from "@/lib/prayer-times";
+import { arabicDigits, ltrNumber, computePrayerTimes, formatClock, formatCountdown, formatCountdownWords, hijriDate, nextPrayer, PRAYER_LABELS, PRAYER_METHODS, qiblaBearing, type PrayerKey } from "@/lib/prayer-times";
 
 const colors = { canvas: "#08182B", card: "#0A1D32", panel: "#0D2033", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "rgba(45,212,191,0.22)", gold: "#F2C14E" };
 
@@ -134,7 +134,7 @@ export function PrayerView({ isArabic, scope, onOpenMushaf, onOpenAdhanLibrary, 
               <Text style={styles.tinyMuted}>{t("الصلاة الجاية", "Next prayer")}</Text>
               <Text style={styles.heroTitle}>{upcoming ? (isArabic ? PRAYER_LABELS[upcoming.key].ar : PRAYER_LABELS[upcoming.key].en) : t("خلصت صلوات النهاردة", "All prayers done today")}{upcoming ? <Text style={styles.heroTime}> {formatClock(upcoming.at, isArabic)}</Text> : null}</Text>
             </View>
-            {upcoming ? <View style={{ alignItems: "flex-end" }}><Text style={styles.tinyMuted}>{t("فاضل", "In")}</Text><Text style={styles.countdown}>{isArabic ? ltrNumber(arabicDigits(formatCountdown(upcoming.at, now).hours) + "س:" + arabicDigits(String(formatCountdown(upcoming.at, now).minutes).padStart(2, "0"))) + " د" : formatCountdown(upcoming.at, now).text}</Text></View> : null}
+            {upcoming ? <View style={{ alignItems: "flex-end" }}><Text style={styles.tinyMuted}>{t("فاضل", "In")}</Text><Text style={styles.countdown}>{formatCountdownWords(upcoming.at, now, isArabic, false)}</Text></View> : null}
           </View>
           {upcoming ? <View style={styles.track}><View style={[styles.fill, { width: `${Math.min(100, Math.max(6, Math.round(((now.getTime() - (times?.times.fajr?.getTime() ?? now.getTime())) / Math.max(1, upcoming.at.getTime() - (times?.times.fajr?.getTime() ?? now.getTime()))) * 100)))}%` }]} /></View> : null}
         </View>

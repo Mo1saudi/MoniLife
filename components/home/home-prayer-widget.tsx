@@ -2,7 +2,7 @@ import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { usePrayerClock } from "@/hooks/use-prayer-clock";
-import { arabicDigits, formatClock, ltrNumber, PRAYER_LABELS, qiblaBearing, type PrayerKey } from "@/lib/prayer-times";
+import { arabicDigits, formatClock, formatCountdownWords, ltrNumber, PRAYER_LABELS, qiblaBearing, type PrayerKey } from "@/lib/prayer-times";
 
 const colors = { card: "#0A1D32", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "rgba(45,212,191,0.22)" };
 
@@ -37,8 +37,6 @@ export function HomePrayerWidget({ isArabic, scope, tasks, onToggleTask, onOpenP
   const { times, hijri, now, upcoming, place, logged } = usePrayerClock(scope);
   const weekday = WEEKDAYS[now.getDay()];
   const bearing = place ? Math.round(qiblaBearing(place.latitude, place.longitude)) : null;
-  const remaining = upcoming ? Math.max(0, Math.round((upcoming.at.getTime() - now.getTime()) / 60_000)) : null;
-  const countdown = remaining === null ? "" : `${arabicDigits(Math.floor(remaining / 60))}س:${arabicDigits(String(remaining % 60).padStart(2, "0"))}د`;
   const gregorian = now.toLocaleDateString(isArabic ? "ar-EG" : "en-GB", { day: "numeric", month: "long", year: "numeric" });
   const open = tasks.filter((task) => !task.done).slice(0, 3);
   const loggedCount = logged.filter((item) => SHOWN.includes(item)).length;
@@ -72,7 +70,7 @@ export function HomePrayerWidget({ isArabic, scope, tasks, onToggleTask, onOpenP
 
       <View style={styles.countdownRow}>
         <Text style={styles.countdownLabel}>{t("الصلاة الجاية", "Next prayer")} <Text style={styles.countdownName}>{upcoming ? (isArabic ? PRAYER_LABELS[upcoming.key].ar : PRAYER_LABELS[upcoming.key].en) : "—"}</Text></Text>
-        <Text style={styles.countdownValue}>{remaining === null ? "—" : t(`بعد ${ltrNumber(countdown)}`, `in ${Math.floor(remaining / 60)}h ${remaining % 60}m`)}</Text>
+        <Text style={styles.countdownValue}>{upcoming ? formatCountdownWords(upcoming.at, now, isArabic) : "—"}</Text>
       </View>
 
       <View style={styles.metaRow}>

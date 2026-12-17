@@ -8,7 +8,9 @@ OUT="${OUT_DIR:-/tmp/emulator-shots}"
 APK="${APK_PATH:-android/app/build/outputs/apk/release/app-release.apk}"
 mkdir -p "$OUT"
 
-shot() { ensure_app_foreground >/dev/null 2>&1 || true; sleep 1; adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "shot: $1"; }
+# كل لقطة بتسجّل ساعة الجهاز معاها: الفرق بين العدّاد والمواقيت المطبوعة لازم يطابق الفرق بين
+# الساعتين، ولولا السطر ده مكنش ينفع نعرف العدّاد صح ولا الجهاز اتأخر.
+shot() { ensure_app_foreground >/dev/null 2>&1 || true; sleep 1; adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "shot: $1 at $(adb shell date 2>/dev/null)"; }
 
 dump_texts() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
@@ -496,6 +498,19 @@ fi
 if grep -q "بموافقة محمد" /tmp/ui.xml; then
   echo "STILL PRESENT: بموافقة محمد"
 fi
+
+echo "== prayer card, both themes =="
+echo "device clock: $(adb shell date 2>/dev/null)"
+echo "device timezone: $(adb shell getprop persist.sys.timezone 2>/dev/null)"
+go "اليوم" "صلوات النهاردة" || true
+adb shell cmd uimode night no >/dev/null 2>&1 || true
+sleep 4
+shot 20-today-light
+adb shell cmd uimode night yes >/dev/null 2>&1 || true
+sleep 4
+shot 21-today-dark
+dump_texts
+echo "device clock at end: $(adb shell date 2>/dev/null)"
 
 echo "== done =="
 ls -la "$OUT"
