@@ -380,7 +380,7 @@ sleep 2
 adb shell am start -n "$PKG/.MainActivity" --es omni-route widgetSettings >/dev/null 2>&1 || true
 sleep 12
 recover_app
-if wait_for "لون الساعة" 6; then
+if wait_for "معاينة حقيقية" 8; then
   echo "launch route opened the widget settings"
 elif tap_text_scroll "شكل ودجت الشاشة الرئيسية" 3; then
   :
