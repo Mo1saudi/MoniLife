@@ -432,6 +432,63 @@ else
   dump_texts
 fi
 
+# فحص سريع لكل تاب: بنفتحه، بناخد لقطة، وبنشوف لو التطبيق لسه عايش. أي تاب بيوقع بيبان هنا.
+echo "== tab sweep =="
+sweep_tab() {
+  local label="$1"; local name="$2"
+  if ! tap_text "$label"; then
+    echo "sweep: tab $name missing"
+    return 0
+  fi
+  sleep 4
+  shot "10-$name"
+  if adb shell pidof "$PKG" >/dev/null 2>&1; then
+    echo "sweep: $name ok"
+  else
+    echo "sweep: APP CRASHED on $name"
+    logcat_dump
+    adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+    sleep 10
+    recover_app
+  fi
+}
+
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 2
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+sleep 12
+recover_app
+sweep_tab "المهام" tasks
+sweep_tab "العادات" habits
+sweep_tab "اليوم" today
+sweep_tab "المال" money
+sweep_tab "العبادة" worship
+sweep_tab "المجتمع" community
+sweep_tab "إعدادات" settings
+
+# جوه العبادة: المصحف وصفحاته، ثم التفسير، ثم الأذان.
+echo "== mushaf =="
+tap_text "العبادة" >/dev/null 2>&1 || true
+sleep 3
+if tap_text_scroll "آية اليوم" 4; then
+  sleep 8
+  if adb shell pidof "$PKG" >/dev/null 2>&1; then
+    shot 11-mushaf-pages
+    dump_texts
+    if tap_text "تفسير"; then
+      sleep 4
+      shot 11b-mushaf-tafsir
+    fi
+    if tap_text "استماع"; then
+      sleep 4
+      shot 11c-mushaf-listen
+    fi
+  else
+    echo "mushaf crashed"
+    logcat_dump
+  fi
+fi
+
 # The provider is only on the home screen when the launcher has bound a host for it.
 widget_bound() {
   adb shell dumpsys appwidget 2>/dev/null | grep -c "provider=ComponentInfo{com.app.omnilifecenter" || true
