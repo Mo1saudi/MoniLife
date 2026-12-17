@@ -23,6 +23,8 @@ export type PrayerWidgetContent = {
   now: string;
   city: string;
   hijri: string;
+  /** «17 ديسمبر 2026» — التاريخ الميلادي اللي بيتعرض جنب الهجري. */
+  gregorian?: string;
   weather: string;
   nextName: string;
   nextTime: string;

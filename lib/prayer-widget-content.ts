@@ -28,6 +28,8 @@ export type ContentInput = {
   times: Record<PrayerKey, Date | null> | null;
   now: Date;
   hijri?: { text?: string; textAr?: string } | null;
+  /** «17 ديسمبر 2026» — الميلادي جنب الهجري. */
+  gregorian?: string;
   cityLabel: string;
   weather?: string;
   /** Tomorrow's fajr, so the widget keeps counting after isha instead of going blank. */
@@ -37,7 +39,7 @@ export type ContentInput = {
 };
 
 /** The exact strings the widget paints. Kept in one place so the preview and the widget agree. */
-export function buildPrayerWidgetContent({ times, now, hijri, cityLabel, weather, tomorrowFajr, order }: ContentInput): PrayerWidgetContent {
+export function buildPrayerWidgetContent({ times, now, hijri, gregorian, cityLabel, weather, tomorrowFajr, order }: ContentInput): PrayerWidgetContent {
   const rows = (order && order.length ? order : DEFAULT_PRAYER_ORDER).filter((key) => WIDGET_DISPLAY_KEYS.includes(key));
   // بعد العشاء مفيش صلاة النهاردة، فالويدجت بيعرض فجر بكرة بدل ما يفضل شرطات.
   // The countdown follows the same rows the widget draws, sunrise included, so the highlighted
@@ -52,6 +54,7 @@ export function buildPrayerWidgetContent({ times, now, hijri, cityLabel, weather
     now: formatClockLatin(now),
     city: cityLabel,
     hijri: hijri?.text ?? hijri?.textAr ?? "",
+    gregorian: gregorian ?? "",
     weather: weather ?? "",
     nextName: upcoming ? PRAYER_LABELS[upcoming.key].ar : "—",
     nextTime: upcoming ? formatClockLatin(upcoming.at) : "",

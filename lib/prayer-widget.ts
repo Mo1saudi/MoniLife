@@ -10,7 +10,7 @@ import type {
 } from "@/modules/prayer-widget/src/PrayerWidget.types";
 import { findPrayerPlace, resolveDevicePlace } from "@/lib/prayer-location";
 import { loadPrayerSettings } from "@/lib/prayer-settings";
-import { computePrayerTimes, hijriDate, PRAYER_LABELS, type PrayerKey } from "@/lib/prayer-times";
+import { computePrayerTimes, gregorianDate, hijriDate, PRAYER_LABELS, type PrayerKey } from "@/lib/prayer-times";
 import { buildPrayerWidgetContent, DEFAULT_PRAYER_ORDER, WIDGET_DISPLAY_KEYS, WIDGET_PRAYER_KEYS, type ContentInput } from "@/lib/prayer-widget-content";
 
 export { buildPrayerWidgetContent, DEFAULT_PRAYER_ORDER, WIDGET_DISPLAY_KEYS, WIDGET_PRAYER_KEYS };
@@ -271,6 +271,7 @@ export async function buildWidgetContentFromSettings(scope: string, now: Date = 
     times: today.times,
     now,
     hijri: hijriDate(now, settings.hijriAdjustmentDays ?? 0),
+    gregorian: gregorianDate(now).text,
     cityLabel: place.labelAr,
     tomorrowFajr: tomorrow.times.fajr,
     order: (widgetConfig.layout.prayerOrder ?? DEFAULT_PRAYER_ORDER) as never,

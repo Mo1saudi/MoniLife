@@ -149,6 +149,19 @@ export function qiblaBearing(latitude: number, longitude: number) {
   return normalizeDegrees(toDegrees(Math.atan2(y, x)));
 }
 
+const GREGORIAN_MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+
+/**
+ * التاريخ الميلادي بالشكل اللي محمد طلبه: «17 ديسمبر 2026» — اليوم والسنة بأرقام إنجليزي
+ * والشهر بالعربي، جنب الهجري مش بدله.
+ */
+export function gregorianDate(date: Date) {
+  const day = date.getDate();
+  const monthName = GREGORIAN_MONTHS[date.getMonth()] ?? "";
+  const year = date.getFullYear();
+  return { day, monthName, year, text: `${day} ${monthName} ${year}` };
+}
+
 const HIJRI_MONTHS = ["مُحَرَّم", "صَفَر", "رَبيع الأوَّل", "رَبيع الآخِر", "جُمادى الأولى", "جُمادى الآخرة", "رَجَب", "شَعْبان", "رَمَضـــان", "شَوَّال", "ذُو القَعْدة", "ذُو الحِجَّة"];
 
 /** Tabular (Kuwaiti algorithm) Hijri date; it can differ by a day from local moon sighting. */

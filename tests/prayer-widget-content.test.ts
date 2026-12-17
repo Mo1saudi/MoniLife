@@ -14,12 +14,19 @@ function contentAt(hour: number, minute = 0) {
     times: today.times,
     now,
     hijri: { textAr: "٥ رجب ١٤٤٨" },
+    gregorian: "17 ديسمبر 2026",
     cityLabel: "القاهرة",
     tomorrowFajr: tomorrow.times.fajr,
   });
 }
 
 describe("prayer widget content", () => {
+  it("carries the gregorian date next to the hijri one", () => {
+    const content = contentAt(9);
+    expect(content.gregorian).toBe("17 ديسمبر 2026");
+    expect(content.hijri).toBe("٥ رجب ١٤٤٨");
+  });
+
   it("carries the real times, not blanks", () => {
     const content = contentAt(9);
     expect(content.city).toBe("القاهرة");

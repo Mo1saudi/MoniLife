@@ -402,10 +402,16 @@ class PrayerWidgetRenderer(private val context: Context) {
       val cityColor = config.el("city", hex(color), 0f, "cairo").color
       canvas.drawText(config.contentCity, width - pad, baseline, paintAt(cityColor, sizePx, "cairo", Paint.Align.RIGHT, shadow, shadowColor))
     }
-    if (showHijri) {
+    if (showHijri || config.contentGregorian.isNotBlank()) {
       val dateColor = config.el("date", hex(color), 0f, "cairo").color
       val align = if (showCity) Paint.Align.CENTER else Paint.Align.RIGHT
-      canvas.drawText(config.contentHijri, if (showCity) width / 2f else width - pad, baseline, paintAt(dateColor, sizePx, "cairo", align, shadow, shadowColor))
+      val gregorian = config.contentGregorian
+      val label = when {
+        config.contentHijri.isBlank() -> gregorian
+        gregorian.isBlank() -> config.contentHijri
+        else -> "$gregorian · ${config.contentHijri}"
+      }
+      canvas.drawText(label, if (showCity) width / 2f else width - pad, baseline, paintAt(dateColor, sizePx, "cairo", align, shadow, shadowColor))
     }
     if (showWeather && config.contentWeather.isNotBlank()) {
       val weatherColor = config.el("weather", hex(color), 0f, "cairo").color
@@ -444,7 +450,8 @@ class PrayerWidgetRenderer(private val context: Context) {
     val showCity = config.option("showCity", true) && config.contentCity.isNotBlank()
     val showHijri = config.option("showHijri", true) && config.contentHijri.isNotBlank()
     val showWeather = config.option("showWeather", true) && config.contentWeather.isNotBlank()
-    val showHeader = showCity || showHijri || showWeather
+    val showGregorian = config.option("showGregorian", true) && config.contentGregorian.isNotBlank()
+    val showHeader = showCity || showHijri || showWeather || showGregorian
     val showClock = config.option("showClock", true)
     val showDayName = config.option("showDayName", true) && config.contentDayName.isNotBlank()
     val showDuration = config.option("showDuration", true) && config.contentDurationWords.isNotBlank()
@@ -457,7 +464,8 @@ class PrayerWidgetRenderer(private val context: Context) {
     val colGap = 3f * s
     val colW = if (perRow > 0) (inner - colGap * (perRow - 1)) / perRow else inner
 
-    val hdrH = if (showHeader) 11f * s else 0f
+    // التاريخ الميلادي بينزل سطر تاني تحت سطر المدينة والهجري، فالرأس بياخد ارتفاعه.
+    val hdrH = if (showHeader) (if (showGregorian) 21f else 11f) * s else 0f
     val durH = if (showDuration) 10f * s else 0f
     val rowGap = 5f * s
     val avail = height - 2f * pad
@@ -536,6 +544,11 @@ class PrayerWidgetRenderer(private val context: Context) {
         canvas.drawText(config.contentWeather, pad, baseline, p)
         val ww = p.measureText(config.contentWeather)
         drawWeather(canvas, pad + ww + 12f * s, baseline - 4f * s, 11.5f * s, accent)
+      }
+      if (showGregorian) {
+        // «17 ديسمبر 2026» — بأرقام إنجليزي زي ما محمد طلب، والشهر بالعربي.
+        val p = paintAt(dateColor, 10f * s, "cairo", Paint.Align.CENTER, shadow, shadowColor)
+        canvas.drawText(config.contentGregorian, width / 2f, baseline + 10.5f * s, p)
       }
       y += hdrH
     }

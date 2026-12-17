@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { computePrayerTimes, formatClock, hijriDate, nextPrayer, qiblaBearing, solarPosition, julianDay } from "../lib/prayer-times";
+import { computePrayerTimes, formatClock, gregorianDate, hijriDate, nextPrayer, qiblaBearing, solarPosition, julianDay } from "../lib/prayer-times";
 
 const cairo = { latitude: 30.0444, longitude: 31.2357, timeZoneOffsetMinutes: 120 };
 const cairoDate = new Date(2026, 11, 15);
@@ -64,6 +64,12 @@ describe("prayer times", () => {
     expect(solar.declination).toBeLessThan(-22);
     expect(solar.declination).toBeGreaterThan(-24);
     expect(Math.abs(solar.equationOfTime)).toBeLessThan(17);
+  });
+
+  it("formats the gregorian date the way the widget shows it", () => {
+    expect(gregorianDate(new Date(2026, 11, 17)).text).toBe("17 ديسمبر 2026");
+    expect(gregorianDate(new Date(2026, 0, 1)).text).toBe("1 يناير 2026");
+    expect(gregorianDate(new Date(2026, 7, 9)).text).toBe("9 أغسطس 2026");
   });
 
   it("formats the clock in arabic and english", () => {
