@@ -53,7 +53,14 @@ export function usePrayerClock(scope: string, enabled = true) {
     return computePrayerTimes({ date: now, latitude: place.latitude, longitude: place.longitude, timeZoneOffsetMinutes: -now.getTimezoneOffset(), methodId: settings.methodId, asrShadowFactor: settings.madhhab === "hanafi" ? 2 : 1 }).times;
   }, [place, settings, now, enabled]);
 
+  // فجر بكرة: عشان الكارت يفضل شغال بعد العشاء بدل ما «الصلاة الجاية» تبقى شرطة.
+  const tomorrowFajr = useMemo(() => {
+    if (!place || !settings) return null;
+    const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+    return computePrayerTimes({ date: tomorrow, latitude: place.latitude, longitude: place.longitude, timeZoneOffsetMinutes: -now.getTimezoneOffset(), methodId: settings.methodId, asrShadowFactor: settings.madhhab === "hanafi" ? 2 : 1 }).times.fajr;
+  }, [place, settings, now]);
+
   const hijri = useMemo(() => hijriDate(now, settings?.hijriAdjustmentDays ?? 0), [now, settings?.hijriAdjustmentDays]);
 
-  return { settings, place, times, hijri, logged, now, upcoming: times ? nextPrayer(times, now) : null, setLogged };
+  return { settings, place, times, hijri, logged, now, upcoming: times ? nextPrayer(times, now, tomorrowFajr) : null, setLogged };
 }

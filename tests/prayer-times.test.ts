@@ -125,3 +125,18 @@ describe("formatCountdownWords", () => {
     expect(formatCountdownWords(maghrib, now, true)).toBe("بعد ساعتين و\u2066١٩\u2069 دقيقة");
   });
 });
+
+describe("nextPrayer after the last prayer of the day", () => {
+  it("rolls to tomorrow's fajr instead of going blank after isha", async () => {
+    const { computePrayerTimes, nextPrayer } = await import("../lib/prayer-times");
+    const at = (y: number, m: number, d: number, h: number, min: number) => new Date(Date.UTC(y, m - 1, d, h, min));
+    const args = { latitude: 30.0444, longitude: 31.2357, timeZoneOffsetMinutes: 120, methodId: "egyptian" as const, asrShadowFactor: 1 };
+    const today = computePrayerTimes({ ...args, date: at(2026, 12, 17, 12, 0) }).times;
+    const tomorrow = computePrayerTimes({ ...args, date: at(2026, 12, 18, 12, 0) }).times;
+    const afterIsha = new Date(today.isha!.getTime() + 60 * 60_000);
+    expect(nextPrayer(today, afterIsha)).toBeNull();
+    const rolled = nextPrayer(today, afterIsha, tomorrow.fajr);
+    expect(rolled?.key).toBe("fajr");
+    expect(rolled?.at.getTime()).toBe(tomorrow.fajr!.getTime());
+  });
+});

@@ -123,13 +123,14 @@ export function computePrayerTimes({ date, latitude, longitude, timeZoneOffsetMi
 const ORDER: PrayerKey[] = ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"];
 
 /** The next prayer after `now`, rolling to tomorrow's Fajr when the day's prayers are done. */
-export function nextPrayer(times: Record<PrayerKey, Date | null>, now: Date): { key: PrayerKey; at: Date } | null {
+export function nextPrayer(times: Record<PrayerKey, Date | null>, now: Date, tomorrowFajr?: Date | null): { key: PrayerKey; at: Date } | null {
   for (const key of ORDER) {
     const at = times[key];
     if (key === "sunrise") continue;
     if (at && at.getTime() > now.getTime()) return { key, at };
   }
-  return null;
+  // بعد العشاء مفيش صلاة النهاردة، فالكارت لازم يعدّ لفجر بكرة بدل ما يفضل بشرطة.
+  return tomorrowFajr ? { key: "fajr", at: tomorrowFajr } : null;
 }
 
 /** Countdown text; the digits follow the interface language so they match the prayer times beside them. */
