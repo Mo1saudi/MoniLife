@@ -74,8 +74,8 @@ tap_exact() {
 }
 
 verify_text() {
-  refresh_dump
-  [ -s /tmp/ui.xml ] && grep -q "$1" /tmp/ui.xml
+  if ! refresh_dump; then return 1; fi
+  grep -q "$1" /tmp/ui.xml
 }
 
 # Tap a label and prove the target screen arrived. A tap that lands while the app is still
@@ -125,11 +125,21 @@ wait_for() {
   return 1
 }
 
+# The live countdown keeps the window from ever going idle, so uiautomator intermittently refuses
+# to dump. Never delete the last good dump before a new one is in hand, and retry until one lands.
 refresh_dump() {
-  rm -f /tmp/ui.xml
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || true
-  [ -s /tmp/ui.xml ] || sleep 1
+  local i=0
+  while [ "$i" -lt 4 ]; do
+    adb shell uiautomator dump --compressed /sdcard/ui.xml >/dev/null 2>&1 || true
+    if adb pull /sdcard/ui.xml /tmp/ui_new.xml >/dev/null 2>&1 && [ -s /tmp/ui_new.xml ]; then
+      mv /tmp/ui_new.xml /tmp/ui.xml
+      return 0
+    fi
+    i=$((i + 1))
+    sleep 1
+  done
+  echo "uiautomator dump failed"
+  return 1
 }
 
 tour_visible() {
