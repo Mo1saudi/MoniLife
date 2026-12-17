@@ -393,6 +393,21 @@ adb wait-for-device
 adb shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true
 adb shell settings put global transition_animation_scale 0 >/dev/null 2>&1 || true
 adb shell settings put global animator_duration_scale 0 >/dev/null 2>&1 || true
+adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
+adb emu geo fix 31.2357 30.0444 >/dev/null 2>&1 || true
+
+# من غير السطور دي التطبيق مش متسطّب أصلاً، فكل am start بيرجع result code=-92 واللانشر بيفضل
+# قدام وكل اللقطات تطلع للاunchر بدل التطبيق.
+echo "== install =="
+adb install -r "$APK" || exit 1
+for perm in android.permission.ACCESS_FINE_LOCATION android.permission.ACCESS_COARSE_LOCATION android.permission.POST_NOTIFICATIONS; do
+  adb shell pm grant "$PKG" "$perm" >/dev/null 2>&1 || true
+done
+
+echo "== device timezone =="
+adb root >/dev/null 2>&1 || true
+sleep 3
+adb shell setprop persist.sys.timezone Africa/Cairo >/dev/null 2>&1 || true
 adb shell settings put system time_zone Africa/Cairo >/dev/null 2>&1 || true
 adb shell svc power stayon true >/dev/null 2>&1 || true
 
