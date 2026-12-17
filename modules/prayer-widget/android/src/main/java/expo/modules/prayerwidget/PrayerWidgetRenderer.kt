@@ -548,22 +548,54 @@ class PrayerWidgetRenderer(private val context: Context) {
     var y = pad
     if (showHeader) {
       val baseline = y + 8.5f * s
-      if (showCity) {
-        val p = paintAt(cityColor, 11f * s, "cairo", Paint.Align.RIGHT, shadow, shadowColor)
-        canvas.drawText(config.contentCity, width - pad, baseline, p)
-        val cw = p.measureText(config.contentCity)
-        drawPin(canvas, width - pad - cw - 8.5f * s, baseline - 4f * s, 12.5f * s, accent)
+      // Mohamed's rule (Dec 18, 2026): the temperature sits on the city line itself — «القاهرة · 21°»
+      // — not on the far end of it. In RTL the city stays rightmost and the degree follows it to the
+      // left, so the two read as one phrase.
+      var citySpan = 0f
+      if (showCity || showWeather) {
+        val cityPaint = paintAt(cityColor, 11f * s, "cairo", Paint.Align.RIGHT, shadow, shadowColor)
+        val tempPaint = paintAt(weatherColor, 11f * s, "cairo", Paint.Align.RIGHT, shadow, shadowColor)
+        val city = if (showCity) config.contentCity else ""
+        val temp = if (showWeather) config.contentWeather else ""
+        val tail = if (city.isNotBlank() && temp.isNotBlank()) " · $temp" else temp
+        val right = width - pad
+        var edge = right
+        if (city.isNotBlank()) {
+          canvas.drawText(city, edge, baseline, cityPaint)
+          edge -= cityPaint.measureText(city)
+        }
+        if (tail.isNotBlank()) {
+          canvas.drawText(tail, edge, baseline, tempPaint)
+          edge -= tempPaint.measureText(tail)
+        }
+        citySpan = right - edge
+        if (showCity) drawPin(canvas, edge - 8.5f * s, baseline - 4f * s, 12.5f * s, accent)
       }
       if (showHijri) {
-        val p = paintAt(dateColor, 10.5f * s, "cairo", Paint.Align.CENTER, shadow, shadowColor)
-        val text = if (inlineDates) "${config.contentHijri} · ${config.contentGregorian}" else config.contentHijri
-        canvas.drawText(text, width / 2f, baseline, p)
-      }
-      if (showWeather) {
-        val p = paintAt(weatherColor, 11f * s, "cairo", Paint.Align.LEFT, shadow, shadowColor)
-        canvas.drawText(config.contentWeather, pad, baseline, p)
-        val ww = p.measureText(config.contentWeather)
-        drawWeather(canvas, pad + ww + 12f * s, baseline - 4f * s, 11.5f * s, accent)
+        val full = if (inlineDates) "${config.contentHijri} · ${config.contentGregorian}" else config.contentHijri
+        // الحرارة على اليمين، فالتاريخ يقعد على الشمال بدل النص عشان مايتلاقاش معاها، وبيصغّر
+        // لو المساحة ضاقت. لو حتى أصغر حجم مش كافي، الهجري لوحده.
+        val align = if (citySpan > 0f) Paint.Align.LEFT else Paint.Align.CENTER
+        val x = if (align == Paint.Align.LEFT) pad else width / 2f
+        val room = width - 2f * pad - citySpan - 12f * s
+        var text = full
+        var size = 10.5f * s
+        var p = paintAt(dateColor, size, "cairo", align, shadow, shadowColor)
+        if (citySpan > 0f) {
+          var guard = 0
+          while (p.measureText(text) > room && guard < 24) {
+            guard += 1
+            if (size > 7.5f * s) {
+              size *= 0.94f
+              p = paintAt(dateColor, size, "cairo", align, shadow, shadowColor)
+            } else if (text == full && full != config.contentHijri) {
+              text = config.contentHijri
+            } else {
+              break
+            }
+          }
+        }
+        if (citySpan <= 0f || p.measureText(text) <= room) canvas.drawText(text, x, baseline, p)
       }
       if (showGregorian && !inlineDates) {
         // «17 ديسمبر 2026» — بأرقام إنجليزي زي ما محمد طلب، والشهر بالعربي.

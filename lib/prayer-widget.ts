@@ -11,6 +11,7 @@ import type {
 import { findPrayerPlace, resolveDevicePlace } from "@/lib/prayer-location";
 import { loadPrayerSettings } from "@/lib/prayer-settings";
 import { cityOffsetMinutes, computePrayerTimes, gregorianDate, hijriDate, PRAYER_LABELS, type PrayerKey } from "@/lib/prayer-times";
+import { widgetWeatherText } from "@/lib/weather";
 import { buildPrayerWidgetContent, DEFAULT_PRAYER_ORDER, WIDGET_DISPLAY_KEYS, WIDGET_PRAYER_KEYS, type ContentInput } from "@/lib/prayer-widget-content";
 
 export { buildPrayerWidgetContent, DEFAULT_PRAYER_ORDER, WIDGET_DISPLAY_KEYS, WIDGET_PRAYER_KEYS };
@@ -273,12 +274,15 @@ export async function buildWidgetContentFromSettings(scope: string, now: Date = 
   const today = build(now);
   const tomorrow = build(new Date(now.getTime() + 24 * 60 * 60 * 1000));
   const widgetConfig = await loadPrayerWidgetConfig(scope);
+  // الحرارة على سطر المدينة: من الإحداثيات اللي الويدجت بيستخدمها أصلًا (GPS أو المدينة اليدوية).
+  const weather = await widgetWeatherText(place, widgetConfig.weatherUnit ?? "c");
   const content = buildPrayerWidgetContent({
     times: today.times,
     now,
     hijri: hijriDate(now, settings.hijriAdjustmentDays ?? 0),
     gregorian: gregorianDate(now).text,
     cityLabel: place.labelAr,
+    weather,
     tomorrowFajr: tomorrow.times.fajr,
     order: (widgetConfig.layout.prayerOrder ?? DEFAULT_PRAYER_ORDER) as never,
   });

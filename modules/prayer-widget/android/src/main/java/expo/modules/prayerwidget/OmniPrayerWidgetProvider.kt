@@ -41,9 +41,11 @@ class OmniPrayerWidgetProvider : AppWidgetProvider() {
       val ids = manager.getAppWidgetIds(ComponentName(context, OmniPrayerWidgetProvider::class.java))
       if (ids == null || ids.isEmpty()) return
       val stored = PrayerWidgetConfig.fromJson(storedJson(context))
-      // The weather line comes from the widget's own fetch; it is blank when we have nothing fresh.
+      // درجة الحرارة على سطر المدينة: قراءة الويدجت الطازة، وإلا اللي التطبيق بعته، وإلا «—».
+      // Mohamed's rule (Dec 18, 2026): no network means a dash, never an old or invented number.
       val wantsWeather = stored.layoutTopLine == "weather+hijri+city" && stored.option("showWeather", true)
-      val config = stored.copy(contentWeather = if (wantsWeather) OmniWeather.cached(context) else "")
+      val weather = if (wantsWeather) OmniWeather.display(context, stored.contentWeather) else ""
+      val config = stored.copy(contentWeather = weather)
       val renderer = PrayerWidgetRenderer(context)
       val density = context.resources.displayMetrics.density
       for (id in ids) {
