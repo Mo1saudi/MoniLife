@@ -12,7 +12,7 @@ import { ADHAN_CATALOG } from "@/lib/adhan-library";
 import { findPrayerPlace, resolveDevicePlace, type ResolvedPlace } from "@/lib/prayer-location";
 import { muyassarFor } from "@/lib/tafsir-data";
 import { loadPrayerLog, prayerLoggable, togglePrayerLogged } from "@/lib/prayer-log";
-import { computePrayerTimes, formatClock, formatCountdown, hijriDate, nextPrayer, PRAYER_LABELS, type PrayerKey } from "@/lib/prayer-times";
+import { cityOffsetMinutes, computePrayerTimes, formatClock, formatCountdown, hijriDate, nextPrayer, PRAYER_LABELS, type PrayerKey } from "@/lib/prayer-times";
 import { loadPrayerSettings, type PrayerSettings } from "@/lib/prayer-settings";
 import type { AdhanStatus } from "@/modules/prayer-widget";
 
@@ -106,7 +106,7 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
 
   const times = useMemo(() => {
     if (!place || !settings) return null;
-    return computePrayerTimes({ date: now, latitude: place.latitude, longitude: place.longitude, timeZoneOffsetMinutes: -now.getTimezoneOffset(), methodId: settings.methodId, asrShadowFactor: settings.madhhab === "hanafi" ? 2 : 1 });
+    return computePrayerTimes({ date: now, latitude: place.latitude, longitude: place.longitude, timeZoneOffsetMinutes: cityOffsetMinutes(settings.placeId, now), methodId: settings.methodId, asrShadowFactor: settings.madhhab === "hanafi" ? 2 : 1 });
   }, [now, place, settings]);
 
   // بعد العشاء مفيش صلاة النهاردة، فبنعرض فجر بكرة بدل ما الكارت يفضل فاضي.
@@ -115,7 +115,7 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
     const next = nextPrayer(times.times, now);
     if (next) return { key: next.key, at: next.at, tomorrow: false };
     const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
-    const tomorrowTimes = computePrayerTimes({ date: tomorrow, latitude: place.latitude, longitude: place.longitude, timeZoneOffsetMinutes: -tomorrow.getTimezoneOffset(), methodId: settings.methodId, asrShadowFactor: settings.madhhab === "hanafi" ? 2 : 1 });
+    const tomorrowTimes = computePrayerTimes({ date: tomorrow, latitude: place.latitude, longitude: place.longitude, timeZoneOffsetMinutes: cityOffsetMinutes(settings.placeId, tomorrow), methodId: settings.methodId, asrShadowFactor: settings.madhhab === "hanafi" ? 2 : 1 });
     const fajr = tomorrowTimes.times.fajr;
     return fajr ? { key: "fajr" as PrayerKey, at: fajr, tomorrow: true } : null;
   }, [now, place, settings, times]);

@@ -2,7 +2,7 @@ import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { usePrayerClock } from "@/hooks/use-prayer-clock";
-import { arabicDigits, formatClock, formatCountdownWords, ltrNumber, PRAYER_LABELS, qiblaBearing, type PrayerKey } from "@/lib/prayer-times";
+import { arabicDigits, egyptOffsetMinutes, formatClock, formatCountdownWords, ltrNumber, PRAYER_LABELS, qiblaBearing, type PrayerKey } from "@/lib/prayer-times";
 
 const colors = { card: "#0A1D32", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "rgba(45,212,191,0.22)" };
 
@@ -68,6 +68,10 @@ export function HomePrayerWidget({ isArabic, scope, tasks, onToggleTask, onOpenP
         })}
       </View>
 
+      {place && egyptOffsetMinutes(now) !== -now.getTimezoneOffset() ? (
+        <Text style={[styles.tzNote, { textAlign: isArabic ? "right" : "left" }]}>{t(`المواقيت بتوقيت ${place.labelAr}`, `Times are in ${place.labelEn} time`)}</Text>
+      ) : null}
+
       <View style={styles.countdownRow}>
         <Text style={styles.countdownLabel}>{t("الصلاة الجاية", "Next prayer")} <Text style={styles.countdownName}>{upcoming ? (isArabic ? PRAYER_LABELS[upcoming.key].ar : PRAYER_LABELS[upcoming.key].en) : "—"}</Text></Text>
         <Text style={styles.countdownValue}>{upcoming ? formatCountdownWords(upcoming.at, now, isArabic) : "—"}</Text>
@@ -117,6 +121,7 @@ const styles = StyleSheet.create({
   timeCellNext: { backgroundColor: "rgba(45,212,191,0.14)", borderWidth: 1, borderColor: "rgba(45,212,191,0.5)" },
   timeName: { color: colors.muted, fontSize: 9 },
   timeValue: { color: colors.ink, fontSize: 11, fontWeight: "700" },
+  tzNote: { color: colors.muted, fontSize: 10, marginTop: 8 },
   countdownRow: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", backgroundColor: "rgba(45,212,191,0.07)", borderRadius: 13, paddingHorizontal: 12, paddingVertical: 9 },
   countdownLabel: { color: colors.ink, fontSize: 11 },
   countdownName: { color: colors.emerald, fontWeight: "800" },

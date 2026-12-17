@@ -93,11 +93,17 @@ export type PrayerTimes = { times: Record<PrayerKey, Date | null>; method: Praye
 
 export function computePrayerTimes({ date, latitude, longitude, timeZoneOffsetMinutes, methodId = DEFAULT_PRAYER_METHOD_ID, asrShadowFactor = 1 }: PrayerTimesInput): PrayerTimes {
   const method = PRAYER_METHODS.find((item) => item.id === methodId) ?? PRAYER_METHODS[0];
-  const jd = julianDay(date.getFullYear(), date.getMonth() + 1, date.getDate());
+  // The calendar day is read in the city's own clock, never the phone's: a phone in Tokyo must
+  // still get Cairo's day, and only the city's offset decides where that day starts.
+  const cityDay = new Date(date.getTime() + timeZoneOffsetMinutes * 60_000);
+  const year = cityDay.getUTCFullYear();
+  const month = cityDay.getUTCMonth();
+  const day = cityDay.getUTCDate();
+  const jd = julianDay(year, month + 1, day);
   const { declination, equationOfTime } = solarPosition(jd + 0.5 - timeZoneOffsetMinutes / 1440);
   const noonUtc = 12 + timeZoneOffsetMinutes / 60 - longitude / 15 - equationOfTime / 60;
   const toDate = (hours: number) => {
-    const base = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0);
+    const base = Date.UTC(year, month, day, 0, 0, 0);
     const minutes = Math.round(hours * 60);
     return new Date(base + minutes * 60_000 - timeZoneOffsetMinutes * 60_000);
   };
@@ -172,6 +178,33 @@ export function formatCountdownWords(target: Date, now: Date, isArabic = false, 
   }
   const body = totalMinutes === 0 ? "أقل من دقيقة" : hours === 0 ? minutesWord(minutes) : minutes === 0 ? hoursWord(hours) : `${hoursWord(hours)} و${minutesWord(minutes)}`;
   return withPrefix ? `بعد ${body}` : body;
+}
+
+/**
+ * The offset the prayer clock is read in. Mohamed's rule (Dec 17, 2026): the times follow the
+ * city he chose, not the phone's timezone, so travelling never shifts Cairo's times by the
+ * difference. Every place the app offers is Egyptian, so the city offset is Egypt's, with its
+ * daylight-saving rule: UTC+2, and UTC+3 from the last Friday of April to the last Thursday of
+ * October.
+ */
+export function egyptOffsetMinutes(date: Date): number {
+  const year = date.getUTCFullYear();
+  const lastFriday = (month: number) => {
+    const last = new Date(Date.UTC(year, month + 1, 0));
+    const back = (last.getUTCDay() - 5 + 7) % 7;
+    return last.getUTCDate() - back;
+  };
+  // DST starts 00:00 Cairo on the last Friday of April (UTC+2 before the change).
+  const start = Date.UTC(year, 3, lastFriday(3)) - 120 * 60_000;
+  // DST ends 24:00 Cairo on the last Thursday of October, which is 00:00 Friday (UTC+3 before it).
+  const end = Date.UTC(year, 9, lastFriday(9)) - 180 * 60_000;
+  const at = date.getTime();
+  return at >= start && at < end ? 180 : 120;
+}
+
+/** City offset when a city is selected; the device offset only when the app has no city at all. */
+export function cityOffsetMinutes(placeId: string | null | undefined, date: Date): number {
+  return placeId ? egyptOffsetMinutes(date) : -date.getTimezoneOffset();
 }
 
 /** Great-circle bearing from a point to the Kaaba, in degrees clockwise from true north. */

@@ -4,7 +4,7 @@ import { arabicMinutes } from "@/lib/arabic-durations";
 import { cancelScheduledOmniNotification, scheduleHighPriorityNotification } from "@/lib/omni-notifications";
 import { findPrayerPlace, resolveDevicePlace } from "@/lib/prayer-location";
 import { loadPrayerSettings, type PrayerSettings } from "@/lib/prayer-settings";
-import { computePrayerTimes, PRAYER_LABELS, type PrayerKey } from "@/lib/prayer-times";
+import { cityOffsetMinutes, computePrayerTimes, PRAYER_LABELS, type PrayerKey } from "@/lib/prayer-times";
 import { readAdhanStatus, scheduleAdhanAlarms, type AdhanStatus } from "@/modules/prayer-widget";
 
 /**
@@ -24,7 +24,7 @@ export function buildAdhanPlan(settings: PrayerSettings, place: { latitude: numb
       date,
       latitude: place.latitude,
       longitude: place.longitude,
-      timeZoneOffsetMinutes: -date.getTimezoneOffset(),
+      timeZoneOffsetMinutes: cityOffsetMinutes(settings.placeId, date),
       methodId: settings.methodId,
       asrShadowFactor: settings.madhhab === "hanafi" ? 2 : 1,
     });

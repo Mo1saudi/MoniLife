@@ -10,7 +10,7 @@ import { ADHAN_SOUNDS, loadPrayerSettings, savePrayerSettings, type AdhanSound, 
 import { syncPrayerWidgetFromSettings } from "@/lib/prayer-widget";
 import { adhanAsset } from "@/lib/adhan-library";
 import { QiblaCompass } from "@/components/qibla-compass";
-import { arabicDigits, ltrNumber, computePrayerTimes, formatClock, formatCountdown, formatCountdownWords, hijriDate, nextPrayer, PRAYER_LABELS, PRAYER_METHODS, qiblaBearing, type PrayerKey } from "@/lib/prayer-times";
+import { arabicDigits, cityOffsetMinutes, egyptOffsetMinutes, ltrNumber, computePrayerTimes, formatClock, formatCountdown, formatCountdownWords, hijriDate, nextPrayer, PRAYER_LABELS, PRAYER_METHODS, qiblaBearing, type PrayerKey } from "@/lib/prayer-times";
 
 const colors = { canvas: "#08182B", card: "#0A1D32", panel: "#0D2033", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "rgba(45,212,191,0.22)", gold: "#F2C14E" };
 
@@ -71,7 +71,7 @@ export function PrayerView({ isArabic, scope, onOpenMushaf, onOpenAdhanLibrary, 
 
   const times = useMemo(() => {
     if (!place || !settings) return null;
-    const offset = -now.getTimezoneOffset();
+    const offset = cityOffsetMinutes(settings.placeId, now);
     return computePrayerTimes({ date: now, latitude: place.latitude, longitude: place.longitude, timeZoneOffsetMinutes: offset, methodId: settings.methodId, asrShadowFactor: settings.madhhab === "hanafi" ? 2 : 1 });
   }, [place, settings, now]);
 
@@ -157,6 +157,10 @@ export function PrayerView({ isArabic, scope, onOpenMushaf, onOpenAdhanLibrary, 
             );
           })}
         </View>
+
+        {place && egyptOffsetMinutes(now) !== -now.getTimezoneOffset() ? (
+          <Text style={[styles.tzNote, { textAlign: isArabic ? "right" : "left" }]}>{t(`المواقيت بتوقيت ${place.labelAr}`, `Times are in ${place.labelEn} time`)}</Text>
+        ) : null}
 
         <View style={styles.panel}>
           <View style={styles.panelRow}>
@@ -277,6 +281,7 @@ const styles = StyleSheet.create({
   countdown: { color: colors.emerald, fontSize: 17, fontWeight: "900", marginTop: 2 },
   track: { height: 6, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.08)", overflow: "hidden" },
   fill: { height: "100%", borderRadius: 4, backgroundColor: colors.cyan },
+  tzNote: { color: colors.muted, fontSize: 10.5, marginTop: 8, marginHorizontal: 2 },
   list: { gap: 8 },
   row: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14, paddingVertical: 13, borderRadius: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: "rgba(45,212,191,0.12)" },
   rowNext: { backgroundColor: "rgba(45,212,191,0.12)", borderColor: "rgba(45,212,191,0.55)" },
