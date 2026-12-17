@@ -294,6 +294,24 @@ export async function buildWidgetContentFromSettings(scope: string, now: Date = 
  * يبني محتوى الويدجت من إعدادات المستخدم الحقيقية (المكان، طريقة الحساب، الهجري) ويدفعه للويدجت.
  * من غير الدالة دي الويدجت بيقعد فاضي لأن مفيش حاجة بتبعتله المواقيت.
  */
+/** آخر مدينة اتبعتت للويدجت، عشان الويدجت يتابع الموبايل لما يتحرك. */
+const WIDGET_PLACE_KEY = "omni.widget.place.v1";
+
+/**
+ * Mohamed's rule (Dec 17, 2026): the widget follows where the phone is — Cairo, Giza, Alexandria —
+ * without him picking anything. When the resolved city changes, the widget is pushed again.
+ */
+export async function syncPrayerWidgetIfPlaceChanged(scope: string, now: Date = new Date()) {
+  if (!scope.trim()) return false;
+  const built = await buildWidgetContentFromSettings(scope, now);
+  if (!built) return false;
+  const last = await AsyncStorage.getItem(WIDGET_PLACE_KEY).catch(() => null);
+  if (last === built.cityLabel) return false;
+  const pushed = await syncPrayerWidget(scope, built.content, built.place);
+  if (pushed) await AsyncStorage.setItem(WIDGET_PLACE_KEY, built.cityLabel).catch(() => undefined);
+  return pushed;
+}
+
 export async function syncPrayerWidgetFromSettings(scope: string, now: Date = new Date()) {
   const built = await buildWidgetContentFromSettings(scope, now);
   if (!built) return false;

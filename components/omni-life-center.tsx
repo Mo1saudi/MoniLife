@@ -112,7 +112,7 @@ import { habitDailyTarget, scheduleHabitReminderTimes, scheduleTaskReminderOffse
 import { habitDayKey, habitDayStamp } from "@/lib/task-habit-rules";
 import { scheduleAdhanFromSettings } from "@/lib/adhan-alarms";
 import { DirectionProvider, setDirectionLanguage } from "@/components/omni-text";
-import { syncPrayerWidgetFromSettings } from "@/lib/prayer-widget";
+import { syncPrayerWidgetFromSettings, syncPrayerWidgetIfPlaceChanged } from "@/lib/prayer-widget";
 import type { CampaignCard, CampaignLinkClick, OmniNotificationTarget } from "@/lib/notification-routing";
 import { loadMutedSections } from "@/lib/notification-sections";
 import { isSectionDeliverable, notificationSectionLabel, notificationSectionScreen, type NotificationSection } from "../shared/notification-sections";
@@ -559,7 +559,12 @@ export function OmniLifeCenter() {
 
   useEffect(() => {
     if (!snapshotScope || snapshotReadyScope !== snapshotScope) return;
-    const subscription = AppState.addEventListener("change", (state) => { if (state === "active") setCloudRetry((value) => value + 1); });
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state !== "active") return;
+      setCloudRetry((value) => value + 1);
+      // Coming back to the app is the moment the phone may be somewhere else: let the widget follow.
+      void syncPrayerWidgetIfPlaceChanged(religionScope).catch(() => null);
+    });
     return () => subscription.remove();
   }, [snapshotReadyScope, snapshotScope]);
 
