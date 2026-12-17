@@ -405,10 +405,22 @@ for perm in android.permission.ACCESS_FINE_LOCATION android.permission.ACCESS_CO
 done
 
 echo "== device timezone =="
+# The runner's clock is UTC. A device left on UTC draws a status bar that disagrees with Cairo
+# prayer times in every frame, so the timezone is set through the alarm service (works without
+# root) and then proven, instead of being assumed from a silent setprop.
+adb shell settings put global auto_time_zone 0 >/dev/null 2>&1 || true
+adb shell settings put global auto_time 0 >/dev/null 2>&1 || true
 adb root >/dev/null 2>&1 || true
 sleep 3
 adb shell setprop persist.sys.timezone Africa/Cairo >/dev/null 2>&1 || true
-adb shell settings put system time_zone Africa/Cairo >/dev/null 2>&1 || true
+adb shell service call alarm 3 s16 Africa/Cairo >/dev/null 2>&1 || true
+adb shell am broadcast -a android.intent.action.TIMEZONE_CHANGED >/dev/null 2>&1 || true
+sleep 3
+echo "device date: $(adb shell date 2>/dev/null)"
+echo "device tz: $(adb shell getprop persist.sys.timezone 2>/dev/null)"
+if ! adb shell date 2>/dev/null | grep -qE "\+0200|\+0300|EET|EEST"; then
+  echo "TIMEZONE NOT APPLIED — every prayer countdown in this run would be off by the offset"
+fi
 adb shell svc power stayon true >/dev/null 2>&1 || true
 
 echo "== launch =="
