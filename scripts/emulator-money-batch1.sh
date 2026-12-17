@@ -488,6 +488,9 @@ dump_texts
 echo "== search =="
 # One typing path only: fill_edit already types the text, so appending another "input text" left
 # «TalTal» in the field and every filter shot afterwards showed zero results.
+money_visible || go_money >/dev/null 2>&1 || true
+adb shell input swipe 540 1600 540 900 320 >/dev/null 2>&1 || true
+sleep 2
 if tap_text "دوّر على معاملة" >/dev/null 2>&1; then
   sleep 1
   adb shell input text "Tal" >/dev/null 2>&1 || true
@@ -496,28 +499,36 @@ if tap_text "دوّر على معاملة" >/dev/null 2>&1; then
   dump_texts
   for _ in 1 2 3 4 5 6; do adb shell input keyevent 67 >/dev/null 2>&1 || true; done
   sleep 1
+  # Never send BACK here: it closes the money screen and every later frame comes out on «اليوم»
+  # (that is exactly what the previous run produced). Tap the section header to drop the keyboard.
+  tap_exact "معاملات اليوم" >/dev/null 2>&1 || adb shell input tap 540 880 >/dev/null 2>&1 || true
+  sleep 2
 else
   echo "MISSING: search field"
 fi
-adb shell input keyevent 4 >/dev/null 2>&1 || true
-sleep 2
+money_visible || go_money >/dev/null 2>&1 || true
 # The chips sit below the fold; scroll them into the frame and shoot before tapping anything.
 adb shell input swipe 540 1700 540 1100 320 >/dev/null 2>&1 || true
 sleep 2
 shot 04b-money-chips
+dump_texts
 
 echo "== direction filter =="
+money_visible || go_money >/dev/null 2>&1 || true
 tap_exact "خارج" >/dev/null 2>&1 || tap_text "خارج" >/dev/null 2>&1 || echo "out chip missing"
 sleep 2
 shot 05-money-out-filter
 dump_texts
+money_visible || go_money >/dev/null 2>&1 || true
 tap_exact "داخل" >/dev/null 2>&1 || tap_text "داخل" >/dev/null 2>&1 || echo "in chip missing"
 sleep 2
 shot 06-money-in-filter
 dump_texts
+money_visible || go_money >/dev/null 2>&1 || true
 tap_exact "الكل" >/dev/null 2>&1 || tap_text "الكل" >/dev/null 2>&1 || true
 sleep 1
 shot 07-money-all
+dump_texts
 
 logcat_dump
 echo "== done =="
