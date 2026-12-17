@@ -87,9 +87,13 @@ async function reversePlaceLabel(latitude: number, longitude: number): Promise<{
 export type ResolvedPlace = { latitude: number; longitude: number; labelAr: string; labelEn: string; source: "gps" | "city" };
 
 /** Device position with a manual-city fallback; never throws, so the screen can always render. */
-export async function resolveDevicePlace(fallback: PrayerPlace | null): Promise<ResolvedPlace | null> {
+export async function resolveDevicePlace(fallback: PrayerPlace | null, options: { requestPermission?: boolean } = {}): Promise<ResolvedPlace | null> {
   try {
-    const permission = await Location.requestForegroundPermissionsAsync();
+    // A background refresh (the widget following the phone) must never open a permission dialog:
+    // only the screen the user opened asks, everything else checks what was already granted.
+    const permission = options.requestPermission === false
+      ? await Location.getForegroundPermissionsAsync()
+      : await Location.requestForegroundPermissionsAsync();
     if (permission.status === "granted") {
       const last = await Location.getLastKnownPositionAsync({ maxAge: 10 * 60 * 1000, requiredAccuracy: 5000 });
       const current = last ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
