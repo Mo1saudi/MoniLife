@@ -460,9 +460,9 @@ class PrayerWidgetRenderer(private val context: Context) {
     val cells = config.cells
     val inner = width - 2f * pad
     val tall = height / s >= 200f
-    // Six cells on one line squeeze الفجر into a sliver on a 4x2 widget, so anything past three
-    // cells always takes two rows of three, whatever the height.
-    val rows = if (cells.size > 3) 2 else 1
+    // Mohamed's rule (Dec 17, 2026): the short widget keeps all six on ONE line — two rows read
+    // badly. Only a tall widget splits them, and there the extra height pays for it.
+    val rows = if (tall && cells.size > 3) 2 else 1
     val perRow = if (rows == 2) (cells.size + 1) / 2 else cells.size
     val colGap = 3f * s
     val colW = if (perRow > 0) (inner - colGap * (perRow - 1)) / perRow else inner
@@ -534,13 +534,13 @@ class PrayerWidgetRenderer(private val context: Context) {
     // label (11dp) plus a fifth at most, and the clock keeps the rest of the band. The element's
     // size still scales it, but only downward, so the slider can never turn it back into a headline.
     val labelSize = 11f * s
-    val dayScale = (nameStyle.size / 40f).coerceIn(0.7f, 1.2f)
+    val dayScale = (nameStyle.size / 40f).coerceIn(0.55f, 1.8f)
     val daySize = min(labelSize * dayScale, inner * 0.90f * 100f / nameInkW)
     val nameGap = if (showDayName) (band * 0.07f).coerceAtLeast(3f * s) else 0f
     // The name needs room under the clock, not a particular widget height: it draws whenever the
     // hero band can hold the name at a readable size and still leave the clock most of the band.
     val dayNeeds = if (showDayName) nameInkH * daySize / 100f else 0f
-    val drawDayName = showDayName && daySize >= 6f * s && band >= dayNeeds * 2.4f
+    val drawDayName = showDayName && daySize >= 5f * s && band >= dayNeeds * 1.6f
     val heroNameH = if (drawDayName) nameInkH * daySize / 100f else 0f
     val heroClockH = band - heroNameH - (if (drawDayName) nameGap else 0f)
     val clockSize = min(heroClockH * 0.88f, clockFit)
