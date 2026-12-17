@@ -352,6 +352,44 @@ sleep 2
 shot 01e-ready
 
 
+
+cat > /tmp/find_switch.py <<'PYEOF'
+import re, sys
+try:
+    xml = open("/tmp/ui.xml", encoding="utf-8").read()
+except Exception:
+    sys.exit(0)
+for node in re.findall(r"<node[^>]*>", xml):
+    cls = re.search(r'class="([^"]*)"', node)
+    checkable = re.search(r'checkable="true"', node)
+    clickable = re.search(r'clickable="true"', node)
+    name = cls.group(1) if cls else ""
+    if "Switch" not in name and not (checkable and clickable):
+        continue
+    bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not bounds:
+        continue
+    x1, y1, x2, y2 = map(int, bounds.groups())
+    if x2 - x1 <= 0 or y2 - y1 <= 0:
+        continue
+    print(f"{(x1 + x2) // 2} {(y1 + y2) // 2}")
+    sys.exit(0)
+PYEOF
+
+tap_switch() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+  local point
+  point=$(python3 /tmp/find_switch.py)
+  if [ -z "$point" ]; then
+    return 1
+  fi
+  echo "tap switch at $point"
+  adb shell input tap $point
+  sleep 2
+  return 0
+}
+
 echo "== bank message shots =="
 # The app is real, the data is not: a test bank SMS is injected into the emulator, so nothing of
 # Mohamed's own messages appears in the frames.
@@ -370,7 +408,7 @@ shot 20-money-tab
 dump_texts
 
 # turn the tracker on, then scan the injected messages
-if tap_text "تتبع المصروفات التلقائي عبر الرسائل البنكية"; then
+if tap_text_scroll "تتبع المصروفات التلقائي عبر الرسائل البنكية" 4 && tap_switch; then
   sleep 3
   shot 20b-tracker-on
   if tap_text "فحص الآن"; then
