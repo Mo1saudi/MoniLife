@@ -484,29 +484,30 @@ class PrayerWidgetRenderer(private val context: Context) {
 
     var grow = 0.6f
     var best = metrics(grow)
-    var band = 0f
     while (grow <= 2.6f) {
       val m = metrics(grow)
       val left = avail - hdrH - rows * m.third - (rows - 1) * rowGap - durH * 1.75f - 3f * gap
-      if (left >= 0.64f * avail) {
+      if (left >= 0.42f * avail) {
         best = m
-        band = left
         grow += 0.04f
       } else {
         break
       }
     }
-    if (band <= 0f) band = 0.30f * avail
     val ns = best.first
     val ts = best.second
     val rowH = best.third
     val pillH = ts * 1.5f
+    // The clock and the day name take everything the rows leave, so the hero fills the widget at
+    // every size instead of leaving an empty strip under the countdown.
+    val band = (avail - hdrH - rows * rowH - (rows - 1) * rowGap - durH * 1.75f - 3f * gap)
+      .coerceAtLeast(0.20f * avail)
 
     // The clock is sized by the width it has to fit, then by the band height. The day name sits
     // under it in the calligraphic face, so nothing ever overlaps the digits.
     val clockRef = paintAt(clockColor, 100f, "cairo", Paint.Align.CENTER, false, 0)
     val clockFit = 100f * (inner * 0.86f) / max(1f, clockRef.measureText(config.contentNow))
-    val heroClockH = if (showDayName) band * 0.66f else band
+    val heroClockH = if (showDayName) band * 0.62f else band
     val heroNameH = if (showDayName) band - heroClockH else 0f
     val clockSize = min(heroClockH * 0.92f, clockFit)
     val nameRef = paintAt(nameStyle.color, 100f, nameStyle.font, Paint.Align.CENTER, false, 0)
@@ -515,7 +516,7 @@ class PrayerWidgetRenderer(private val context: Context) {
     // The element's size is the user's scale for the day name: 40 is the design default, so a
     // bigger number makes the calligraphy bigger without ever taking over the clock.
     val nameScale = (nameStyle.size / 40f).coerceIn(0.6f, 1.8f)
-    val daySize = min(min(nameFitW, nameFitH) * nameScale, band * 0.62f)
+    val daySize = min(min(nameFitW, nameFitH) * nameScale, band * 0.60f)
 
     var y = pad
     if (showHeader) {

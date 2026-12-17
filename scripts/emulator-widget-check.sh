@@ -415,7 +415,7 @@ sleep 12
 recover_app
 tap_text "العبادة" >/dev/null 2>&1 || true
 sleep 4
-if tap_text_scroll "آية اليوم" 4; then
+if tap_text_scroll "اضغط للتفسير" 4; then
   sleep 8
   if adb shell pidof "$PKG" >/dev/null 2>&1; then
     echo "app still running after the ayah tap"
@@ -470,7 +470,7 @@ sweep_tab "إعدادات" settings
 echo "== mushaf =="
 tap_text "العبادة" >/dev/null 2>&1 || true
 sleep 3
-if tap_text_scroll "آية اليوم" 4; then
+if tap_text_scroll "المصحف" 4; then
   sleep 8
   if adb shell pidof "$PKG" >/dev/null 2>&1; then
     shot 11-mushaf-pages
