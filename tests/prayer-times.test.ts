@@ -113,12 +113,15 @@ describe("formatCountdownWords", () => {
   });
 
   it("always agrees with the clock times printed beside it", () => {
+    // Cairo wall clock, written as absolute instants so the runner's own timezone never moves them.
     const { times } = computePrayerTimes({ ...cairo, date: new Date(2026, 11, 17) });
     const maghrib = times.maghrib as Date;
-    const now = new Date(2026, 11, 17, 14, 39, 0);
+    const now = new Date(Date.UTC(2026, 11, 17, 14 - 2, 39)); // 2:39 م بتوقيت القاهرة
     const shownGap = Math.round((maghrib.getTime() - now.getTime()) / 60_000);
-    expect(formatCountdownWords(maghrib, now, false)).toBe(`in ${Math.floor(shownGap / 60)}h ${shownGap % 60}m`);
     // 4:58 م بالمغرب و2:39 م دلوقتي = ساعتين و19 دقيقة، والكارت لازم يقول كده بالظبط
     expect(shownGap).toBe(2 * 60 + 19);
+    expect(formatCountdownWords(maghrib, now, false)).toBe("in 2h 19m");
+    // الأرقام بتتحاط في عزل LTR جوه السطر العربي، وده المطلوب.
+    expect(formatCountdownWords(maghrib, now, true)).toBe("بعد ساعتين و\u2066١٩\u2069 دقيقة");
   });
 });
