@@ -476,6 +476,10 @@ add_expense() {
 echo "== record two expenses =="
 add_expense "385" "Talabat" "one"
 sleep 2
+# The composer closed on the dashboard after the first save, so walk back to the money tab first.
+money_visible || go_money >/dev/null 2>&1 || true
+for _ in 1 2 3; do adb shell input swipe 540 900 540 1800 260 >/dev/null 2>&1 || true; sleep 1; done
+sleep 2
 add_expense "75" "Uber" "two"
 sleep 3
 ensure_app_foreground
@@ -507,8 +511,9 @@ else
   echo "MISSING: search field"
 fi
 money_visible || go_money >/dev/null 2>&1 || true
-# The chips sit below the fold; scroll them into the frame and shoot before tapping anything.
-adb shell input swipe 540 1700 540 1100 320 >/dev/null 2>&1 || true
+# The chips sit well below the fold (past the totals, the SMS card and the month report), so the
+# frame needs several swipes, not one, before the search box and the filter chips are on screen.
+for _ in 1 2 3 4; do adb shell input swipe 540 1800 540 900 260 >/dev/null 2>&1 || true; sleep 1; done
 sleep 2
 shot 04b-money-chips
 dump_texts
