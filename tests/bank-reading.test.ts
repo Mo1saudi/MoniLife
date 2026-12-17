@@ -26,8 +26,8 @@ describe("wallets and apps the user actually pays with", () => {
       const template = matchBankTemplate({ sender, body });
       expect(template?.label).toBe(label);
       const parsed = sms(body, sender);
-      expect(parsed.amount).toBeGreaterThan(0);
-      expect(parsed.direction).toBe("expense");
+      expect(parsed?.amount ?? 0).toBeGreaterThan(0);
+      expect(parsed?.direction).toBe("expense");
     });
   }
   it("keeps every wallet template reachable from its own sender id", () => {
