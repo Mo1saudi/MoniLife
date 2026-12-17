@@ -75,7 +75,6 @@ export function FocusedDashboard({ isArabic, prayer, isSyncing, tasks, habits, c
   const isCompact = isSmallPhoneViewport(width);
   const pending = tasks.filter((task) => !task.done).length;
   const encouragement = getDailyEncouragement();
-  const today = new Date().toLocaleDateString(isArabic ? "ar-EG" : "en-US", { weekday: "long", day: "numeric", month: "long" });
   const format = (value: number) => new Intl.NumberFormat(isArabic ? "ar-EG" : "en", { maximumFractionDigits: 2 }).format(value);
   const habitsDone = habits.filter((habit) => completedHabitIds.includes(habit.id)).length;
   const levelProgress = (gamification.xp % XP_PER_LEVEL) / XP_PER_LEVEL;
@@ -222,7 +221,6 @@ const styles = StyleSheet.create({
   weeklyLabel: { color: colors.muted, fontSize: 9.5, fontWeight: "700" },
   content: { padding: 16, paddingBottom: 24, gap: 14 }, contentCompact: { paddingHorizontal: 11, paddingTop: 12, paddingBottom: 19, gap: 11 },
   greetingRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  date: { color: colors.muted, fontSize: 11, fontWeight: "700" },
   greeting: { color: colors.ink, fontSize: 23, lineHeight: 29, fontWeight: "900", marginTop: 4 }, greetingCompact: { fontSize: 20, lineHeight: 25 },
   avatar: { width: 42, height: 42, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: "#0E2740", borderWidth: 1, borderColor: "rgba(45,212,191,0.28)" }, avatarCompact: { width: 37, height: 37, borderRadius: 13 },
   avatarText: { color: colors.cyan, fontSize: 17, fontWeight: "900" },
