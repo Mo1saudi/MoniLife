@@ -481,7 +481,13 @@ if adb shell pidof "$PKG" >/dev/null 2>&1; then
   if tap_text "تفسير"; then
     sleep 4
     shot 11d-page-tafsir
+    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+    sleep 2
   fi
+  # The moon button in the reader header switches the mushaf theme; the page must stay readable.
+  adb shell input tap 186 305 >/dev/null 2>&1 || true
+  sleep 4
+  shot 11e-mushaf-dark
   if tap_text "تفسير"; then
     sleep 4
     shot 11b-mushaf-tafsir
