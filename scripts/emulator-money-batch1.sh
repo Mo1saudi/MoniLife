@@ -320,7 +320,7 @@ pass_first_run_gates() {
 sign_up_test_account() {
   local stamp
   stamp=$(date +%s)
-  TEST_EMAIL="test_adhan_credit${stamp}@omnilife.test"
+  TEST_EMAIL="mohamed${stamp}@omnilife.test"
   echo "signing up $TEST_EMAIL"
   tap_text_scroll "إنشاء حساب جديد" 3 || { echo "register entry missing"; dump_texts; return 1; }
   local i=0
@@ -331,7 +331,7 @@ sign_up_test_account() {
     i=$((i + 1))
   done
   dump_texts
-  fill_edit 0 "test_adhan_credit"
+  fill_edit 0 "محمد"
   fill_edit 1 "31"
   fill_edit 2 "$TEST_EMAIL"
   fill_edit 3 "01000000000"
