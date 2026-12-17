@@ -154,7 +154,7 @@ function fitFontSize(segments: Array<{ line: AyahLine; starts: boolean }>, width
   for (let size = 27; size >= 14; size -= 1) {
     const perLine = Math.max(8, Math.floor(usableWidth / (size * 0.46)));
     const rows = Math.ceil(chars / perLine) + bands * 1.9 + 1;
-    if (rows * size * 1.9 <= usableHeight) return size;
+    if (rows * size * 2.15 <= usableHeight) return size;
   }
   return 14;
 }
@@ -219,7 +219,7 @@ export function MushafTextPage({ page, theme, isArabic = true, playing, savedPag
                 fontFamily: "KFGQPC_Hafs",
                 color: palette.ink,
                 fontSize: size,
-                lineHeight: size * 1.9,
+                lineHeight: size * 2.15,
                 textAlign: "right",
                 writingDirection: "rtl",
               }}
