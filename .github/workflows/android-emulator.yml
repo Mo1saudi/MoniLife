@@ -4,6 +4,11 @@ name: Android emulator check
 # (the home-screen widget) is actually seen instead of assumed. Screenshots are uploaded.
 on:
   workflow_dispatch:
+    inputs:
+      emulator_script:
+        description: Which emulator script to run
+        required: false
+        default: emulator-widget-check.sh
   push:
     branches:
       - ci/android-build
@@ -76,7 +81,7 @@ jobs:
           cd android
           ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 -x lintVitalRelease --no-daemon
 
-      - name: Run the widget check on an emulator
+      - name: Run the check on an emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -85,7 +90,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: OUT_DIR="$RUNNER_TEMP/emulator-shots" bash scripts/emulator-widget-check.sh
+          script: OUT_DIR="$RUNNER_TEMP/emulator-shots" bash "scripts/${{ inputs.emulator_script || 'emulator-widget-check.sh' }}"
 
       - uses: actions/upload-artifact@v4
         if: always()
