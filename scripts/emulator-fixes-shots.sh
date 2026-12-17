@@ -512,5 +512,34 @@ shot 21-today-dark
 dump_texts
 echo "device clock at end: $(adb shell date 2>/dev/null)"
 
+echo "== dark ayah sheet =="
+# The mushaf run shot the tafsir sheet twice instead of the ayah sheet in dark mode, so the dark
+# sheet is taken here: worship tab -> المصحف -> tap the seventh line -> the sheet with its actions.
+adb shell cmd uimode night yes >/dev/null 2>&1 || true
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 2
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+sleep 10
+ensure_app_foreground
+pass_first_run_gates || true
+ensure_app_foreground
+adb shell input tap 687 2301 >/dev/null 2>&1 || true
+sleep 4
+ensure_app_foreground
+adb shell input tap 700 1470 >/dev/null 2>&1 || true
+sleep 7
+ensure_app_foreground
+shot 29-mushaf-dark
+adb shell input tap 540 1150 >/dev/null 2>&1 || true
+sleep 3
+shot 30-ayah-sheet-dark
+dump_texts
+if grep -q "علّم الآية" /tmp/ui.xml 2>/dev/null; then
+  echo "FOUND: ayah sheet dark"
+else
+  echo "NOT FOUND: ayah sheet dark — inspect 30-ayah-sheet-dark.png before sending"
+fi
+adb shell cmd uimode night no >/dev/null 2>&1 || true
+
 echo "== done =="
 ls -la "$OUT"

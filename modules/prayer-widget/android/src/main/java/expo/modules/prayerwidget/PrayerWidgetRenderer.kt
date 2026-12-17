@@ -528,26 +528,18 @@ class PrayerWidgetRenderer(private val context: Context) {
     nameRef.getTextBounds(config.contentDayName, 0, config.contentDayName.length, nameInk)
     val nameInkH = max(1f, nameInk.height().toFloat())
     val nameInkW = max(1f, nameInk.width().toFloat())
-    // The element's size is the user's scale for the day name: 40 is the design default, so a
-    // bigger number makes the calligraphy bigger without ever taking over the clock.
-    val nameScale = (nameStyle.size / 40f).coerceIn(0.6f, 1.8f)
+    // The day name is a label under the clock, not a second hero: it sits at the size of the city
+    // label (11dp) plus a fifth at most, and the clock keeps the rest of the band. The element's
+    // size still scales it, but only downward, so the slider can never turn it back into a headline.
+    val labelSize = 11f * s
+    val dayScale = (nameStyle.size / 40f).coerceIn(0.7f, 1.2f)
+    val daySize = min(labelSize * dayScale, inner * 0.90f * 100f / nameInkW)
     val nameGap = if (showDayName) (band * 0.07f).coerceAtLeast(3f * s) else 0f
-    val nameShare = (0.34f * nameScale).coerceIn(0.18f, 0.46f)
-    val heroNameH = if (showDayName) band * nameShare else 0f
-    var heroClockH = band - heroNameH - nameGap
-    var clockSize = min(heroClockH * 0.88f, clockFit)
-    var daySize = min(
-      min(heroNameH * 0.95f * 100f / nameInkH, inner * 0.90f * 100f / nameInkW),
-      clockSize * 0.80f,
-    )
-    // Under 16dp of em the calligraphy stops reading as a day name and starts reading as a smudge,
-    // so the smallest widget hands the whole band to the clock instead of squeezing the name in.
-    val drawDayName = showDayName && daySize >= 16f * s
-    if (!drawDayName) {
-      heroClockH = band
-      clockSize = min(heroClockH * 0.88f, clockFit)
-      daySize = 0f
-    }
+    // The short widget has no room for it: the name is dropped there and the clock takes the band.
+    val drawDayName = showDayName && tall && daySize >= 6f * s
+    val heroNameH = if (drawDayName) nameInkH * daySize / 100f else 0f
+    val heroClockH = band - heroNameH - (if (drawDayName) nameGap else 0f)
+    val clockSize = min(heroClockH * 0.88f, clockFit)
 
     var y = pad
     if (showHeader) {
