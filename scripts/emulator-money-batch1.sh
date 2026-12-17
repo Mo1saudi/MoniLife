@@ -392,19 +392,34 @@ pass_first_run_gates || { echo "first-run gates did not clear"; dump_texts; logc
 shot 01-ready
 
 echo "== money tab =="
+money_visible() {
+  refresh_dump || return 1
+  grep -q "سجّل مصروفاتك اليومية" /tmp/ui.xml && return 0
+  grep -q "معاملات اليوم" /tmp/ui.xml && return 0
+  return 1
+}
+
 go_money() {
   local i=0
-  while [ "$i" -lt 4 ]; do
+  while [ "$i" -lt 5 ]; do
     ensure_app_foreground
-    tap_exact "المال" >/dev/null 2>&1 || tap_text "المال" >/dev/null 2>&1 || true
+    # The tab label «المال» also appears in screen text, and a text tap can land while the app is
+    # animating and do nothing (that is how an earlier run photographed العادات instead). Text
+    # first, then the tab bar's fixed position on 1080x2400, and prove the screen each time.
+    if [ "$i" -ge 2 ]; then
+      echo "tap money tab at fixed position"
+      adb shell input tap 390 2270
+    else
+      tap_exact "المال" >/dev/null 2>&1 || tap_text "المال" >/dev/null 2>&1 || true
+    fi
     sleep 4
-    if verify_text "معاملات اليوم"; then echo "money tab open"; return 0; fi
+    if money_visible; then echo "money tab open"; return 0; fi
     i=$((i + 1))
   done
   echo "MISSING: money tab"
   return 1
 }
-go_money || { dump_texts; logcat_dump; exit 1; }
+go_money || { shot 02-money-FAILED; dump_texts; logcat_dump; exit 1; }
 shot 02-money-top
 
 add_expense() {
