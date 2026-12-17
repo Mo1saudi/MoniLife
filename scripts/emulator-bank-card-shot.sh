@@ -584,6 +584,24 @@ sleep 2
 shot 06-recorded-expense
 dump_texts
 
+echo "== scroll to the transaction row itself =="
+# The row that carries the merchant, the amount and the date sits below the whole money screen,
+# so keep swiping until the dump shows it instead of stopping at the section header.
+found=""
+for _ in 1 2 3 4 5 6; do
+  adb shell input swipe 540 1800 540 900 280 >/dev/null 2>&1 || true
+  sleep 2
+  refresh_dump
+  if grep -qi "TALABAT\|طلبات" /tmp/ui.xml 2>/dev/null; then found="yes"; break; fi
+done
+if [ -n "$found" ]; then echo "transaction row on screen"; else echo "transaction row not reached"; fi
+shot 08-transaction-row
+dump_texts
+adb shell input swipe 540 1500 540 1000 280 >/dev/null 2>&1 || true
+sleep 2
+shot 09-transaction-row-tight
+dump_texts
+
 echo "== hide the status bar and take the clean frame =="
 adb shell settings put global policy_control immersive.status=* >/dev/null 2>&1 || true
 sleep 2
