@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MUSHAF_PAGE_COUNT, mushafPageUrl } from "@/lib/mushaf-pages";
+import { MUSHAF_PAGE_COUNT, mushafPageUrl } from "@/lib/mushaf-pages-meta";
 
 describe("mushaf page images", () => {
   it("has the 604 pages of the Madinah mushaf", () => {

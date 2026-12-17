@@ -7,19 +7,11 @@ import * as FileSystem from "expo-file-system/legacy";
  * الصفحة اللي بيفتحها + شوية صفحات حوالينها، والباقي لما يحتاجه. اللي اتخزن بيفضل
  * شغال أوفلاين، والتحميل بيكمّل من حيث وقف لأنه بيتأكد من وجود كل ملف قبل ما ينزّله.
  */
-export const MUSHAF_PAGE_COUNT = 604;
+import { MUSHAF_PAGE_COUNT, mushafPageUrl } from "@/lib/mushaf-pages-meta";
 
-const BASE = "https://cdn.jsdelivr.net/gh/ismaeltag-ui/mushaf-tajweed-webp@main/images";
+export { AVERAGE_PAGE_BYTES, MUSHAF_PAGE_COUNT, mushafPageUrl } from "@/lib/mushaf-pages-meta";
+
 const ROOT = `${FileSystem.documentDirectory ?? ""}mushaf-pages/`;
-
-/** ~٢٢٠ كيلوبايت متوسط للصفحة، الرقم للتقدير اللي بيتعرض للمستخدم. */
-export const AVERAGE_PAGE_BYTES = 220 * 1024;
-
-export function mushafPageUrl(page: number) {
-  const safe = Math.min(MUSHAF_PAGE_COUNT, Math.max(1, Math.round(page)));
-  return `${BASE}/${String(safe).padStart(3, "0")}.webp`;
-}
-
 function pagePath(page: number) {
   return `${ROOT}${String(page).padStart(3, "0")}.webp`;
 }
