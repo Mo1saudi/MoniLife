@@ -120,9 +120,16 @@ tap_text_scroll() {
   local tries="${2:-4}"
   local i=0
   while [ "$i" -lt "$tries" ]; do
-    tap_text "$label" && return 0
-    adb shell input swipe 360 1200 360 600 280 >/dev/null 2>&1 || true
-    sleep 1
+    # uiautomator dump fails while the list is still settling, which leaves a stale ui.xml and makes
+    # a visible button look missing. Retry the dump a couple of times before scrolling on.
+    local attempt=0
+    while [ "$attempt" -lt 3 ]; do
+      tap_text "$label" && return 0
+      sleep 1
+      attempt=$((attempt + 1))
+    done
+    adb shell input swipe 360 1150 360 650 320 >/dev/null 2>&1 || true
+    sleep 2
     i=$((i + 1))
   done
   return 1
