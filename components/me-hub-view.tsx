@@ -1,0 +1,77 @@
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { OmniText as Text } from "@/components/omni-text";
+
+const palette = { canvas: "#08182B", card: "#0A1D32", raised: "#0D2033", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56", amber: "#F2C14E", coral: "#EF5350", purple: "#B7A6FF" };
+
+export type MeHubTarget = "tasks" | "habits" | "community" | "settings" | "reports";
+
+/**
+ * «أنا»: everything that does not need its own tab. The bottom bar keeps five places, and the
+ * screens that used to sit on it live here, one tap away.
+ */
+export function MeHubView({ t, name, counts, onOpen }: {
+  t: (ar: string, en: string) => string;
+  name: string;
+  counts: { tasks: number; habits: number };
+  onOpen: (target: MeHubTarget) => void;
+}) {
+  const tiles: { key: MeHubTarget; icon: keyof typeof MaterialIcons.glyphMap; title: string; meta: string; tone: string }[] = [
+    { key: "tasks", icon: "task-alt", title: t("المهام", "Tasks"), meta: t(`${counts.tasks} مفتوحة`, `${counts.tasks} open`), tone: palette.cyan },
+    { key: "habits", icon: "local-fire-department", title: t("العادات", "Habits"), meta: t(`${counts.habits} عادات`, `${counts.habits} habits`), tone: palette.amber },
+    { key: "community", icon: "forum", title: t("المجتمع", "Community"), meta: t("الأصدقاء والتحديات", "Friends and challenges"), tone: palette.cyan },
+    { key: "reports", icon: "insights", title: t("التقارير", "Reports"), meta: t("أسبوعي وشهري", "Weekly and monthly"), tone: palette.purple },
+    { key: "settings", icon: "settings", title: t("الإعدادات", "Settings"), meta: t("اللغة والصوت والنسخ", "Language, sound, backup"), tone: palette.cyan },
+  ];
+
+  return (
+    <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <View>
+        <Text style={styles.title}>{t("أنا", "Me")}</Text>
+        <Text style={styles.subtitle}>{t("كل اللي مش محتاج تاب لوحده، في مكان واحد مرتب.", "Everything that does not need its own tab, in one place.")}</Text>
+      </View>
+
+      <View style={styles.card}>
+        <View style={styles.row}>
+          <View style={styles.avatar}><Text style={styles.avatarText}>{name.trim().charAt(0) || "م"}</Text></View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.name}>{name || t("حسابك", "Your account")}</Text>
+            <Text style={styles.muted}>{t("الحساب والنسخ الاحتياطي واللغة", "Account, backup and language")}</Text>
+          </View>
+        </View>
+      </View>
+
+      <View style={styles.grid}>
+        {tiles.map((tile) => (
+          <Pressable key={tile.key} onPress={() => onOpen(tile.key)} style={({ pressed }) => [styles.tile, pressed && styles.pressed]}>
+            <View style={[styles.icon, { backgroundColor: `${tile.tone}22` }]}>
+              <MaterialIcons name={tile.icon} size={17} color={tile.tone} />
+            </View>
+            <Text style={styles.tileTitle}>{tile.title}</Text>
+            <Text style={styles.muted}>{tile.meta}</Text>
+          </Pressable>
+        ))}
+      </View>
+
+      <Text style={styles.footNote}>{t("الأهداف والمناسبات هييجوا هنا كمان أول ما يتبنوا.", "Goals and occasions land here once they are built.")}</Text>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  scroll: { padding: 18, paddingBottom: 120, gap: 14 },
+  title: { color: palette.ink, fontSize: 22, lineHeight: 31, fontWeight: "900" },
+  subtitle: { color: palette.muted, fontSize: 11.5, marginTop: 5, lineHeight: 18 },
+  card: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 18, padding: 14 },
+  row: { flexDirection: "row-reverse", alignItems: "center", gap: 11 },
+  avatar: { width: 40, height: 40, borderRadius: 13, backgroundColor: "rgba(45,212,191,0.14)", alignItems: "center", justifyContent: "center" },
+  avatarText: { color: palette.emerald, fontSize: 18, fontWeight: "900" },
+  name: { color: palette.ink, fontSize: 14, fontWeight: "900" },
+  muted: { color: palette.muted, fontSize: 10, lineHeight: 16, marginTop: 2 },
+  grid: { flexDirection: "row-reverse", flexWrap: "wrap", gap: 10 },
+  tile: { width: "48%", flexGrow: 1, backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 16, padding: 12, gap: 6 },
+  icon: { width: 32, height: 32, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  tileTitle: { color: palette.ink, fontSize: 12.5, fontWeight: "900" },
+  footNote: { color: palette.muted, fontSize: 9.5, textAlign: "center", marginTop: 4 },
+  pressed: { opacity: 0.75 },
+});

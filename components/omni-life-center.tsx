@@ -50,6 +50,7 @@ import { computeWealth, debtsFromCommitments, upsertSnapshot, type WealthAccount
 import { addContribution, goalsNeedingNudge, type SavingsGoal } from "@/lib/savings-goals";
 import { PendingBankNotificationsCard, type PendingResolution } from "@/components/pending-bank-notifications-card";
 import { FitnessView } from "@/components/fitness-view";
+import { MeHubView } from "@/components/me-hub-view";
 import { EMPTY_FITNESS, type FitnessState } from "@/lib/fitness";
 import { loadFitness, saveFitness } from "@/lib/fitness-store";
 import { consumeBankNotifications, isDuplicateOfExisting } from "@/lib/bank-notifications";
@@ -122,7 +123,7 @@ import { getQueryKey } from "@trpc/react-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { trpc } from "@/lib/trpc";
 
-type Screen = "dashboard" | "tasks" | "habits" | "fitness" | "prayer" | "prayerDetail" | "finance" | "ideas" | "relationships" | "advisor" | "community" | "settings" | "notifications" | "admin" | "weeklyReport" | "tunnel" | "information" | "search" | "monthlyReport" | "askMoney" | "wealth" | "widgetSettings" | "adhanLibrary" | "mushaf" | "reports";
+type Screen = "dashboard" | "tasks" | "habits" | "fitness" | "health" | "me" | "prayer" | "prayerDetail" | "finance" | "ideas" | "relationships" | "advisor" | "community" | "settings" | "notifications" | "admin" | "weeklyReport" | "tunnel" | "information" | "search" | "monthlyReport" | "askMoney" | "wealth" | "widgetSettings" | "adhanLibrary" | "mushaf" | "reports";
 type Energy = "high" | "medium" | "low";
 type ComposerType = "task" | "habit" | "idea" | "contact" | "expense" | "category" | null;
 
@@ -2408,7 +2409,8 @@ export function OmniLifeCenter() {
         <ScreenBoundary isArabic={isArabic} onBack={() => setScreen("prayer")}>{screen === "widgetSettings" ? <PrayerWidgetSettings isArabic={isArabic} scope={religionScope || "local"} /> : screen === "adhanLibrary" ? <AdhanLibraryView isArabic={isArabic} scope={religionScope || "local"} /> : <MushafView isArabic={isArabic} openReader={mushafReaderRequest} />}</ScreenBoundary>
       </View>
     )
-    : screen === "fitness" ? <FitnessView t={t} state={fitness} onChange={updateFitness} />
+    : screen === "fitness" || screen === "health" ? <FitnessView t={t} state={fitness} onChange={updateFitness} />
+    : screen === "me" ? <MeHubView t={t} name={manualProfile?.fullName ?? user?.email ?? ""} counts={{ tasks: tasks.filter((task) => !task.done).length, habits: habits.length }} onOpen={(target) => setScreen(target)} />
     : screen === "habits" ? <HabitsView t={t} isArabic={isArabic} section={habitSection} setSection={setHabitSection} habits={habits} completionCounts={todayHabitCounts} isPremium={hasPlanningPremium} wheel={wheel} setWheel={setWheel} average={wheelAverage} zenRunning={zenRunning} zenSeconds={zenSeconds} onToggleZen={() => setZenRunning((running) => !running)} onResetZen={() => { setZenRunning(false); setZenSeconds(25 * 60); }} onComplete={completeHabit} onEmergency={(id) => setHabits((current) => current.map((habit) => habit.id === id ? { ...habit, emergency: !habit.emergency } : habit))} onDelete={confirmHabitDeletion} onAdd={() => setPlannerMode("habit")} />
     : screen === "finance" ? <><FinanceSectionNav t={t} onOpenWealth={() => setScreen("wealth")} onOpenAsk={() => setScreen("askMoney")} onOpenReport={() => setScreen("monthlyReport")} /><FinanceView t={t} tab="cashflow" setTab={() => undefined} pendingCard={<PendingBankNotificationsCard t={t} money={(amount: number) => t(`\u2066${amount.toLocaleString("ar-EG")}\u2069 ج.م`, `${amount.toLocaleString("en-US")} EGP`)} onResolve={resolveBankNotification} />} subs={subs} ideas={ideas} contacts={contacts} onOpenIdeas={() => setScreen("ideas")} onOpenRelationships={() => setScreen("relationships")} onImportContact={() => { void handleImportContact(); }} importingContact={isImportingContact} onToggleWaste={(id) => setSubs((current) => current.map((sub) => sub.id === id ? { ...sub, wasteful: !sub.wasteful } : sub))} onDelete={confirmRecurringFinanceDeletion} onAddRecurring={openRecurringFinanceEditor} onEditRecurring={editRecurringFinance} onToggleRecurringReminder={toggleRecurringFinanceReminder} onConvert={(idea) => { setTasks((current) => [{ id: `task-${Date.now()}`, title: idea.title, detail: idea.detail, energy: "medium", priority: "high", done: false, reschedules: 0 }, ...current]); setIdeas((current) => current.map((item) => item.id === idea.id ? { ...item, archived: true } : item)); setToast(t("تحولت الفكرة إلى مهمة في قائمة العمل.", "Idea converted to a task.")); }} onArchive={(id) => setIdeas((current) => current.map((idea) => idea.id === id ? { ...idea, archived: true } : idea))} onAdd={openDailyExpenseComposer} smsTracker={{ enabled: smsTrackerEnabled, dailyLimit: smsDailyLimit, scanning: isSmsScanRunning, onToggle: toggleBankSmsTracker, onDailyLimitChange: setSmsDailyLimit, onScan: () => { void importBankSmsTransactions(); }, summary: smsScanSummary }} /></>
     : screen === "ideas" ? <FinanceView t={t} tab="ideas" setTab={() => undefined} subs={subs} ideas={ideas} contacts={contacts} onOpenIdeas={() => undefined} onOpenRelationships={() => setScreen("relationships")} onImportContact={() => { void handleImportContact(); }} importingContact={isImportingContact} onToggleWaste={(id) => setSubs((current) => current.map((sub) => sub.id === id ? { ...sub, wasteful: !sub.wasteful } : sub))} onDelete={confirmRecurringFinanceDeletion} onAddRecurring={openRecurringFinanceEditor} onConvert={(idea) => { setTasks((current) => [{ id: `task-${Date.now()}`, title: idea.title, detail: idea.detail, energy: "medium", priority: "high", done: false, reschedules: 0 }, ...current]); setIdeas((current) => current.map((item) => item.id === idea.id ? { ...item, archived: true } : item)); setToast(t("تحولت الفكرة إلى مهمة في قائمة العمل.", "Idea converted to a task.")); }} onArchive={(id) => setIdeas((current) => current.map((idea) => idea.id === id ? { ...idea, archived: true } : idea))} onAdd={() => setComposer("idea")} />
@@ -2446,15 +2448,13 @@ export function OmniLifeCenter() {
     smsTracker={{ enabled: smsTrackerEnabled, dailyLimit: smsDailyLimit, scanning: isSmsScanRunning, onToggle: toggleBankSmsTracker, onDailyLimitChange: setSmsDailyLimit, onScan: () => { void importBankSmsTransactions(); }, summary: smsScanSummary }}
   />;
 
+  // Five places only: everything that used to sit here moved inside «أنا» or «الصحة».
   const navItems: { key: Exclude<Screen, "notifications" | "admin" | "tunnel">; label: string; icon: any }[] = [
-    { key: "tasks", label: t("المهام", "Tasks"), icon: "task-alt" },
-    { key: "habits", label: t("العادات", "Habits"), icon: "local-fire-department" },
-    { key: "fitness", label: t("اللياقة", "Fitness"), icon: "fitness-center" },
     ...(showsReligiousFeatures(religionChoice) ? [{ key: "prayer" as const, label: t("العبادة", "Worship"), icon: "mosque" as const }] : []),
     { key: "dashboard", label: t("اليوم", "Today"), icon: "dashboard" },
-    { key: "finance", label: t("المال", "Money"), icon: "account-balance-wallet" },
-    { key: "community", label: t("مجتمع", "Community"), icon: "forum" },
-    { key: "settings", label: t("إعدادات", "Settings"), icon: "settings" },
+    { key: "finance", label: t("الفلوس", "Money"), icon: "account-balance-wallet" },
+    { key: "health", label: t("الصحة", "Health"), icon: "favorite" },
+    { key: "me", label: t("أنا", "Me"), icon: "person-outline" },
   ];
   const tabBottomInset = Math.max(insets.bottom, 14);
 
