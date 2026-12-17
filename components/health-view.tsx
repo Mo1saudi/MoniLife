@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
   rowMain: { flex: 1 },
   rowTitle: { color: palette.ink, fontSize: 12.5, fontWeight: "800" },
   trash: { width: 30, height: 30, borderRadius: 9, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: palette.border },
-  scrollCentered: { flexGrow: 1, justifyContent: "center" },
+  scrollCentered: { flexGrow: 1, justifyContent: "center", paddingBottom: 16 },
   fieldLabel: { color: palette.muted, fontSize: 10.5, fontWeight: "800", marginBottom: 4 },
   input: { minHeight: 38, borderRadius: 10, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.raised, color: palette.ink, paddingHorizontal: 10, fontSize: 12, textAlign: "right" },
   rowInputs: { flexDirection: "row-reverse", gap: 8 },
