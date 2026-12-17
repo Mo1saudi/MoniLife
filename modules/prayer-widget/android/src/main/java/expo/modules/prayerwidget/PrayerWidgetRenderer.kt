@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import java.util.Calendar
@@ -511,20 +512,36 @@ class PrayerWidgetRenderer(private val context: Context) {
     val band = (avail - hdrH - rows * rowH - (rows - 1) * rowGap - durH * 1.75f - 3f * gap)
       .coerceAtLeast(0.20f * avail)
 
-    // The clock is sized by the width it has to fit, then by the band height. The day name sits
-    // under it in the calligraphic face, so nothing ever overlaps the digits.
+    // The clock and the day name split the hero band. The calligraphic face carries a small ink box
+    // inside a big em, so the name is sized from its measured ink and gets an explicit gap under the
+    // digits: it can never crowd the clock, and it never shrinks into an unreadable smudge.
     val clockRef = paintAt(clockColor, 100f, "cairo", Paint.Align.CENTER, false, 0)
     val clockFit = 100f * (inner * 0.86f) / max(1f, clockRef.measureText(config.contentNow))
-    val heroClockH = if (showDayName) band * 0.62f else band
-    val heroNameH = if (showDayName) band - heroClockH else 0f
-    val clockSize = min(heroClockH * 0.92f, clockFit)
     val nameRef = paintAt(nameStyle.color, 100f, nameStyle.font, Paint.Align.CENTER, false, 0)
-    val nameFitW = 100f * (inner * 0.92f) / max(1f, nameRef.measureText(config.contentDayName))
-    val nameFitH = 100f * (heroNameH * 0.92f) / max(1f, nameRef.fontMetrics.let { it.descent - it.ascent })
+    val nameInk = Rect()
+    nameRef.getTextBounds(config.contentDayName, 0, config.contentDayName.length, nameInk)
+    val nameInkH = max(1f, nameInk.height().toFloat())
+    val nameInkW = max(1f, nameInk.width().toFloat())
     // The element's size is the user's scale for the day name: 40 is the design default, so a
     // bigger number makes the calligraphy bigger without ever taking over the clock.
     val nameScale = (nameStyle.size / 40f).coerceIn(0.6f, 1.8f)
-    val daySize = min(min(nameFitW, nameFitH) * nameScale, band * 0.60f)
+    val nameGap = if (showDayName) (band * 0.07f).coerceAtLeast(3f * s) else 0f
+    val nameShare = (0.34f * nameScale).coerceIn(0.18f, 0.46f)
+    val heroNameH = if (showDayName) band * nameShare else 0f
+    var heroClockH = band - heroNameH - nameGap
+    var clockSize = min(heroClockH * 0.88f, clockFit)
+    var daySize = min(
+      min(heroNameH * 0.95f * 100f / nameInkH, inner * 0.90f * 100f / nameInkW),
+      clockSize * 0.80f,
+    )
+    // Under 16dp of em the calligraphy stops reading as a day name and starts reading as a smudge,
+    // so the smallest widget hands the whole band to the clock instead of squeezing the name in.
+    val drawDayName = showDayName && daySize >= 16f * s
+    if (!drawDayName) {
+      heroClockH = band
+      clockSize = min(heroClockH * 0.88f, clockFit)
+      daySize = 0f
+    }
 
     var y = pad
     if (showHeader) {
@@ -568,17 +585,19 @@ class PrayerWidgetRenderer(private val context: Context) {
       val numW = numPaint.measureText(digits)
       val merW = if (meridiem.isNotBlank()) merPaint.measureText(meridiem) else 0f
       val gap = if (meridiem.isNotBlank()) clockSize * 0.08f else 0f
-      val fm = numPaint.fontMetrics
-      val baseline = clockMid - (fm.ascent + fm.descent) / 2f
+      val numInk = Rect()
+      numPaint.getTextBounds(digits, 0, digits.length, numInk)
+      val baseline = clockMid - (numInk.top + numInk.bottom) / 2f
       val rightEdge = width / 2f + (numW + gap + merW) / 2f
       canvas.drawText(digits, rightEdge, baseline, numPaint)
       if (meridiem.isNotBlank()) canvas.drawText(meridiem, rightEdge - numW - gap, baseline, merPaint)
     }
-    if (showDayName) {
+    if (drawDayName) {
       val p = paintAt(nameStyle.color, daySize, nameStyle.font, Paint.Align.CENTER, false, 0)
-      val fm = p.fontMetrics
-      val nameMid = y + heroClockH + heroNameH / 2f
-      canvas.drawText(config.contentDayName, width / 2f, nameMid - (fm.ascent + fm.descent) / 2f, p)
+      val ink = Rect()
+      p.getTextBounds(config.contentDayName, 0, config.contentDayName.length, ink)
+      val nameMid = y + heroClockH + nameGap + heroNameH / 2f
+      canvas.drawText(config.contentDayName, width / 2f, nameMid - (ink.top + ink.bottom) / 2f, p)
     }
     y += band + gap
 
