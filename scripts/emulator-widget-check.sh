@@ -474,13 +474,14 @@ sleep 15
 recover_app
 if adb shell pidof "$PKG" >/dev/null 2>&1; then
   echo "app still running with the mushaf open"
-  shot 11-mushaf-index
-  # The index opens first; a surah is what lands on the page view.
-  if tap_text "سورة الفاتحة"; then
-    sleep 12
-    shot 11-mushaf-pages
-  fi
+  sleep 8
+  # The launch route opens the page view directly, so this shot is the page itself.
+  shot 11-mushaf-pages
   dump_texts
+  if tap_text "تفسير"; then
+    sleep 4
+    shot 11d-page-tafsir
+  fi
   if tap_text "تفسير"; then
     sleep 4
     shot 11b-mushaf-tafsir
