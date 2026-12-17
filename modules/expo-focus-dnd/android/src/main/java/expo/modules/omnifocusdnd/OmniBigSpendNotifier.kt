@@ -15,13 +15,15 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Posts one Android notification when a bank message reports a payment at or above the user's own
- * threshold. It runs inside the SMS receiver, so it works while the app is closed. Nothing leaves the
- * device, and the same movement never notifies twice.
+ * Posts one Android notification for a bank message: every payment gets one, and a payment at or
+ * above the user's own threshold is titled as the big one. It runs inside the SMS receiver and the
+ * notification listener, so it works while the app is closed. Nothing leaves the device, and the
+ * same movement never notifies twice.
  */
 object OmniBigSpendNotifier {
   private const val PREFS = "omni_sms_alerts"
   private const val KEY_THRESHOLD = "threshold"
+  private const val KEY_EVERY = "notify_every"
   private const val KEY_RECENT = "recent"
   private const val CHANNEL = "omni_big_spend"
   private const val DEFAULT_THRESHOLD = 2000.0
@@ -39,10 +41,19 @@ object OmniBigSpendNotifier {
     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putFloat(KEY_THRESHOLD, value.toFloat()).apply()
   }
 
+  /** Every transaction notifies by default; turning this off leaves only the big-spend alert. */
+  fun getNotifyEvery(context: Context): Boolean =
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_EVERY, true)
+
+  fun setNotifyEvery(context: Context, value: Boolean) {
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_EVERY, value).apply()
+  }
+
   fun maybeNotify(context: Context, body: String) {
     if (!EXPENSE.containsMatchIn(body)) return
     val amount = AMOUNT.find(body)?.groupValues?.get(1)?.replace(",", "")?.replace(" ", "")?.toDoubleOrNull() ?: return
-    if (amount < getThreshold(context)) return
+    val big = amount >= getThreshold(context)
+    if (!big && !getNotifyEvery(context)) return
     val merchant = MERCHANT.find(body)?.groupValues?.get(1)?.trim()?.take(40).orEmpty()
     val last4 = TAIL.find(body)?.groupValues?.get(1).orEmpty()
     val day = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
@@ -59,11 +70,11 @@ object OmniBigSpendNotifier {
     if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      manager.createNotificationChannel(NotificationChannel(CHANNEL, "تنبيهات المصروف الكبير", NotificationManager.IMPORTANCE_HIGH))
+      manager.createNotificationChannel(NotificationChannel(CHANNEL, "تنبيهات المعاملات", NotificationManager.IMPORTANCE_HIGH))
     }
     val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
     val pending = launch?.let { PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) }
-    val title = "مصروف كبير: ${formatAmount(amount)} ج.م"
+    val title = if (big) "مصروف كبير: ${formatAmount(amount)} ج.م" else "معاملة جديدة: ${formatAmount(amount)} ج.م"
     val parts = mutableListOf<String>()
     if (merchant.isNotBlank()) parts.add(merchant)
     if (last4.isNotBlank()) parts.add("•• $last4")
@@ -74,7 +85,7 @@ object OmniBigSpendNotifier {
       .setContentTitle(title)
       .setContentText(text)
       .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-      .setPriority(NotificationCompat.PRIORITY_HIGH)
+      .setPriority(if (big) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
       .setAutoCancel(true)
     if (pending != null) builder.setContentIntent(pending)
     manager.notify(key.hashCode(), builder.build())

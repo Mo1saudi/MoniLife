@@ -98,5 +98,8 @@ class OmniBankNotificationListener : NotificationListenerService() {
     val start = maxOf(0, queue.length() - MAX_QUEUE)
     for (index in start until queue.length()) trimmed.put(queue.get(index))
     store.edit().putString(KEY_QUEUE, trimmed.toString()).apply()
+    // Every payment gets its own notification, the same way an SMS does, so a bank app telling him
+    // about a payment is not quieter than a text message about it.
+    OmniBigSpendNotifier.maybeNotify(context, "$title $body")
   }
 }
