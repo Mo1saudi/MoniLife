@@ -32,6 +32,12 @@ export const BANK_TEMPLATES: BankTemplate[] = [
   { id: "meeza", label: "Meeza", kind: "wallet", senders: /^(?:meeza)$/i, markers: /\bMeeza\b|ميزة/i },
   { id: "fawry", label: "Fawry", kind: "psp", senders: /^(?:fawry)$/i, markers: /\bFawry\b|فوري/i },
   { id: "bee", label: "Bee", kind: "wallet", senders: /^(?:bee|beepay)$/i, markers: /\bBee\b|بي باي/i },
+  { id: "we-pay", label: "WE Pay", kind: "wallet", senders: /^(?:wepay|we pay|te)$/i, markers: /WE Pay|WE Cash|وي بيه|دابل كاش/i },
+  { id: "valu", label: "ValU", kind: "wallet", senders: /^(?:valu|valucard)$/i, markers: /\bValU\b|فاليو/i },
+  { id: "aman", label: "Aman", kind: "wallet", senders: /^(?:aman|amanwallet)$/i, markers: /\bAman\b|أمان|امان/i },
+  { id: "masary", label: "Masary", kind: "wallet", senders: /^(?:masary|masarywallet)$/i, markers: /Masary|مصاري/i },
+  { id: "banque-du-caire", label: "بنك القاهرة", kind: "bank", senders: /^(?:bdc|banqueducaire|banque du caire)$/i, markers: /بنك القاهرة|Banque du Caire|\bBDC\b/i },
+  { id: "adib", label: "ADIB", kind: "bank", senders: /^(?:adib|adibegypt)$/i, markers: /\bADIB\b|أديب|ابوظبي الإسلامي/i },
 ];
 
 /** Normalises a sender ID: "+201234567890", "CIB-Bank" and " cib " all have to reach the same template. */

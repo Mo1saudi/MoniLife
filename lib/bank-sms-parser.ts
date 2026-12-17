@@ -20,7 +20,7 @@ export type BankSmsTransaction = {
 type DeviceSms = { _id?: number | string; address?: string; date?: number | string; body?: string };
 
 const BANK_MARKERS = /\b(purchase|withdrawal|withdraw|debit|credit|deposit|transfer|salary|egp|cib|nbe|banque misr|qnb|alexbank|fawry|instapay|vodafone cash)\b|مشتريات|شراء|سحب|خصم|إيداع|تحويل|راتب|رصيد|ج\.?\s*م\.?|بنك|فودافون|انستاباي|المحفظة/i;
-const EXPENSE_MARKERS = /\b(purchase|withdrawal|withdraw|debit|paid|payment|cash out|transfer out|sent)\b|مشتريات|شراء|سحب|خصم|مدفوع|تم تحويل|تحويل صادر|حوالة صادرة/i;
+const EXPENSE_MARKERS = /\b(purchase|withdrawal|withdraw|debit|paid|payment|charged|cash out|transfer out|sent)\b|مشتريات|شراء|سحب|خصم|مدفوع|دفع|دفعت|تم الدفع|تم تحويل|تحويل صادر|حوالة صادرة/i;
 const INCOME_MARKERS = /\b(credit|deposit|received|salary|cash in)\b|إيداع|تحويل وارد|تم إضافة|راتب|استلام|استلمت|وارد/i;
 
 function parseAmount(body: string): number | null {

@@ -12,6 +12,31 @@ import { isKnownBankSender, matchBankTemplate } from "../lib/bank-sms-templates"
 const at = Date.parse("2026-12-15T18:38:00Z");
 const sms = (body: string, address = "CIB", id = 1) => parseBankSms({ _id: id, address, date: at, body });
 
+describe("wallets and apps the user actually pays with", () => {
+  const cases: [string, string, string][] = [
+    ["WE Pay", "WE Pay: تم دفع EGP 120.00 لدى KAZYOUN من محفظتك. رصيدك EGP 540.00.", "WE Pay"],
+    ["ValU", "ValU: تمت عملية شراء بمبلغ EGP 899.00 لدى NOON. المتبقي في حدك EGP 3,101.", "ValU"],
+    ["Aman", "Aman: تم خصم EGP 250.00 من محفظتك لدى CARREFOUR. رصيدك EGP 1,050.", "Aman"],
+    ["Masary", "Masary: تم دفع EGP 75.00 لدى UBER من محفظتك.", "Masary"],
+    ["بنك القاهرة", "بنك القاهرة: تم خصم مبلغ EGP 1,200.00 من حسابك لدى SOUQ.", "بنك القاهرة"],
+    ["ADIB", "ADIB: purchase of EGP 300.00 at METRO MARKET with your card ending 8891.", "ADIB"],
+  ];
+  for (const [label, body, sender] of cases) {
+    it(`recognises ${label} and reads the amount`, () => {
+      const template = matchBankTemplate({ sender, body });
+      expect(template?.label).toBe(label);
+      const parsed = sms(body, sender);
+      expect(parsed.amount).toBeGreaterThan(0);
+      expect(parsed.direction).toBe("expense");
+    });
+  }
+  it("keeps every wallet template reachable from its own sender id", () => {
+    for (const sender of ["vodafonecash", "etisalatcash", "orangecash", "instapay", "telda", "meeza", "fawry", "bee", "wepay", "valu", "aman", "masary"]) {
+      expect(isKnownBankSender(sender), sender).toBe(true);
+    }
+  });
+});
+
 describe("Egyptian bank message formats", () => {
   it("reads a CIB card purchase with the card, the balance and a clean merchant", () => {
     const parsed = sms("CIB: تم خصم مبلغ EGP 385.00 من بطاقتك المنتهية بـ 4421 لدى TALABAT بتاريخ 15/12. الرصيد المتاح EGP 12,430.55.", "CIB");
