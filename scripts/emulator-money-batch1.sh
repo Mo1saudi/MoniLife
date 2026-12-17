@@ -415,9 +415,18 @@ echo "== launch =="
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 2
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
-sleep 10
+sleep 20
 ensure_app_foreground
-pass_first_run_gates || { echo "first-run gates did not clear"; dump_texts; logcat_dump; exit 1; }
+dismiss_onboarding || true
+recover_app
+refresh_dump
+# A fresh install has no account, so the app stops on «جاهز لبدء يومك؟». Register the throwaway
+# test account the other emulator scripts use, then clear whatever onboarding is left.
+if ! grep -q "العبادة" /tmp/ui.xml 2>/dev/null; then
+  sign_up_test_account || { echo "sign-up did not complete"; dump_texts; shot 01b-signup-failed; logcat_dump; exit 1; }
+  sleep 4
+fi
+pass_first_run_gates || { echo "first-run gates did not clear"; dump_texts; shot 01c-gates-stuck; logcat_dump; exit 1; }
 shot 01-ready
 
 echo "== money tab =="
