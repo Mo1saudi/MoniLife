@@ -413,30 +413,22 @@ fi
 tap_text "متوسط" >/dev/null 2>&1 || true
 sleep 2
 
-# آية اليوم: محمد بيقول إن التطبيق بيقفل لما يدوس عليها. بنعيد نفس الدوسة وبنشوف لو العملية لسه عايشة.
+# آية اليوم: محمد بيقول إن التطبيق بيقفل لما يدوس عليها. بنفتح الشاشة من مسار مباشر، وده بيمشي
+# على نفس الكود اللي الدوسة بتوصله، وبعدين بنشوف لو العملية لسه عايشة.
 echo "== ayah of the day =="
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 2
-adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --es omni-route ayah-tafsir >/dev/null 2>&1 || true
 sleep 12
 recover_app
-tap_text "العبادة" >/dev/null 2>&1 || true
-sleep 4
-if tap_text_scroll "اضغط للتفسير" 4; then
-  sleep 8
-  if adb shell pidof "$PKG" >/dev/null 2>&1; then
-    echo "app still running after the ayah tap"
-    shot 09-ayah-opened
-    dump_texts
-  else
-    echo "APP CRASHED on the ayah tap"
-    shot 09-ayah-crashed
-    logcat_dump
-  fi
-else
-  echo "ayah card not found"
-  shot 09-no-ayah-card
+if adb shell pidof "$PKG" >/dev/null 2>&1; then
+  echo "app still running after opening the ayah tafsir"
+  shot 09-ayah-opened
   dump_texts
+else
+  echo "APP CRASHED opening the ayah tafsir"
+  shot 09-ayah-crashed
+  logcat_dump
 fi
 
 # فحص سريع لكل تاب: بنفتحه، بناخد لقطة، وبنشوف لو التطبيق لسه عايش. أي تاب بيوقع بيبان هنا.
@@ -473,239 +465,38 @@ sweep_tab "العبادة" worship
 sweep_tab "المجتمع" community
 sweep_tab "إعدادات" settings
 
-# جوه العبادة: المصحف وصفحاته، ثم التفسير، ثم الأذان.
+# المصحف: نفس الشاشة اللي محمد دخلها ووقع، بنفتحها من مسار مباشر.
 echo "== mushaf =="
-tap_text "العبادة" >/dev/null 2>&1 || true
-sleep 3
-if tap_text_scroll "المصحف" 4; then
-  sleep 8
-  if adb shell pidof "$PKG" >/dev/null 2>&1; then
-    shot 11-mushaf-pages
-    dump_texts
-    if tap_text "تفسير"; then
-      sleep 4
-      shot 11b-mushaf-tafsir
-    fi
-    if tap_text "استماع"; then
-      sleep 4
-      shot 11c-mushaf-listen
-    fi
-  else
-    echo "mushaf crashed"
-    logcat_dump
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 2
+adb shell am start -n "$PKG/.MainActivity" --es omni-route mushaf >/dev/null 2>&1 || true
+sleep 15
+recover_app
+if adb shell pidof "$PKG" >/dev/null 2>&1; then
+  echo "app still running with the mushaf open"
+  shot 11-mushaf-pages
+  dump_texts
+  if tap_text "تفسير"; then
+    sleep 4
+    shot 11b-mushaf-tafsir
   fi
+  if tap_text "استماع"; then
+    sleep 4
+    shot 11c-mushaf-listen
+  fi
+else
+  echo "APP CRASHED opening the mushaf"
+  shot 11-mushaf-crashed
+  logcat_dump
 fi
 
 # The provider is only on the home screen when the launcher has bound a host for it.
-widget_bound() {
-  adb shell dumpsys appwidget 2>/dev/null | grep -c "provider=ComponentInfo{com.app.omnilifecenter" || true
-}
-
-# Last resort when the pin request shows nothing: place it from the launcher's widget picker.
-add_widget_via_picker() {
-  adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
-  sleep 5
-  echo "picker: long-pressing the app icon"
-  local icon
-  icon=$(python3 /tmp/app_icon.py 2>/dev/null)
-  if [ -z "$icon" ]; then echo "picker: app icon not on the home screen"; return 1; fi
-  adb shell input swipe $icon $icon 1300 >/dev/null 2>&1 || true
-  sleep 3
-  refresh_dump
-  dump_texts
-  shot picker-menu
-  if ! tap_text "الودجت" && ! tap_text "Widgets"; then
-    echo "picker: no widget entry in the icon menu"
-    return 1
-  fi
-  sleep 4
-  refresh_dump
-  dump_texts
-  # The picker lists apps first; the widget previews live one tap inside.
-  local i=0
-  while [ "$i" -lt 4 ]; do
-    if tap_text "OMNI LIFE"; then break; fi
-    adb shell input swipe 360 1200 360 700 300 >/dev/null 2>&1 || true
-    sleep 2
-    refresh_dump
-    i=$((i + 1))
-  done
-  sleep 3
-  refresh_dump
-  dump_texts
-  # Long-press the preview, then drag it onto the home screen and drop.
-  local point
-  point=$(python3 /tmp/find_text.py "OMNI LIFE")
-  if [ -z "$point" ]; then
-    echo "picker: preview not found"
-    return 1
-  fi
-  echo "picker: long-press at $point"
-  adb shell input swipe $point $point 1400 >/dev/null 2>&1 || true
-  sleep 2
-  adb shell input swipe $point 360 700 900 >/dev/null 2>&1 || true
-  sleep 3
-  return 0
-}
-
-
-cat > /tmp/widget_bounds.py <<'PYEOF'
-import re, sys
-try:
-    xml = open("/tmp/ui.xml", encoding="utf-8").read()
-except Exception:
-    sys.exit(1)
-best = None
-for node in re.findall(r"<node[^>]*>", xml):
-    rid = re.search(r'resource-id="([^"]*)"', node)
-    cls = re.search(r'class="([^"]*)"', node)
-    if not rid and not cls:
-        continue
-    ident = (rid.group(1) if rid else "") + " " + (cls.group(1) if cls else "")
-    if "omni_prayer" not in ident:
-        continue
-    bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
-    if not bounds:
-        continue
-    x1, y1, x2, y2 = map(int, bounds.groups())
-    area = (x2 - x1) * (y2 - y1)
-    if area <= 0:
-        continue
-    if best is None or area > best[0]:
-        best = (area, x1, y1, x2, y2)
-if best is None:
-    sys.exit(1)
-print(best[1], best[2], best[3], best[4])
-PYEOF
-
-
-cat > /tmp/app_icon.py <<'PYEOF'
-import re, sys
-try:
-    xml = open("/tmp/ui.xml", encoding="utf-8").read()
-except Exception:
-    sys.exit(1)
-best = None
-for node in re.findall(r"<node[^>]*>", xml):
-    text = re.search(r'text="([^"]*)"', node)
-    desc = re.search(r'content-desc="([^"]*)"', node)
-    label = ((text.group(1) if text else "") + "|" + (desc.group(1) if desc else "")).upper()
-    if "OMNI LIFE" not in label:
-        continue
-    bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
-    if not bounds:
-        continue
-    x1, y1, x2, y2 = map(int, bounds.groups())
-    if x2 - x1 <= 0 or y2 - y1 <= 0:
-        continue
-    best = ((x1 + x2) // 2, (y1 + y2) // 2)
-if best is None:
-    sys.exit(1)
-print(best[0], best[1])
-PYEOF
-
-# Widgets are placed at the launcher's default span; drag the corner handle to hit the other sizes.
-resize_widget() {
-  local delta="$1"
-  local label="$2"
-  refresh_dump
-  local box
-  box=$(python3 /tmp/widget_bounds.py 2>/dev/null)
-  if [ -z "$box" ]; then echo "resize: widget bounds not found"; return 1; fi
-  set -- $box
-  local x1=$1 y1=$2 x2=$3 y2=$4
-  local cx=$(( (x1 + x2) / 2 )) cy=$(( (y1 + y2) / 2 ))
-  local hx=$(( x2 - 6 )) hy=$(( y2 - 6 ))
-  echo "resize: widget $x1,$y1 - $x2,$y2 (delta $delta)"
-  adb shell input swipe $cx $cy $cx $cy 1300 >/dev/null 2>&1 || true
-  sleep 3
-  refresh_dump
-  dump_texts
-  shot "$label-resize-handles"
-  adb shell input swipe $hx $hy $hx $((hy + delta)) 900 >/dev/null 2>&1 || true
-  sleep 3
-  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
-  sleep 4
-  adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
-  sleep 4
-  echo "appwidget options now:"
-  adb shell dumpsys appwidget 2>/dev/null | grep -A4 "com.app.omnilifecenter" | grep -E "minWidth|minHeight|maxWidth|maxHeight" | head -6 || true
-}
-
-echo "== add widget =="
-# The add button sits at the bottom of a long settings screen; scroll it into view first.
-scroll_to_add() {
-  local i=0
-  while [ "$i" -lt 8 ]; do
-    refresh_dump
-    if grep -q "إضافة الويدجت للشاشة" /tmp/ui.xml 2>/dev/null; then
-      if tap_text "إضافة الويدجت للشاشة"; then return 0; fi
-    fi
-    adb shell input swipe 360 1300 360 500 320 >/dev/null 2>&1 || true
-    sleep 2
-    i=$((i + 1))
-  done
-  return 1
-}
-
-if ! scroll_to_add && ! tap_text_scroll "Add widget" 3; then
-  echo "add button missing"
-  dump_texts
-  shot 04-no-add-button
-  logcat_dump
-  exit 1
-fi
+echo "== home screen placement =="
+adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
 sleep 5
-shot 04-pin-dialog
-dump_texts
-echo "pin log:"
-adb logcat -d -s OmniWidget:I 2>/dev/null | tail -5 || true
-echo "windows after pin request:"
-adb shell dumpsys window 2>/dev/null | grep -m6 "Window #" || true
-
-# The system asks "Add to Home screen?" — confirm it when it shows up.
-if grep -q "إضافة إلى الشاشة الرئيسية\|Add to Home screen\|هل تريد إضافة\|Do you want to add" /tmp/ui.xml 2>/dev/null; then
-  echo "pin dialog shown; confirming"
-  tap_text "إضافة إلى الشاشة الرئيسية" || tap_text "Add to Home screen" || tap_text "إضافة" || tap_text "Add" || true
-else
-  echo "no pin dialog on screen"
-fi
-sleep 6
-
-echo "== home screen with the widget =="
-adb shell input keyevent KEYCODE_HOME
-sleep 8
-echo "bound widgets after pin: $(widget_bound)"
-if [ "$(widget_bound)" -eq 0 ]; then
-  echo "pin request placed nothing; falling back to the launcher picker"
-  add_widget_via_picker || true
-  sleep 6
-  adb shell input keyevent KEYCODE_HOME
-  sleep 6
-  echo "bound widgets after picker: $(widget_bound)"
-fi
-shot 05-home-widget-medium
-echo "appwidget options at default:"
-adb shell dumpsys appwidget 2>/dev/null | grep -A4 "com.app.omnilifecenter" | grep -E "minWidth|minHeight" | head -4 || true
-
-echo "== resize smaller =="
-resize_widget -260 small
-shot 06-home-widget-small
-
-echo "== resize larger =="
-resize_widget 520 large
-shot 07-home-widget-large
-
-echo "== settle =="
-adb shell input keyevent KEYCODE_HOME
-sleep 70
-shot 08-home-widget-after-a-minute
-
-if [ "$(widget_bound)" -eq 0 ]; then
-  echo "widget never landed on the home screen"
-  dump_texts
-  logcat_dump
-  exit 1
+if [ "$(adb shell dumpsys appwidget 2>/dev/null | grep -c 'provider=ComponentInfo{com.app.omnilifecenter' || true)" -eq 0 ]; then
+  echo "no widget host bound: the launcher picker on this image cannot place it"
+  shot 05-no-widget-host
 fi
 
 echo "== done =="

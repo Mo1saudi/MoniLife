@@ -299,13 +299,19 @@ export function OmniLifeCenter() {
   }, [religionScope]);
 
   const [screen, setScreen] = useState<Screen>("dashboard");
+  const [ayahTafsirRequest, setAyahTafsirRequest] = useState(false);
 
   // Opening the app from the home-screen widget's settings shortcut lands straight on that screen.
   useEffect(() => {
     let alive = true;
     void consumePrayerWidgetLaunchRoute().then((route) => {
       if (!alive || !route) return;
-      setScreen(route === "widgetSettings" ? "widgetSettings" : "prayer");
+      if (route === "widgetSettings") setScreen("widgetSettings");
+      else if (route === "mushaf") setScreen("mushaf");
+      else if (route === "ayah-tafsir") {
+        setAyahTafsirRequest(true);
+        setScreen("prayer");
+      } else setScreen("prayer");
     });
     return () => {
       alive = false;
@@ -2356,7 +2362,7 @@ export function OmniLifeCenter() {
   let content = screen === "dashboard" ? dashboard
     : screen === "tasks" ? <TasksView calendar={{ status: calendarAccess, events: calendarEvents, loading: calendarLoading, onConnect: () => { void connectCalendar(); } }} onAddToCalendar={(id) => { void sendTaskToCalendar(id); }} t={t} tasks={tasks} filter={taskFilter} setFilter={setTaskFilter} generatingTaskId={isGeneratingFrictionTaskId} onToggle={toggleTask} onBreak={breakFriction} onApplyFallback={applyTaskFallback} onToggleStep={toggleStep} onReschedule={openTaskSchedule} onDelete={deleteTask} onAdd={() => setPlannerMode("task")} onOpenTunnel={() => { setSelectedFocusTaskId(null); setScreen("tunnel"); }} onStartFocus={startTaskPomodoro} />
     : screen === "tunnel" ? <TunnelVisionScreen key={tunnelTask?.id ?? "focus-empty"} isArabic={isArabic} task={tunnelTask} durations={pomodoroDurations} focusDndEnabled={focusDndEnabled} onFocusDndChange={handleFocusDndChange} remaining={tasks.filter((task) => !task.done).length} onComplete={toggleTask} onPomodoroComplete={completePomodoroSession} onExtend={extendPomodoroTask} onDefer={deferTunnelTask} onExit={() => { setSelectedFocusTaskId(null); setScreen("tasks"); }} />
-    : screen === "prayer" ? <ReligionHub isArabic={isArabic} scope={religionScope || "local"} onOpenMushaf={() => setScreen("mushaf")} onOpenAdhan={() => setScreen("adhanLibrary")} onOpenQibla={() => setScreen("prayerDetail")} onOpenWidget={() => setScreen("widgetSettings")} onOpenDetails={() => setScreen("prayerDetail")} />
+    : screen === "prayer" ? <ReligionHub isArabic={isArabic} scope={religionScope || "local"} onOpenMushaf={() => setScreen("mushaf")} onOpenAdhan={() => setScreen("adhanLibrary")} onOpenQibla={() => setScreen("prayerDetail")} onOpenWidget={() => setScreen("widgetSettings")} onOpenDetails={() => setScreen("prayerDetail")} openTafsir={ayahTafsirRequest} />
     : screen === "prayerDetail" ? (
       <View style={{ flex: 1 }}>
         <Pressable onPress={() => setScreen("prayer")} style={({ pressed }) => [{ flexDirection: "row-reverse", alignItems: "center", gap: 6, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 6 }, pressed && styles.pressed]}>

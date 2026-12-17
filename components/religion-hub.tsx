@@ -36,13 +36,15 @@ type Props = {
   scope: string;
   /** Every card here opens a real screen; a card with nowhere to go is not rendered. */
   onOpenMushaf: () => void;
+  /** يفتح شيت التفسير أول ما الشاشة تظهر، لما التطبيق يتفتح من مسار مباشر. */
+  openTafsir?: boolean;
   onOpenAdhan: () => void;
   onOpenQibla: () => void;
   onOpenWidget: () => void;
   onOpenDetails: () => void;
 };
 
-export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpenQibla, onOpenWidget, onOpenDetails }: Props) {
+export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpenQibla, onOpenWidget, onOpenDetails, openTafsir }: Props) {
   const t = (ar: string, en: string) => (isArabic ? ar : en);
   const [settings, setSettings] = useState<PrayerSettings | null>(null);
   const [place, setPlace] = useState<ResolvedPlace | null>(null);
@@ -120,7 +122,7 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
   const hijri = hijriDate(now, settings?.hijriAdjustmentDays ?? 0);
   const hijriLabel = isArabic ? hijri.textAr : hijri.text;
   const ayah = AYAHS[now.getDate() % AYAHS.length];
-  const [tafsirOpen, setTafsirOpen] = useState(false);
+  const [tafsirOpen, setTafsirOpen] = useState(Boolean(openTafsir));
   const loggedToday = ORDER;
   const doneCount = loggedToday.filter((key) => logged.includes(key)).length;
 
