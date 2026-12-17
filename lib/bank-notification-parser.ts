@@ -125,11 +125,22 @@ export function looksLikeBankNotification(text: string): boolean {
   return hasAmount && (hasDirection || BANKISH.test(text));
 }
 
+/**
+ * رسالة كود تحقق أو رمز دخول مش مصروف. بعض البنوك بتحط فيها مبلغ (حد السحب مثلًا)، فلو سبناها
+ * بتتحول معاملة غلط. بنستبعدها قبل أي قراءة للمبلغ.
+ */
+const VERIFICATION_MARKERS = /(?:otp|one[- ]time|verification code|security code|رمز التحقق|كود التحقق|كود التفعيل|رمز الدخول|كلمة المرور لمرة واحدة|لا تشارك|لا تفصح|do not share|never share)/i;
+
+export function isVerificationMessage(text: string): boolean {
+  return VERIFICATION_MARKERS.test(text ?? "");
+}
+
 export function parseBankNotification(notification: BankNotificationInput): BankNotificationDraft | null {
   const title = (notification.title ?? "").trim();
   const body = (notification.body ?? "").trim();
   const combined = `${title} ${body}`.trim();
   if (!combined) return null;
+  if (isVerificationMessage(combined)) return null;
   if (!looksLikeBankNotification(combined)) return null;
   if (isPromotionalMessage(combined)) return null;
   const amount = extractAmount(combined);
