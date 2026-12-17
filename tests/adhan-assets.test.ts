@@ -52,6 +52,16 @@ describe("adhan catalog copy", () => {
     ]);
   });
 
+  it("points every sound at its own recording, not at one shared collection page", () => {
+    const urls = [...source.matchAll(/^    sourceUrl: "([^"]+)",$/gm)].map((match) => match[1]);
+    const labels = [...source.matchAll(/^    sourceLabel: "([^"]+)",$/gm)].map((match) => match[1]);
+    expect(urls.length).toBe(8);
+    expect(new Set(urls).size).toBe(8);
+    expect(new Set(labels).size).toBe(8);
+    // كل رابط لازم يفتح ملف جوه مجموعة، مش صفحة مجموعة بس
+    for (const url of urls) expect(url).toMatch(/^https:\/\/archive\.org\/details\/[^/]+\/.+/);
+  });
+
   it("keeps the credit line short enough for one row", () => {
     expect(licenses.length).toBe(8);
     for (const license of licenses) {

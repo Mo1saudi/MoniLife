@@ -20,7 +20,9 @@ type CatalogEntry = {
   rights: AdhanRights;
   author: string;
   license: string;
+  /** الرابط بيفتح الملف نفسه مش مجموعة، والعنوان ده اللي بيتكتب في الكارت. */
   sourceUrl: string;
+  sourceLabel: string;
 };
 
 export const ADHAN_CATALOG: ReadonlyArray<CatalogEntry> = [
@@ -34,7 +36,8 @@ export const ADHAN_CATALOG: ReadonlyArray<CatalogEntry> = [
     rights: "user-approved",
     author: "الحرم المكي، مكة",
     license: "ترخيص غير واضح — بموافقة المطور",
-    sourceUrl: "https://archive.org/details/AdzanDariMasjidAlHaramMakkah",
+    sourceUrl: "https://archive.org/details/AdzanDariMasjidAlHaramMakkah/Adzan%20Subuh%20%28Fajr%29%20Dari%20Masjid%20Al-Haram%2C%20Makkah.mp3",
+    sourceLabel: "أرشيف — أذان الفجر من الحرم المكي",
   },
   {
     id: "haram",
@@ -46,7 +49,8 @@ export const ADHAN_CATALOG: ReadonlyArray<CatalogEntry> = [
     rights: "user-approved",
     author: "الحرم المكي، مكة",
     license: "ترخيص غير واضح — بموافقة المطور",
-    sourceUrl: "https://archive.org/details/AzanAlHaram",
+    sourceUrl: "https://archive.org/details/AzanAlHaram/AzanAlHaram.mp3",
+    sourceLabel: "أرشيف — أذان الحرم المكي",
   },
   {
     id: "madinah",
@@ -58,7 +62,8 @@ export const ADHAN_CATALOG: ReadonlyArray<CatalogEntry> = [
     rights: "user-approved",
     author: "المسجد النبوي، المدينة",
     license: "ترخيص غير واضح — بموافقة المطور",
-    sourceUrl: "https://archive.org/details/full-madinah.mp3",
+    sourceUrl: "https://archive.org/details/adhan_202303/alharam-almudnaa.mp3",
+    sourceLabel: "أرشيف — أذان المسجد النبوي",
   },
   {
     id: "alafasy",
@@ -70,7 +75,8 @@ export const ADHAN_CATALOG: ReadonlyArray<CatalogEntry> = [
     rights: "user-approved",
     author: "مشاري راشد العفاسي",
     license: "ترخيص غير واضح — بموافقة المطور",
-    sourceUrl: "https://archive.org/details/adhan_202303",
+    sourceUrl: "https://archive.org/details/adhan_202303/musharaa-bin%20rashid-aleafasaa.mp3",
+    sourceLabel: "أرشيف — تلاوة أذان مشاري العفاسي",
   },
   {
     id: "hejaz-fajr",
@@ -82,7 +88,8 @@ export const ADHAN_CATALOG: ReadonlyArray<CatalogEntry> = [
     rights: "user-approved",
     author: "تسجيل حجازي ٢٠١٠",
     license: "ترخيص غير واضح — بموافقة المطور",
-    sourceUrl: "https://archive.org/details/Adhans",
+    sourceUrl: "https://archive.org/details/Adhans/Al-fajerHejaz2010.mp3",
+    sourceLabel: "أرشيف — أذان فجر حجازي ٢٠١٠",
   },
   {
     id: "tablawi",
@@ -94,7 +101,8 @@ export const ADHAN_CATALOG: ReadonlyArray<CatalogEntry> = [
     rights: "user-approved",
     author: "الشيخ محمد الطبلاوي",
     license: "ترخيص غير واضح — بموافقة المطور",
-    sourceUrl: "https://archive.org/details/adhan_202303",
+    sourceUrl: "https://archive.org/details/adhan_202303/mahmud-muhamad-altablawi.mp3",
+    sourceLabel: "أرشيف — أذان الشيخ محمد الطبلاوي",
   },
   {
     id: "aljazair",
@@ -106,7 +114,8 @@ export const ADHAN_CATALOG: ReadonlyArray<CatalogEntry> = [
     rights: "user-approved",
     author: "رياض الجزائري",
     license: "ترخيص غير واضح — بموافقة المطور",
-    sourceUrl: "https://archive.org/details/Adhans",
+    sourceUrl: "https://archive.org/details/Adhans/Riad-Djazairi-fajr.mp3",
+    sourceLabel: "أرشيف — أذان رياض الجزائري",
   },
   {
     id: "haddad",
@@ -118,7 +127,8 @@ export const ADHAN_CATALOG: ReadonlyArray<CatalogEntry> = [
     rights: "user-approved",
     author: "الشيخ أحمد الحداد",
     license: "ترخيص غير واضح — بموافقة المطور",
-    sourceUrl: "https://archive.org/details/adhan_202303",
+    sourceUrl: "https://archive.org/details/adhan_202303/ahmad-alhadaad.mp3",
+    sourceLabel: "أرشيف — أذان الشيخ أحمد الحداد",
   },
 ];
 

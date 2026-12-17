@@ -28,16 +28,6 @@ type Props = {
 };
 
 /** The site each recording came from, printed under the sound so its origin is never a mystery. */
-function sourceName(url: string) {
-  if (url.includes("archive.org")) return "archive.org";
-  if (url.includes("wikimedia.org")) return "ويكيميديا كومنز";
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return url;
-  }
-}
-
 export function AdhanLibraryView({ isArabic = true, scope, selectedId, variant = "full", onChange }: Props) {
   const t = (ar: string, en: string) => (isArabic ? ar : en);
   const [settings, setSettings] = useState<PrayerSettings | null>(null);
@@ -192,7 +182,7 @@ export function AdhanLibraryView({ isArabic = true, scope, selectedId, variant =
               {entry.sourceUrl ? (
                 <Pressable onPress={() => void Linking.openURL(entry.sourceUrl)}>
                   <Text style={styles.sourceLine} numberOfLines={1}>
-                    {t(`المصدر: ${sourceName(entry.sourceUrl)}`, `Source: ${sourceName(entry.sourceUrl)}`)}
+                    {t(`المصدر: ${entry.sourceLabel}`, `Source: ${entry.sourceLabel}`)}
                   </Text>
                 </Pressable>
               ) : null}
