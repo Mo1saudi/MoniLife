@@ -319,7 +319,7 @@ sign_up_test_account() {
     i=$((i + 1))
   done
   dump_texts
-  fill_edit 0 "محمد"
+  fill_edit 0 "Mohamed"
   fill_edit 1 "31"
   fill_edit 2 "$TEST_EMAIL"
   fill_edit 3 "01000000000"
