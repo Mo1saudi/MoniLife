@@ -5,7 +5,7 @@ import { OmniText as Text } from "@/components/omni-text";
 
 import { FitnessView } from "@/components/fitness-view";
 import type { FitnessState } from "@/lib/fitness";
-import { appointmentLabel, minutesToClock, nextAppointment, nextDoseToday, upcomingAppointments, type HealthAppointment, type HealthState, type Medication } from "@/lib/health-store";
+import { appointmentLabel, courseDaysLeft, minutesToClock, nextAppointment, nextDose, todaysDoses, upcomingAppointments, type HealthAppointment, type HealthState, type Medication } from "@/lib/health-store";
 
 const palette = { canvas: "#08182B", card: "#0A1D32", raised: "#0D2033", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56", amber: "#F2C14E", coral: "#EF5350", purple: "#B7A6FF" };
 
@@ -26,8 +26,8 @@ export function HealthView({ t, health, onHealthChange, fitness, onFitnessChange
 }) {
   const [section, setSection] = useState<Section>("fitness");
   const [medName, setMedName] = useState("");
-  const [medDose, setMedDose] = useState("");
-  const [medTime, setMedTime] = useState("21:00");
+  const [medTimes, setMedTimes] = useState<string[]>(["21:00"]);
+  const [medCourseDays, setMedCourseDays] = useState<number | null>(null);
   const [apptTitle, setApptTitle] = useState("");
   const [apptPlace, setApptPlace] = useState("");
   const [apptDate, setApptDate] = useState("");
@@ -35,19 +35,31 @@ export function HealthView({ t, health, onHealthChange, fitness, onFitnessChange
 
   const now = new Date();
   const next = useMemo(() => nextAppointment(health.appointments, now), [health.appointments]);
+  const doses = useMemo(() => todaysDoses(health.medications, now), [health.medications]);
+  const nextMed = useMemo(() => nextDose(health.medications, now), [health.medications]);
+
+  // «عدد المرات» decides how many clock fields appear, and each one keeps its own reminder.
+  const setMedCount = (count: number) => {
+    const defaults = ["08:00", "14:00", "20:00", "23:00"];
+    setMedTimes((current) => Array.from({ length: count }, (_, index) => current[index] ?? defaults[index] ?? "21:00"));
+  };
 
   const addMedication = () => {
     const name = medName.trim();
     if (!name) return;
+    const endDate = medCourseDays === null ? undefined : new Date(Date.now() + medCourseDays * 86_400_000).toISOString().slice(0, 10);
     const medication: Medication = {
       id: `med-${Date.now()}`,
       name,
-      dose: medDose.trim(),
-      times: medTime.trim() ? [medTime.trim()] : [],
+      dose: "",
+      times: medTimes.map((time) => time.trim()).filter(Boolean),
+      startDate: new Date().toISOString().slice(0, 10),
+      endDate,
     };
     onHealthChange({ ...health, medications: [...health.medications, medication] });
     setMedName("");
-    setMedDose("");
+    setMedTimes(["21:00"]);
+    setMedCourseDays(null);
     onScheduleMedication?.(medication);
   };
 
@@ -94,20 +106,53 @@ export function HealthView({ t, health, onHealthChange, fitness, onFitnessChange
       {section === "meds" ? (
         <ScrollView contentContainerStyle={[styles.scroll, health.medications.length === 0 && styles.scrollCentered]} showsVerticalScrollIndicator={false}>
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>{t("الدواء الجاي", "Next dose")}</Text>
-            {health.medications.length === 0 ? (
-              <Text style={styles.muted}>{t("مفيش أدوية مسجلة. ضيف دواء ومواعيده وهنبّهك.", "No medications yet. Add one with its times and we will remind you.")}</Text>
+            <Text style={styles.cardTitle}>{t("الدوا الجاي", "Next dose")}</Text>
+            {nextMed ? (
+              <View style={styles.row}>
+                <View style={styles.rowMain}>
+                  <Text style={styles.rowTitle}>{nextMed.name}</Text>
+                  <Text style={styles.muted}>{`${minutesToClock(nextMed.at.getHours() * 60 + nextMed.at.getMinutes())}${nextMed.dose ? ` · ${nextMed.dose}` : ""}`}</Text>
+                </View>
+                <View style={styles.badge}><Text style={styles.badgeText}>{t("الجاي", "next")}</Text></View>
+              </View>
             ) : (
-              health.medications.map((medication) => {
-                const upcoming = nextDoseToday(medication.times, now);
+              <Text style={styles.muted}>{t("مفيش جرعة جاية النهاردة.", "No dose left today.")}</Text>
+            )}
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>{t("جرعات النهاردة", "Today’s doses")}</Text>
+            {doses.length === 0 ? (
+              <Text style={styles.muted}>{t("مفيش أدوية مسجلة. ضيف دوا وعدد مراته وهنبّهك.", "No medications yet. Add one with how many times a day and we will remind you.")}</Text>
+            ) : (
+              doses.map((dose) => (
+                <View key={`${dose.medicationId}-${dose.time}`} style={styles.row}>
+                  <View style={styles.rowMain}>
+                    <Text style={styles.rowTitle}>{dose.name}</Text>
+                    <Text style={[styles.muted, dose.late && { color: palette.coral }]}>
+                      {minutesToClock(dose.at.getHours() * 60 + dose.at.getMinutes())}
+                      {dose.late ? ` · ${t("متأخرة", "late")}` : ""}
+                    </Text>
+                  </View>
+                  {dose.late ? <View style={[styles.badge, { backgroundColor: "rgba(239,83,80,0.18)" }]}><Text style={[styles.badgeText, { color: palette.coral }]}>{t("متأخرة", "late")}</Text></View> : null}
+                </View>
+              ))
+            )}
+          </View>
+
+          {health.medications.length > 0 ? (
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>{t("أدويتك", "Your medications")}</Text>
+              {health.medications.map((medication) => {
+                const left = courseDaysLeft(medication);
                 return (
                   <View key={medication.id} style={styles.row}>
                     <View style={styles.rowMain}>
                       <Text style={styles.rowTitle}>{medication.name}</Text>
                       <Text style={styles.muted}>
-                        {medication.dose ? `${medication.dose} · ` : ""}
-                        {medication.times.length ? medication.times.join(" · ") : t("من غير وقت", "no time set")}
-                        {upcoming !== null ? ` · ${t("الجاي", "next")} ${minutesToClock(upcoming)}` : ""}
+                        {t(`${medication.times.length} مرات في اليوم`, `${medication.times.length} times a day`)}
+                        {medication.times.length ? ` · ${medication.times.join(" · ")}` : ""}
+                        {left === null ? ` · ${t("مستمر", "continuous")}` : ` · ${t(`فاضل ${left} يوم`, `${left} days left`)}`}
                       </Text>
                     </View>
                     <Pressable onPress={() => removeMedication(medication.id)} accessibilityLabel={t("حذف الدواء", "Delete medication")} style={({ pressed }) => [styles.trash, pressed && styles.pressed]}>
@@ -115,22 +160,42 @@ export function HealthView({ t, health, onHealthChange, fitness, onFitnessChange
                     </Pressable>
                   </View>
                 );
-              })
-            )}
-          </View>
+              })}
+            </View>
+          ) : null}
 
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>{t("ضيف دواء", "Add a medication")}</Text>
+            <Text style={styles.cardTitle}>{t("ضيف دوا", "Add a medication")}</Text>
             <TextInput value={medName} onChangeText={setMedName} placeholder={t("اسم الدواء", "Medication name")} placeholderTextColor={palette.muted} style={styles.input} />
+            <Text style={styles.fieldLabel}>{t("عدد المرات في اليوم", "Times a day")}</Text>
+            <View style={styles.chips}>
+              {[1, 2, 3, 4].map((count) => (
+                <Pressable key={count} onPress={() => setMedCount(count)} style={({ pressed }) => [styles.chip, medTimes.length === count && styles.chipOn, pressed && styles.pressed]}>
+                  <Text style={[styles.chipText, medTimes.length === count && styles.chipTextOn]}>{count}</Text>
+                </Pressable>
+              ))}
+            </View>
             <View style={styles.rowInputs}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.fieldLabel}>{t("الجرعة", "Dose")}</Text>
-                <TextInput value={medDose} onChangeText={setMedDose} placeholder={t("قرص", "1 tablet")} placeholderTextColor={palette.muted} style={styles.input} />
-              </View>
-              <View style={{ width: 96 }}>
-                <Text style={styles.fieldLabel}>{t("وقت التذكير", "Reminder time")}</Text>
-                <TextInput value={medTime} onChangeText={setMedTime} placeholder="21:00" placeholderTextColor={palette.muted} style={[styles.input, { textAlign: "center" }]} />
-              </View>
+              {medTimes.map((time, index) => (
+                <View key={index} style={{ flex: 1 }}>
+                  <Text style={styles.fieldLabel}>{t(`المرة ${index + 1}`, `Dose ${index + 1}`)}</Text>
+                  <TextInput
+                    value={time}
+                    onChangeText={(value) => setMedTimes((current) => current.map((item, position) => (position === index ? value : item)))}
+                    placeholder="08:00"
+                    placeholderTextColor={palette.muted}
+                    style={[styles.input, { textAlign: "center" }]}
+                  />
+                </View>
+              ))}
+            </View>
+            <Text style={styles.fieldLabel}>{t("مدة العلاج", "Course length")}</Text>
+            <View style={styles.chips}>
+              {[{ label: t("مستمر", "Continuous"), value: null }, { label: t("7 أيام", "7 days"), value: 7 }, { label: t("14 يوم", "14 days"), value: 14 }, { label: t("30 يوم", "30 days"), value: 30 }].map((option) => (
+                <Pressable key={String(option.value)} onPress={() => setMedCourseDays(option.value)} style={({ pressed }) => [styles.chip, medCourseDays === option.value && styles.chipOn, pressed && styles.pressed]}>
+                  <Text style={[styles.chipText, medCourseDays === option.value && styles.chipTextOn]}>{option.label}</Text>
+                </Pressable>
+              ))}
             </View>
             <Pressable onPress={addMedication} style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
               <MaterialIcons name="add" size={16} color={palette.canvas} />
@@ -211,6 +276,13 @@ const styles = StyleSheet.create({
   rowTitle: { color: palette.ink, fontSize: 12.5, fontWeight: "800" },
   trash: { width: 30, height: 30, borderRadius: 9, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: palette.border },
   scrollCentered: { flexGrow: 1, justifyContent: "center", paddingBottom: 16 },
+  chips: { flexDirection: "row-reverse", gap: 8, marginTop: 2 },
+  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.raised },
+  chipOn: { backgroundColor: palette.cyan, borderColor: palette.cyan },
+  chipText: { color: palette.muted, fontSize: 11.5, fontWeight: "800" },
+  chipTextOn: { color: palette.canvas },
+  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, backgroundColor: "rgba(45,212,191,0.16)" },
+  badgeText: { color: palette.cyan, fontSize: 9.5, fontWeight: "900" },
   fieldLabel: { color: palette.muted, fontSize: 10.5, fontWeight: "800", marginBottom: 4 },
   input: { minHeight: 38, borderRadius: 10, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.raised, color: palette.ink, paddingHorizontal: 10, fontSize: 12, textAlign: "right" },
   rowInputs: { flexDirection: "row-reverse", gap: 8 },
