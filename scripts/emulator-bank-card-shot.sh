@@ -471,9 +471,9 @@ go_money() {
     # first, then the tab bar's fixed position on 1080x2400, and prove the screen each time.
     if [ "$i" -ge 2 ]; then
       echo "tap money tab at fixed position"
-      adb shell input tap 390 2270
+      adb shell input tap 540 2270
     else
-      tap_exact "المال" >/dev/null 2>&1 || tap_text "المال" >/dev/null 2>&1 || true
+      tap_exact "الفلوس" >/dev/null 2>&1 || tap_text "الفلوس" >/dev/null 2>&1 || true
     fi
     sleep 4
     if money_visible; then echo "money tab open"; return 0; fi
