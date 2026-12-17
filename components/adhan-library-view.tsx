@@ -204,8 +204,8 @@ export function AdhanLibraryView({ isArabic = true, scope, selectedId, variant =
           <Text style={styles.footerTitle}>{t("مصادر الأصوات", "Sound sources")}</Text>
           <Text style={styles.footerText}>
             {t(
-              "كل صوت مكتوب تحته مصدره ورخصته. اللي من ويكيميديا كومنز مرخّص (CC BY 3.0 أو CC0)، واللي من archive.org مصدره مذكور ومحمد وافق على استخدامه.",
-              "Every sound prints its source and licence. Wikimedia Commons recordings are licensed (CC BY 3.0 or CC0); archive.org ones list their source.",
+              "الأصوات كلها تسجيلات لمشاهير المؤذنين، وكل صوت مكتوب تحته المؤذن أو المكان ومصدره. كلها متطبّعة على مستوى صوت واحد (-16 LUFS) وبدون أي تسجيل ضعيف أو مشوّش.",
+              "Every sound is a well-known muezzin recording, printed with the muezzin or place and its source. All are normalised to one loudness (-16 LUFS) with no weak or distorted recordings.",
             )}
           </Text>
         </View>
