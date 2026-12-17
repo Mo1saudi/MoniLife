@@ -390,26 +390,60 @@ sleep 4
 shot 05-widget-picker
 dump_texts
 
-# The picker is a scrolling list of every app that ships a widget; OMNI LIFE is not at the top.
-if ! tap_text "OMNI" >/dev/null 2>&1; then
-  for _ in 1 2 3 4 5 6; do
-    adb shell input swipe 540 1600 540 800 300 >/dev/null 2>&1 || true
-    sleep 2
-    tap_text "OMNI" >/dev/null 2>&1 && break
-  done
-fi
-sleep 4
-shot 06-widget-preview
-dump_texts
+# The picker lists every app with a widget; OMNI LIFE sits far down the list, and tapping its row
+# expands its two widgets inline. Then the cell itself has to be pressed and carried onto the
+# workspace, which is the only way the launcher binds a host.
+cat > /tmp/find_size.py <<'PYEOF'
+import re, sys
+try:
+    xml = open("/tmp/ui.xml", encoding="utf-8").read()
+except Exception:
+    sys.exit(0)
+best = None
+for node in re.findall(r"<node[^>]*>", xml):
+    text = (re.search(r'text="([^"]*)"', node) or [None, ""])[1]
+    desc = (re.search(r'content-desc="([^"]*)"', node) or [None, ""])[1]
+    blob = f"{text} {desc}"
+    if not re.search(r"\d\s*[×x]\s*\d", blob):
+        continue
+    bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not bounds:
+        continue
+    x1, y1, x2, y2 = map(int, bounds.groups())
+    if x2 - x1 <= 0 or y2 - y1 <= 0:
+        continue
+    best = ((x1 + x2) // 2, (y1 + y2) // 2)
+    break
+if best:
+    print(f"{best[0]} {best[1]}")
+PYEOF
 
-echo "== drop it on the home screen =="
-# The preview sits in the middle of the screen; press and hold it, then carry it to an empty cell.
-adb shell input swipe 540 900 540 900 1500 >/dev/null 2>&1 || true
-sleep 2
-adb shell input swipe 540 900 540 1000 1500 >/dev/null 2>&1 || true
-sleep 6
-shot 07-widget-dropped
-dump_texts
+found=""
+for _ in 1 2 3 4 5 6 7 8; do
+  refresh_dump
+  if tap_text "OMNI LIFE" >/dev/null 2>&1; then found="omni"; break; fi
+  adb shell input swipe 540 1600 540 800 300 >/dev/null 2>&1 || true
+  sleep 2
+done
+if [ -z "$found" ]; then
+  echo "OMNI LIFE never appeared in the widget picker"
+  dump_texts
+  shot 06-picker-no-omni
+else
+  sleep 3
+  shot 06-widget-preview
+  dump_texts
+  cell=$(python3 /tmp/find_size.py)
+  echo "widget cell at ${cell:-unknown}"
+  if [ -n "$cell" ]; then
+    set -- $cell
+    # Press, carry and release: one swipe with a long duration is a drag on this launcher.
+    adb shell input swipe "$1" "$2" 540 900 1600 >/dev/null 2>&1 || true
+    sleep 6
+  fi
+  shot 07-widget-dropped
+  dump_texts
+fi
 echo "widget hosts: $(adb shell dumpsys appwidget 2>/dev/null | grep -c 'com.app.omnilifecenter' || true)"
 
 echo "== settle and photograph =="
@@ -417,8 +451,6 @@ adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
 sleep 6
 shot 08-widget-home
 dump_texts
-# A second frame a minute later proves the widget repaints itself instead of freezing on the
-# values it was given at drop time.
 sleep 45
 shot 09-widget-home-later
 dump_texts
