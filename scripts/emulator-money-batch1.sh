@@ -486,19 +486,27 @@ shot 03-money-filter
 dump_texts
 
 echo "== search =="
-if tap_text "دوّر على معاملة" >/dev/null 2>&1 || fill_edit 0 "Tal" >/dev/null 2>&1; then
+# One typing path only: fill_edit already types the text, so appending another "input text" left
+# «TalTal» in the field and every filter shot afterwards showed zero results.
+if tap_text "دوّر على معاملة" >/dev/null 2>&1; then
   sleep 1
   adb shell input text "Tal" >/dev/null 2>&1 || true
   sleep 3
   shot 04-money-search
   dump_texts
+  for _ in 1 2 3 4 5 6; do adb shell input keyevent 67 >/dev/null 2>&1 || true; done
+  sleep 1
 else
   echo "MISSING: search field"
 fi
+adb shell input keyevent 4 >/dev/null 2>&1 || true
+sleep 2
+# The chips sit below the fold; scroll them into the frame and shoot before tapping anything.
+adb shell input swipe 540 1700 540 1100 320 >/dev/null 2>&1 || true
+sleep 2
+shot 04b-money-chips
 
 echo "== direction filter =="
-adb shell input keyevent 4 >/dev/null 2>&1 || true
-sleep 1
 tap_exact "خارج" >/dev/null 2>&1 || tap_text "خارج" >/dev/null 2>&1 || echo "out chip missing"
 sleep 2
 shot 05-money-out-filter
