@@ -69,6 +69,7 @@ export function PrayerWidgetSettings({ scope, onSaved }: Props) {
   const [config, setConfig] = useState<PrayerWidgetJson>(DEFAULT_PRAYER_WIDGET);
   const [content, setContent] = useState<PrayerWidgetContent | null>(null);
   const [size, setSize] = useState(1);
+  const [realSize, setRealSize] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   const [cityLabel, setCityLabel] = useState("");
   const [cityOpen, setCityOpen] = useState(false);
@@ -201,22 +202,32 @@ export function PrayerWidgetSettings({ scope, onSaved }: Props) {
   const currentPlace = useMemo(() => findPrayerPlace(null), []);
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+    <View style={styles.screen}>
+      {/* The preview sits outside the scroll view, so it keeps following every choice while the
+          controls scroll under it. */}
       <View style={styles.previewCard}>
         <View style={styles.previewHead}>
           <Text style={styles.previewTitle}>معاينة حقيقية</Text>
-          <Text style={styles.previewNote}>بنفس دالة رسم الويدجت</Text>
+          <Pressable onPress={() => setRealSize((on) => !on)} style={[styles.realSizeButton, realSize && styles.realSizeOn]}>
+            <Text style={[styles.realSizeText, realSize && styles.realSizeTextOn]}>بالحجم الحقيقي</Text>
+          </Pressable>
         </View>
         <View style={styles.previewBox}>
           {preview ? (
-            <Image source={{ uri: preview }} style={[styles.previewImage, { aspectRatio: shape.w / shape.h }]} resizeMode="contain" />
+            <Image
+              source={{ uri: preview }}
+              style={[styles.previewImage, { aspectRatio: shape.w / shape.h }, realSize && { width: shape.w, alignSelf: "center" }]}
+              resizeMode="contain"
+            />
           ) : (
             <View style={[styles.previewImage, { aspectRatio: shape.w / shape.h }, styles.previewEmpty]}>
               <ActivityIndicator color={C.accent} />
             </View>
           )}
         </View>
+        <Text style={styles.previewHint}>كل تغيير بيظهر هنا فورًا وبيوصل للشاشة الرئيسية لوحده، مفيش حفظ</Text>
       </View>
+      <ScrollView contentContainerStyle={styles.content}>
 
       <Section title="الحجم">
         <View style={styles.segment}>
@@ -345,19 +356,25 @@ export function PrayerWidgetSettings({ scope, onSaved }: Props) {
           </View>
         </Pressable>
       </Modal>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
   content: { padding: 20, paddingBottom: 48, gap: 16 },
-  previewCard: { backgroundColor: C.card, borderRadius: 24, borderWidth: 1, borderColor: C.border, padding: 14, gap: 10 },
+  previewCard: { backgroundColor: C.card, borderRadius: 24, borderWidth: 1, borderColor: C.border, padding: 14, gap: 10, margin: 20, marginBottom: 0 },
   previewHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   previewTitle: { color: C.accent, fontSize: 15, fontWeight: "700" },
   previewNote: { color: C.muted, fontSize: 12 },
   previewBox: { borderRadius: 18, overflow: "hidden", backgroundColor: "#0B1B2B" },
   previewImage: { width: "100%" },
+  realSizeButton: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: C.border },
+  realSizeOn: { backgroundColor: C.accent, borderColor: C.accent },
+  realSizeText: { color: C.muted, fontSize: 11, fontWeight: "700" },
+  realSizeTextOn: { color: "#08182B" },
+  previewHint: { color: C.muted, fontSize: 11, textAlign: "right" },
   previewEmpty: { alignItems: "center", justifyContent: "center" },
   section: { backgroundColor: C.panel, borderRadius: 20, borderWidth: 1, borderColor: "rgba(255,255,255,0.06)", padding: 14, gap: 10 },
   sectionTitle: { color: C.ink, fontSize: 15, fontWeight: "700", textAlign: "right" },

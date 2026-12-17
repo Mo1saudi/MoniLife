@@ -394,6 +394,18 @@ fi
 sleep 3
 shot 03-widget-settings
 
+# The three shapes, so the sizes can be checked without guessing which one a phone picked.
+if tap_text "صغير"; then
+  sleep 4
+  shot 03b-small
+fi
+if tap_text "كبير"; then
+  sleep 4
+  shot 03c-large
+fi
+tap_text "متوسط" >/dev/null 2>&1 || true
+sleep 2
+
 # The provider is only on the home screen when the launcher has bound a host for it.
 widget_bound() {
   adb shell dumpsys appwidget 2>/dev/null | grep -c "provider=ComponentInfo{com.app.omnilifecenter" || true
