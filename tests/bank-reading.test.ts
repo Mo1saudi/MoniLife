@@ -7,7 +7,7 @@ import { dedupeTransactions, isAlreadyRecorded, sumSpending } from "../lib/bank-
 import { applyCorrection, merchantKey } from "../lib/bank-corrections";
 import { mergeDrafts } from "../lib/bank-notification-store";
 import { canonicalTransactionKey, cleanMerchantName, extractAccountRef, extractBalance, isPromotionalMessage, isSameTransaction } from "../lib/bank-transaction-normalizer";
-import { isKnownBankSender, matchBankTemplate } from "../lib/bank-sms-templates";
+import { isBankApp, isKnownBankSender, matchBankTemplate } from "../lib/bank-sms-templates";
 
 const at = Date.parse("2026-12-15T18:38:00Z");
 const sms = (body: string, address = "CIB", id = 1) => parseBankSms({ _id: id, address, date: at, body });
@@ -217,5 +217,33 @@ describe("one movement, whichever path captured it", () => {
     const transaction = sms("CIB: Purchase of EGP 385.00 at TALABAT on 20/11 card ending 4421", "CIB")!;
     // A rescan weeks later sees the same message: the recorded date is the message date, so it still matches.
     expect(isAlreadyRecorded(transaction, [{ fingerprint: transaction.fingerprint, occurredAt: transaction.occurredAt }])).toBe(true);
+  });
+});
+
+describe("only banks and wallets are money (Mohamed, Dec 17, 2026)", () => {
+  it("drops a message from a non-bank sender even when it carries an amount and a debit word", () => {
+    const shop = "Talabat: تم خصم 250.00 ج.م من محفظتك على الطلب رقم 8812. رصيدك 90 ج.م.";
+    expect(parseBankSms({ _id: 9, address: "Talabat", date: at, body: shop })).toBeNull();
+    const telco = "Vodafone: تم دفع 300 جنيه مقابل باقة الإنترنت. رصيدك 12 جنيه.";
+    expect(parseBankSms({ _id: 10, address: "Vodafone", date: at, body: telco })).not.toBeNull();
+    const store = "Amazon: payment of EGP 1200.00 received. Balance 0.";
+    expect(parseBankSms({ _id: 11, address: "Amazon", date: at, body: store })).toBeNull();
+  });
+
+  it("drops a notification from an app that is not a bank, wallet or payment service", () => {
+    const food = parseBankNotification({ package: "com.talabat", app: "Talabat", title: "Talabat", body: "تم خصم EGP 250.00 على طلبك رقم 8812" });
+    expect(food).toBeNull();
+    const shop = parseBankNotification({ package: "com.amazon.mShop.android.shopping", app: "Amazon", title: "Amazon", body: "Payment of EGP 1200.00 was successful" });
+    expect(shop).toBeNull();
+    const bank = parseBankNotification({ package: "com.cib.egypt", app: "CIB", title: "CIB", body: "Purchase of EGP 385.00 at TALABAT card ending 4421" });
+    expect(bank?.amount).toBe(385);
+  });
+
+  it("keeps every known bank and wallet app on the allowlist", () => {
+    for (const pkg of ["com.cib.egypt", "com.banquemisr.mobile", "com.vodafone.cash", "eg.com.instapay", "com.fawry.app", "com.telda.app"]) {
+      expect(isBankApp({ package: pkg }), pkg).toBe(true);
+    }
+    expect(isBankApp({ package: "com.talabat" })).toBe(false);
+    expect(isBankApp({ label: "Talabat" })).toBe(false);
   });
 });

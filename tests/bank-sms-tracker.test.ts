@@ -4,27 +4,29 @@ import { assessOverspending } from "../lib/overspending-rules";
 
 describe("bank SMS parser", () => {
   it("extracts an Arabic card purchase without retaining the message body", () => {
-    const parsed = parseBankSms({ _id: 7, date: Date.parse("2026-08-19T10:00:00Z"), body: "تم خصم مبلغ ١٢٥٫٥٠ ج.م من بطاقتك لدى Market One" });
+    const parsed = parseBankSms({ _id: 7, address: "CIB", date: Date.parse("2026-08-19T10:00:00Z"), body: "تم خصم مبلغ ١٢٥٫٥٠ ج.م من بطاقتك لدى Market One" });
     expect(parsed).toMatchObject({ amount: 125.5, direction: "expense", merchant: "Market One", source: "sms" });
     expect(parsed).not.toHaveProperty("body");
   });
 
   it("extracts an English deposit and ignores unrelated messages", () => {
-    expect(parseBankSms({ _id: 8, date: Date.now(), body: "EGP 2,000.00 credited to your account from salary" })?.direction).toBe("income");
+    expect(parseBankSms({ _id: 8, address: "NBE", date: Date.now(), body: "EGP 2,000.00 credited to your account from salary" })?.direction).toBe("income");
     expect(parseBankSms({ _id: 9, date: Date.now(), body: "Your package arrives tomorrow" })).toBeNull();
+    // No bank sender and no bank wording: never money, however financial it reads.
+    expect(parseBankSms({ _id: 10, address: "Talabat", date: Date.now(), body: "تم خصم ٢٥٠ ج.م من محفظتك على الطلب 8812" })).toBeNull();
   });
 
   it("extracts amounts accurately across a representative synthetic Arabic and English corpus", () => {
     const corpus = [
-      { body: "CIB: Purchase of EGP 2,000.75 at GREEN MART", amount: 2000.75, direction: "expense" },
-      { body: "تم سحب مبلغ ٣٬٥٠٠٫٢٥ ج.م من ماكينة ATM", amount: 3500.25, direction: "expense" },
-      { body: "تم إيداع مبلغ 1,250.50 EGP في حسابك من Salary", amount: 1250.5, direction: "income" },
-      { body: "Vodafone Cash: خصم ٧٥٫٥ ج.م لدى Pharmacy", amount: 75.5, direction: "expense" },
-      { body: "Debit card payment amounting to 450 EGP at CAFÉ", amount: 450, direction: "expense" },
-      { body: "NBE: تم إضافة ٩٬٩٩٩ ج.م إلى رصيدك", amount: 9999, direction: "income" },
+      { address: "CIB", body: "CIB: Purchase of EGP 2,000.75 at GREEN MART", amount: 2000.75, direction: "expense" },
+      { address: "CIB", body: "تم سحب مبلغ ٣٬٥٠٠٫٢٥ ج.م من ماكينة ATM", amount: 3500.25, direction: "expense" },
+      { address: "NBE", body: "تم إيداع مبلغ 1,250.50 EGP في حسابك من Salary", amount: 1250.5, direction: "income" },
+      { address: "Vodafone Cash", body: "Vodafone Cash: خصم ٧٥٫٥ ج.م لدى Pharmacy", amount: 75.5, direction: "expense" },
+      { address: "HSBC", body: "Debit card payment amounting to 450 EGP at CAFÉ", amount: 450, direction: "expense" },
+      { address: "NBE", body: "NBE: تم إضافة ٩٬٩٩٩ ج.م إلى رصيدك", amount: 9999, direction: "income" },
     ] as const;
     for (const [index, sample] of corpus.entries()) {
-      const parsed = parseBankSms({ _id: 20 + index, date: Date.parse("2026-08-19T12:00:00Z"), body: sample.body });
+      const parsed = parseBankSms({ _id: 20 + index, address: sample.address, date: Date.parse("2026-08-19T12:00:00Z"), body: sample.body });
       expect(parsed?.amount, sample.body).toBe(sample.amount);
       expect(parsed?.direction, sample.body).toBe(sample.direction);
     }

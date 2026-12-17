@@ -19,7 +19,6 @@ export type BankSmsTransaction = {
 };
 type DeviceSms = { _id?: number | string; address?: string; date?: number | string; body?: string };
 
-const BANK_MARKERS = /\b(purchase|withdrawal|withdraw|debit|credit|deposit|transfer|salary|egp|cib|nbe|banque misr|qnb|alexbank|fawry|instapay|vodafone cash)\b|مشتريات|شراء|سحب|خصم|إيداع|تحويل|راتب|رصيد|ج\.?\s*م\.?|بنك|فودافون|انستاباي|المحفظة/i;
 const EXPENSE_MARKERS = /\b(purchase|withdrawal|withdraw|debit|paid|payment|charged|cash out|transfer out|sent)\b|مشتريات|شراء|سحب|خصم|مدفوع|دفع|دفعت|تم الدفع|تم تحويل|تحويل صادر|حوالة صادرة/i;
 const INCOME_MARKERS = /\b(credit|deposit|received|salary|cash in)\b|إيداع|تحويل وارد|تم إضافة|راتب|استلام|استلمت|وارد/i;
 
@@ -71,7 +70,12 @@ export function getBankSmsCategoryLabel(category: BankSmsCategory, isArabic: boo
 /** Parses one message in memory. It returns structured financial fields only and never retains the original body. */
 export function parseBankSms(message: DeviceSms): BankSmsTransaction | null {
   const body = message.body?.trim();
-  if (!body || !BANK_MARKERS.test(body)) return null;
+  if (!body) return null;
+  // Mohamed's rule (Dec 17, 2026): only banks and wallets are money. A message from any other
+  // sender is never a transaction, even when it names an amount or says «خصم» or «تم الدفع»,
+  // so the sender id (or a bank's own wording) has to match a template before anything is read.
+  const template = matchBankTemplate({ sender: message.address, body });
+  if (!template) return null;
   // An offer that names a percentage is not a movement: recording it would invent a transaction.
   if (isPromotionalMessage(body)) return null;
   const amount = parseAmount(body);
@@ -80,7 +84,6 @@ export function parseBankSms(message: DeviceSms): BankSmsTransaction | null {
   if (!direction) return null;
   // The date the bank printed in the message wins; the arrival time is the fallback. Never the scan time.
   const occurredAt = resolveOccurredAt(body, message.date);
-  const template = matchBankTemplate({ sender: message.address, body });
   const merchant = cleanMerchantName(parseMerchant(body)) || parseMerchant(body);
   const account = extractAccountRef(body);
   const balance = extractBalance(body);
@@ -94,7 +97,7 @@ export function parseBankSms(message: DeviceSms): BankSmsTransaction | null {
     category: flow === "own-transfer" ? "transfer" : classifyBankSmsTransaction(displayMerchant, body, direction),
     occurredAt,
     source: "sms",
-    bank: template?.id ?? null,
+    bank: template.id,
     accountLast4: account.last4,
     accountKind: account.kind,
     balance,

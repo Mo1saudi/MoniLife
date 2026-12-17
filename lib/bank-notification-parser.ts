@@ -1,7 +1,7 @@
 import { classifyBankSmsTransaction, getBankSmsCategoryLabel, type BankSmsCategory } from "./bank-sms-parser";
 import { resolveOccurredAt } from "./bank-message-date";
 import { canonicalTransactionKey, cleanMerchantName, detectMoneyFlow, extractAccountRef, extractBalance, isPromotionalMessage, type MoneyFlow } from "./bank-transaction-normalizer";
-import { matchBankTemplate } from "./bank-sms-templates";
+import { isBankApp, matchBankTemplate } from "./bank-sms-templates";
 
 /**
  * Turns one bank/wallet notification into a financial draft.
@@ -140,6 +140,9 @@ export function parseBankNotification(notification: BankNotificationInput): Bank
   const body = (notification.body ?? "").trim();
   const combined = `${title} ${body}`.trim();
   if (!combined) return null;
+  // Only a bank, wallet or payment app can report money (Mohamed, Dec 17, 2026). Any other app's
+  // notification is dropped before the text is read at all.
+  if (!isBankApp({ package: notification.package, label: notification.app })) return null;
   if (isVerificationMessage(combined)) return null;
   if (!looksLikeBankNotification(combined)) return null;
   if (isPromotionalMessage(combined)) return null;

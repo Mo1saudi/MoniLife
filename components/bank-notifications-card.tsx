@@ -5,6 +5,7 @@ import { OmniText as Text } from "@/components/omni-text";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { hasBankNotificationAccess, listInstalledApps, openBankNotificationSettings, preselectPackages, readAllowlist, setBankNotificationCaptureEnabled, writeAllowlist, type InstalledApp } from "@/lib/bank-notifications";
+import { isBankApp } from "@/lib/bank-sms-templates";
 import { loadInbox, type InboxItem } from "@/lib/bank-notification-store";
 
 const palette = { canvas: "#08182B", card: "#0A1D32", raised: "#0D2033", cyan: "#2DD4BF", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56", amber: "#F2C14E", coral: "#EF5350" };
@@ -65,7 +66,10 @@ export function BankNotificationsCard({ t }: { t: (ar: string, en: string) => st
     await writeAllowlist(next);
   };
 
+  // Only banks, wallets and payment apps are offered: a notification from any other app is never
+  // money, so there is nothing to turn on for it (Mohamed, Dec 17, 2026).
   const filtered = apps.filter((app) => {
+    if (!isBankApp({ package: app.package, label: app.label })) return false;
     const query = search.trim().toLowerCase();
     if (!query) return true;
     return app.label.toLowerCase().includes(query) || app.package.toLowerCase().includes(query);

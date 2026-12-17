@@ -3,29 +3,8 @@ import { Platform } from "react-native";
 import OmniFocusDndModule from "@/modules/expo-focus-dnd/src/OmniFocusDndModule";
 import { parseBankNotification, type BankNotificationDraft, type BankNotificationInput } from "./bank-notification-parser";
 
-/** Packages that ship with Egyptian banks and wallets; the settings screen pre-selects these. */
-export const KNOWN_EGYPT_BANK_PACKAGES = [
-  "com.cib.egypt",
-  "com.cib.mobilebanking",
-  "com.nbe.mobile",
-  "com.banquemisr.mobile",
-  "com.qnb.egypt",
-  "com.alexbank.mobile",
-  "com.hsbc.egypt",
-  "eg.com.instapay",
-  "com.instapay.app",
-  "com.vodafone.cash",
-  "com.vodafone.wallet",
-  "com.etisalat.cash",
-  "com.orange.cash",
-  "com.telda.app",
-  "com.meeza.wallet",
-  "com.fawry.app",
-  "com.paymob.app",
-  "com.bee.wallet",
-];
-
-const BANKISH_PACKAGE = /(?:bank|wallet|cash|pay|instapay|meeza|fawry|misr|cib|nbe|qnb|banque)/i;
+export { KNOWN_BANK_PACKAGES as KNOWN_EGYPT_BANK_PACKAGES } from "./bank-sms-templates";
+import { isBankApp } from "./bank-sms-templates";
 
 export type InstalledApp = { package: string; label: string };
 
@@ -64,7 +43,12 @@ export async function readAllowlist(): Promise<string[]> {
   try {
     const raw = await bridge()?.getBankNotificationAllowlistAsync();
     const parsed = JSON.parse(raw ?? "[]");
-    return Array.isArray(parsed) ? parsed.filter((value): value is string => typeof value === "string") : [];
+    if (!Array.isArray(parsed)) return [];
+    // A list saved by an older build could hold any app; only banks, wallets and payment services
+    // survive, so a non-bank app can never keep feeding notifications into the money screen.
+    return parsed
+      .filter((value): value is string => typeof value === "string")
+      .filter((value) => isBankApp({ package: value }));
   } catch {
     return [];
   }
@@ -96,7 +80,7 @@ export async function listInstalledApps(): Promise<InstalledApp[]> {
 /** Suggestions the settings screen pre-selects: known Egyptian banks plus anything obviously bank-like. */
 export function preselectPackages(apps: InstalledApp[]): string[] {
   return apps
-    .filter((app) => KNOWN_EGYPT_BANK_PACKAGES.includes(app.package) || BANKISH_PACKAGE.test(app.package) || /(?:بنك|محفظة|كاش|مصرف)/.test(app.label))
+    .filter((app) => isBankApp({ package: app.package, label: app.label }))
     .map((app) => app.package);
 }
 

@@ -40,6 +40,48 @@ export const BANK_TEMPLATES: BankTemplate[] = [
   { id: "adib", label: "ADIB", kind: "bank", senders: /^(?:adib|adibegypt)$/i, markers: /\bADIB\b|أديب|ابوظبي الإسلامي/i },
 ];
 
+/** Packages that ship with Egyptian banks, wallets and payment services. */
+export const KNOWN_BANK_PACKAGES = [
+  "com.cib.egypt",
+  "com.cib.mobilebanking",
+  "com.nbe.mobile",
+  "com.banquemisr.mobile",
+  "com.qnb.egypt",
+  "com.alexbank.mobile",
+  "com.hsbc.egypt",
+  "eg.com.instapay",
+  "com.instapay.app",
+  "com.vodafone.cash",
+  "com.vodafone.wallet",
+  "com.etisalat.cash",
+  "com.orange.cash",
+  "com.telda.app",
+  "com.meeza.wallet",
+  "com.fawry.app",
+  "com.paymob.app",
+  "com.bee.wallet",
+];
+
+const BANKISH_PACKAGE = /(?:bank|wallet|cash|pay|instapay|meeza|fawry|misr|cib|nbe|qnb|banque)/i;
+const BANKISH_LABEL = /(?:بنك|محفظة|كاش|مصرف|bank|wallet|cash|instapay|fawry|meeza|telda|valu|aman|masary)/i;
+
+/**
+ * Mohamed's rule (Dec 17, 2026): a notification is money only when the app that posted it is a
+ * bank, a wallet or a payment service. Any other app is ignored, even when its notification
+ * carries an amount.
+ */
+export function isBankApp(input: { package?: string; label?: string }): boolean {
+  const pkg = (input.package ?? "").trim().toLowerCase();
+  const label = (input.label ?? "").trim();
+  if (!pkg && !label) return false;
+  if (pkg && KNOWN_BANK_PACKAGES.includes(pkg)) return true;
+  if (pkg && BANKISH_PACKAGE.test(pkg)) return true;
+  if (!label) return false;
+  // A bank's own app label ("CIB", "QNB", «بنك مصر») is enough even when the package name is opaque.
+  if (BANK_TEMPLATES.some((template) => template.label === label || template.senders.test(normalizeSender(label)) || template.markers.test(label))) return true;
+  return BANKISH_LABEL.test(label);
+}
+
 /** Normalises a sender ID: "+201234567890", "CIB-Bank" and " cib " all have to reach the same template. */
 export function normalizeSender(sender: string | undefined): string {
   return (sender ?? "")
