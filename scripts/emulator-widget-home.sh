@@ -393,7 +393,35 @@ dump_texts
 # The picker lists every app with a widget; OMNI LIFE sits far down the list, and tapping its row
 # expands its two widgets inline. Then the cell itself has to be pressed and carried onto the
 # workspace, which is the only way the launcher binds a host.
-cat > /tmp/find_size.py <<'PYEOF'
+cat > /tmp/find_preview.py <<'PYEOF'
+import re, sys
+# The widget cell is the big card in the lower half of the picker sheet: pick the widest long-
+# clickable node there and hand back its centre, instead of guessing pixels.
+try:
+    xml = open("/tmp/ui.xml", encoding="utf-8").read()
+except Exception:
+    sys.exit(0)
+best = None
+best_area = 0
+for node in re.findall(r"<node[^>]*>", xml):
+    bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not bounds:
+        continue
+    x1, y1, x2, y2 = map(int, bounds.groups())
+    w, h = x2 - x1, y2 - y1
+    if w < 700 or h < 300:
+        continue
+    if y1 < 900:
+        continue
+    if "long-clickable=\"true\"" not in node and "clickable=\"true\"" not in node:
+        continue
+    area = w * h
+    if area > best_area:
+        best_area = area
+        best = ((x1 + x2) // 2, (y1 + y2) // 2)
+if best:
+    print(f"{best[0]} {best[1]}")
+PYEOF'
 import re, sys
 try:
     xml = open("/tmp/ui.xml", encoding="utf-8").read()
@@ -437,18 +465,24 @@ else
     adb shell input swipe 540 1750 540 950 320 >/dev/null 2>&1 || true
     sleep 2
     refresh_dump
-    cell=$(python3 /tmp/find_size.py)
+    cell=$(python3 /tmp/find_preview.py)
     [ -n "$cell" ] && break
   done
   shot 06-widget-preview
   dump_texts
-  cell=$(python3 /tmp/find_size.py)
+  cell=$(python3 /tmp/find_preview.py)
   echo "widget cell at ${cell:-unknown}"
   if [ -n "$cell" ]; then
     set -- $cell
     # Press, carry and release: one swipe with a long duration is a drag on this launcher.
-    adb shell input swipe "$1" "$2" 540 900 1600 >/dev/null 2>&1 || true
+    # Carry the cell up onto the empty workspace; a tap alone only previews it on this launcher.
+    adb shell input swipe "$1" "$2" 540 700 1800 >/dev/null 2>&1 || true
     sleep 6
+    if [ "$(adb shell dumpsys appwidget 2>/dev/null | grep -c 'com.app.omnilifecenter' || true)" -lt 3 ]; then
+      echo "drag did not bind, trying a plain tap on the cell"
+      adb shell input tap "$1" "$2" >/dev/null 2>&1 || true
+      sleep 5
+    fi
   fi
   shot 07-widget-dropped
   dump_texts
