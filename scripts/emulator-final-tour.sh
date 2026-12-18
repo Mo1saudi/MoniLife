@@ -477,6 +477,9 @@ type_into() {
   adb shell am broadcast -a ADB_INPUT_TEXT --es msg "$text" >/dev/null 2>&1 || adb shell input text "$text"
   sleep 1
   unicode_off
+  # الكيبورد بيغطي نص الشاشة، فبنقفله قبل اللقطة (back بيقفل الكيبورد بس وهو مفتوح).
+  adb shell input keyevent 4 >/dev/null 2>&1 || true
+  sleep 1
   return 0
 }
 
@@ -495,22 +498,6 @@ recover_app
 shot 600-today
 dump_texts
 
-echo "== 601 البحث الموحّد =="
-if tap_text "البحث في كل شيء"; then
-  sleep 3
-  recover_app
-  shot 601-search-empty
-  if type_into 0 "دوا"; then
-    sleep 2
-    shot 602-search-results
-    dump_texts
-  fi
-  back_arrow
-else
-  echo "MISSING: search icon"
-  shot 601-search-missing
-fi
-
 echo "== 603 الإضافة السريعة بالكلام =="
 # الحقل مش بيتلقط بالاسم (الـplaceholder مش بيظهر في uiautomator)، فبنروح عليه كأول EditText.
 recover_app
@@ -521,10 +508,37 @@ if type_into 0 "صرفت ٤٥ جنيه على الغدا"; then
   recover_app
   shot 603-quickadd-expense
   dump_texts
-  back_arrow
+  # بنحفظ المصروف عشان البحث بعدها يلاقي حاجة حقيقية.
+  if tap_text_scroll "حفظ المصروف" 6; then
+    sleep 3
+    recover_app
+    shot 604-expense-saved
+    dump_texts
+  else
+    echo "MISSING: save expense"
+  fi
 else
   echo "MISSING: quick add field"
   shot 603-quickadd-missing
+fi
+
+echo "== 601 البحث الموحّد =="
+recover_app
+if tap_text "البحث في كل شيء"; then
+  sleep 3
+  recover_app
+  shot 601-search-empty
+  # «الغدا» هو اللي اتسجّل من الإضافة السريعة، فالبحث لازم يلاقيه في الفلوس.
+  if type_into 0 "الغدا"; then
+    sleep 2
+    recover_app
+    shot 602-search-results
+    dump_texts
+  fi
+  back_arrow
+else
+  echo "MISSING: search icon"
+  shot 601-search-missing
 fi
 
 echo "== 610 العبادة =="
