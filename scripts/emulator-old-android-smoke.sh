@@ -229,6 +229,8 @@ pass_first_run_gates() {
       # أول تشغيل على صورة أندرويد قديمة بيسأل عن خدمة الموقع؛ بنرفضها عشان نكمل.
       echo "system location prompt"
       tap_text "NO THANKS" || tap_text "OK" || true
+      sleep 1
+      tap_text "NO THANKS" || tap_text "OK" || true
     elif grep -q "السماح\|Allow" /tmp/ui.xml; then
       echo "permission gate"
       tap_text "السماح" || tap_text "Allow" || true
@@ -325,6 +327,10 @@ adb shell settings put global animator_duration_scale 0 || true
 # Stop the system ANR dialogs (Pixel Launcher on a slow runner) from stealing the app.
 adb shell settings put global hide_error_dialogs 1 || true
 adb emu geo fix 31.2357 30.0444 || true
+# صورة أندرويد القديمة بتطلع سؤال «تشغيل خدمة الموقع؟» فوق التطبيق كل مرة. بنفعّل الموقع من
+# إعدادات النظام قبل ما نفتح التطبيق، فالسؤال مايظهرش أصلًا.
+adb shell settings put secure location_mode 3 >/dev/null 2>&1 || true
+adb shell cmd location set-location-enabled true >/dev/null 2>&1 || true
 
 echo "== install =="
 adb install -r "$APK" || exit 1
