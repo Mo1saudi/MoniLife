@@ -562,6 +562,9 @@ class PrayerWidgetRenderer(private val context: Context) {
         if (city.isNotBlank()) {
           canvas.drawText(city, edge, baseline, cityPaint)
           edge -= cityPaint.measureText(city)
+          // الدبوس بيلزق في اسم المدينة، مش في الدرجة اللي جواه.
+          drawPin(canvas, edge - 8.5f * s, baseline - 4f * s, 12.5f * s, accent)
+          edge -= 15f * s
         }
         // النقطة بتترسم لوحدها بين الاسم والدرجة. كسلسلة واحدة الـbidi بيحطها على الطرف التاني
         // فالسطر كان بيقرا «القاهرة 12° ·» بدل «القاهرة · 12°».
@@ -577,7 +580,6 @@ class PrayerWidgetRenderer(private val context: Context) {
           edge -= tempPaint.measureText(temp)
         }
         citySpan = right - edge
-        if (showCity) drawPin(canvas, edge - 8.5f * s, baseline - 4f * s, 12.5f * s, accent)
       }
       if (showHijri) {
         val full = if (inlineDates) "${config.contentHijri} · ${config.contentGregorian}" else config.contentHijri
