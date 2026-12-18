@@ -490,58 +490,24 @@ else
   echo "MISSING: faq link"
 fi
 
-# شاشة «كلّمنا»: بنرجع للإعدادات بزرار الرجوع بتاع النظام ونتأكد إننا فيها، وبعدها بننزل
-# للسطر بتاعها بسحب من نص الشاشة مع فحص كل خطوة (السحب على الكروت مابيحركش الصفحة).
-back_to_settings() {
-  local i=0
-  while [ "$i" -lt 4 ]; do
-    refresh_dump
-    if [ -s /tmp/ui.xml ] && grep -q "إعدادات OMNI LIFE" /tmp/ui.xml; then return 0; fi
-    # «رجوع» بتاع التطبيق نفسه، مش زرار النظام (ده بيقفل التطبيق ويطلع للاuncher).
-    tap_text "رجوع" >/dev/null 2>&1 || true
-    sleep 2
-    i=$((i + 1))
-  done
-  refresh_dump
-  grep -q "إعدادات OMNI LIFE" /tmp/ui.xml && return 0
-  return 1
-}
-
-find_contact_row() {
-  local i=0
-  while [ "$i" -lt 18 ]; do
-    refresh_dump
-    if [ -s /tmp/ui.xml ] && grep -q "كلّمنا" /tmp/ui.xml; then return 0; fi
-    adb shell input swipe 540 1450 540 550 250 >/dev/null 2>&1 || true
-    sleep 1
-    i=$((i + 1))
-  done
-  return 1
-}
-
-if back_to_settings; then
-  if find_contact_row && tap_text "كلّمنا"; then
-    sleep 3
-    recover_app
-    shot 500-contact-empty
-    dump_texts
-    fill_edit 0 "جرّبت أضيف دوا مرتين في نفس اليوم وماحصلش تنبيه."
-    sleep 1
-    # ESC بيقفل الكيبورد من غير ما يطلع من الشاشة.
-    adb shell input keyevent 111 >/dev/null 2>&1 || true
-    sleep 1
-    adb shell input swipe 540 1500 540 700 300 >/dev/null 2>&1 || true
-    sleep 2
-    shot 501-contact-filled
-    dump_texts
-  else
-    echo "MISSING: contact row"
-    shot 502-contact-missing
-    dump_texts
-  fi
+# شاشة «كلّمنا»: بنوصلها من زرار «مالقيتش إجابتك؟ كلّمنا» في آخر صفحة الأسئلة الشائعة،
+# عشان مسار الإعدادات طويل والسحب فيه بيفشل على الإيموليتور.
+if tap_text "كلّمنا"; then
+  sleep 3
+  recover_app
+  shot 500-contact-empty
+  dump_texts
+  fill_edit 0 "جرّبت أضيف دوا مرتين في نفس اليوم وماحصلش تنبيه."
+  sleep 1
+  adb shell input keyevent 111 >/dev/null 2>&1 || true
+  sleep 1
+  adb shell input swipe 540 1500 540 800 300 >/dev/null 2>&1 || true
+  sleep 2
+  shot 501-contact-filled
+  dump_texts
 else
-  echo "MISSING: back to settings"
-  shot 503-settings-missing
+  echo "MISSING: contact button"
+  shot 502-contact-missing
   dump_texts
 fi
 

@@ -13,10 +13,11 @@ type Props = {
   page: InformationPageKey;
   content: InformationContent;
   onPageChange: (page: InformationPageKey) => void;
+  onOpenContact?: () => void;
   onBack: () => void;
 };
 
-export function InformationPagesView({ isArabic, page, content, onPageChange, onBack }: Props) {
+export function InformationPagesView({ isArabic, page, content, onPageChange, onOpenContact, onBack }: Props) {
   const [activePage, setActivePage] = useState(page);
   const [openFaqId, setOpenFaqId] = useState(content.faq[0]?.id ?? "");
   const [changelog, setChangelog] = useState<Changelog | null>(null);
@@ -62,6 +63,14 @@ export function InformationPagesView({ isArabic, page, content, onPageChange, on
           const open = item.id === openFaqId;
           return <Pressable key={item.id} onPress={() => setOpenFaqId(open ? "" : item.id)} style={({ pressed }) => [styles.faqItem, open && styles.faqItemOpen, pressed && styles.pressed]} accessibilityRole="button" accessibilityState={{ expanded: open }}><View style={styles.faqQuestionRow}><Text style={styles.faqQuestion}>{isArabic ? item.questionAr : item.questionEn}</Text><MaterialIcons name={open ? "expand-less" : "expand-more"} size={22} color={open ? colors.cyan : colors.muted} /></View>{open ? <Text style={styles.faqAnswer}>{isArabic ? item.answerAr : item.answerEn}</Text> : null}</Pressable>;
         })}
+        {onOpenContact ? <Pressable onPress={onOpenContact} style={({ pressed }) => [styles.contactCard, pressed && styles.pressed]} accessibilityRole="button">
+          <View style={styles.contactIcon}><MaterialIcons name="support-agent" size={20} color={colors.cyan} /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.contactTitle}>{isArabic ? "مالقيتش إجابتك؟ كلّمنا" : "Not answered here? Contact us"}</Text>
+            <Text style={styles.contactNote}>{isArabic ? "ابعت سؤالك أو مشكلتك من جوه التطبيق وهنرد عليك." : "Send your question or problem from inside the app and we will reply."}</Text>
+          </View>
+          <MaterialIcons name="chevron-left" size={20} color={colors.muted} />
+        </Pressable> : null}
       </View> : isChangelog ? <View style={styles.changelogList}>
         {changelog ? changelog.entries.map((entry) => (
           <View key={entry.version} style={styles.card}>
@@ -105,6 +114,10 @@ const styles = StyleSheet.create({
   paragraph: { color: "#D0DCE8", fontSize: 16, lineHeight: 29, textAlign: "right" },
   faqList: { gap: 12 },
   changelogList: { gap: 12 },
+  contactCard: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.border, padding: 16 },
+  contactIcon: { width: 42, height: 42, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.13)" },
+  contactTitle: { color: colors.ink, fontSize: 14.5, fontWeight: "900", textAlign: "right" },
+  contactNote: { color: colors.muted, fontSize: 12, lineHeight: 19, textAlign: "right", marginTop: 2 },
   changelogHead: { alignItems: "flex-end", gap: 4 },
   changelogVersion: { color: colors.cyan, fontSize: 19, fontWeight: "900", textAlign: "right" },
   changelogDate: { color: colors.muted, fontSize: 12, fontWeight: "700", textAlign: "right" },
