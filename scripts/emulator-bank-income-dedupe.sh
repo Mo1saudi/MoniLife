@@ -374,9 +374,8 @@ go_money() {
   local i=0
   while [ "$i" -lt 6 ]; do
     ensure_app_foreground
-    tap_exact "الفلوس" >/dev/null 2>&1 || true
-    sleep 1
-    adb shell input tap 542 2248 >/dev/null 2>&1 || true
+    # الشريط بقى ستة تابات، فالإحداثي الثابت بقى يفتح تاب المشاريع. بنضغط على اسم التاب نفسه.
+    tap_text "الفلوس" >/dev/null 2>&1 || tap_exact "الفلوس" >/dev/null 2>&1 || true
     sleep 4
     refresh_dump || true
     if grep -q "معاملات اليوم" /tmp/ui.xml 2>/dev/null || grep -q "سجّل مصروفاتك اليومية" /tmp/ui.xml 2>/dev/null; then
