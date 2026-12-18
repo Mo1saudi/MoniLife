@@ -473,13 +473,20 @@ dump_texts
 
 saved=0
 for i in 1 2 3; do
-  if tap_text_scroll "حفظ الدواء" 3; then saved=1; break; fi
+  if tap_text_scroll "حفظ الدواء" 3; then
+    # أول ضغطة ممكن تقفل الكيبورد بس؛ التانية هي اللي بتحفظ.
+    sleep 2
+    tap_text_scroll "حفظ الدواء" 2 || true
+    saved=1
+    break
+  fi
   sleep 2
 done
 [ "$saved" = "1" ] || echo "MISSING: save medication button"
-sleep 3
+sleep 4
 ensure_app_foreground
-adb shell input swipe 540 1750 540 700 350 >/dev/null 2>&1 || true
+# نرجع لفوق عشان الدوا المحفوظ يبان في القايمة.
+adb shell input swipe 540 700 540 1750 350 >/dev/null 2>&1 || true
 sleep 2
 shot 99-med-saved
 dump_texts

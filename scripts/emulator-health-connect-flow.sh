@@ -375,7 +375,10 @@ if tap_text "اتصال بـ Health Connect" >/dev/null 2>&1; then
     shot 91a-permission-list
     dump_texts
   fi
-  tap_text "Allow all" >/dev/null 2>&1 || tap_text "السماح للكل" >/dev/null 2>&1 || tap_text "Allow" >/dev/null 2>&1 || echo "no allow button"
+  tap_text "Allow all" >/dev/null 2>&1 || tap_text "السماح للكل" >/dev/null 2>&1 || echo "no allow-all toggle"
+  sleep 3
+  # بعد ما المفاتيح كلها تتفتح لازم زرار «Allow» اللي تحت، مش المفتاح بس.
+  tap_text "Allow" >/dev/null 2>&1 || tap_text "السماح" >/dev/null 2>&1 || echo "no allow button"
   sleep 4
   shot 92-permission-answered
   dump_texts

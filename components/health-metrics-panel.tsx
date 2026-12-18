@@ -1,6 +1,6 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { AppState, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
 
 import {
@@ -59,6 +59,15 @@ export function HealthMetricsPanel({ t }: { t: (ar: string, en: string) => strin
       setManual(await loadManualMetrics());
       await refresh();
     })();
+  }, [refresh]);
+
+  // المستخدم بيمنح الإذن جوه شاشة Health Connect ويرجع للتطبيق؛ لازم الأرقام تتحدّث ساعتها
+  // بدل ما الكارت يفضل يقول «مش متصل» لحد ما يقفل التاب ويفتحه تاني.
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (next) => {
+      if (next === "active") void refresh();
+    });
+    return () => subscription.remove();
   }, [refresh]);
 
   const metrics = useMemo(() => mergeMetrics(manual, connected), [manual, connected]);

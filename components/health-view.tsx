@@ -109,7 +109,7 @@ export function HealthView({ t, health, onHealthChange, fitness, onFitnessChange
       {section === "fitness" ? <FitnessView t={t} state={fitness} onChange={onFitnessChange} /> : null}
 
       {section === "meds" ? (
-        <ScrollView contentContainerStyle={[styles.scroll, health.medications.length === 0 && styles.scrollCentered]} showsVerticalScrollIndicator={false}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.scroll, health.medications.length === 0 && styles.scrollCentered]} showsVerticalScrollIndicator={false}>
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{t("الدوا الجاي", "Next dose")}</Text>
             {nextMed ? (
@@ -211,7 +211,7 @@ export function HealthView({ t, health, onHealthChange, fitness, onFitnessChange
       ) : null}
 
       {section === "appointments" ? (
-        <ScrollView contentContainerStyle={[styles.scroll, health.appointments.length === 0 && styles.scrollCentered]} showsVerticalScrollIndicator={false}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.scroll, health.appointments.length === 0 && styles.scrollCentered]} showsVerticalScrollIndicator={false}>
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{t("الموعد الجاي", "Next appointment")}</Text>
             {next ? (
