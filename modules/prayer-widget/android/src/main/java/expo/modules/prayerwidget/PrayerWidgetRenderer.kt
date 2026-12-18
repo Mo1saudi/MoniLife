@@ -718,16 +718,32 @@ class PrayerWidgetRenderer(private val context: Context) {
 
     if (showDuration) {
       val label = "باقي على ${config.contentNextName}"
-      val value = config.contentDurationWords
+      // العدّاد المتحرك بيقعد في مكان الرقم جنب «باقي على …»؛ بنحجز له عرض ثابت
+      // عشان السطر ميلعبش مع تغيّر عدد الأرقام كل ثانية.
+      val sample = "88:88:88"
+      val value = if (drawLiveCountdown) "" else config.contentDurationWords
       val lp = paintAt(mutedColor, 9.5f * s, "cairo", Paint.Align.RIGHT, shadow, shadowColor)
       val vp = paintAt(accent, 9.5f * s, "cairo", Paint.Align.RIGHT, shadow, shadowColor)
       val lw = lp.measureText(label)
-      val vw = vp.measureText(value)
+      val vw = vp.measureText(if (drawLiveCountdown) sample else value)
       val space = 4f * s
       val total = lw + vw + space
       val baseline = y + gap * 1.3f + 9.5f * s
+      val valueRight = width / 2f + total / 2f - lw - space
       canvas.drawText(label, width / 2f + total / 2f, baseline, lp)
-      canvas.drawText(value, width / 2f + total / 2f - lw - space, baseline, vp)
+      if (drawLiveCountdown) {
+        lastCountdownBox = CountdownBox(
+          x = valueRight - vw,
+          baseline = baseline,
+          sizePx = vp.textSize,
+          color = accent,
+          font = "fonts/cairo_regular.ttf",
+          bold = false,
+          endAt = config.schedule.firstOrNull { it.at > System.currentTimeMillis() }?.at ?: 0L,
+        )
+      } else {
+        canvas.drawText(value, valueRight, baseline, vp)
+      }
     }
   }
 
