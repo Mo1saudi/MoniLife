@@ -28,6 +28,8 @@ import { ManualAccessGate } from "@/components/manual-access-gate";
 import { consumeAndroidTaskWidgetAction, consumeAppShortcutRoute, refreshAndroidTaskWidget, updateAndroidTaskWidget } from "@/lib/task-widget";
 import { BulkCaptureReview } from "@/components/bulk-capture-review";
 import { parseBulkCapture, type BulkCaptureDraft } from "@/lib/bulk-capture";
+import { parseQuickAdd } from "@/lib/quick-add-intent";
+import { saveManualMetric } from "@/lib/health-metrics";
 import { TASK_PRIORITY_META, isHighPriority, legacyServerPriority, normalizeTaskPriority, sortTasksByPriority, type TaskPriority } from "@/lib/task-priority";
 import { describeTaskRepeat, nextTaskOccurrence, type TaskRepeat } from "@/lib/task-recurrence";
 import { isCashWithdrawal } from "@/lib/cash-withdrawal";
@@ -1683,9 +1685,34 @@ export function OmniLifeCenter() {
     setToast(created.length > 1 ? t(`أضفت ${created.length} مهام.`, `Added ${created.length} tasks.`) : t("أُضيفت المهمة إلى أولويات اليوم.", "Task added to today’s priorities."));
   };
 
+  /**
+   * الإضافة السريعة بتفهم الكلام: «١٠٠ بنزين» مصروف، «مشيت ٥ كم» قراية صحية، «دوا الضغط ٩» دوا.
+   * المصروف بيفتح شاشة المصروف بنفسه (عشان حد المعاملات اليومية والمرشد المالي يفضلوا شغالين)،
+   * والقراية الصحية بتتسجل على طول لأنها محلية وبسيطة، والدوا بيروح لتاب الصحة.
+   */
   const addQuickTask = (title: string) => {
     const text = title.trim();
     if (!text) return;
+    const intent = parseQuickAdd(text);
+    if (intent.kind === "expense") {
+      setExpenseAmount(String(intent.amountEgp));
+      setExpenseCategory(intent.category);
+      setDraft(intent.label);
+      setComposer("expense");
+      setToast(t(`فهمت: مصروف ${intent.amountEgp} ج.م — ${intent.category}. راجعه واحفظه.`, `Understood: ${intent.amountEgp} EGP — ${intent.category}. Review and save.`));
+      return;
+    }
+    if (intent.kind === "metric") {
+      void saveManualMetric(intent.metric, intent.value).then(() => {
+        setToast(t(`${intent.label} اتسجلت: ${intent.value}.`, `${intent.label} saved: ${intent.value}.`));
+      });
+      return;
+    }
+    if (intent.kind === "medication") {
+      setToast(t(`فهمت دوا: ${intent.name}. ضيفه من تاب الصحة عشان يتجدول.`, `Understood: ${intent.name}. Add it from the Health tab so it is scheduled.`));
+      setScreen("health");
+      return;
+    }
     const drafts = parseBulkCapture(text);
     if (drafts.length === 0) return;
     if (drafts.length > 1) {
