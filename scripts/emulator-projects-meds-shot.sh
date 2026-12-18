@@ -485,8 +485,11 @@ done
 [ "$saved" = "1" ] || echo "MISSING: save medication button"
 sleep 4
 ensure_app_foreground
-# نرجع لفوق عشان الدوا المحفوظ يبان في القايمة.
-adb shell input swipe 540 700 540 1750 350 >/dev/null 2>&1 || true
+# نرجع لأول التاب عشان الدوا المحفوظ يبان في القايمة اللي فوق الفورم.
+for i in 1 2 3 4; do
+  adb shell input swipe 540 700 540 1800 250 >/dev/null 2>&1 || true
+  sleep 1
+done
 sleep 2
 shot 99-med-saved
 dump_texts
