@@ -354,6 +354,44 @@ pass_first_run_gates || { echo "first-run gates did not clear"; dump_texts; shot
 sleep 2
 shot 01e-ready
 
+# Exact-text tapper: chip labels like "3" must not match a longer string somewhere else.
+cat > /tmp/find_exact.py <<'PYEOF'
+import re, sys
+label = sys.argv[1]
+try:
+    xml = open("/tmp/ui.xml", encoding="utf-8").read()
+except Exception:
+    sys.exit(1)
+for node in re.findall(r"<node[^>]*>", xml):
+    text = re.search(r'text="([^"]*)"', node)
+    if not text or text.group(1).strip() != label:
+        continue
+    bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not bounds:
+        continue
+    x1, y1, x2, y2 = map(int, bounds.groups())
+    if x2 - x1 <= 0 or y2 - y1 <= 0:
+        continue
+    print(f"{(x1 + x2) // 2} {(y1 + y2) // 2}")
+    sys.exit(0)
+sys.exit(1)
+PYEOF
+
+tap_exact() {
+  local label="$1"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+  local point
+  point=$(python3 /tmp/find_exact.py "$label" 2>/dev/null)
+  if [ -z "$point" ]; then
+    return 1
+  fi
+  echo "tap exact '$label' at $point"
+  adb shell input tap $point
+  sleep 2
+  return 0
+}
+
 # تاب المشاريع: مشروع جديد + خطوة، والنسبة لازم تتحرك. الأسماء بالإنجليزي لأن input text
 # مش بيبعت عربي على الصورة دي.
 echo "== projects tab =="
@@ -361,27 +399,29 @@ recover_app
 wait_for "المشاريع" 10 || { echo "projects tab missing"; dump_texts; shot 90-no-projects-tab; exit 1; }
 tap_text "المشاريع" >/dev/null 2>&1 || true
 sleep 4
+ensure_app_foreground
 shot 90-projects-empty
 dump_texts
 
-if tap_text "اسم المشروع" >/dev/null 2>&1; then
+if tap_text_scroll "اسم المشروع" 3; then
   adb shell input text "Omni%ssite" >/dev/null 2>&1 || true
   sleep 1
   adb shell input keyevent 66 >/dev/null 2>&1 || true
   sleep 3
+  ensure_app_foreground
   shot 91-project-added
   dump_texts
 else
   echo "MISSING: project name field"
 fi
 
-if tap_text "خطوة جديدة" >/dev/null 2>&1; then
+if tap_text_scroll "خطوة جديدة" 3; then
   adb shell input text "Home%spage" >/dev/null 2>&1 || true
   sleep 1
   adb shell input keyevent 66 >/dev/null 2>&1 || true
   sleep 3
+  ensure_app_foreground
   shot 92-project-step
-  # نعلّم على الخطوة عشان النسبة تبان 100%.
   tap_text "Home page" >/dev/null 2>&1 || true
   sleep 2
   shot 93-project-step-done
@@ -392,31 +432,46 @@ fi
 
 # الأدوية: اسم، عدد المرات، وقت كل جرعة، مدة الكورس.
 echo "== meds =="
+recover_app
 tap_text "الصحة" >/dev/null 2>&1 || true
+sleep 4
+ensure_app_foreground
+shot 94-health-tab
+tap_text_scroll "الأدوية" 3 || echo "MISSING: meds section chip"
 sleep 3
-tap_text "الأدوية" >/dev/null 2>&1 || true
-sleep 3
-shot 94-meds
+ensure_app_foreground
+shot 95-meds-empty
 dump_texts
-if tap_text "اسم الدواء" >/dev/null 2>&1; then
-  adb shell input text "Panadol" >/dev/null 2>&1 || true
+
+if tap_text_scroll "اسم الدواء" 4; then
+  adb shell input text "Metformin" >/dev/null 2>&1 || true
   sleep 1
-  tap_text "3" >/dev/null 2>&1 || true
+  adb shell input keyevent 66 >/dev/null 2>&1 || true
   sleep 2
-  shot 95-meds-three-times
-  dump_texts
-  tap_text "14 يوم" >/dev/null 2>&1 || true
-  sleep 2
-  shot 96-meds-course
-  dump_texts
-  tap_text "حفظ الدواء" >/dev/null 2>&1 || true
-  sleep 3
-  shot 97-meds-saved
-  dump_texts
+  ensure_app_foreground
+  shot 96-med-name
 else
-  echo "MISSING: medication name field"
+  echo "MISSING: med name field"
 fi
 
+tap_exact "3" || echo "MISSING: three-times chip"
+sleep 2
+ensure_app_foreground
+shot 97-med-three-times
+dump_texts
+
+tap_text_scroll "7 أيام" 3 || echo "MISSING: course chip"
+sleep 2
+shot 98-med-course
+
+if tap_text_scroll "حفظ الدواء" 4; then
+  sleep 3
+  ensure_app_foreground
+  shot 99-med-saved
+  dump_texts
+else
+  echo "MISSING: save medication button"
+fi
+
+shot 100-meds-final
 logcat_dump
-echo "== done =="
-ls -la "$OUT"
