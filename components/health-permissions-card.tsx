@@ -109,9 +109,9 @@ const styles = StyleSheet.create({
   stateOff: { color: colors.gold },
   hint: { color: colors.muted, fontSize: 12.5, lineHeight: 21, textAlign: "right" },
   actions: { gap: 9 },
-  primary: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: colors.cyan, borderRadius: 14, paddingVertical: 12 },
+  primary: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: colors.cyan, borderRadius: 14, paddingVertical: 12 },
   primaryText: { color: colors.canvas, fontSize: 13.5, fontWeight: "900" },
-  secondary: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 7, borderRadius: 14, borderWidth: 1, borderColor: colors.border, paddingVertical: 11 },
+  secondary: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, borderRadius: 14, borderWidth: 1, borderColor: colors.border, paddingVertical: 11 },
   secondaryText: { color: colors.cyan, fontSize: 13, fontWeight: "800" },
   pressed: { opacity: 0.85 },
 });
