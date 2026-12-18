@@ -213,7 +213,13 @@ export function MushafTextPage({ page, theme, isArabic = true, playing, savedPag
   );
 }
 
-/** مشغّل التلاوة: بيلعب آية آية وبيبلّغ الأب بالآية اللي بتتقرا عشان تتظلل. */
+/**
+ * مشغّل التلاوة: بيلعب آية آية وبيبلّغ الأب بالآية اللي بتتقرا عشان تتظلل.
+ *
+ * لاعب واحد لكل آية، مش لاعب واحد بيتغيّر محتواه: اللاعب الواحد بيبلّغ نهاية الآية اللي اتشالت
+ * كمان لما تتبدّل، فالعدّاد كان بيزيد مرتين والآية اللي بعدها بتتفوّت — محمد سمع ١ وبعدها ٣
+ * والآية ٢ مااتسمعتش (18 ديسمبر 2026). كل حدث بيتقبل بس من اللاعب اللي لسه شغال.
+ */
 export function useAyahReciter(reciter: ReciterId, onAyahChanged: (ayah: { surah: number; ayah: number } | null) => void) {
   const playerRef = useRef<ReturnType<typeof createAudioPlayer> | null>(null);
   const queueRef = useRef<AyahLine[]>([]);
@@ -221,35 +227,53 @@ export function useAyahReciter(reciter: ReciterId, onAyahChanged: (ayah: { surah
   const reciterRef = useRef<ReciterId>(reciter);
   reciterRef.current = reciter;
 
+  const dropPlayer = useCallback(() => {
+    const player = playerRef.current;
+    playerRef.current = null;
+    if (!player) return;
+    try {
+      player.pause();
+    } catch {
+      // المشغّل ممكن يكون اتقفل مع الشاشة.
+    }
+    try {
+      player.remove();
+    } catch {
+      // نفس الحالة.
+    }
+  }, []);
+
   const step = useCallback(() => {
     const current = queueRef.current[indexRef.current];
     if (!current) {
+      dropPlayer();
       onAyahChanged(null);
       return;
     }
     onAyahChanged({ surah: current.surah, ayah: current.ayah });
+    dropPlayer();
     try {
-      playerRef.current?.replace({ uri: reciterUrl(reciterRef.current, current.surah, current.ayah) });
-      playerRef.current?.play();
+      const player = createAudioPlayer({ uri: reciterUrl(reciterRef.current, current.surah, current.ayah) });
+      playerRef.current = player;
+      const mine = player;
+      player.addListener("playbackStatusUpdate", (event: { didJustFinish?: boolean }) => {
+        // آية قديمة اتشالت: حدثها مابيحرّكش الصف.
+        if (playerRef.current !== mine) return;
+        if (!event?.didJustFinish) return;
+        indexRef.current += 1;
+        step();
+      });
+      player.play();
     } catch {
       onAyahChanged(null);
     }
-  }, [onAyahChanged]);
+  }, [dropPlayer, onAyahChanged]);
 
   const playFrom = useCallback(
     (list: AyahLine[], startIndex: number) => {
       queueRef.current = list;
       indexRef.current = Math.max(0, startIndex);
       void setAudioModeAsync({ playsInSilentMode: true }).catch(() => undefined);
-      if (!playerRef.current) {
-        const created = createAudioPlayer(null);
-        created.addListener("playbackStatusUpdate", (event: { didJustFinish?: boolean }) => {
-          if (!event?.didJustFinish) return;
-          indexRef.current += 1;
-          step();
-        });
-        playerRef.current = created;
-      }
       step();
     },
     [step],
@@ -257,19 +281,15 @@ export function useAyahReciter(reciter: ReciterId, onAyahChanged: (ayah: { surah
 
   const stop = useCallback(() => {
     queueRef.current = [];
-    try {
-      playerRef.current?.pause();
-    } catch {
-      // المشغّل ممكن يكون اتقفل مع الشاشة.
-    }
+    dropPlayer();
     onAyahChanged(null);
-  }, [onAyahChanged]);
+  }, [dropPlayer, onAyahChanged]);
 
   const pause = useCallback(() => {
     try {
       playerRef.current?.pause();
     } catch {
-      // نفس الحالة.
+      // المشغّل ممكن يكون اتقفل مع الشاشة.
     }
   }, []);
 
@@ -281,17 +301,7 @@ export function useAyahReciter(reciter: ReciterId, onAyahChanged: (ayah: { surah
     }
   }, []);
 
-  useEffect(
-    () => () => {
-      try {
-        playerRef.current?.pause();
-      } catch {
-        // المشغّل بيتمسح مع الشاشة.
-      }
-      playerRef.current = null;
-    },
-    [],
-  );
+  useEffect(() => () => dropPlayer(), [dropPlayer]);
 
   return { playFrom, stop, pause, resume };
 }
