@@ -173,6 +173,51 @@ y, x = fields[index]
 print(f"{x} {y}")
 PYEOF
 
+# نفس الفكرة بس بيختار أطول حقل (مربع النص الكبير) بدل أول حقل.
+cat > /tmp/tap_tall_edit.py <<'PYEOF'
+import re, sys
+try:
+    xml = open("/tmp/ui.xml", encoding="utf-8").read()
+except Exception:
+    sys.exit(1)
+best = None
+for node in re.findall(r"<node[^>]*>", xml):
+    cls = re.search(r'class="([^"]*)"', node)
+    if not cls or "EditText" not in cls.group(1):
+        continue
+    bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not bounds:
+        continue
+    x1, y1, x2, y2 = map(int, bounds.groups())
+    if x2 - x1 <= 0 or y2 - y1 <= 0:
+        continue
+    area = (x2 - x1) * (y2 - y1)
+    if best is None or area > best[0]:
+        best = (area, (x1 + x2) // 2, (y1 + y2) // 2)
+if best is None:
+    sys.exit(1)
+print(f"{best[1]} {best[2]}")
+PYEOF
+
+# بيكتب في أطول حقل في الشاشة (مربع نص «كلّمنا» مثلًا).
+type_into_tall() {
+  local text="$1"
+  local point=""
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+  point=$(python3 /tmp/tap_tall_edit.py 2>/dev/null)
+  if [ -z "$point" ]; then echo "no tall field"; return 1; fi
+  adb shell input tap $point
+  sleep 1
+  unicode_on
+  adb shell am broadcast -a ADB_INPUT_TEXT --es msg "$text" >/dev/null 2>&1 || adb shell input text "$text"
+  sleep 1
+  unicode_off
+  adb shell input keyevent 4 >/dev/null 2>&1 || true
+  sleep 1
+  return 0
+}
+
 # Types into the nth text field of the current screen, scrolling if it is below the fold.
 fill_edit() {
   local index="$1"
@@ -600,7 +645,9 @@ if wait_for "الإعدادات" 8; then
     sleep 1
     local_i=$((local_i + 1))
   done
-  sleep 1
+  # عنوان «بياناتي» بيبان في آخر الشاشة والكارت تحته، فبننزل شوية عشان الكارت يبان كامل.
+  adb shell input swipe 540 1450 540 900 250 >/dev/null 2>&1 || true
+  sleep 2
   shot 654-settings-data
   dump_texts
   # زرار «حذف حسابي» تحت في الكارت، ولو مش ظاهر بننزل شوية لحد ما يبان.
@@ -648,7 +695,7 @@ if tap_text "مالقيتش إجابتك" || tap_text_scroll "كلّمنا" 14; 
   recover_app
   shot 670-contact-empty
   dump_texts
-  if type_into 0 "جرّبت أضيف دوا مرتين في نفس اليوم وماحصلش تنبيه."; then
+  if type_into_tall "جرّبت أضيف دوا مرتين في نفس اليوم وماحصلش تنبيه."; then
     sleep 2
     adb shell input swipe 540 1500 540 800 300 >/dev/null 2>&1 || true
     sleep 2
