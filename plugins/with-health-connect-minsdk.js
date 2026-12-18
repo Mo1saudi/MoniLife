@@ -10,7 +10,9 @@ const { withAndroidManifest } = require("@expo/config-plugins");
  * والحماية الفعلية في الكود: lib/health-connect.ts مابيلمسش الموديول خالص تحت API 26، والواجهة
  * بتقول «Health Connect مش متاح على الجهاز ده» والإدخال اليدوي بيفضل شغال.
  */
-const OVERRIDE_LIBRARIES = ["androidx.health.connect.connect-client"];
+// اسم الحزمة في الـmanifest مش اسم الاعتماد: المكتبة اسمها connect-client والحزمة
+// androidx.health.connect.client، وده اللي Gradle نفسه بيقترحه في رسالة الخطأ.
+const OVERRIDE_LIBRARIES = ["androidx.health.connect.client"];
 
 module.exports = function withHealthConnectMinSdk(config) {
   return withAndroidManifest(config, (mod) => {
