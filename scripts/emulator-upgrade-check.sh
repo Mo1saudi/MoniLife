@@ -232,6 +232,11 @@ pass_first_run_gates() {
       tap_text "NO THANKS" || tap_text "OK" || true
       sleep 1
       tap_text "NO THANKS" || tap_text "OK" || true
+      # لو السؤال لسه فوق، بنقفل نوافذ النظام من غير ما نضغط «رجوع» (اللي بيقفل التطبيق).
+      adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
+      adb shell input keyevent 111 >/dev/null 2>&1 || true
+      sleep 1
+      ensure_app_foreground
     elif grep -q "السماح\|Allow" /tmp/ui.xml; then
       echo "permission gate"
       tap_text "السماح" || tap_text "Allow" || true
