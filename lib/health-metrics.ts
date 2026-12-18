@@ -59,6 +59,42 @@ export function metricValueText(key: MetricKey, value: number | null): string {
   }
 }
 
+/**
+ * الصيغة المضغوطة اللي بتتعرض جوه بطاقة صغيرة: الرقم لوحده، والوحدة في سطر جانبه.
+ * الصيغة الطويلة (metricValueText) بتفضل للكلام العادي والنصوص الطويلة.
+ */
+export function metricTileText(key: MetricKey, value: number | null): string {
+  if (value === null || !Number.isFinite(value)) return NO_DATA;
+  switch (key) {
+    case "steps":
+      return String(Math.round(value));
+    case "pulse":
+      return String(Math.round(value));
+    case "water":
+      return (Math.round(value * 10) / 10).toFixed(1);
+    case "sleep":
+      return (Math.round((value / 60) * 10) / 10).toFixed(1);
+    default:
+      return NO_DATA;
+  }
+}
+
+/** وحدة القياس اللي بتتعرض جنب الرقم المضغوط. */
+export function metricUnitLabel(key: MetricKey, isArabic = true): string {
+  switch (key) {
+    case "steps":
+      return isArabic ? "خطوة" : "steps";
+    case "pulse":
+      return isArabic ? "نبضة/د" : "bpm";
+    case "water":
+      return isArabic ? "لتر" : "L";
+    case "sleep":
+      return isArabic ? "ساعة" : "h";
+    default:
+      return "";
+  }
+}
+
 /** صيغة العدد بالعربي: 1 مفرد، 2 مثنى، 3-10 جمع، وأكتر من كده مفرد منصوب. */
 function arabicCount(value: number, one: string, two: string, few: string) {
   if (value === 1) return one;

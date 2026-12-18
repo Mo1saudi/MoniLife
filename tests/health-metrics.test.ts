@@ -15,6 +15,8 @@ const {
   loadManualMetrics,
   mergeMetrics,
   metricSourceLabel,
+  metricTileText,
+  metricUnitLabel,
   metricValueText,
   parseManualInput,
   saveManualMetric,
@@ -38,6 +40,17 @@ describe("health numbers", () => {
     expect(metricValueText("sleep", 45)).toBe("45 دقيقة");
     expect(metricValueText("sleep", 122)).toBe("ساعتين ودقيقتين");
     expect(metricValueText("sleep", 720)).toBe("12 ساعة");
+
+    expect(metricTileText("steps", null)).toBe("مفيش بيانات");
+    expect(metricTileText("steps", 0)).toBe("0");
+    expect(metricTileText("steps", 7421.6)).toBe("7422");
+    expect(metricTileText("pulse", 68.4)).toBe("68");
+    expect(metricTileText("water", 1.24)).toBe("1.2");
+    expect(metricTileText("sleep", 440)).toBe("7.3");
+    expect(metricTileText("sleep", 45)).toBe("0.8");
+    expect(metricUnitLabel("steps")).toBe("خطوة");
+    expect(metricUnitLabel("sleep")).toBe("ساعة");
+    expect(metricUnitLabel("water", false)).toBe("L");
   });
 
   it("never turns a missing number into a number", () => {

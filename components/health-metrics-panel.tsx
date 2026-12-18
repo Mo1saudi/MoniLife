@@ -11,6 +11,8 @@ import {
   loadManualMetrics,
   mergeMetrics,
   metricSourceLabel,
+  metricTileText,
+  metricUnitLabel,
   metricValueText,
   parseManualInput,
   saveManualMetric,
@@ -100,27 +102,24 @@ export function HealthMetricsPanel({ t }: { t: (ar: string, en: string) => strin
       <View style={styles.headerRow}>
         <View style={styles.headerText}>
           <Text style={styles.title}>{t("الصحة من الموبايل", "Health from your phone")}</Text>
-          <Text style={styles.muted}>{statusLine}</Text>
+          <Text style={styles.muted} numberOfLines={2}>{statusLine}</Text>
         </View>
-        <MaterialIcons name="favorite" size={20} color={palette.cyan} />
+        {unavailable ? null : (
+          <Pressable
+            onPress={connectedAll || partial ? () => openHealthConnectPermissions() : connect}
+            disabled={busy}
+            accessibilityLabel={connectedAll || partial ? t("إدارة أذونات Health Connect", "Manage Health Connect permissions") : t("اتصال بـ Health Connect", "Connect with Health Connect")}
+            style={({ pressed }) => [styles.pill, pressed && styles.pressed, busy && styles.disabled]}
+          >
+            <MaterialIcons name={connectedAll || partial ? "settings" : "link"} size={14} color={palette.canvas} />
+            <Text style={styles.pillText}>
+              {connectedAll || partial ? t("الأذونات", "Permissions") : t("اتصال", "Connect")}
+            </Text>
+          </Pressable>
+        )}
       </View>
 
-      {unavailable ? null : (
-        <Pressable
-          onPress={connectedAll || partial ? () => openHealthConnectPermissions() : connect}
-          disabled={busy}
-          style={({ pressed }) => [styles.connect, pressed && styles.pressed, busy && styles.disabled]}
-        >
-          <MaterialIcons name={connectedAll || partial ? "settings" : "link"} size={17} color={palette.canvas} />
-          <Text style={styles.connectText}>
-            {connectedAll || partial
-              ? t("إدارة الأذونات في Health Connect", "Manage permissions in Health Connect")
-              : t("اتصال بـ Health Connect", "Connect with Health Connect")}
-          </Text>
-        </Pressable>
-      )}
-
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.grid}>
+      <View style={styles.grid}>
         {METRIC_ORDER.map((key) => {
           const reading = metrics[key];
           const missing = isMissing(reading);
@@ -128,80 +127,90 @@ export function HealthMetricsPanel({ t }: { t: (ar: string, en: string) => strin
           // والتانية معناها إن إذن النوع ده مقفول فمش بنقرا منه أصلًا.
           const denied = missing && !unavailable && (info?.missing ?? []).includes(key);
           return (
-            <View key={key} style={styles.tile}>
+            <Pressable
+              key={key}
+              onPress={() => {
+                setEditing(key);
+                setDraft(missing ? "" : String(Math.round((reading?.value ?? 0) * 10) / 10));
+              }}
+              accessibilityLabel={`${t(METRIC_LABELS[key].ar, METRIC_LABELS[key].en)} — ${t("أضف بنفسك", "Add it yourself")}`}
+              style={({ pressed }) => [styles.tile, editing === key && styles.tileOn, pressed && styles.pressed]}
+            >
               <View style={styles.tileTop}>
-                <MaterialIcons name={ICONS[key]} size={16} color={missing ? palette.muted : palette.cyan} />
+                <MaterialIcons name={ICONS[key]} size={13} color={missing ? palette.muted : palette.cyan} />
                 <Text style={styles.tileLabel}>{t(METRIC_LABELS[key].ar, METRIC_LABELS[key].en)}</Text>
               </View>
-              <Text style={[styles.tileValue, missing && styles.tileValueMissing]}>
-                {missing ? (denied ? t("مش مسموح", "Not allowed") : t("مفيش بيانات", "No data")) : metricValueText(key, reading?.value ?? null)}
-              </Text>
-              <Text style={styles.tileSource}>
+              {missing ? (
+                <Text style={styles.tileValueMissing} numberOfLines={1}>
+                  {denied ? t("مش مسموح", "Not allowed") : t("مفيش بيانات", "No data")}
+                </Text>
+              ) : (
+                <View style={styles.tileValueRow}>
+                  <Text style={styles.tileValue} numberOfLines={1}>{metricTileText(key, reading?.value ?? null)}</Text>
+                  <Text style={styles.tileUnit}>{metricUnitLabel(key, true)}</Text>
+                </View>
+              )}
+              <Text style={styles.tileSource} numberOfLines={2}>
                 {missing
                   ? denied
-                    ? t(`إذن ${METRIC_LABELS[key].ar} في Health Connect`, `${METRIC_LABELS[key].en} permission in Health Connect`)
+                    ? t("الإذن مقفول", "Permission off")
                     : t("مفيش مصدر سجّل الرقم", "No source recorded it")
                   : metricSourceLabel(reading?.source ?? null, true)}
               </Text>
-              {editing === key ? (
-                <View style={styles.editRow}>
-                  <TextInput
-                    value={draft}
-                    onChangeText={setDraft}
-                    keyboardType="numeric"
-                    placeholder={key === "sleep" ? t("بالدقايق", "in minutes") : t("الرقم", "value")}
-                    placeholderTextColor={palette.muted}
-                    style={styles.input}
-                    autoFocus
-                  />
-                  <Pressable onPress={() => void commit(key)} style={styles.saveBtn}>
-                    <Text style={styles.saveText}>{t("حفظ", "Save")}</Text>
-                  </Pressable>
-                </View>
-              ) : (
-                <Pressable
-                  onPress={() => {
-                    setEditing(key);
-                    setDraft(isMissing(reading) ? "" : String(Math.round((reading?.value ?? 0) * 10) / 10));
-                  }}
-                  style={({ pressed }) => [styles.addBtn, pressed && styles.pressed]}
-                >
-                  <MaterialIcons name="edit" size={13} color={palette.cyan} />
-                  <Text style={styles.addText}>{t("أضف بنفسك", "Add it yourself")}</Text>
-                </Pressable>
-              )}
-            </View>
+            </Pressable>
           );
         })}
-      </ScrollView>
+      </View>
+
+      {editing ? (
+        <View style={styles.editRow}>
+          <Text style={styles.editLabel}>{t(METRIC_LABELS[editing].ar, METRIC_LABELS[editing].en)}</Text>
+          <TextInput
+            value={draft}
+            onChangeText={setDraft}
+            keyboardType="numeric"
+            placeholder={editing === "sleep" ? t("بالدقايق", "in minutes") : t("الرقم", "value")}
+            placeholderTextColor={palette.muted}
+            style={styles.input}
+            autoFocus
+          />
+          <Pressable onPress={() => void commit(editing)} style={({ pressed }) => [styles.saveBtn, pressed && styles.pressed]}>
+            <Text style={styles.saveText}>{t("حفظ", "Save")}</Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       <Text style={styles.privacy}>{t("كل الأرقام بتتقرا على تليفونك ومابتتبعتش لأي سيرفر.", "Everything is read on your phone and never sent to a server.")}</Text>
     </View>
   );
 }
 
+
+
 const styles = StyleSheet.create({
-  card: { backgroundColor: palette.card, borderRadius: 16, borderWidth: 1, borderColor: palette.border, padding: 14, gap: 10 },
-  headerRow: { flexDirection: "row-reverse", alignItems: "flex-start", gap: 10 },
-  headerText: { flex: 1, gap: 3 },
-  title: { color: palette.ink, fontSize: 15, fontWeight: "800", textAlign: "right" },
-  muted: { color: palette.muted, fontSize: 11.5, lineHeight: 18, textAlign: "right" },
-  connect: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: palette.cyan, borderRadius: 12, paddingVertical: 11 },
-  connectText: { color: palette.canvas, fontSize: 13, fontWeight: "800" },
+  card: { backgroundColor: palette.card, borderRadius: 16, borderWidth: 1, borderColor: palette.border, padding: 12, gap: 8 },
+  headerRow: { flexDirection: "row-reverse", alignItems: "center", gap: 8 },
+  headerText: { flex: 1, gap: 2 },
+  title: { color: palette.ink, fontSize: 14, fontWeight: "800", textAlign: "right" },
+  muted: { color: palette.muted, fontSize: 10.5, lineHeight: 15, textAlign: "right" },
+  pill: { flexDirection: "row-reverse", alignItems: "center", gap: 5, backgroundColor: palette.cyan, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7 },
+  pillText: { color: palette.canvas, fontSize: 11.5, fontWeight: "800" },
   disabled: { opacity: 0.6 },
   pressed: { opacity: 0.85 },
-  grid: { flexDirection: "row", gap: 8, paddingVertical: 2 },
-  tile: { width: 132, backgroundColor: palette.raised, borderRadius: 12, borderWidth: 1, borderColor: palette.border, padding: 10, gap: 4 },
-  tileTop: { flexDirection: "row-reverse", alignItems: "center", gap: 6 },
-  tileLabel: { color: palette.ink, fontSize: 12, fontWeight: "700" },
+  grid: { flexDirection: "row-reverse", gap: 6 },
+  tile: { flex: 1, backgroundColor: palette.raised, borderRadius: 11, borderWidth: 1, borderColor: palette.border, paddingVertical: 8, paddingHorizontal: 7, gap: 2 },
+  tileOn: { borderColor: palette.cyan },
+  tileTop: { flexDirection: "row-reverse", alignItems: "center", gap: 4 },
+  tileLabel: { color: palette.ink, fontSize: 10.5, fontWeight: "700" },
+  tileValueRow: { flexDirection: "row-reverse", alignItems: "baseline", gap: 3 },
   tileValue: { color: palette.emerald, fontSize: 16, fontWeight: "800", textAlign: "right" },
-  tileValueMissing: { color: palette.muted, fontSize: 13, fontWeight: "700" },
-  tileSource: { color: palette.muted, fontSize: 10, textAlign: "right" },
-  editRow: { flexDirection: "row-reverse", alignItems: "center", gap: 6, marginTop: 2 },
+  tileUnit: { color: palette.muted, fontSize: 9 },
+  tileValueMissing: { color: palette.muted, fontSize: 11, fontWeight: "700", textAlign: "right" },
+  tileSource: { color: palette.muted, fontSize: 8.5, lineHeight: 12, textAlign: "right" },
+  editRow: { flexDirection: "row-reverse", alignItems: "center", gap: 8, backgroundColor: palette.raised, borderRadius: 10, borderWidth: 1, borderColor: palette.border, paddingHorizontal: 10, paddingVertical: 8 },
+  editLabel: { color: palette.ink, fontSize: 11.5, fontWeight: "700" },
   input: { flex: 1, backgroundColor: palette.canvas, borderRadius: 8, borderWidth: 1, borderColor: palette.border, color: palette.ink, fontSize: 12, paddingHorizontal: 8, paddingVertical: 6, textAlign: "right" },
-  saveBtn: { backgroundColor: palette.cyan, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7 },
+  saveBtn: { backgroundColor: palette.cyan, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 7 },
   saveText: { color: palette.canvas, fontSize: 11.5, fontWeight: "800" },
-  addBtn: { flexDirection: "row-reverse", alignItems: "center", gap: 4, marginTop: 2 },
-  addText: { color: palette.cyan, fontSize: 10.5, fontWeight: "700" },
-  privacy: { color: palette.muted, fontSize: 10, textAlign: "right" },
+  privacy: { color: palette.muted, fontSize: 9.5, textAlign: "right" },
 });
