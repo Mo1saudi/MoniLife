@@ -442,6 +442,59 @@ for node in re.findall(r"<node[^>]*>", xml):
     print(f"{(x1 + x2) // 2} {(y1 + y2) // 2}")
     sys.exit(0)
 sys.exit(1)
+PYEOF
+
+tap_exact() {
+  local label="$1"
+  timeout 25 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+  local point
+  point=$(python3 /tmp/find_exact.py "$label" 2>/dev/null)
+  if [ -z "$point" ]; then
+    return 1
+  fi
+  echo "tap exact '$label' at $point"
+  adb shell input tap $point
+  sleep 2
+  return 0
+}
+
+# يجيب التطبيق لقدام، ولو الجلسة راحت بعد إعادة التشغيل بيدخل بنفس الحساب التجريبي.
+login_if_needed() {
+  refresh_dump
+  if [ -s /tmp/ui.xml ] && grep -q "العبادة\|الفلوس" /tmp/ui.xml; then return 0; fi
+  if [ -s /tmp/ui.xml ] && grep -q "تسجيل الدخول\|إنشاء حساب جديد" /tmp/ui.xml; then
+    echo "sign-in gate; logging in as $TEST_EMAIL"
+    tap_text "لدي حساب — تسجيل الدخول" >/dev/null 2>&1 || tap_text "تسجيل الدخول" >/dev/null 2>&1 || true
+    sleep 3
+    fill_edit 0 "$TEST_EMAIL"
+    fill_edit 1 "123456"
+    sleep 1
+    tap_text_scroll "تسجيل الدخول" 4 || echo "MISSING: login submit"
+    sleep 10
+  fi
+  pass_first_run_gates || true
+  refresh_dump
+}
+
+# بيوقف التطبيق ويشغله تاني عشان يقرا حالة الأذونات من جديد.
+restart_app() {
+  adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+  sleep 2
+  adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+  sleep 12
+  ensure_app_foreground
+  login_if_needed
+}
+
+open_health_tab() {
+  recover_app
+  wait_for "الصحة" 10 || { echo "health tab missing"; dump_texts; return 1; }
+  sleep 3
+  ensure_app_foreground
+  return 0
+}
+
 
 echo "== معاينة العدّاد =="
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
