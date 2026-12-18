@@ -313,6 +313,46 @@ for node in re.findall(r"<node[^>]*>", xml):
 print("VISIBLE:", " | ".join(dict.fromkeys(seen))[:1500])
 PYEOF
 
+# مفاتيح الشاشة نظامية (Switch) ومش بتتفتح بالضغط على النص، فلازم نضغط على المفتاح نفسه.
+cat > /tmp/find_switch.py <<'PYEOF'
+import re, sys
+index = int(sys.argv[1]) if len(sys.argv) > 1 else 0
+try:
+    xml = open("/tmp/ui.xml", encoding="utf-8").read()
+except Exception:
+    sys.exit(1)
+points = []
+for node in re.findall(r"<node[^>]*>", xml):
+    cls = re.search(r'class="([^"]*)"', node)
+    if not cls or "Switch" not in cls.group(1):
+        continue
+    bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not bounds:
+        continue
+    x1, y1, x2, y2 = map(int, bounds.groups())
+    if x2 - x1 <= 0 or y2 - y1 <= 0:
+        continue
+    points.append(((y1 + y2) // 2, (x1 + x2) // 2))
+points.sort()
+if index >= len(points):
+    sys.exit(1)
+y, x = points[index]
+print(f"{x} {y}")
+PYEOF
+
+tap_switch() {
+  local index="${1:-0}"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+  local point
+  point=$(python3 /tmp/find_switch.py "$index" 2>/dev/null)
+  if [ -z "$point" ]; then return 1; fi
+  echo "tap switch $index at $point"
+  adb shell input tap $point
+  sleep 2
+  return 0
+}
+
 echo "== boot =="
 adb wait-for-device
 adb shell settings put global window_animation_scale 0 || true
@@ -375,8 +415,11 @@ if tap_text "اتصال بـ Health Connect" >/dev/null 2>&1; then
     shot 91a-permission-list
     dump_texts
   fi
-  tap_text "Allow all" >/dev/null 2>&1 || tap_text "السماح للكل" >/dev/null 2>&1 || echo "no allow-all toggle"
+  # أول مفتاح هو «Allow all»، وبعده مفاتيح الأنواع.
+  tap_switch 0 || echo "no allow-all switch"
   sleep 3
+  shot 92a-toggles-on
+  dump_texts
   # بعد ما المفاتيح كلها تتفتح لازم زرار «Allow» اللي تحت، مش المفتاح بس.
   tap_text "Allow" >/dev/null 2>&1 || tap_text "السماح" >/dev/null 2>&1 || echo "no allow button"
   sleep 4
@@ -385,6 +428,9 @@ if tap_text "اتصال بـ Health Connect" >/dev/null 2>&1; then
   adb shell input keyevent 4 >/dev/null 2>&1 || true
   sleep 4
   ensure_app_foreground
+  # الرجوع ممكن يحطنا على تاب تاني؛ بنروح للصحة عشان الكارت يبان.
+  tap_text "الصحة" >/dev/null 2>&1 || true
+  sleep 4
   shot 93-app-after-connect
   dump_texts
   sleep 3
