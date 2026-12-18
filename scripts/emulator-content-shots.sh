@@ -492,7 +492,18 @@ fi
 
 # شاشة «كلّمنا»: بنوصلها من زرار «مالقيتش إجابتك؟ كلّمنا» في آخر صفحة الأسئلة الشائعة،
 # عشان مسار الإعدادات طويل والسحب فيه بيفشل على الإيموليتور.
-if tap_text "كلّمنا"; then
+# الزرار في آخر صفحة الأسئلة (٢٢ سؤال)، فلازم ننزل لآخر الصفحة الأول.
+CONTACT_READY="no"
+i=0
+while [ "$i" -lt 14 ]; do
+  refresh_dump
+  if [ -s /tmp/ui.xml ] && grep -q "كلّمنا" /tmp/ui.xml; then CONTACT_READY="yes"; break; fi
+  adb shell input swipe 540 1450 540 550 250 >/dev/null 2>&1 || true
+  sleep 1
+  i=$((i + 1))
+done
+
+if [ "$CONTACT_READY" = "yes" ] && tap_text "كلّمنا"; then
   sleep 3
   recover_app
   shot 500-contact-empty
