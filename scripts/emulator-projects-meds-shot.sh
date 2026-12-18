@@ -485,12 +485,13 @@ done
 [ "$saved" = "1" ] || echo "MISSING: save medication button"
 sleep 4
 ensure_app_foreground
-# نرجع لأول التاب عشان الدوا المحفوظ يبان في القايمة اللي فوق الفورم.
-for i in 1 2 3 4; do
-  adb shell input swipe 540 700 540 1800 250 >/dev/null 2>&1 || true
-  sleep 1
-done
+# القايمة فوق الفورم، والسحب مش بيرجع لفوق بشكل موثوق. تبديل القسم وترجعه بيعمل
+# ScrollView جديد بيبدأ من أول الشاشة، فالدوا المحفوظ يبان.
+tap_text "المواعيد" >/dev/null 2>&1 || true
 sleep 2
+tap_text "الأدوية" >/dev/null 2>&1 || true
+sleep 3
+ensure_app_foreground
 shot 99-med-saved
 dump_texts
 shot 100-meds-final
