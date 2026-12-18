@@ -11,7 +11,7 @@ mkdir -p "$OUT"
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "shot: $1"; }
 
 dump_texts() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  timeout 25 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
   python3 /tmp/dump_texts.py
 }
@@ -19,7 +19,7 @@ dump_texts() {
 # Taps the centre of the first node whose text or content-desc contains the label.
 tap_text() {
   local label="$1"
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  timeout 25 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
   local point
   point=$(python3 /tmp/find_text.py "$label")
@@ -62,7 +62,7 @@ wait_for() {
 
 refresh_dump() {
   rm -f /tmp/ui.xml
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  timeout 25 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || true
   [ -s /tmp/ui.xml ] || sleep 1
 }
@@ -203,7 +203,7 @@ PYEOF
 type_into_tall() {
   local text="$1"
   local point=""
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  timeout 25 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
   point=$(python3 /tmp/tap_tall_edit.py 2>/dev/null)
   if [ -z "$point" ]; then echo "no tall field"; return 1; fi
@@ -225,7 +225,7 @@ fill_edit() {
   local point=""
   local tries=0
   while [ -z "$point" ] && [ "$tries" -lt 4 ]; do
-    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    timeout 25 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
     adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
     point=$(python3 /tmp/tap_edit.py "$index" 2>/dev/null)
     if [ -z "$point" ]; then
@@ -438,7 +438,7 @@ PYEOF
 
 tap_exact() {
   local label="$1"
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  timeout 25 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
   local point
   point=$(python3 /tmp/find_exact.py "$label" 2>/dev/null)
@@ -512,7 +512,7 @@ type_into() {
   local index="$1"
   local text="$2"
   local point=""
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  timeout 25 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
   point=$(python3 /tmp/tap_edit.py "$index" 2>/dev/null)
   if [ -z "$point" ]; then echo "field $index not found"; return 1; fi
@@ -727,7 +727,7 @@ if wait_for "معاينة حقيقية" 8 || tap_text_scroll "شكل ودجت ا
     adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
     sleep 6
     shot 681-widget-home
-    dump_texts
+    # مفيش dump هنا: عدّاد الويدجت بيتحرك كل ثانية، وأداة الـdump بتستنى واجهة ساكنة فبتعلّق.
   fi
 else
   echo "MISSING: widget settings"
