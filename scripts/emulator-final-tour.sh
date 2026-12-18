@@ -407,9 +407,17 @@ recover_app
 shot 01a-after-onboarding
 dump_texts
 sign_up_test_account || { echo "sign-up did not complete"; shot 01b-signup-failed; logcat_dump; exit 1; }
-sleep 4
+# إنشاء الحساب بيروح للسيرفر، ولو الشبكة اتأخرت الزرار بيفضل «جار إنشاء الحساب…» للأبد.
+# فبنستنى شوية، ولو لسه واقف بنرجع وندخل بنفس البيانات (الحساب غالبًا اتcreate على السيرفر).
+sleep 25
 shot 01c-after-signup
-pass_first_run_gates || { echo "first-run gates did not clear"; dump_texts; shot 01d-gates-stuck; logcat_dump; exit 1; }
+if ! pass_first_run_gates; then
+  echo "gates did not clear after sign-up; trying a sign-in with the same account"
+  login_if_needed || true
+  if ! pass_first_run_gates; then
+    echo "first-run gates did not clear"; dump_texts; shot 01d-gates-stuck; logcat_dump; exit 1
+  fi
+fi
 sleep 2
 shot 01e-ready
 
