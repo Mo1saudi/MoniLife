@@ -231,6 +231,8 @@ pass_first_run_gates() {
       tap_text "NO THANKS" || tap_text "OK" || true
       sleep 1
       tap_text "NO THANKS" || tap_text "OK" || true
+      # لو لسه ظاهر، الرجوع بيقفله.
+      adb shell input keyevent 4 >/dev/null 2>&1 || true
     elif grep -q "السماح\|Allow" /tmp/ui.xml; then
       echo "permission gate"
       tap_text "السماح" || tap_text "Allow" || true
@@ -330,6 +332,7 @@ adb emu geo fix 31.2357 30.0444 || true
 # صورة أندرويد القديمة بتطلع سؤال «تشغيل خدمة الموقع؟» فوق التطبيق كل مرة. بنفعّل الموقع من
 # إعدادات النظام قبل ما نفتح التطبيق، فالسؤال مايظهرش أصلًا.
 adb shell settings put secure location_mode 3 >/dev/null 2>&1 || true
+adb shell settings put secure location_providers_allowed +gps,+network >/dev/null 2>&1 || true
 adb shell cmd location set-location-enabled true >/dev/null 2>&1 || true
 
 echo "== install =="

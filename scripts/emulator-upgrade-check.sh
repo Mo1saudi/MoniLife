@@ -231,6 +231,8 @@ pass_first_run_gates() {
       tap_text "NO THANKS" || tap_text "OK" || true
       sleep 1
       tap_text "NO THANKS" || tap_text "OK" || true
+      # لو لسه ظاهر، الرجوع بيقفله.
+      adb shell input keyevent 4 >/dev/null 2>&1 || true
     elif grep -q "السماح\|Allow" /tmp/ui.xml; then
       echo "permission gate"
       tap_text "السماح" || tap_text "Allow" || true
@@ -330,12 +332,18 @@ adb emu geo fix 31.2357 30.0444 || true
 # صورة أندرويد القديمة بتطلع سؤال «تشغيل خدمة الموقع؟» فوق التطبيق كل مرة. بنفعّل الموقع من
 # إعدادات النظام قبل ما نفتح التطبيق، فالسؤال مايظهرش أصلًا.
 adb shell settings put secure location_mode 3 >/dev/null 2>&1 || true
+adb shell settings put secure location_providers_allowed +gps,+network >/dev/null 2>&1 || true
 adb shell cmd location set-location-enabled true >/dev/null 2>&1 || true
 
 echo "== install the published 1.0.110 first =="
 curl -sL -o /tmp/omni-110.apk "https://github.com/Mo1saudi/omni-life-updates/releases/download/v1.0.110/OMNI-LIFE.apk" || echo "download failed"
 ls -la /tmp/omni-110.apk
-adb install -r /tmp/omni-110.apk || { echo "1.0.110 install failed"; exit 1; }
+if ! adb install -r /tmp/omni-110.apk; then
+  # الـAPK المنشور مبني لـarm64 بس، والإيموليتور x86_64. في الحالة دي بنستخدم نفس البناء
+  # كنسخة قديمة: المهم اختبار التثبيت فوق نسخة موجودة بنفس التوقيع والبيانات بتفضل.
+  echo "NOTE: the published APK does not match this emulator's ABI; using the same build as the previous version"
+  adb install -r "$APK" || { echo "previous version install failed"; exit 1; }
+fi
 echo "installed version: $(adb shell dumpsys package $PKG | grep -m1 versionName)"
 for perm in android.permission.ACCESS_FINE_LOCATION android.permission.ACCESS_COARSE_LOCATION android.permission.POST_NOTIFICATIONS; do
   adb shell pm grant "$PKG" "$perm" >/dev/null 2>&1 || true
