@@ -13,6 +13,7 @@ import { HealthPermissionsCard } from "@/components/health-permissions-card";
 import { BankNotificationsCard } from "@/components/bank-notifications-card";
 import type { PomodoroDurations } from "@/lib/pomodoro-engine";
 import { exportAccountData } from "@/lib/account-data-export";
+import { AccountDataCard } from "@/components/account-data-card";
 import { INFORMATION_PAGE_LABELS, type FAQItem, type InformationContent, type InformationPageKey } from "@/lib/information-content";
 import { sleepModeMinutesToDate, type SleepModePreferences } from "@/lib/sleep-mode";
 
@@ -90,12 +91,15 @@ type SettingsViewProps = {
   informationContent: InformationContent;
   onOpenInformationPage: (page: InformationPageKey) => void;
   onOpenContact: () => void;
+  accountEmail?: string;
+  onDeleteAccount: (pin: string) => Promise<boolean>;
+  onExportData: () => Promise<void>;
   onSaveInformationContent: (content: InformationContent) => void;
 };
 
 const colors = { canvas: "#08182B", card: "#0A1D32", cyan: "#2DD4BF", emerald: "#5EEAD4", warning: "#F2C14E", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56" };
 
-export function SettingsView({ cloudSync, isArabic, religionLabel, onOpenReligion, onOpenReports, hapticsEnabled, homeGuidanceEnabled, dailyBriefingEnabled, eveningClosureEnabled, eveningClosureAt, customNotificationSounds, sleepMode, pomodoroDurations, focusDndEnabled, backgroundReliability, t, onToggleLanguage, onToggleHaptics, onToggleHomeGuidance, onRestartHomeGuidance, onOpenHints, onToggleDailyBriefing, onToggleEveningClosure, onChangeEveningClosureAt, onOpenEveningClosure, onToggleCustomNotificationSounds, onToggleSleepMode, onChangeSleepModeStart, onChangeSleepModeEnd, onPreviewNotificationSound, onChangePomodoroDurations, onToggleFocusDnd, onRequestFocusDndAccess, onRefreshBackgroundReliability, onOpenExactAlarmSettings, onOpenBatteryOptimizationSettings, onOpenNotifications, onOpenAdminDashboard, isAuthenticated, isAdmin, adminEmail, onSignIn, adminSummary, onLogout, adminBusy, adminTasks, adminHabits, auditEntries, onAdminTaskAction, onAdminHabitAction, onAdminBulkAction, campaigns, campaignBusy, onCreateCampaign, inAppAds, inAppAdsBusy, onCreateInAppAd, onSetInAppAdActive, informationContent, onOpenInformationPage, onOpenContact, onSaveInformationContent }: SettingsViewProps) {
+export function SettingsView({ cloudSync, isArabic, religionLabel, onOpenReligion, onOpenReports, hapticsEnabled, homeGuidanceEnabled, dailyBriefingEnabled, eveningClosureEnabled, eveningClosureAt, customNotificationSounds, sleepMode, pomodoroDurations, focusDndEnabled, backgroundReliability, t, onToggleLanguage, onToggleHaptics, onToggleHomeGuidance, onRestartHomeGuidance, onOpenHints, onToggleDailyBriefing, onToggleEveningClosure, onChangeEveningClosureAt, onOpenEveningClosure, onToggleCustomNotificationSounds, onToggleSleepMode, onChangeSleepModeStart, onChangeSleepModeEnd, onPreviewNotificationSound, onChangePomodoroDurations, onToggleFocusDnd, onRequestFocusDndAccess, onRefreshBackgroundReliability, onOpenExactAlarmSettings, onOpenBatteryOptimizationSettings, onOpenNotifications, onOpenAdminDashboard, isAuthenticated, isAdmin, adminEmail, onSignIn, adminSummary, onLogout, adminBusy, adminTasks, adminHabits, auditEntries, onAdminTaskAction, onAdminHabitAction, onAdminBulkAction, campaigns, campaignBusy, onCreateCampaign, inAppAds, inAppAdsBusy, onCreateInAppAd, onSetInAppAdActive, informationContent, onOpenInformationPage, onOpenContact, accountEmail, onDeleteAccount, onExportData, onSaveInformationContent }: SettingsViewProps) {
   return <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
     <View style={styles.hero}><View style={styles.heroIcon}><MaterialIcons name="settings" size={23} color={colors.cyan} /></View><View style={{ flex: 1 }}><Text style={styles.title}>{t("إعدادات OMNI LIFE", "OMNI LIFE settings")}</Text><Text style={styles.subtitle}>{t("خصص الإيقاع والتنبيهات وتجربة OMNI LIFE.", "Personalize your rhythm, alerts, and OMNI LIFE experience.")}</Text></View></View>
 
@@ -138,6 +142,9 @@ export function SettingsView({ cloudSync, isArabic, religionLabel, onOpenReligio
 
     <SectionTitle label={t("معلومات ومساعدة", "Information & help")} />
     <View style={styles.infoLinks}>{(Object.keys(INFORMATION_PAGE_LABELS) as InformationPageKey[]).map((key) => <Pressable key={key} onPress={() => onOpenInformationPage(key)} style={({ pressed }) => [styles.infoLink, pressed && styles.pressed]}><View style={styles.infoLinkIcon}><MaterialIcons name={key === "privacy" ? "privacy-tip" : key === "about" ? "favorite" : key === "changelog" ? "new-releases" : "menu-book"} size={17} color={colors.cyan} /></View><Text style={styles.infoLinkText}>{isArabic ? INFORMATION_PAGE_LABELS[key].ar : INFORMATION_PAGE_LABELS[key].en}</Text><MaterialIcons name="chevron-left" size={18} color={colors.muted} /></Pressable>)}</View>
+    <SectionTitle label={t("بياناتي", "My data")} />
+    <AccountDataCard isArabic={isArabic} email={accountEmail ?? ""} busy={false} onExport={() => { void onExportData(); }} onDelete={onDeleteAccount} />
+
     <Pressable onPress={onOpenContact} style={({ pressed }) => [styles.contactRow, pressed && styles.pressed]}><View style={styles.infoLinkIcon}><MaterialIcons name="support-agent" size={18} color={colors.cyan} /></View><View style={{ flex: 1 }}><Text style={styles.contactTitle}>{t("كلّمنا", "Contact us")}</Text><Text style={styles.contactNote}>{t("ابعت مشكلة أو اقتراح أو سؤال من جوه التطبيق.", "Send a problem, a suggestion or a question from inside the app.")}</Text></View><MaterialIcons name="chevron-left" size={18} color={colors.muted} /></Pressable>
 
     <SectionTitle label={t("حول التطبيق", "About")} />
