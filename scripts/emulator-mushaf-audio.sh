@@ -394,6 +394,10 @@ else
   shot 51-no-sheet
 fi
 
+# ترتيب الآيات من اللوج: كل آية بتبدأ بتكتب سطر، فالترتيب اللي في الملف ده هو اللي اتقرا فعلًا.
+adb logcat -d -t 20000 2>/dev/null | grep -a "Mushaf" > "$OUT/ayah-order.txt" || true
+echo "== ayah order =="
+cat "$OUT/ayah-order.txt"
 logcat_dump
 echo "== done =="
 ls -la "$OUT"

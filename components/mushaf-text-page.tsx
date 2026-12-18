@@ -251,6 +251,8 @@ export function useAyahReciter(reciter: ReciterId, onAyahChanged: (ayah: { surah
       return;
     }
     onAyahChanged({ surah: current.surah, ayah: current.ayah });
+    // سطر واحد في اللوج لكل آية بتبدأ: هو اللي يثبت الترتيب من غير ما نسمع الصوت.
+    console.log("[Mushaf]", `${current.surah}:${current.ayah}`);
     dropPlayer();
     try {
       const player = createAudioPlayer({ uri: reciterUrl(reciterRef.current, current.surah, current.ayah) });
