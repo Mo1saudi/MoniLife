@@ -452,6 +452,20 @@ wait_for "الإعدادات" 8 || { echo "settings row missing"; dump_texts; ex
 sleep 3
 recover_app
 shot 401-settings-top
+# قسم الصحة وإشعارات البنوك تحت الطية، فلازم ننزل ليهم قبل اللقطة.
+adb shell input swipe 360 1250 360 550 300 >/dev/null 2>&1 || true
+sleep 2
+shot 401b-settings-mid
+adb shell input swipe 360 1250 360 550 300 >/dev/null 2>&1 || true
+sleep 2
+shot 401c-settings-lower
+adb shell input swipe 360 1250 360 550 300 >/dev/null 2>&1 || true
+sleep 2
+shot 401d-settings-bottom
+adb shell input swipe 360 600 360 1250 300 >/dev/null 2>&1 || true
+adb shell input swipe 360 600 360 1250 300 >/dev/null 2>&1 || true
+adb shell input swipe 360 600 360 1250 300 >/dev/null 2>&1 || true
+sleep 2
 
 if tap_text_scroll "معلومات ومساعدة" 5; then
   sleep 3
