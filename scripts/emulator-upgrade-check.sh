@@ -331,6 +331,12 @@ adb shell settings put global hide_error_dialogs 1 || true
 adb emu geo fix 31.2357 30.0444 || true
 # صورة أندرويد القديمة بتطلع سؤال «تشغيل خدمة الموقع؟» فوق التطبيق كل مرة. بنفعّل الموقع من
 # إعدادات النظام قبل ما نفتح التطبيق، فالسؤال مايظهرش أصلًا.
+# على الصور القديمة خدمة جوجل بتفتح سؤال «تشغيل خدمة الموقع؟» فوق التطبيق كل شوية وبيغطي
+# الشاشة، والاختبار ملوش علاقة بيها. بنوقفها على الأجهزة الأقدم من أندرويد 8 بس.
+SDK_EARLY=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
+if [ "${SDK_EARLY:-99}" -lt 26 ] 2>/dev/null; then
+  adb shell pm disable-user --user 0 com.google.android.gms >/dev/null 2>&1 || true
+fi
 adb shell settings put secure location_mode 3 >/dev/null 2>&1 || true
 adb shell settings put secure location_providers_allowed +gps,+network >/dev/null 2>&1 || true
 adb shell cmd location set-location-enabled true >/dev/null 2>&1 || true
