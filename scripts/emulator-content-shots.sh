@@ -490,6 +490,24 @@ else
   echo "MISSING: faq link"
 fi
 
+# شاشة «كلّمنا»: من الإعدادات للأسفل، وبعدها اللقطة قبل أي كتابة وبعد ما نكتب رسالة.
+if tap_text_scroll "كلّمنا" 10; then
+  sleep 3
+  recover_app
+  shot 500-contact-empty
+  dump_texts
+  fill_edit 0 "جرّبت أضيف دوا مرتين في نفس اليوم وماحصلش تنبيه."
+  sleep 1
+  adb shell input keyevent 4 >/dev/null 2>&1 || true
+  sleep 1
+  adb shell input swipe 540 1500 540 700 300 >/dev/null 2>&1 || true
+  sleep 2
+  shot 501-contact-filled
+  dump_texts
+else
+  echo "MISSING: contact row"
+fi
+
 adb logcat -b crash -d > "$OUT/crash-buffer.txt" 2>/dev/null || true
 echo "== crash buffer =="
 tail -40 "$OUT/crash-buffer.txt"

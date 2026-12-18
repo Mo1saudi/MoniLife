@@ -89,12 +89,13 @@ type SettingsViewProps = {
   onSetInAppAdActive: (id: number, active: boolean) => void;
   informationContent: InformationContent;
   onOpenInformationPage: (page: InformationPageKey) => void;
+  onOpenContact: () => void;
   onSaveInformationContent: (content: InformationContent) => void;
 };
 
 const colors = { canvas: "#08182B", card: "#0A1D32", cyan: "#2DD4BF", emerald: "#5EEAD4", warning: "#F2C14E", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56" };
 
-export function SettingsView({ cloudSync, isArabic, religionLabel, onOpenReligion, onOpenReports, hapticsEnabled, homeGuidanceEnabled, dailyBriefingEnabled, eveningClosureEnabled, eveningClosureAt, customNotificationSounds, sleepMode, pomodoroDurations, focusDndEnabled, backgroundReliability, t, onToggleLanguage, onToggleHaptics, onToggleHomeGuidance, onRestartHomeGuidance, onOpenHints, onToggleDailyBriefing, onToggleEveningClosure, onChangeEveningClosureAt, onOpenEveningClosure, onToggleCustomNotificationSounds, onToggleSleepMode, onChangeSleepModeStart, onChangeSleepModeEnd, onPreviewNotificationSound, onChangePomodoroDurations, onToggleFocusDnd, onRequestFocusDndAccess, onRefreshBackgroundReliability, onOpenExactAlarmSettings, onOpenBatteryOptimizationSettings, onOpenNotifications, onOpenAdminDashboard, isAuthenticated, isAdmin, adminEmail, onSignIn, adminSummary, onLogout, adminBusy, adminTasks, adminHabits, auditEntries, onAdminTaskAction, onAdminHabitAction, onAdminBulkAction, campaigns, campaignBusy, onCreateCampaign, inAppAds, inAppAdsBusy, onCreateInAppAd, onSetInAppAdActive, informationContent, onOpenInformationPage, onSaveInformationContent }: SettingsViewProps) {
+export function SettingsView({ cloudSync, isArabic, religionLabel, onOpenReligion, onOpenReports, hapticsEnabled, homeGuidanceEnabled, dailyBriefingEnabled, eveningClosureEnabled, eveningClosureAt, customNotificationSounds, sleepMode, pomodoroDurations, focusDndEnabled, backgroundReliability, t, onToggleLanguage, onToggleHaptics, onToggleHomeGuidance, onRestartHomeGuidance, onOpenHints, onToggleDailyBriefing, onToggleEveningClosure, onChangeEveningClosureAt, onOpenEveningClosure, onToggleCustomNotificationSounds, onToggleSleepMode, onChangeSleepModeStart, onChangeSleepModeEnd, onPreviewNotificationSound, onChangePomodoroDurations, onToggleFocusDnd, onRequestFocusDndAccess, onRefreshBackgroundReliability, onOpenExactAlarmSettings, onOpenBatteryOptimizationSettings, onOpenNotifications, onOpenAdminDashboard, isAuthenticated, isAdmin, adminEmail, onSignIn, adminSummary, onLogout, adminBusy, adminTasks, adminHabits, auditEntries, onAdminTaskAction, onAdminHabitAction, onAdminBulkAction, campaigns, campaignBusy, onCreateCampaign, inAppAds, inAppAdsBusy, onCreateInAppAd, onSetInAppAdActive, informationContent, onOpenInformationPage, onOpenContact, onSaveInformationContent }: SettingsViewProps) {
   return <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
     <View style={styles.hero}><View style={styles.heroIcon}><MaterialIcons name="settings" size={23} color={colors.cyan} /></View><View style={{ flex: 1 }}><Text style={styles.title}>{t("إعدادات OMNI LIFE", "OMNI LIFE settings")}</Text><Text style={styles.subtitle}>{t("خصص الإيقاع والتنبيهات وتجربة OMNI LIFE.", "Personalize your rhythm, alerts, and OMNI LIFE experience.")}</Text></View></View>
 
@@ -137,6 +138,8 @@ export function SettingsView({ cloudSync, isArabic, religionLabel, onOpenReligio
 
     <SectionTitle label={t("معلومات ومساعدة", "Information & help")} />
     <View style={styles.infoLinks}>{(Object.keys(INFORMATION_PAGE_LABELS) as InformationPageKey[]).map((key) => <Pressable key={key} onPress={() => onOpenInformationPage(key)} style={({ pressed }) => [styles.infoLink, pressed && styles.pressed]}><View style={styles.infoLinkIcon}><MaterialIcons name={key === "privacy" ? "privacy-tip" : key === "about" ? "favorite" : key === "changelog" ? "new-releases" : "menu-book"} size={17} color={colors.cyan} /></View><Text style={styles.infoLinkText}>{isArabic ? INFORMATION_PAGE_LABELS[key].ar : INFORMATION_PAGE_LABELS[key].en}</Text><MaterialIcons name="chevron-left" size={18} color={colors.muted} /></Pressable>)}</View>
+    <Pressable onPress={onOpenContact} style={({ pressed }) => [styles.contactRow, pressed && styles.pressed]}><View style={styles.infoLinkIcon}><MaterialIcons name="support-agent" size={18} color={colors.cyan} /></View><View style={{ flex: 1 }}><Text style={styles.contactTitle}>{t("كلّمنا", "Contact us")}</Text><Text style={styles.contactNote}>{t("ابعت مشكلة أو اقتراح أو سؤال من جوه التطبيق.", "Send a problem, a suggestion or a question from inside the app.")}</Text></View><MaterialIcons name="chevron-left" size={18} color={colors.muted} /></Pressable>
+
     <SectionTitle label={t("حول التطبيق", "About")} />
     <View style={styles.aboutCard}><Text style={styles.aboutBrand}>OMNI LIFE</Text><Text style={styles.aboutText}>{t("منصة يومية هادئة للمهام والعادات والطاقة.", "A calm daily operating system for tasks, habits, and energy.")}</Text><Text style={styles.version}>v{currentVersionName()}</Text></View>
     {isAuthenticated ? <Pressable onPress={onLogout} style={({ pressed }) => [styles.logoutButton, pressed && styles.pressed]}><MaterialIcons name="logout" size={19} color="#FFF4F4" /><Text style={styles.logoutText}>{t("تسجيل الخروج", "Sign out")}</Text></Pressable> : null}
@@ -297,6 +300,9 @@ const styles = StyleSheet.create({
   infoLinks: { gap: 7 },
   infoLink: { minHeight: 48, paddingHorizontal: 10, borderRadius: 12, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.06)" },
   infoLinkIcon: { width: 30, height: 30, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.11)" },
+  contactRow: { flexDirection: "row-reverse", alignItems: "center", gap: 12, backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.border, padding: 15 },
+  contactTitle: { color: colors.ink, fontSize: 14.5, fontWeight: "900", textAlign: "right" },
+  contactNote: { color: colors.muted, fontSize: 12, lineHeight: 19, textAlign: "right", marginTop: 2 },
   infoLinkText: { flex: 1, color: colors.ink, fontSize: 10, fontWeight: "900", textAlign: "right" },
   infoEditor: { gap: 9, padding: 12, borderRadius: 16, backgroundColor: "rgba(94,234,212,0.06)", borderWidth: 1, borderColor: "rgba(94,234,212,0.28)" },
   infoEditorHead: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
