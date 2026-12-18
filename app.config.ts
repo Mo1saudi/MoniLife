@@ -143,6 +143,7 @@ const config: ExpoConfig = {
       },
     ],
     "./plugins/with-omni-notification-sounds",
+    "./plugins/with-health-connect-minsdk",
     "react-native-health-connect",
     [
       "expo-audio",
