@@ -557,16 +557,24 @@ class PrayerWidgetRenderer(private val context: Context) {
         val tempPaint = paintAt(weatherColor, 11f * s, "cairo", Paint.Align.RIGHT, shadow, shadowColor)
         val city = if (showCity) config.contentCity else ""
         val temp = if (showWeather) config.contentWeather else ""
-        val tail = if (city.isNotBlank() && temp.isNotBlank()) " · $temp" else temp
         val right = width - pad
         var edge = right
         if (city.isNotBlank()) {
           canvas.drawText(city, edge, baseline, cityPaint)
           edge -= cityPaint.measureText(city)
         }
-        if (tail.isNotBlank()) {
-          canvas.drawText(tail, edge, baseline, tempPaint)
-          edge -= tempPaint.measureText(tail)
+        // النقطة بتترسم لوحدها بين الاسم والدرجة. كسلسلة واحدة الـbidi بيحطها على الطرف التاني
+        // فالسطر كان بيقرا «القاهرة 12° ·» بدل «القاهرة · 12°».
+        if (temp.isNotBlank()) {
+          if (city.isNotBlank()) {
+            val gap = 3.5f * s
+            edge -= gap
+            canvas.drawText("·", edge, baseline, tempPaint)
+            edge -= tempPaint.measureText("·")
+            edge -= gap
+          }
+          canvas.drawText(temp, edge, baseline, tempPaint)
+          edge -= tempPaint.measureText(temp)
         }
         citySpan = right - edge
         if (showCity) drawPin(canvas, edge - 8.5f * s, baseline - 4f * s, 12.5f * s, accent)
