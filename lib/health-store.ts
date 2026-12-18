@@ -69,6 +69,59 @@ export function minutesToClock(minutes: number) {
   return `${twelve}:${String(rest).padStart(2, "0")} ${suffix}`;
 }
 
+/** A medication counts on a day only inside its course; a continuous one has no end date. */
+export function medicationActiveOn(medication: Medication, day = new Date()) {
+  const startOf = (value: string) => {
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return null;
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  };
+  const today = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
+  const start = medication.startDate ? startOf(medication.startDate) : null;
+  const end = medication.endDate ? startOf(medication.endDate) : null;
+  if (start !== null && today < start) return false;
+  if (end !== null && today > end) return false;
+  return true;
+}
+
+export type DoseSlot = { medicationId: string; name: string; dose: string; time: string; at: Date; late: boolean };
+
+/** Every dose due today across the active medicines, in clock order, with the missed ones marked. */
+export function todaysDoses(medications: Medication[], now = new Date()): DoseSlot[] {
+  const slots: DoseSlot[] = [];
+  for (const medication of medications) {
+    if (!medicationActiveOn(medication, now)) continue;
+    for (const time of medication.times) {
+      const [hours, minutes] = time.split(":").map((value) => Number.parseInt(value, 10) || 0);
+      const at = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes, 0, 0);
+      slots.push({
+        medicationId: medication.id,
+        name: medication.name,
+        dose: medication.dose,
+        time,
+        at,
+        late: at.getTime() < now.getTime() - 60 * 60 * 1000,
+      });
+    }
+  }
+  return slots.sort((left, right) => left.at.getTime() - right.at.getTime());
+}
+
+/** The nearest dose still ahead across every active medicine. */
+export function nextDose(medications: Medication[], now = new Date()) {
+  return todaysDoses(medications, now).find((slot) => slot.at.getTime() >= now.getTime()) ?? null;
+}
+
+/** Days left in a course, or null for a medicine that never ends. */
+export function courseDaysLeft(medication: Medication, now = new Date()) {
+  if (!medication.endDate) return null;
+  const end = new Date(medication.endDate);
+  if (!Number.isFinite(end.getTime())) return null;
+  const endDay = new Date(end.getFullYear(), end.getMonth(), end.getDate()).getTime();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  return Math.max(0, Math.round((endDay - today) / 86_400_000));
+}
+
 /** Appointments still ahead, soonest first. */
 export function upcomingAppointments(appointments: HealthAppointment[], now = new Date()) {
   return [...appointments]
