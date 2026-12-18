@@ -870,6 +870,8 @@ export function OmniLifeCenter() {
   const [plannerMode, setPlannerMode] = useState<PlannerMode>(null);
   const [draft, setDraft] = useState("");
   const [expenseAmount, setExpenseAmount] = useState("");
+  // اتجاه الحركة في نفس شاشة المصروف: «صرفت» خارج، و«دخلت/قبضت» داخل.
+  const [expenseDirection, setExpenseDirection] = useState<"expense" | "income">("expense");
   const [expenseCategory, setExpenseCategory] = useState("");
   const [categoryTargetId, setCategoryTargetId] = useState<string | null>(null);
   const [smsTrackerEnabled, setSmsTrackerEnabled] = useState(false);
@@ -1732,11 +1734,21 @@ export function OmniLifeCenter() {
     if (!text) return;
     const intent = parseQuickAdd(text);
     if (intent.kind === "expense") {
+      setExpenseDirection("expense");
       setExpenseAmount(String(intent.amountEgp));
       setExpenseCategory(intent.category);
       setDraft(intent.label);
       setComposer("expense");
       setToast(t(`فهمت: مصروف ${intent.amountEgp} ج.م — ${intent.category}. راجعه واحفظه.`, `Understood: ${intent.amountEgp} EGP — ${intent.category}. Review and save.`));
+      return;
+    }
+    if (intent.kind === "income") {
+      setExpenseAmount(String(intent.amountEgp));
+      setExpenseCategory(t("دخل", "Income"));
+      setExpenseDirection("income");
+      setDraft(intent.label);
+      setComposer("expense");
+      setToast(t(`فهمت: دخل ${intent.amountEgp} ج.م. راجعه واحفظه.`, `Understood: income ${intent.amountEgp} EGP. Review and save.`));
       return;
     }
     if (intent.kind === "metric") {
@@ -2300,9 +2312,10 @@ export function OmniLifeCenter() {
         return;
       }
       const expenseCategoryLabel = expenseCategory || t("مصروف يومي", "Daily expense");
-      setSubs((current) => [{ id, title: text, amount, category: expenseCategoryLabel, wasteful: false, kind: "daily_expense", recordedAt: new Date().toISOString(), source: "manual", transactionDirection: "expense" }, ...current]);
+      const direction = expenseDirection;
+      setSubs((current) => [{ id, title: text, amount, category: expenseCategoryLabel, wasteful: false, kind: "daily_expense", recordedAt: new Date().toISOString(), source: "manual", transactionDirection: direction }, ...current]);
       awardXp("expense");
-      setToast(t("تم تسجيل المصروف اليومي وإضافته إلى إجمالي اليوم.", "Daily expense recorded and added to today’s total."));
+      setToast(direction === "income" ? t("تم تسجيل الدخل في حركة اليوم.", "Income recorded in today’s money.") : t("تم تسجيل المصروف اليومي وإضافته إلى إجمالي اليوم.", "Daily expense recorded and added to today’s total."));
       const monthStart = new Date();
       monthStart.setDate(1);
       monthStart.setHours(0, 0, 0, 0);
@@ -2773,10 +2786,11 @@ export function OmniLifeCenter() {
               <Text style={styles.composerSub}>{composer === "expense" ? t("ابدأ بالمبلغ فقط. اسم المصروف اختياري ويمكن اختياره لاحقًا.", "Start with the amount only. The expense name is optional and can be refined later.") : composer === "category" ? t("اكتب التصنيف المناسب، مثل طعام ومشروبات أو مواصلات أو فواتير.", "Enter a suitable category, such as Food & drinks, Transport, or Bills.") : t("اكتب الفكرة كما خطرت لك؛ التفاصيل دائمًا اختيارية.", "Write the idea as it arrives; details are always optional.")}</Text>
               {composer === "expense" ? <TextInput value={expenseAmount} onChangeText={setExpenseAmount} autoFocus placeholder={t("المبلغ بالجنيه المصري", "Amount in EGP")} placeholderTextColor={palette.muted} style={styles.composerInput} keyboardType="decimal-pad" textAlign={isArabic ? "right" : "left"} returnKeyType="done" onSubmitEditing={submitComposer} /> : null}
               <TextInput value={draft} onChangeText={setDraft} autoFocus={composer !== "expense"} placeholder={composer === "category" ? t("التصنيف", "Category") : composer === "expense" ? t("اسم المصروف اختياري: قهوة، مواصلات…", "Optional name: coffee, transport…") : t("اكتب هنا…", "Type here…")} placeholderTextColor={palette.muted} style={styles.composerInput} textAlign={isArabic ? "right" : "left"} returnKeyType="done" onSubmitEditing={submitComposer} />
+              {composer === "expense" ? <View style={expenseComposerStyles.categories}>{(isArabic ? [{ key: "expense" as const, label: "مصروف" }, { key: "income" as const, label: "دخل" }] : [{ key: "expense" as const, label: "Expense" }, { key: "income" as const, label: "Income" }]).map((chip) => <Pressable key={chip.key} onPress={() => setExpenseDirection(chip.key)} style={({ pressed }) => [expenseComposerStyles.category, expenseDirection === chip.key && expenseComposerStyles.categoryActive, pressed && styles.pressed]}><Text style={[expenseComposerStyles.categoryText, expenseDirection === chip.key && expenseComposerStyles.categoryTextActive]}>{chip.label}</Text></Pressable>)}</View> : null}
               {composer === "expense" ? <View style={expenseComposerStyles.categories}>{(isArabic ? ["مصروف يومي", "طعام", "مواصلات", "فواتير", "تسوق"] : ["Daily expense", "Food", "Transport", "Bills", "Shopping"]).map((category) => <Pressable key={category} onPress={() => setExpenseCategory(category)} style={({ pressed }) => [expenseComposerStyles.category, expenseCategory === category && expenseComposerStyles.categoryActive, pressed && styles.pressed]}><Text style={[expenseComposerStyles.categoryText, expenseCategory === category && expenseComposerStyles.categoryTextActive]}>{category}</Text></Pressable>)}</View> : null}
               <View style={styles.composerActions}>
                 <ActionButton label={t("إلغاء", "Cancel")} icon="close" tone="ghost" onPress={() => setComposer(null)} compact />
-                <ActionButton label={composer === "category" ? t("حفظ التصنيف", "Save category") : composer === "expense" ? t("حفظ المصروف", "Save expense") : t("حفظ سريع", "Quick save")} icon={composer === "category" ? "check" : composer === "expense" ? "receipt-long" : "add"} tone="emerald" onPress={submitComposer} compact />
+                <ActionButton label={composer === "category" ? t("حفظ التصنيف", "Save category") : composer === "expense" ? (expenseDirection === "income" ? t("حفظ الدخل", "Save income") : t("حفظ المصروف", "Save expense")) : t("حفظ سريع", "Quick save")} icon={composer === "category" ? "check" : composer === "expense" ? "receipt-long" : "add"} tone="emerald" onPress={submitComposer} compact />
               </View>
             </Pressable>
           </Pressable>
