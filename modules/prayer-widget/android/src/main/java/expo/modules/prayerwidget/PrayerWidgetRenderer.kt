@@ -332,7 +332,7 @@ class PrayerWidgetRenderer(private val context: Context) {
       // «00:00:00» بدل الرقم الحقيقي: الـview الأصلي بيرسم الرقم اللي بيتحرك فوقه، والقيمة دي
       // بتخلي عرض النص ثابت فالرسمة مش بترقص مع تغيّر الأرقام.
       val countPaint = paint(countStyle, scale, Paint.Align.LEFT, shadow, shadowColor)
-      canvas.drawText(if (drawLiveCountdown) config.contentCountdown else "00:00:00", pad, countBaseline, countPaint)
+      canvas.drawText(config.contentCountdown, pad, countBaseline, countPaint)
       lastCountdownBox = CountdownBox(
         x = pad,
         baseline = countBaseline,
