@@ -65,6 +65,7 @@ export function InformationPagesView({ isArabic, page, content, onPageChange, on
       </View> : isChangelog ? <View style={styles.changelogList}>
         {changelog ? changelog.entries.map((entry) => (
           <View key={entry.version} style={styles.card}>
+            {/* الرقم فوق والتاريخ تحته، والاتنين محاذيين يمين — مفيش اعتماد على اتجاه الصف. */}
             <View style={styles.changelogHead}>
               <Text style={styles.changelogVersion}>{entry.version}</Text>
               {formatChangelogDate(entry) ? <Text style={styles.changelogDate}>{formatChangelogDate(entry)}</Text> : null}
@@ -104,9 +105,9 @@ const styles = StyleSheet.create({
   paragraph: { color: "#D0DCE8", fontSize: 16, lineHeight: 29, textAlign: "right" },
   faqList: { gap: 12 },
   changelogList: { gap: 12 },
-  changelogHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
-  changelogVersion: { color: colors.cyan, fontSize: 18, fontWeight: "900" },
-  changelogDate: { color: colors.muted, fontSize: 12, fontWeight: "700" },
+  changelogHead: { alignItems: "flex-end", gap: 4 },
+  changelogVersion: { color: colors.cyan, fontSize: 19, fontWeight: "900", textAlign: "right" },
+  changelogDate: { color: colors.muted, fontSize: 12, fontWeight: "700", textAlign: "right" },
   changelogItem: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   changelogDot: { color: colors.cyan, fontSize: 16, lineHeight: 26 },
   changelogText: { flex: 1, color: "#D0DCE8", fontSize: 15.5, lineHeight: 27, textAlign: "right" },
