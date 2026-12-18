@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native
 import { OmniText as Text } from "@/components/omni-text";
 
 import { FitnessView } from "@/components/fitness-view";
+import { HealthMetricsPanel } from "@/components/health-metrics-panel";
 import type { FitnessState } from "@/lib/fitness";
 import { appointmentLabel, courseDaysLeft, minutesToClock, nextAppointment, nextDose, todaysDoses, upcomingAppointments, type HealthAppointment, type HealthState, type Medication } from "@/lib/health-store";
 
@@ -92,6 +93,10 @@ export function HealthView({ t, health, onHealthChange, fitness, onFitnessChange
 
   return (
     <View style={styles.wrap}>
+      {/* أول التاب: الاتصال بـ Health Connect والأرقام الأربعة. الإدخال اليدوي شغال دايمًا. */}
+      <View style={styles.panelWrap}>
+        <HealthMetricsPanel t={t} />
+      </View>
       <View style={styles.segments}>
         {segments.map((item) => (
           <Pressable key={item.key} onPress={() => setSection(item.key)} style={({ pressed }) => [styles.segment, section === item.key && styles.segmentOn, pressed && styles.pressed]}>
@@ -262,6 +267,7 @@ export function HealthView({ t, health, onHealthChange, fitness, onFitnessChange
 
 const styles = StyleSheet.create({
   wrap: { flex: 1 },
+  panelWrap: { paddingHorizontal: 16, paddingTop: 12 },
   segments: { flexDirection: "row-reverse", gap: 8, paddingHorizontal: 16, paddingTop: 12 },
   segment: { flex: 1, minHeight: 40, borderRadius: 12, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card, alignItems: "center", justifyContent: "center", flexDirection: "row-reverse", gap: 6 },
   segmentOn: { backgroundColor: palette.cyan, borderColor: palette.cyan },
