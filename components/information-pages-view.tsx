@@ -50,7 +50,7 @@ export function InformationPagesView({ isArabic, page, content, onPageChange, on
           return <Pressable key={item.id} onPress={() => setOpenFaqId(open ? "" : item.id)} style={({ pressed }) => [styles.faqItem, open && styles.faqItemOpen, pressed && styles.pressed]} accessibilityRole="button" accessibilityState={{ expanded: open }}><View style={styles.faqQuestionRow}><Text style={styles.faqQuestion}>{isArabic ? item.questionAr : item.questionEn}</Text><MaterialIcons name={open ? "expand-less" : "expand-more"} size={22} color={open ? colors.cyan : colors.muted} /></View>{open ? <Text style={styles.faqAnswer}>{isArabic ? item.answerAr : item.answerEn}</Text> : null}</Pressable>;
         })}
       </View> : <View style={styles.card}>
-        <View style={styles.cardIcon}><MaterialIcons name={activePage === "privacy" ? "privacy-tip" : activePage === "about" ? "favorite" : "menu-book"} size={23} color={colors.cyan} /></View>
+        <View style={styles.cardIcon}><MaterialIcons name={activePage === "privacy" ? "privacy-tip" : activePage === "about" ? "favorite" : activePage === "changelog" ? "new-releases" : "menu-book"} size={23} color={colors.cyan} /></View>
         <Text style={styles.cardTitle}>{isArabic ? label.ar : label.en}</Text>
         {content[activePage].split(/\n\s*\n/).map((paragraph, index) => <Text key={`${activePage}-${index}`} style={styles.paragraph}>{paragraph}</Text>)}
       </View>}
