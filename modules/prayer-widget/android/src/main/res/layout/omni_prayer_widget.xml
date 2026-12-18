@@ -4,6 +4,14 @@
   android:layout_width="match_parent"
   android:layout_height="match_parent">
 
+  <Chronometer
+    android:id="@+id/omni_prayer_countdown"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_gravity="bottom|start"
+    android:visibility="gone"
+    android:includeFontPadding="false" />
+
   <ImageView
     android:id="@+id/omni_prayer_image"
     android:layout_width="match_parent"

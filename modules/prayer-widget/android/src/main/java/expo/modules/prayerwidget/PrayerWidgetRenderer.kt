@@ -43,7 +43,7 @@ class PrayerWidgetRenderer(private val context: Context) {
   var lastCountdownBox: CountdownBox? = null
     private set
 
-  /** لما اللانشر يرفض العدّاد الأصلي، بنرجع نرسم الرقم نفسه في الـbitmap بدل ما يفضل «00:00:00». */
+  /** true = الرقم بيتساب لـChronometer (عدّاد النظام المتحرك)، false = الرقم بيتحط في الصورة. */
   var drawLiveCountdown = false
 
   private val typefaces = HashMap<String, Typeface>()
@@ -332,7 +332,8 @@ class PrayerWidgetRenderer(private val context: Context) {
       // «00:00:00» بدل الرقم الحقيقي: الـview الأصلي بيرسم الرقم اللي بيتحرك فوقه، والقيمة دي
       // بتخلي عرض النص ثابت فالرسمة مش بترقص مع تغيّر الأرقام.
       val countPaint = paint(countStyle, scale, Paint.Align.LEFT, shadow, shadowColor)
-      canvas.drawText(config.contentCountdown, pad, countBaseline, countPaint)
+      // لما العدّاد المتحرك شغال، المكان بيتساب فاضي وChronometer بيرسم الرقم بنفسه فوقه.
+      if (!drawLiveCountdown) canvas.drawText(config.contentCountdown, pad, countBaseline, countPaint)
       lastCountdownBox = CountdownBox(
         x = pad,
         baseline = countBaseline,

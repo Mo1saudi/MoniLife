@@ -69,7 +69,7 @@ export const WIDGET_OPTION_DEFS: ReadonlyArray<{ id: string; ar: string; fallbac
   { id: "showClock", ar: "الساعة الكبيرة", fallback: true },
   { id: "showDayName", ar: "اسم اليوم المزخرف", fallback: true },
   { id: "showDuration", ar: "سطر «باقي على»", fallback: true },
-  { id: "showSeconds", ar: "العدّاد بالثواني", fallback: false },
+  { id: "showSeconds", ar: "العدّاد بالثواني", fallback: true },
   { id: "use24Hour", ar: "نظام 24 ساعة", fallback: false },
 ];
 
@@ -159,7 +159,7 @@ export const DEFAULT_PRAYER_WIDGET: PrayerWidgetJson = {
   background: { mode: "color", color: "#0A1622", opacity: 26, radius: 22 },
   textShadow: true,
   elements: roofaElements,
-  options: { showCity: true, showHijri: true, showWeather: true, showClock: true, showDayName: true, showDuration: true, showSeconds: false, use24Hour: false },
+  options: { showCity: true, showHijri: true, showWeather: true, showClock: true, showDayName: true, showDuration: true, showSeconds: true, use24Hour: false },
   content: EMPTY_WIDGET_CONTENT,
 };
 

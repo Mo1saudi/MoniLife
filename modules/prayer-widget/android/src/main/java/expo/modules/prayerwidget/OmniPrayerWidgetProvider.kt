@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import android.util.TypedValue
 import android.widget.RemoteViews
 
@@ -54,10 +55,28 @@ class OmniPrayerWidgetProvider : AppWidgetProvider() {
         val heightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 120) ?: 120
         val widthPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, widthDp.toFloat().coerceIn(110f, 520f), context.resources.displayMetrics).toInt()
         val heightPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, heightDp.toFloat().coerceIn(90f, 520f), context.resources.displayMetrics).toInt()
+        // العدّاد المتحرك: Chronometer من عناصر النظام، بيعدّ بنفسه جوه اللانشر والتطبيق ممكن يبقى مقفول.
+        // (عنصر من كود التطبيق ممنوع داخل ويدجت — ده اللي كسر الويدجت في 1.0.112.)
+        val wantsTicking = config.option("showSeconds", false)
+        renderer.drawLiveCountdown = wantsTicking
         val views = RemoteViews(context.packageName, R.layout.omni_prayer_widget)
         val bitmap = renderer.render(config, maxOf(widthPx, (60 * density).toInt()), maxOf(heightPx, (50 * density).toInt()))
         views.setImageViewBitmap(R.id.omni_prayer_image, bitmap)
         views.setOnClickPendingIntent(R.id.omni_prayer_root, openIntent(context))
+        val box = renderer.lastCountdownBox
+        val endAt = config.schedule.firstOrNull { it.at > System.currentTimeMillis() }?.at ?: 0L
+        if (wantsTicking && box != null && endAt > 0L) {
+          // الأساس وقت مطلق على ساعة elapsedRealtime، فالعدّاد بيفضل صح لو الويدجت اتحدّث أو الجهاز اتعمله reboot.
+          val base = SystemClock.elapsedRealtime() + (endAt - System.currentTimeMillis()).coerceAtLeast(0L)
+          views.setViewVisibility(R.id.omni_prayer_countdown, android.view.View.VISIBLE)
+          views.setChronometer(R.id.omni_prayer_countdown, base, "%s", true)
+          views.setChronometerCountDown(R.id.omni_prayer_countdown, true)
+          views.setTextColor(R.id.omni_prayer_countdown, box.color)
+          views.setTextViewTextSize(R.id.omni_prayer_countdown, android.util.TypedValue.COMPLEX_UNIT_PX, box.sizePx)
+          views.setViewPadding(R.id.omni_prayer_countdown, box.x.toInt(), 0, 0, (heightPx - box.baseline).toInt().coerceAtLeast(0))
+        } else {
+          views.setViewVisibility(R.id.omni_prayer_countdown, android.view.View.GONE)
+        }
         manager.updateAppWidget(id, views)
       }
     }
