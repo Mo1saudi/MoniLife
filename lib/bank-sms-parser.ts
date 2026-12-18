@@ -88,7 +88,12 @@ export function parseBankSms(message: DeviceSms): BankSmsTransaction | null {
   const account = extractAccountRef(body);
   const balance = extractBalance(body);
   const flow = detectMoneyFlow(body);
-  const displayMerchant = flow === "own-transfer" ? "تحويل بين حساباتك" : flow === "fee" && !/[\p{L}]{2,}/u.test(merchant) ? "رسوم بنكية" : merchant;
+  // اسم الدخل مش اسم محل: الرسالة بتقول «من تحويل وارد» أو «راتب»، واللي كان بيطلع اسم
+  // مقطوع من نص الرسالة («تعي بـ 1234 من تحويل وارد») مكانه سطر مفهوم.
+  const incomeName = direction === "income" ? (/(?:راتب|salary|payroll)/i.test(body) ? "راتب" : "تحويل وارد") : merchant;
+  const displayMerchant = direction === "income"
+    ? incomeName
+    : flow === "own-transfer" ? "تحويل بين حساباتك" : flow === "fee" && !/[\p{L}]{2,}/u.test(merchant) ? "رسوم بنكية" : merchant;
   return {
     fingerprint: canonicalTransactionKey({ amount, last4: account.last4, merchant: displayMerchant, direction }),
     amount,

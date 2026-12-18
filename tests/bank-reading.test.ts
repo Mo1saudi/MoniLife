@@ -68,6 +68,15 @@ describe("Egyptian bank message formats", () => {
     expect(parsed?.bank).toBe("vodafone-cash");
   });
 
+  it("names an incoming transfer by what it is, not by a fragment of the message", () => {
+    const incoming = sms("بنك مصر: تم إيداع مبلغ 2,500.00 ج.م في حسابك المنتهي بـ 1234 من تحويل وارد بتاريخ 18/12. الرصيد المتاح 14,930.55 ج.م.", "بنك مصر");
+    expect(incoming?.direction).toBe("income");
+    expect(incoming?.merchant).toBe("تحويل وارد");
+    const salary = sms("CIB: Salary of EGP 18,000.00 credited to your account ending 4421 on 18/12.", "CIB");
+    expect(salary?.direction).toBe("income");
+    expect(salary?.merchant).toBe("راتب");
+  });
+
   it("records an InstaPay incoming transfer as income", () => {
     const parsed = sms("InstaPay: تم استلام مبلغ 2,500.00 ج.م من AHMED MOHAMED على رقمك", "InstaPay");
     expect(parsed).toMatchObject({ amount: 2500, direction: "income", bank: "instapay" });
