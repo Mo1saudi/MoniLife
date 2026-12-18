@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
   connectText: { color: palette.canvas, fontSize: 13, fontWeight: "800" },
   disabled: { opacity: 0.6 },
   pressed: { opacity: 0.85 },
-  grid: { flexDirection: "row-reverse", gap: 8, paddingVertical: 2 },
+  grid: { flexDirection: "row", gap: 8, paddingVertical: 2 },
   tile: { width: 132, backgroundColor: palette.raised, borderRadius: 12, borderWidth: 1, borderColor: palette.border, padding: 10, gap: 4 },
   tileTop: { flexDirection: "row-reverse", alignItems: "center", gap: 6 },
   tileLabel: { color: palette.ink, fontSize: 12, fontWeight: "700" },
