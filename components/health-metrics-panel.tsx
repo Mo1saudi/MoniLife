@@ -36,7 +36,7 @@ const ICONS: Record<MetricKey, keyof typeof MaterialIcons.glyphMap> = {
  * كل بطاقة بتقول رقمها ومصدره، ولو مفيش رقم بتقول «مفيش بيانات» مش صفر. والإدخال اليدوي شغال في
  * كل الحالات: متصل، إذن جزئي، إذن ملغي، أو Health Connect مش موجود أصلًا.
  */
-export function HealthMetricsPanel({ t }: { t: (ar: string, en: string) => string }) {
+export function HealthMetricsPanel({ t, onOpenWatchGuide }: { t: (ar: string, en: string) => string; onOpenWatchGuide?: () => void }) {
   const [info, setInfo] = useState<HealthConnectInfo | null>(null);
   const [manual, setManual] = useState<MetricsState>({ ...EMPTY_METRICS });
   const [connected, setConnected] = useState<MetricsState>({ ...EMPTY_METRICS });
@@ -142,6 +142,13 @@ export function HealthMetricsPanel({ t }: { t: (ar: string, en: string) => strin
         )}
       </View>
 
+      {onOpenWatchGuide ? (
+        <Pressable onPress={onOpenWatchGuide} style={({ pressed }) => [styles.watchLink, pressed && styles.pressed]} accessibilityRole="button">
+          <MaterialIcons name="watch" size={16} color={palette.cyan} />
+          <Text style={styles.watchLinkText}>{t("مش عارف توصّل ساعتك؟ الخطوات هنا", "Not sure how to connect your watch? Steps here")}</Text>
+        </Pressable>
+      ) : null}
+
       <View style={styles.grid}>
         {METRIC_ORDER.map((key) => {
           const reading = metrics[key];
@@ -218,6 +225,8 @@ export function HealthMetricsPanel({ t }: { t: (ar: string, en: string) => strin
 
 
 const styles = StyleSheet.create({
+  watchLink: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, paddingVertical: 9, borderRadius: 12, borderWidth: 1, borderColor: palette.border, backgroundColor: "rgba(45,212,191,0.06)" },
+  watchLinkText: { color: palette.cyan, fontSize: 12, fontWeight: "800" },
   card: { backgroundColor: palette.card, borderRadius: 16, borderWidth: 1, borderColor: palette.border, padding: 12, gap: 8 },
   headerRow: { flexDirection: "row-reverse", alignItems: "center", gap: 8 },
   headerText: { flex: 1, gap: 2 },

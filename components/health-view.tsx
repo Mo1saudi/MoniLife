@@ -16,7 +16,7 @@ type Section = "fitness" | "meds" | "appointments";
  * «الصحة»: fitness, medications and appointments in one tab. The numbers on this screen come from
  * what the user logged or from Health Connect once it is wired; nothing is estimated.
  */
-export function HealthView({ t, health, onHealthChange, fitness, onFitnessChange, onScheduleMedication, onScheduleAppointment }: {
+export function HealthView({ t, health, onHealthChange, fitness, onFitnessChange, onScheduleMedication, onScheduleAppointment, onOpenWatchGuide }: {
   t: (ar: string, en: string) => string;
   health: HealthState;
   onHealthChange: (next: HealthState) => void;
@@ -24,6 +24,7 @@ export function HealthView({ t, health, onHealthChange, fitness, onFitnessChange
   onFitnessChange: (next: FitnessState) => void;
   onScheduleMedication?: (medication: Medication) => void;
   onScheduleAppointment?: (appointment: HealthAppointment) => void;
+  onOpenWatchGuide?: () => void;
 }) {
   const [section, setSection] = useState<Section>("fitness");
   const [medName, setMedName] = useState("");
@@ -95,7 +96,7 @@ export function HealthView({ t, health, onHealthChange, fitness, onFitnessChange
     <View style={styles.wrap}>
       {/* أول التاب: الاتصال بـ Health Connect والأرقام الأربعة. الإدخال اليدوي شغال دايمًا. */}
       <View style={styles.panelWrap}>
-        <HealthMetricsPanel t={t} />
+        <HealthMetricsPanel t={t} onOpenWatchGuide={onOpenWatchGuide} />
       </View>
       <View style={styles.segments}>
         {segments.map((item) => (
