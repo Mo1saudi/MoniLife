@@ -512,17 +512,16 @@ else
 fi
 
 echo "== 603 الإضافة السريعة بالكلام =="
+# الحقل مش بيتلقط بالاسم (الـplaceholder مش بيظهر في uiautomator)، فبنروح عليه كأول EditText.
 recover_app
-if tap_text "أضف مهمة سريعة"; then
+if type_into 0 "صرفت ٤٥ جنيه على الغدا"; then
   sleep 2
-  if type_into 0 "صرفت ٤٥ جنيه على الغدا"; then
-    sleep 2
-    adb shell input keyevent 66 >/dev/null 2>&1 || true
-    sleep 3
-    shot 603-quickadd-expense
-    dump_texts
-    back_arrow
-  fi
+  adb shell input keyevent 66 >/dev/null 2>&1 || true
+  sleep 3
+  recover_app
+  shot 603-quickadd-expense
+  dump_texts
+  back_arrow
 else
   echo "MISSING: quick add field"
   shot 603-quickadd-missing
@@ -590,13 +589,24 @@ if wait_for "الإعدادات" 8; then
   sleep 1
   shot 654-settings-data
   dump_texts
-  if tap_text "حذف حسابي"; then
+  # زرار «حذف حسابي» تحت في الكارت، ولو مش ظاهر بننزل شوية لحد ما يبان.
+  found_delete="no"
+  tries_delete=0
+  while [ "$tries_delete" -lt 6 ]; do
+    if tap_text "حذف حسابي"; then found_delete="yes"; break; fi
+    adb shell input swipe 540 1450 540 900 250 >/dev/null 2>&1 || true
+    sleep 1
+    tries_delete=$((tries_delete + 1))
+  done
+  if [ "$found_delete" = "yes" ]; then
     sleep 2
     recover_app
     shot 655-delete-confirm
     dump_texts
     tap_text "إلغاء" >/dev/null 2>&1 || true
     sleep 1
+  else
+    echo "MISSING: delete account row"
   fi
 fi
 

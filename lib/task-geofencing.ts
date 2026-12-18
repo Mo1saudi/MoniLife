@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Location from "expo-location";
+import { serializedLocation } from "@/lib/location-serial";
 import * as Notifications from "expo-notifications";
 import * as TaskManager from "expo-task-manager";
 import { Platform } from "react-native";
@@ -28,9 +29,12 @@ if (Platform.OS !== "web" && !TaskManager.isTaskDefined(TASK_NAME)) {
 
 export async function captureCurrentTaskLocation(label = "الموقع الحالي"): Promise<TaskLocation | null> {
   if (Platform.OS === "web") return null;
-  const foreground = await Location.requestForegroundPermissionsAsync();
-  if (foreground.status !== "granted") return null;
-  const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+  const position = await serializedLocation(async () => {
+    const foreground = await Location.requestForegroundPermissionsAsync();
+    if (foreground.status !== "granted") return null;
+    return Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+  });
+  if (!position) return null;
   return { latitude: position.coords.latitude, longitude: position.coords.longitude, radius: 150, label };
 }
 

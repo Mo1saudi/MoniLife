@@ -1,4 +1,5 @@
 import * as Location from "expo-location";
+import { serializedLocation } from "@/lib/location-serial";
 
 export type PrayerPlace = { id: string; ar: string; en: string; latitude: number; longitude: number };
 
@@ -91,16 +92,18 @@ export async function resolveDevicePlace(fallback: PrayerPlace | null, options: 
   try {
     // A background refresh (the widget following the phone) must never open a permission dialog:
     // only the screen the user opened asks, everything else checks what was already granted.
-    const permission = options.requestPermission === false
-      ? await Location.getForegroundPermissionsAsync()
-      : await Location.requestForegroundPermissionsAsync();
-    if (permission.status === "granted") {
+    // وكل النداءات بتعدّي على طابور واحد عشان الموديول الأصلي ميقفلش التطبيق لو شاشتين سألوا مع بعض.
+    const fix = await serializedLocation(async () => {
+      const permission = options.requestPermission === false
+        ? await Location.getForegroundPermissionsAsync()
+        : await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== "granted") return null;
       const last = await Location.getLastKnownPositionAsync({ maxAge: 10 * 60 * 1000, requiredAccuracy: 5000 });
-      const current = last ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
-      if (current) {
-        const label = await reversePlaceLabel(current.coords.latitude, current.coords.longitude);
-        return { latitude: current.coords.latitude, longitude: current.coords.longitude, labelAr: label.ar, labelEn: label.en, source: "gps" };
-      }
+      return last ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+    });
+    if (fix) {
+      const label = await reversePlaceLabel(fix.coords.latitude, fix.coords.longitude);
+      return { latitude: fix.coords.latitude, longitude: fix.coords.longitude, labelAr: label.ar, labelEn: label.en, source: "gps" };
     }
   } catch {
     // Permission refused or the fix failed: the manual city is the answer.
