@@ -26,6 +26,26 @@ import kotlin.math.sin
  */
 class PrayerWidgetRenderer(private val context: Context) {
 
+  /**
+   * مكان العدّاد اللي الرسمة حجزته: الـview الأصلي بيرسم النص المتغيّر فوق نفس المكان ده بالظبط،
+   * فالعدّاد بيتحرك كل ثانية والرسمة الثابتة متتغيّرش.
+   */
+  data class CountdownBox(
+    val x: Float,
+    val baseline: Float,
+    val sizePx: Float,
+    val color: Int,
+    val font: String,
+    val bold: Boolean,
+    val endAt: Long,
+  )
+
+  var lastCountdownBox: CountdownBox? = null
+    private set
+
+  /** لما اللانشر يرفض العدّاد الأصلي، بنرجع نرسم الرقم نفسه في الـbitmap بدل ما يفضل «00:00:00». */
+  var drawLiveCountdown = false
+
   private val typefaces = HashMap<String, Typeface>()
 
   private fun typeface(font: String, bold: Boolean): Typeface {
@@ -309,7 +329,26 @@ class PrayerWidgetRenderer(private val context: Context) {
     val countStyle = config.el("countdown", "#25E0C4", 58f, "cairo")
     if (countStyle.visible) {
       val countBaseline = dividerY - 14f * scale
-      canvas.drawText(config.contentCountdown, pad, countBaseline, paint(countStyle, scale, Paint.Align.LEFT, shadow, shadowColor))
+      // «00:00:00» بدل الرقم الحقيقي: الـview الأصلي بيرسم الرقم اللي بيتحرك فوقه، والقيمة دي
+      // بتخلي عرض النص ثابت فالرسمة مش بترقص مع تغيّر الأرقام.
+      val countPaint = paint(countStyle, scale, Paint.Align.LEFT, shadow, shadowColor)
+      canvas.drawText(if (drawLiveCountdown) config.contentCountdown else "00:00:00", pad, countBaseline, countPaint)
+      lastCountdownBox = CountdownBox(
+        x = pad,
+        baseline = countBaseline,
+        sizePx = countPaint.textSize,
+        color = countStyle.color,
+        font = when (countStyle.font) {
+          "aref" -> if (countStyle.bold) "fonts/aref_ruqaa_bold.ttf" else "fonts/aref_ruqaa.ttf"
+          "amiri" -> if (countStyle.bold) "fonts/amiri_bold.ttf" else "fonts/amiri.ttf"
+          "reem" -> "fonts/reem_kufi.ttf"
+          "scheherazade" -> "fonts/scheherazade.ttf"
+          "rakkas" -> "fonts/rakkas.ttf"
+          else -> if (countStyle.bold) "fonts/cairo_bold.ttf" else "fonts/cairo_regular.ttf"
+        },
+        bold = countStyle.bold,
+        endAt = config.schedule.firstOrNull { it.at > System.currentTimeMillis() }?.at ?: 0L,
+      )
       if (config.contentCountdownLabel.isNotBlank() && config.option("showCountdownLabel", true)) {
         val label = paint(config.el("label", "#93A6C4", 11f, "cairo"), scale, Paint.Align.LEFT, shadow, shadowColor)
         canvas.drawText(config.contentCountdownLabel, pad, countBaseline - countStyle.size * scale * 0.92f, label)
