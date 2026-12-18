@@ -143,6 +143,17 @@ export function PrayerWidgetSettings({ scope, onSaved }: Props) {
     }));
   };
 
+  const countdownStyle = config.elements.countdown ?? config.elements.clock ?? { color: C.accent, size: 58, font: "cairo", bold: true };
+  const setCountdownSize = (size: number) => {
+    patch((draft) => ({ ...draft, elements: { ...draft.elements, countdown: { ...(draft.elements.countdown ?? draft.elements.clock), size } } }));
+  };
+  const setCountdownColor = (color: string) => {
+    patch((draft) => ({ ...draft, elements: { ...draft.elements, countdown: { ...(draft.elements.countdown ?? draft.elements.clock), color } } }));
+  };
+  const setCountdownFont = (font: string) => {
+    patch((draft) => ({ ...draft, elements: { ...draft.elements, countdown: { ...(draft.elements.countdown ?? draft.elements.clock), font: font as never } } }));
+  };
+
   const setDaySize = (size: number) => {
     patch((draft) => ({ ...draft, elements: { ...draft.elements, name: { ...draft.elements.name, size } } }));
   };
@@ -277,6 +288,45 @@ export function PrayerWidgetSettings({ scope, onSaved }: Props) {
             </Pressable>
           ))}
         </View>
+      </Section>
+
+      <Section title="العدّاد">
+        <Row label="عدّاد بالثواني (ساعة:دقيقة:ثانية)">
+          <Switch
+            value={config.options.showSeconds ?? false}
+            onValueChange={(value) => setOption("showSeconds", value)}
+            trackColor={{ false: "#1B2E44", true: "rgba(37,224,196,0.45)" }}
+            thumbColor={config.options.showSeconds ? C.accent : "#6B7F94"}
+          />
+        </Row>
+        <Row label="حجم العدّاد">
+          <View style={styles.segment}>
+            {[{ ar: "صغير", value: 40 }, { ar: "متوسط", value: 58 }, { ar: "كبير", value: 76 }].map((item) => (
+              <Pressable key={item.ar} onPress={() => setCountdownSize(item.value)} style={[styles.segmentItem, countdownStyle.size === item.value && styles.segmentOn]}>
+                <Text style={[styles.segmentText, countdownStyle.size === item.value && styles.segmentTextOn]}>{item.ar}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </Row>
+        <Row label="لون العدّاد">
+          <View style={styles.swatches}>
+            {WIDGET_PALETTE.map((color, index) => (
+              <Pressable key={color} onPress={() => setCountdownColor(color)} style={styles.swatchWrap} accessibilityLabel={WIDGET_PALETTE_NAMES[index]}>
+                <View style={[styles.swatch, { backgroundColor: color }, countdownStyle.color.toLowerCase() === color.toLowerCase() && styles.swatchOn]} />
+              </Pressable>
+            ))}
+          </View>
+        </Row>
+        <Row label="خط العدّاد">
+          <View style={styles.segment}>
+            {[{ ar: "كايرو", value: "cairo" }, { ar: "أميري", value: "amiri" }, { ar: "رقّاص", value: "rakkas" }].map((item) => (
+              <Pressable key={item.value} onPress={() => setCountdownFont(item.value)} style={[styles.segmentItem, countdownStyle.font === item.value && styles.segmentOn]}>
+                <Text style={[styles.segmentText, countdownStyle.font === item.value && styles.segmentTextOn]}>{item.ar}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </Row>
+        <Text style={styles.hint}>العدّاد بيعدّ بنفسه على الشاشة الرئيسية من غير ما التطبيق يفتح. لو التليفون مش بيعرضه متحرك، بيفضل ثابت على آخر وقت معروف.</Text>
       </Section>
 
       <Section title="عناصر الويدجت">
