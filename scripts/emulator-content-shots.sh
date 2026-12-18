@@ -476,6 +476,11 @@ if tap_text_scroll "الأسئلة الشائعة" 12; then
   adb shell input swipe 360 1200 360 500 300 >/dev/null 2>&1 || true
   sleep 2
   shot 404-faq-scrolled
+  # التابات فوق، فلازم نرجع لأول الصفحة الأول قبل ما نضغطها.
+  adb shell input swipe 540 500 540 1600 300 >/dev/null 2>&1 || true
+  adb shell input swipe 540 500 540 1600 300 >/dev/null 2>&1 || true
+  adb shell input swipe 540 500 540 1600 300 >/dev/null 2>&1 || true
+  sleep 2
   # الشاشة فيها تابات لكل صفحة، فبنروح للباقي من التابات بدل الرجوع للإعدادات.
   if tap_text "إيه الجديد"; then sleep 3; shot 407-changelog; dump_texts; fi
   if tap_text "سياسة الخصوصية"; then sleep 3; shot 405-privacy; dump_texts; fi
