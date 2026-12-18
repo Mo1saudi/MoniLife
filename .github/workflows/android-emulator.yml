@@ -17,6 +17,10 @@ on:
         description: AVD hardware profile
         required: false
         default: pixel_6
+      avd_target:
+        description: System image target (google_apis, or default for an AOSP image with no Google services)
+        required: false
+        default: google_apis
   push:
     branches:
       - ci/android-build
@@ -93,7 +97,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ inputs.api_level || 34 }}
-          target: google_apis
+          target: ${{ inputs.avd_target || 'google_apis' }}
           arch: x86_64
           profile: ${{ inputs.avd_profile || 'pixel_6' }}
           disable-animations: true
