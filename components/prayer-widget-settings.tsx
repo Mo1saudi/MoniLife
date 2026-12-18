@@ -71,6 +71,9 @@ export function PrayerWidgetSettings({ scope, onSaved }: Props) {
   const [size, setSize] = useState(1);
   const [realSize, setRealSize] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
+  const [previewCountdown, setPreviewCountdown] = useState<{ x: number; baseline: number; sizePx: number; color: number; width: number; height: number; endAt: number } | null>(null);
+  const [previewWidth, setPreviewWidth] = useState(0);
+  const [nowTick, setNowTick] = useState(Date.now());
   const [cityLabel, setCityLabel] = useState("");
   const [cityOpen, setCityOpen] = useState(false);
   const [pinning, setPinning] = useState(false);
@@ -99,13 +102,35 @@ export function PrayerWidgetSettings({ scope, onSaved }: Props) {
     };
   }, [scope, reloadContent]);
 
+  // العدّاد في المعاينة بيتحرك كل ثانية بنفس الصيغة اللي Chronometer بيرسمها في الويدجت
+  // (ساعات:دقايق:ثواني، والساعات من غير صفر على الشمال)، عشان الشكل اللي بيتشاف هو اللي هيظهر.
+  useEffect(() => {
+    if (!previewCountdown?.endAt) return;
+    const timer = setInterval(() => setNowTick(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [previewCountdown?.endAt]);
+
+  const previewCountdownText = (() => {
+    if (!previewCountdown?.endAt) return "";
+    const remaining = Math.max(0, previewCountdown.endAt - nowTick);
+    const total = Math.floor(remaining / 1000);
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const seconds = total % 60;
+    const pad = (value: number) => String(value).padStart(2, "0");
+    return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${pad(minutes)}:${pad(seconds)}`;
+  })();
+
   // The preview is the real renderer's bitmap, so it cannot drift from the home screen.
   useEffect(() => {
     let alive = true;
     const run = async () => {
       const shape = SIZES[size];
-      const uri = await renderPrayerWidgetPreview({ ...config, content: content ?? config.content }, shape.w, shape.h);
-      if (alive) setPreview(uri);
+      const shot = await renderPrayerWidgetPreview({ ...config, content: content ?? config.content }, shape.w, shape.h);
+      if (alive) {
+        setPreview(shot?.uri ?? null);
+        setPreviewCountdown(shot?.countdown ?? null);
+      }
     };
     run();
     return () => {
@@ -212,13 +237,31 @@ export function PrayerWidgetSettings({ scope, onSaved }: Props) {
             <Text style={[styles.realSizeText, realSize && styles.realSizeTextOn]}>بالحجم الحقيقي</Text>
           </Pressable>
         </View>
-        <View style={styles.previewBox}>
+        <View style={styles.previewBox} onLayout={(event) => setPreviewWidth(event.nativeEvent.layout.width)}>
           {preview ? (
+            <>
             <Image
               source={{ uri: preview }}
               style={[styles.previewImage, { aspectRatio: shape.w / shape.h }, realSize && { width: shape.w, alignSelf: "center" }]}
               resizeMode="contain"
             />
+            {previewCountdown && previewWidth > 0 ? (
+              <Text
+                pointerEvents="none"
+                style={{
+                  position: "absolute",
+                  left: (previewCountdown.x / previewCountdown.width) * Math.min(previewWidth, realSize ? shape.w : previewWidth),
+                  top: (previewCountdown.baseline / previewCountdown.height) * (Math.min(previewWidth, realSize ? shape.w : previewWidth) * (shape.h / shape.w)) - (previewCountdown.sizePx / previewCountdown.height) * (Math.min(previewWidth, realSize ? shape.w : previewWidth) * (shape.h / shape.w)),
+                  fontSize: (previewCountdown.sizePx / previewCountdown.width) * Math.min(previewWidth, realSize ? shape.w : previewWidth),
+                  color: `#${(previewCountdown.color & 0xffffff).toString(16).padStart(6, "0")}`,
+                  fontWeight: "700",
+                  includeFontPadding: false,
+                }}
+              >
+                {previewCountdownText}
+              </Text>
+            ) : null}
+            </>
           ) : (
             <View style={[styles.previewImage, { aspectRatio: shape.w / shape.h }, styles.previewEmpty]}>
               <ActivityIndicator color={C.accent} />

@@ -62,10 +62,17 @@ class PrayerWidgetModule : Module() {
       val width = (widthDp.coerceIn(80, 600) * density).roundToInt()
       val height = (heightDp.coerceIn(40, 800) * density).roundToInt()
       val config = PrayerWidgetConfig.fromJson(json)
-      val bitmap = PrayerWidgetRenderer(ctx).render(config, width, height)
+      val renderer = PrayerWidgetRenderer(ctx)
+      // المعاينة بترسم نفس اللي بيروح للانشر: مكان العدّاد بيتساب فاضي، والمعاينة بتحط Chronometer
+      // حقيقي فوقه، فالشكل اللي محمد بيشوفه هو الشكل اللي هيظهر على الشاشة الرئيسية.
+      renderer.drawLiveCountdown = config.option("showSeconds", false)
+      val bitmap = renderer.render(config, width, height)
       val out = java.io.ByteArrayOutputStream()
       bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
-      android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
+      val box = renderer.lastCountdownBox
+      val boxJson = if (box == null) "null" else
+        """{"x":${box.x},"baseline":${box.baseline},"sizePx":${box.sizePx},"color":${box.color},"width":$width,"height":$height,"endAt":${box.endAt}}"""
+      """{"png":"${android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)}","box":$boxJson}"""
     }
 
     AsyncFunction("getConfigAsync") {

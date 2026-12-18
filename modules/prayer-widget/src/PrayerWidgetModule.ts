@@ -51,11 +51,24 @@ export async function consumePrayerWidgetLaunchRoute() {
   return route === "prayer" || route === "widgetSettings" || route === "mushaf" || route === "mushaf-page" || route === "ayah-tafsir" ? route : null;
 }
 
-/** The real renderer's PNG as a data URL, for the settings preview. */
-export async function renderPrayerWidgetPreview(config: PrayerWidgetJson, widthDp = 280, heightDp = 130) {
+export type PrayerWidgetPreview = {
+  uri: string;
+  /** مكان العدّاد اللي الرسمة سايبة له فراغ، عشان المعاينة تحط Chronometer حقيقي فوقه. */
+  countdown: { x: number; baseline: number; sizePx: number; color: number; width: number; height: number; endAt: number } | null;
+};
+
+/** The real renderer's PNG as a data URL plus the countdown slot, for the settings preview. */
+export async function renderPrayerWidgetPreview(config: PrayerWidgetJson, widthDp = 280, heightDp = 130): Promise<PrayerWidgetPreview | null> {
   if (!PrayerWidgetNative) return null;
-  const png = await PrayerWidgetNative.renderPreviewAsync(JSON.stringify(config), widthDp, heightDp);
-  return png ? `data:image/png;base64,${png}` : null;
+  const raw = await PrayerWidgetNative.renderPreviewAsync(JSON.stringify(config), widthDp, heightDp);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as { png?: string; box?: PrayerWidgetPreview["countdown"] };
+    if (!parsed?.png) return null;
+    return { uri: `data:image/png;base64,${parsed.png}`, countdown: parsed.box ?? null };
+  } catch {
+    return { uri: `data:image/png;base64,${raw}`, countdown: null };
+  }
 }
 
 export default PrayerWidgetNative;
