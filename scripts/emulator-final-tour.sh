@@ -661,6 +661,34 @@ else
   dump_texts
 fi
 
+echo "== 680 ويدجت الصلاة =="
+# مسار مباشر لشاشة الويدجت: أوطى بكتير من الدوس عبر تاب العبادة على إيموليتور بطيء.
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 2
+adb shell am start -n "$PKG/.MainActivity" --es omni-route widgetSettings >/dev/null 2>&1 || true
+sleep 14
+recover_app
+if wait_for "معاينة حقيقية" 8 || tap_text_scroll "شكل ودجت الشاشة الرئيسية" 4; then
+  sleep 4
+  recover_app
+  shot 680-widget-settings
+  dump_texts
+  # «إضافة الويدجت للشاشة» بيرمي طلب التثبيت على اللانشر، وبعدها بنروح للشاشة الرئيسية ونشوفه.
+  if tap_text "إضافة الويدجت للشاشة"; then
+    sleep 4
+    if tap_text "إضافة" || tap_text "Add"; then sleep 4; fi
+    adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+    sleep 6
+    shot 681-widget-home
+    dump_texts
+  fi
+else
+  echo "MISSING: widget settings"
+  shot 680-widget-missing
+  dump_texts
+fi
+echo "widget hosts: $(adb shell dumpsys appwidget 2>/dev/null | grep -c 'provider=ComponentInfo{com.app.omnilifecenter' || true)"
+
 adb logcat -b crash -d > "$OUT/crash-buffer.txt" 2>/dev/null || true
 echo "== crash buffer =="
 tail -40 "$OUT/crash-buffer.txt"

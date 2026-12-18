@@ -12,7 +12,7 @@ import { findPrayerPlace, resolveDevicePlace } from "@/lib/prayer-location";
 import { loadPrayerSettings } from "@/lib/prayer-settings";
 import { cityOffsetMinutes, computePrayerTimes, gregorianDate, hijriDate, PRAYER_LABELS, type PrayerKey } from "@/lib/prayer-times";
 import { widgetWeatherText } from "@/lib/weather";
-import { buildPrayerWidgetContent, DEFAULT_PRAYER_ORDER, WIDGET_DISPLAY_KEYS, WIDGET_PRAYER_KEYS, type ContentInput } from "@/lib/prayer-widget-content";
+import { buildPrayerWidgetContent, DEFAULT_PRAYER_ORDER, orderPrayerRows, WIDGET_DISPLAY_KEYS, WIDGET_PRAYER_KEYS, type ContentInput } from "@/lib/prayer-widget-content";
 
 export { buildPrayerWidgetContent, DEFAULT_PRAYER_ORDER, WIDGET_DISPLAY_KEYS, WIDGET_PRAYER_KEYS };
 
@@ -201,7 +201,7 @@ export function normalizePrayerWidget(raw: unknown): PrayerWidgetJson {
     prayerRow: WIDGET_PRAYER_ROW_SHAPES.some((item) => item.id === rawLayout.prayerRow) ? (rawLayout.prayerRow as PrayerWidgetJson["layout"]["prayerRow"]) : DEFAULT_WIDGET_LAYOUT.prayerRow,
     topLine: WIDGET_TOP_LINE_OPTIONS.some((item) => item.id === rawLayout.topLine) ? (rawLayout.topLine as PrayerWidgetJson["layout"]["topLine"]) : DEFAULT_WIDGET_LAYOUT.topLine,
     prayerOrder: Array.isArray(rawLayout.prayerOrder)
-      ? (rawLayout.prayerOrder as string[]).filter((id) => WIDGET_DISPLAY_KEYS.includes(id as never))
+      ? orderPrayerRows((rawLayout.prayerOrder as string[]).filter((id) => WIDGET_DISPLAY_KEYS.includes(id as never)) as never)
       : [...DEFAULT_PRAYER_ORDER],
   };
   return {

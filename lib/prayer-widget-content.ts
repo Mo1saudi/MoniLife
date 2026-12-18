@@ -13,6 +13,19 @@ export const WIDGET_DISPLAY_KEYS: PrayerKey[] = ["fajr", "sunrise", "dhuhr", "as
 /** The default order and visibility: all six, in reading order. */
 export const DEFAULT_PRAYER_ORDER: PrayerKey[] = [...WIDGET_DISPLAY_KEYS];
 
+/**
+ * ترتيب الصفوف ثابت: الفجر ← الشروق ← الظهر ← العصر ← المغرب ← العشا.
+ *
+ * القايمة اللي جاية من الإعدادات بتتقرأ كـ«الصفوف الظاهرة» بس، مش ترتيب: أي ترتيب محفوظ قديم
+ * (أو ترتيب جاي من الداتا) بيتظبط على الترتيب الثابت ده، فالويدجت عمره ما يعرض الصلوات مبعترة.
+ */
+export function orderPrayerRows(selected?: PrayerKey[] | null): PrayerKey[] {
+  if (!selected || !selected.length) return [...DEFAULT_PRAYER_ORDER];
+  const wanted = new Set(selected.filter((key) => WIDGET_DISPLAY_KEYS.includes(key)));
+  if (!wanted.size) return [...DEFAULT_PRAYER_ORDER];
+  return WIDGET_DISPLAY_KEYS.filter((key) => wanted.has(key));
+}
+
 /** أول صف من صفوف الويدجت وقته لسه جاي — الشروق داخل، عشان العدّاد يطابق الصف المعروض. */
 function nextRow(rows: PrayerKey[], times: Record<PrayerKey, Date | null>, now: Date) {
   let best: { key: PrayerKey; at: Date } | null = null;
@@ -40,7 +53,7 @@ export type ContentInput = {
 
 /** The exact strings the widget paints. Kept in one place so the preview and the widget agree. */
 export function buildPrayerWidgetContent({ times, now, hijri, gregorian, cityLabel, weather, tomorrowFajr, order }: ContentInput): PrayerWidgetContent {
-  const rows = (order && order.length ? order : DEFAULT_PRAYER_ORDER).filter((key) => WIDGET_DISPLAY_KEYS.includes(key));
+  const rows = orderPrayerRows(order);
   // بعد العشاء مفيش صلاة النهاردة، فالويدجت بيعرض فجر بكرة بدل ما يفضل شرطات.
   // The countdown follows the same rows the widget draws, sunrise included, so the highlighted
   // cell and the «باقي على …» line can never point at different prayers.

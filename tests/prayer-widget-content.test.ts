@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildPrayerWidgetContent, WIDGET_DISPLAY_KEYS, WIDGET_PRAYER_KEYS } from "../lib/prayer-widget-content";
+import { buildPrayerWidgetContent, orderPrayerRows, WIDGET_DISPLAY_KEYS, WIDGET_PRAYER_KEYS } from "../lib/prayer-widget-content";
 import { computePrayerTimes, nextPrayer } from "../lib/prayer-times";
 
 const cairo = { latitude: 30.0444, longitude: 31.2357, timeZoneOffsetMinutes: 120 };
@@ -88,5 +88,39 @@ describe("the countdown follows the rows the widget draws", () => {
     const remaining = Math.round(((next?.at ?? 0) - now.getTime()) / 60000);
     expect(remaining).toBeGreaterThan(55);
     expect(remaining).toBeLessThan(70);
+  });
+});
+
+describe("prayer widget row order", () => {
+  const ARABIC_ORDER = ["الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء"];
+
+  it("keeps the five prayers in their fixed order even when the stored order is scrambled", () => {
+    const scrambled = ["isha", "maghrib", "asr", "dhuhr", "sunrise", "fajr"] as never[];
+    expect(orderPrayerRows(scrambled)).toEqual(WIDGET_DISPLAY_KEYS);
+  });
+
+  it("hides what is switched off without ever reordering the rest", () => {
+    expect(orderPrayerRows(["isha", "fajr", "dhuhr"] as never[])).toEqual(["fajr", "dhuhr", "isha"]);
+  });
+
+  it("falls back to the full order when the stored list is empty", () => {
+    expect(orderPrayerRows([] as never[])).toEqual(WIDGET_DISPLAY_KEYS);
+  });
+
+  it("draws the rows in reading order and highlights exactly the next one", () => {
+    const now = new Date(Date.UTC(2026, 11, 15, 9 - 2, 0));
+    const today = computePrayerTimes({ ...cairo, date: now });
+    const content = buildPrayerWidgetContent({
+      times: today.times,
+      now,
+      cityLabel: "القاهرة",
+      order: ["isha", "maghrib", "asr", "dhuhr", "sunrise", "fajr"] as never[],
+    });
+    expect(content.prayers.map((row) => row.name)).toEqual(ARABIC_ORDER);
+    const highlighted = content.prayers.filter((row) => row.next);
+    expect(highlighted).toHaveLength(1);
+    // 9am in Cairo: fajr and sunrise are behind us, so dhuhr is the next row on the list.
+    expect(highlighted[0].name).toBe("الظهر");
+    expect(content.nextName).toBe("الظهر");
   });
 });

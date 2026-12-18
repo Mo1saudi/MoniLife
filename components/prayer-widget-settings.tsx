@@ -161,17 +161,6 @@ export function PrayerWidgetSettings({ scope, onSaved }: Props) {
       return { ...draft, layout: { ...draft.layout, prayerOrder: next } };
     });
   };
-  const movePrayer = (key: PrayerKey, delta: number) => {
-    patch((draft) => {
-      const current = [...((draft.layout.prayerOrder ?? [...WIDGET_DISPLAY_KEYS]) as PrayerKey[])];
-      const index = current.indexOf(key);
-      const target = index + delta;
-      if (index < 0 || target < 0 || target >= current.length) return draft;
-      current.splice(index, 1);
-      current.splice(target, 0, key);
-      return { ...draft, layout: { ...draft.layout, prayerOrder: current } };
-    });
-  };
 
   const pickCity = async (placeId: string) => {
     setCityOpen(false);
@@ -306,7 +295,6 @@ export function PrayerWidgetSettings({ scope, onSaved }: Props) {
       <Section title="الصلوات">
         {WIDGET_DISPLAY_KEYS.map((key) => {
           const shown = order.includes(key);
-          const index = order.indexOf(key);
           return (
             <View key={key} style={styles.prayerRow}>
               <Switch
@@ -316,18 +304,11 @@ export function PrayerWidgetSettings({ scope, onSaved }: Props) {
                 thumbColor={shown ? C.accent : "#6B7F94"}
               />
               <Text style={styles.prayerName}>{PRAYER_LABELS[key].ar}</Text>
-              <View style={styles.prayerArrows}>
-                <Pressable onPress={() => movePrayer(key, -1)} disabled={!shown || index <= 0} style={styles.arrowBtn}>
-                  <MaterialIcons name="keyboard-arrow-up" size={20} color={shown && index > 0 ? C.ink : "#33465C"} />
-                </Pressable>
-                <Pressable onPress={() => movePrayer(key, 1)} disabled={!shown || index === order.length - 1} style={styles.arrowBtn}>
-                  <MaterialIcons name="keyboard-arrow-down" size={20} color={shown && index < order.length - 1 ? C.ink : "#33465C"} />
-                </Pressable>
-              </View>
+              <Text style={styles.prayerFixed}>{shown ? "ظاهر" : "مخفي"}</Text>
             </View>
           );
         })}
-        <Text style={styles.hint}>الشروق بيتعرض زي الصلاة بس الويدجت مش بيعدّه صلاة جاية</Text>
+        <Text style={styles.hint}>الترتيب ثابت: الفجر ← الشروق ← الظهر ← العصر ← المغرب ← العشا، والجاي بيتظلل لوحده. الشروق بيتعرض زي الصلاة بس الويدجت مش بيعدّه صلاة جاية.</Text>
       </Section>
 
       <Section title="المدينة">
@@ -362,6 +343,7 @@ export function PrayerWidgetSettings({ scope, onSaved }: Props) {
 }
 
 const styles = StyleSheet.create({
+  prayerFixed: { fontSize: 11, fontWeight: "800", color: "#7E96A8", minWidth: 44, textAlign: "left" },
   screen: { flex: 1, backgroundColor: C.bg },
   content: { padding: 20, paddingBottom: 48, gap: 16 },
   previewCard: { backgroundColor: C.card, borderRadius: 24, borderWidth: 1, borderColor: C.border, padding: 14, gap: 10, margin: 20, marginBottom: 0 },
