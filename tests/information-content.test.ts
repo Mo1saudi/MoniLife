@@ -4,7 +4,7 @@ import { DEFAULT_INFORMATION_CONTENT, INFORMATION_PAGE_LABELS } from "../lib/inf
 
 describe("informational page content", () => {
   it("provides safe Arabic defaults for every user-facing page", () => {
-    for (const key of ["privacy", "about", "howTo", "changelog"] as const) {
+    for (const key of ["privacy", "about", "howTo"] as const) {
       expect(INFORMATION_PAGE_LABELS[key].ar.length).toBeGreaterThan(0);
       expect(DEFAULT_INFORMATION_CONTENT[key].length).toBeGreaterThan(40);
     }

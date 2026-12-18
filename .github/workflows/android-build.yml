@@ -35,6 +35,11 @@ jobs:
       - name: Bake the bundle version
         run: node scripts/write-build-info.mjs
 
+      # الإصدار ماينزلش من غير سطر في سجل التغييرات: نفس الملف هو اللي بيظهر في «إيه الجديد»
+      # جوه التطبيق وبيترفع مع الإصدار على ريبو التحديثات.
+      - name: Check the what's-new entry
+        run: node scripts/sync-changelog.mjs --check
+
       - name: Provide google-services.json
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}

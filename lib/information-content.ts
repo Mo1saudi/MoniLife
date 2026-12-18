@@ -2,6 +2,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export type InformationPageKey = "privacy" | "about" | "howTo" | "changelog" | "faq";
 
+/** «إيه الجديد» مش نص هنا: بيتولد من content/changelog.json عن طريق lib/changelog.ts. */
+export type TextPageKey = Exclude<InformationPageKey, "faq" | "changelog">;
+
 export type FAQItem = {
   id: string;
   questionAr: string;
@@ -10,7 +13,7 @@ export type FAQItem = {
   answerEn: string;
 };
 
-export type InformationContent = Record<Exclude<InformationPageKey, "faq">, string> & { faq: FAQItem[] };
+export type InformationContent = Record<TextPageKey, string> & { faq: FAQItem[] };
 
 export const INFORMATION_PAGE_LABELS: Record<InformationPageKey, { ar: string; en: string }> = {
   privacy: { ar: "سياسة الخصوصية", en: "Privacy Policy" },
@@ -195,8 +198,6 @@ export const DEFAULT_INFORMATION_CONTENT: InformationContent = {
     "OMNI LIFE مساحة عربية عملية تساعدك على تنظيم يومك بهدوء: مهام، عادات، تركيز، مصروفات، صحة، وأفكار في تجربة واحدة. صُمم التطبيق ليقلل التعقيد ويمنحك خطوة واضحة تالية بدلًا من قائمة طويلة من الضغوط.",
   howTo:
     "ابدأ من الرئيسية: اختر مزاجك وطاقتك، وبص على كارت «اليوم» اللي بيلم مهامك وعاداتك وفلوسك وكارت الدوا وكارت التمرين وكارت المشاريع. أضف مهمة أو عادة من زر الإضافة السريعة، وابدأ جلسة تركيز من جوه المهمة نفسها.\n\nالصحة: افتح تاب الصحة، اضغط «وصّل» ووافق على الأنواع اللي عايزها من Health Connect (خطوات، نبض، مية، نوم). لو الرقم مش واصل، الشاشة بتقول «مفيش بيانات» وبتقدر تكتبه بإيدك، وكل رقم بيبان مين كتبه.\n\nالأدوية والمشاريع: من كارت الأدوية اضبط عدد المرات ووقت كل جرعة ومدة الكورس. ومن تاب المشاريع اعمل مشروع بخطواته، وأضف مهام جواه.\n\nالفلوس: اكتب المبلغ الأول، وبعدين الاسم والتصنيف. ولو سمحت للتطبيق يقرا رسائل وإشعارات البنك، العمليات بتتسجل لوحدها.\n\nالإعدادات: منها تظبط اللغة والتلميحات والتنبيهات وأصوات الأقسام ومدد البومودورو، وتشوف حالة موثوقية التنبيهات في الخلفية، وتصدّر بياناتك.",
-  changelog:
-    "1.0.111\nتاب الصحة بقى متوصل بـ Health Connect: خطوات، نبض، مية، نوم، وكل نوع بإذنه لوحده. الإدخال اليدوي شغال في كل الحالات، وكل رقم بيقول مصدره، و«مفيش بيانات» غير الصفر.\n\nالأدوية: عدد المرات في اليوم، ووقت لكل جرعة، ومدة الكورس.\n\nتاب المشاريع: مشروع بخطواته ونسبة إنجازه، ومهمة جوه المشروع. و«اليوم» بقى فيه كارت للدوا وكارت لتمرين النهاردة وكارت للمشاريع.\n\nتلميحات أول مرة يفتح التطبيق، وتقدر ترجّعها من الإعدادات. والتحويل الوارد في الفلوس بيتسجل باسم مفهوم.\n\n1.0.110\nتحسينات في اليوم والتنبيهات وسرعة فتح التطبيق.",
   faq: DEFAULT_FAQ,
 };
 
@@ -217,13 +218,12 @@ export async function loadInformationContent(): Promise<InformationContent> {
     const raw = await AsyncStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_INFORMATION_CONTENT;
     const parsed = JSON.parse(raw) as Partial<InformationContent>;
-    const text = (key: "privacy" | "about" | "howTo" | "changelog") =>
+    const text = (key: TextPageKey) =>
       typeof parsed[key] === "string" && parsed[key]!.trim() ? parsed[key]! : DEFAULT_INFORMATION_CONTENT[key];
     return {
       privacy: text("privacy"),
       about: text("about"),
       howTo: text("howTo"),
-      changelog: text("changelog"),
       faq: normalizeFaq(parsed.faq),
     };
   } catch {
