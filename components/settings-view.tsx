@@ -9,6 +9,7 @@ import { NativeDateTimePicker } from "@/components/native-date-time-picker";
 import { NOTIFICATION_SCREENS } from "../shared/notification-screens";
 import { AdminAdvertisingPanel, type InAppAdvertisement } from "@/components/admin-advertising-panel";
 import { AppUpdateCard } from "@/components/app-update-card";
+import { HealthPermissionsCard } from "@/components/health-permissions-card";
 import { BankNotificationsCard } from "@/components/bank-notifications-card";
 import type { PomodoroDurations } from "@/lib/pomodoro-engine";
 import { exportAccountData } from "@/lib/account-data-export";
@@ -110,6 +111,9 @@ export function SettingsView({ cloudSync, isArabic, religionLabel, onOpenReligio
     <SectionTitle label={t("التركيز والبومودورو", "Focus & Pomodoro")} />
     <PomodoroRhythmCard durations={pomodoroDurations} onChange={onChangePomodoroDurations} t={t} />
     <View style={styles.dndCard}><View style={styles.closureHead}><View style={[styles.rowIcon, { backgroundColor: "rgba(45,212,191,0.13)" }]}><MaterialIcons name="do-not-disturb-on" size={19} color="#2DD4BF" /></View><View style={styles.rowCopy}><Text style={styles.rowTitle}>{t("عدم الإزعاج أثناء التركيز", "Do Not Disturb during focus")}</Text><Text style={styles.rowDescription}>{t("اختياري: يفعّل وضع الأولوية أثناء جلسة التركيز ويستعيد إعدادك السابق عند الاستراحة.", "Optional: enables priority mode during focus and restores your prior setting for breaks.")}</Text></View><Switch value={focusDndEnabled} onValueChange={onToggleFocusDnd} trackColor={{ false: colors.border, true: "#1F7A72" }} thumbColor={focusDndEnabled ? "#2DD4BF" : colors.muted} /></View>{focusDndEnabled ? <Pressable onPress={onRequestFocusDndAccess} style={({ pressed }) => [styles.dndAccess, pressed && styles.pressed]}><MaterialIcons name="settings" size={16} color={colors.canvas} /><Text style={styles.dndAccessText}>{t("منح إذن عدم الإزعاج في Android", "Grant Android Do Not Disturb access")}</Text></Pressable> : null}{focusDndEnabled ? <Text style={styles.dndNote}>{t("يتطلب نسخة Android مخصصة وموافقتك من إعدادات النظام. لا يتوفر في الويب أو iOS.", "Requires a custom Android build and your approval in system settings. Not available on web or iOS.")}</Text> : null}</View>
+
+    <SectionTitle label={t("الصحة", "Health")} />
+    <HealthPermissionsCard isArabic={isArabic} />
 
     <SectionTitle label={t("إشعارات البنوك", "Bank notifications")} />
     <BankNotificationsCard t={t} />
