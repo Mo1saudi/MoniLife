@@ -18,13 +18,19 @@ import {
 const palette = { canvas: "#08182B", card: "#0A1D32", raised: "#0D2033", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56", amber: "#F2C14E", coral: "#EF5350", purple: "#B7A6FF" };
 
 /** تاب «المشاريع»: كل مشروع بخطواته ونسبة إنجازه، والحالة بتتغيّر من نفس الكارت. */
-export function ProjectsView({ t, projects, onChange }: {
+export function ProjectsView({ t, projects, onChange, tasks = [], onOpenTasks, onAddTaskToProject }: {
   t: (ar: string, en: string) => string;
   projects: Project[];
   onChange: (next: Project[]) => void;
+  /** المهمة بتتبع مشروع بالاسم، فبنعرض مهام كل مشروع جوه كارت المشروع. */
+  tasks?: { id: string; title: string; done: boolean; project?: string }[];
+  onOpenTasks?: () => void;
+  /** مهمة بتتضاف جوه المشروع، فبتفضل تابعة له. */
+  onAddTaskToProject?: (projectName: string, title: string) => void;
 }) {
   const [name, setName] = useState("");
   const [stepDrafts, setStepDrafts] = useState<Record<string, string>>({});
+  const [taskDrafts, setTaskDrafts] = useState<Record<string, string>>({});
   const ordered = useMemo(() => sortProjects(projects), [projects]);
   const activeCount = projects.filter((project) => project.status === "active").length;
 
@@ -83,6 +89,7 @@ export function ProjectsView({ t, projects, onChange }: {
       {ordered.map((project) => {
         const progress = projectProgress(project);
         const upcoming = nextStep(project);
+        const linked = tasks.filter((task) => (task.project ?? "").trim() === project.name.trim());
         const statusLabel = PROJECT_STATUS_LABELS[project.status];
         return (
           <View key={project.id} style={[styles.card, project.status === "done" && styles.cardDone]}>
@@ -116,6 +123,45 @@ export function ProjectsView({ t, projects, onChange }: {
                 <Text style={[styles.stepText, step.done && styles.stepTextDone]}>{step.title}</Text>
               </Pressable>
             ))}
+
+            {onAddTaskToProject ? (
+              <View style={styles.row}>
+                <TextInput
+                  value={taskDrafts[project.id] ?? ""}
+                  onChangeText={(text) => setTaskDrafts((current) => ({ ...current, [project.id]: text }))}
+                  placeholder={t("مهمة جديدة في المشروع", "New task in this project")}
+                  placeholderTextColor={palette.muted}
+                  style={styles.input}
+                  onSubmitEditing={() => {
+                    const title = (taskDrafts[project.id] ?? "").trim();
+                    if (!title) return;
+                    onAddTaskToProject(project.name, title);
+                    setTaskDrafts((current) => ({ ...current, [project.id]: "" }));
+                  }}
+                  returnKeyType="done"
+                />
+                <Pressable
+                  onPress={() => {
+                    const title = (taskDrafts[project.id] ?? "").trim();
+                    if (!title) return;
+                    onAddTaskToProject(project.name, title);
+                    setTaskDrafts((current) => ({ ...current, [project.id]: "" }));
+                  }}
+                  style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}
+                >
+                  <MaterialIcons name="playlist-add" size={18} color={palette.cyan} />
+                </Pressable>
+              </View>
+            ) : null}
+
+            {linked.length ? (
+              <Pressable onPress={onOpenTasks} style={({ pressed }) => [styles.linkedCard, pressed && styles.pressed]}>
+                <Text style={styles.linkedTitle}>{t(`مهام المشروع (${linked.filter((task) => !task.done).length} مفتوحة)`, `Project tasks (${linked.filter((task) => !task.done).length} open)`)}</Text>
+                {linked.slice(0, 3).map((task) => (
+                  <Text key={task.id} style={[styles.linkedTask, task.done && styles.stepTextDone]} numberOfLines={1}>{task.done ? "✓" : "•"} {task.title}</Text>
+                ))}
+              </Pressable>
+            ) : null}
 
             <View style={styles.row}>
               <TextInput
@@ -190,6 +236,9 @@ const styles = StyleSheet.create({
   statusDone: { backgroundColor: "rgba(242,193,78,0.14)", borderColor: palette.amber },
   statusText: { color: palette.muted, fontSize: 9.5, fontWeight: "900" },
   statusTextActive: { color: palette.cyan },
+  linkedCard: { backgroundColor: palette.raised, borderRadius: 10, borderWidth: 1, borderColor: palette.border, padding: 9, gap: 3, marginTop: 4 },
+  linkedTitle: { color: palette.cyan, fontSize: 11, fontWeight: "800", textAlign: "right" },
+  linkedTask: { color: palette.ink, fontSize: 11, textAlign: "right" },
   bar: { height: 6, borderRadius: 4, backgroundColor: palette.raised, overflow: "hidden" },
   barFill: { height: 6, borderRadius: 4, backgroundColor: palette.cyan },
   nextLine: { color: palette.emerald, fontSize: 11, textAlign: "right" },

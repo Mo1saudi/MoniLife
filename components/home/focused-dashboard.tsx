@@ -2,11 +2,14 @@ import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 
 import { HomeHabitsWidget } from "@/components/home/home-habits-widget";
+import { HomeMedicationCard, HomeProjectsCard, HomeWorkoutCard } from "@/components/home/home-today-cards";
 import { HomePrayerWidget } from "@/components/home/home-prayer-widget";
 import { HomeTasksWidget } from "@/components/home/home-tasks-widget";
 import { getDailyEncouragement, type DailyEnergyLevel, type DailyMood } from "@/lib/daily-home-guidance";
 import { XP_PER_LEVEL, type GamificationState } from "@/lib/gamification";
 import type { HomeGuidanceTip } from "@/lib/home-guidance";
+import type { DoseSlot } from "@/lib/health-store";
+import type { Project } from "@/lib/projects-store";
 import type { TaskPriority } from "@/lib/task-priority";
 import { ltrNumber } from "@/lib/prayer-times";
 import { isSmallPhoneViewport } from "@/lib/responsive-layout";
@@ -65,11 +68,19 @@ type Props = {
   homeGuidanceTip: HomeGuidanceTip | null;
   onHomeGuidanceAction: (target: HomeGuidanceTip["target"]) => void;
   onDismissHomeGuidance: () => void;
+  /** كل حاجة مربوطة ببعضها في «اليوم»: الدوا والتمرين والمشاريع. */
+  medicationDoses?: DoseSlot[];
+  workoutSessionsToday?: number;
+  workoutActive?: boolean;
+  projects?: Project[];
+  onOpenHealth?: () => void;
+  onOpenWorkout?: () => void;
+  onOpenProjects?: () => void;
 };
 
 const colors = { obsidian: "#070C1B", glass: "#0F172A", cyan: "#2DD4BF", emerald: "#5EEAD4", amber: "#F2C14E", purple: "#3F9C93", ink: "#EAF7F8", muted: "#7E96A8" };
 
-export function FocusedDashboard({ isArabic, prayer, isSyncing, tasks, habits, completedHabitIds, onSync, onQuickAddTask, onToggleTask, onBreakFriction, onCompleteHabit, onOpenTasks, onOpenHabits, onOpenFinance, onOpenWealth, netWorth, onOpenIdeas, onOpenRelationships, onOpenAdvisor, onOpenCommunity, onOpenNotifications, onOpenSettings, isAdmin, onOpenAppControl, dailyEnergy, dailyMood, onDailyEnergyChange, onDailyMoodChange, gamification, focusTimeSummary, monthlySpend = 0, todaySpend, todayTasks, onFirstTask, onFirstHabit, onImportBackup, homeGuidanceTip, onHomeGuidanceAction, onDismissHomeGuidance }: Props) {
+export function FocusedDashboard({ isArabic, prayer, isSyncing, tasks, habits, completedHabitIds, onSync, onQuickAddTask, onToggleTask, onBreakFriction, onCompleteHabit, onOpenTasks, onOpenHabits, onOpenFinance, onOpenWealth, netWorth, onOpenIdeas, onOpenRelationships, onOpenAdvisor, onOpenCommunity, onOpenNotifications, onOpenSettings, isAdmin, onOpenAppControl, dailyEnergy, dailyMood, onDailyEnergyChange, onDailyMoodChange, gamification, focusTimeSummary, monthlySpend = 0, todaySpend, todayTasks, onFirstTask, onFirstHabit, onImportBackup, homeGuidanceTip, onHomeGuidanceAction, onDismissHomeGuidance, medicationDoses = [], workoutSessionsToday = 0, workoutActive = false, projects = [], onOpenHealth, onOpenWorkout, onOpenProjects }: Props) {
   const t = (ar: string, en: string) => (isArabic ? ar : en);
   const { width } = useWindowDimensions();
   const isCompact = isSmallPhoneViewport(width);
@@ -103,6 +114,10 @@ export function FocusedDashboard({ isArabic, prayer, isSyncing, tasks, habits, c
           <Pressable accessibilityRole="button" style={styles.startChoice} onPress={onImportBackup}><Text style={styles.startText}>{t("استيراد بيانات", "Import data")}</Text></Pressable>
         </View>
       </View>}
+
+      {onOpenHealth ? <HomeMedicationCard isArabic={isArabic} doses={medicationDoses} onOpen={onOpenHealth} /> : null}
+      {onOpenWorkout ? <HomeWorkoutCard isArabic={isArabic} sessionsToday={workoutSessionsToday} active={workoutActive} onOpen={onOpenWorkout} /> : null}
+      {onOpenProjects ? <HomeProjectsCard isArabic={isArabic} projects={projects} onOpen={onOpenProjects} /> : null}
 
       <HomeTasksWidget tasks={tasks} isArabic={isArabic} onAddTask={onQuickAddTask} onToggleTask={onToggleTask} onBreakFriction={onBreakFriction} onOpenTasks={onOpenTasks} />
       <HomeHabitsWidget habits={habits} completedIds={completedHabitIds} isArabic={isArabic} onCompleteHabit={onCompleteHabit} onOpenHabits={onOpenHabits} />
