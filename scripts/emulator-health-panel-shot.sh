@@ -399,6 +399,43 @@ for i in 1 2 3; do
 done
 dump_texts
 
+# تاب المشاريع: إضافة مشروع وخطوة، والتأكد إن النسبة بتتحرك.
+echo "== projects tab =="
+tap_text "المشاريع" >/dev/null 2>&1 || true
+sleep 4
+shot 80-projects
+dump_texts
+if tap_text "اسم المشروع" >/dev/null 2>&1; then
+  adb shell input text "Omni%ssite" >/dev/null 2>&1 || true
+  sleep 1
+  tap_text "إضافة" >/dev/null 2>&1 || true
+  sleep 2
+  shot 81-project-added
+  if tap_text "خطوة جديدة" >/dev/null 2>&1; then
+    adb shell input text "Home%s%s" >/dev/null 2>&1 || true
+    sleep 1
+    adb shell input keyevent 66 >/dev/null 2>&1 || true
+    sleep 2
+    shot 82-project-step
+  fi
+  dump_texts
+else
+  echo "MISSING: project name field"
+fi
+
+# الأدوية: عدد المرات ووقت كل جرعة ومدة الكورس.
+echo "== meds =="
+tap_text "الصحة" >/dev/null 2>&1 || true
+sleep 3
+tap_text "الأدوية" >/dev/null 2>&1 || true
+sleep 3
+shot 83-meds
+dump_texts
+tap_text "3" >/dev/null 2>&1 || true
+sleep 2
+shot 84-meds-three-times
+dump_texts
+
 logcat_dump
 echo "== done =="
 ls -la "$OUT"

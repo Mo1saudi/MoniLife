@@ -55,6 +55,8 @@ import { HealthView } from "@/components/health-view";
 import { EMPTY_FITNESS, type FitnessState } from "@/lib/fitness";
 import { loadFitness, saveFitness } from "@/lib/fitness-store";
 import { EMPTY_HEALTH, loadHealth, saveHealth, type HealthAppointment, type HealthState, type Medication } from "@/lib/health-store";
+import { loadProjects, saveProjects, type Project } from "@/lib/projects-store";
+import { ProjectsView } from "@/components/projects-view";
 import { scheduleHabitReminderNotification } from "@/lib/omni-notifications";
 import { consumeBankNotifications, isDuplicateOfExisting } from "@/lib/bank-notifications";
 import { loadInbox, mergeDrafts, saveInbox, type InboxItem } from "@/lib/bank-notification-store";
@@ -126,7 +128,7 @@ import { getQueryKey } from "@trpc/react-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { trpc } from "@/lib/trpc";
 
-type Screen = "dashboard" | "tasks" | "habits" | "fitness" | "health" | "me" | "prayer" | "prayerDetail" | "finance" | "ideas" | "relationships" | "advisor" | "community" | "settings" | "notifications" | "admin" | "weeklyReport" | "tunnel" | "information" | "search" | "monthlyReport" | "askMoney" | "wealth" | "widgetSettings" | "adhanLibrary" | "mushaf" | "reports";
+type Screen = "projects" | "dashboard" | "tasks" | "habits" | "fitness" | "health" | "me" | "prayer" | "prayerDetail" | "finance" | "ideas" | "relationships" | "advisor" | "community" | "settings" | "notifications" | "admin" | "weeklyReport" | "tunnel" | "information" | "search" | "monthlyReport" | "askMoney" | "wealth" | "widgetSettings" | "adhanLibrary" | "mushaf" | "reports";
 type Energy = "high" | "medium" | "low";
 type ComposerType = "task" | "habit" | "idea" | "contact" | "expense" | "category" | null;
 
@@ -321,6 +323,14 @@ export function OmniLifeCenter() {
   const updateHealth = (next: HealthState) => {
     setHealth(next);
     void saveHealth(next);
+  };
+  const [projects, setProjects] = useState<Project[]>([]);
+  useEffect(() => {
+    void loadProjects().then(setProjects);
+  }, []);
+  const updateProjects = (next: Project[]) => {
+    setProjects(next);
+    void saveProjects(next);
   };
   // A medication rings every day at its own time; an appointment rings once, an hour before.
   const scheduleMedicationReminder = (medication: Medication) => {
@@ -2441,6 +2451,7 @@ export function OmniLifeCenter() {
       </View>
     )
     : screen === "fitness" ? <FitnessView t={t} state={fitness} onChange={updateFitness} />
+    : screen === "projects" ? <ProjectsView t={t} projects={projects} onChange={updateProjects} />
     : screen === "health" ? <HealthView t={t} health={health} onHealthChange={updateHealth} fitness={fitness} onFitnessChange={updateFitness} onScheduleMedication={scheduleMedicationReminder} onScheduleAppointment={scheduleAppointmentReminder} />
     : screen === "me" ? <MeHubView t={t} name={manualProfile?.fullName ?? user?.email ?? ""} counts={{ tasks: tasks.filter((task) => !task.done).length, habits: habits.length }} onOpen={(target) => setScreen(target)} />
     : screen === "habits" ? <HabitsView t={t} isArabic={isArabic} section={habitSection} setSection={setHabitSection} habits={habits} completionCounts={todayHabitCounts} isPremium={hasPlanningPremium} wheel={wheel} setWheel={setWheel} average={wheelAverage} zenRunning={zenRunning} zenSeconds={zenSeconds} onToggleZen={() => setZenRunning((running) => !running)} onResetZen={() => { setZenRunning(false); setZenSeconds(25 * 60); }} onComplete={completeHabit} onEmergency={(id) => setHabits((current) => current.map((habit) => habit.id === id ? { ...habit, emergency: !habit.emergency } : habit))} onDelete={confirmHabitDeletion} onAdd={() => setPlannerMode("habit")} />
@@ -2484,6 +2495,7 @@ export function OmniLifeCenter() {
   const navItems: { key: Exclude<Screen, "notifications" | "admin" | "tunnel">; label: string; icon: any }[] = [
     { key: "dashboard", label: t("اليوم", "Today"), icon: "dashboard" },
     ...(showsReligiousFeatures(religionChoice) ? [{ key: "prayer" as const, label: t("العبادة", "Worship"), icon: "mosque" as const }] : []),
+    { key: "projects", label: t("المشاريع", "Projects"), icon: "workspaces" },
     { key: "finance", label: t("الفلوس", "Money"), icon: "account-balance-wallet" },
     { key: "health", label: t("الصحة", "Health"), icon: "favorite" },
     { key: "me", label: t("أنا", "Me"), icon: "person-outline" },
