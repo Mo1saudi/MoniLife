@@ -1,3 +1,5 @@
+import { Platform } from "react-native";
+
 import { EMPTY_METRICS, METRIC_ORDER, type MetricKey, type MetricsState } from "@/lib/health-metrics";
 
 /**
@@ -48,7 +50,18 @@ type HealthConnectModule = {
 /** SDK_AVAILABLE في المكتبة = 3. أي قيمة تانية معناها إن Health Connect مش متاح على الجهاز. */
 const SDK_AVAILABLE = 3;
 
+/** رقم إصدار أندرويد على الجهاز، و0 لو مش أندرويد أو الرقم مش مفهوم. */
+function androidApiLevel(): number {
+  if (Platform.OS !== "android") return 0;
+  const raw = Platform.Version as unknown;
+  const value = typeof raw === "number" ? raw : Number.parseInt(String(raw), 10);
+  return Number.isFinite(value) ? value : 0;
+}
+
 function loadModule(): HealthConnectModule | null {
+  // المكتبة نفسها بتطلب أندرويد 8 (API 26)، والتطبيق بيركب من أندرويد 7.
+  // فمبنلمسهاش خالص على الأجهزة الأقدم بدل ما نجرب ونستنى استثناء.
+  if (androidApiLevel() < 26) return null;
   try {
     // require وقت الاستخدام: أي جهاز أو بيئة اختبار من غير الموديول مابتقعش.
     // eslint-disable-next-line @typescript-eslint/no-var-requires

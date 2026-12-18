@@ -79,6 +79,8 @@ jobs:
           ls -la android/app/build/outputs/apk/release/
           sha256sum android/app/build/outputs/apk/release/*.apk
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
+          # أقل إصدار أندرويد اللي الـAPK بيقبله، من الـmanifest نفسه مش من الإعدادات.
+          "$BT/aapt2" dump badging android/app/build/outputs/apk/release/*.apk | grep -E "^package:|sdkVersion|targetSdkVersion" || true
           "$BT/apksigner" verify --print-certs android/app/build/outputs/apk/release/*.apk | tee /tmp/certs.txt
           if [ "$KEYSTORE_PRESENT" = "true" ] && grep -q "CN=Android Debug" /tmp/certs.txt; then
             echo "::error::The APK is debug-signed even though the release keystore secret is present."

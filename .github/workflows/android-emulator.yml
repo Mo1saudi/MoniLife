@@ -9,6 +9,14 @@ on:
         description: Which emulator script to run
         required: false
         default: emulator-widget-check.sh
+      api_level:
+        description: Android API level of the emulator (24 = Android 7.0, 34 = Android 14)
+        required: false
+        default: "34"
+      avd_profile:
+        description: AVD hardware profile
+        required: false
+        default: pixel_6
   push:
     branches:
       - ci/android-build
@@ -84,10 +92,10 @@ jobs:
       - name: Run the check on an emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ inputs.api_level || 34 }}
           target: google_apis
           arch: x86_64
-          profile: pixel_6
+          profile: ${{ inputs.avd_profile || 'pixel_6' }}
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: OUT_DIR="$RUNNER_TEMP/emulator-shots" bash "scripts/${{ inputs.emulator_script || 'emulator-widget-check.sh' }}"
