@@ -18,7 +18,7 @@ type Props = {
 /**
  * «بياناتي»: تصدير البيانات في ملف، وحذف الحساب من جوه التطبيق.
  *
- * الحذف بيتطلب كلمة السر (٦ أرقام) وكتابة كلمة تأكيد، ومابيتمش من غيرهم. والحذف بيتم على السيرفر
+ * الحذف بيتطلب كلمة السر (6 أرقام) وكتابة كلمة تأكيد، ومابيتمش من غيرهم. والحذف بيتم على السيرفر
  * من المسار الموجود أصلًا (`manualAuth.deleteAccount`)، وبعدها التطبيق بيمسح جلسته ويرجع للبداية.
  */
 export function AccountDataCard({ isArabic, email, busy, requiresPassword, onExport, onDelete }: Props) {
@@ -59,7 +59,7 @@ export function AccountDataCard({ isArabic, email, busy, requiresPassword, onExp
         <View style={styles.danger}>
           <Text style={styles.dangerTitle}>{t("حذف الحساب نهائيًا", "Delete the account permanently")}</Text>
           <Text style={styles.dangerBody}>{t("ده بيمسح حسابك وكل بياناتك من السيرفر ومن الجهاز، ومفيش رجوع فيه. لو عايز تحتفظ بنسخة، صدّر بياناتك الأول.", "This erases your account and all its data from the server and this device, and it cannot be undone. If you want a copy, export your data first.")}</Text>
-          {requiresPassword ? <TextInput value={pin} onChangeText={setPin} keyboardType="number-pad" secureTextEntry maxLength={12} placeholder={t("كلمة السر (٦ أرقام)", "Your password (6 digits)")} placeholderTextColor={colors.muted} style={[styles.input, { textAlign: isArabic ? "right" : "left" }]} /> : null}
+          {requiresPassword ? <TextInput value={pin} onChangeText={setPin} keyboardType="number-pad" secureTextEntry maxLength={12} placeholder={t("كلمة السر (6 أرقام)", "Your password (6 digits)")} placeholderTextColor={colors.muted} style={[styles.input, { textAlign: isArabic ? "right" : "left" }]} /> : null}
           <TextInput value={confirmation} onChangeText={setConfirmation} autoCapitalize="characters" placeholder={t("اكتب DELETE للتأكيد", "Type DELETE to confirm")} placeholderTextColor={colors.muted} style={[styles.input, { textAlign: isArabic ? "right" : "left" }]} />
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <Pressable onPress={() => { void submit(); }} disabled={!ready || working} style={[styles.dangerButton, (!ready || working) && styles.disabled]}>

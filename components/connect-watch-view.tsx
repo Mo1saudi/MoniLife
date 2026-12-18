@@ -38,22 +38,22 @@ export function ConnectWatchView({ isArabic, onBack }: Props) {
   const steps: { icon: keyof typeof MaterialIcons.glyphMap; title: string; body: string }[] = [
     {
       icon: "watch",
-      title: t("١. افتح تطبيق ساعتك", "1. Open your watch app"),
+      title: t("1. افتح تطبيق ساعتك", "1. Open your watch app"),
       body: t("زي oraimo Health أو أي تطبيق للساعة عندك، وسجّل دخول وسيب الساعة تتزامن مرة.", "Such as oraimo Health, or whichever app your watch uses. Sign in and let it sync once."),
     },
     {
       icon: "link",
-      title: t("٢. شغّل Health Connect جوه تطبيق الساعة", "2. Turn on Health Connect inside the watch app"),
+      title: t("2. شغّل Health Connect جوه تطبيق الساعة", "2. Turn on Health Connect inside the watch app"),
       body: t("من «أنا / Me» أو «الإعدادات» دوّر على Health Connect وشغّله، وبعدها اختار «السماح للكل» (Allow all). من غير الخطوة دي الأرقام مش بتخرج من تطبيق الساعة.", "In Me or Settings, find Health Connect and turn it on, then choose Allow all. Without this step the numbers never leave the watch app."),
     },
     {
       icon: "favorite-border",
-      title: t("٣. شغّل النبض المستمر", "3. Turn on all-day heart rate"),
+      title: t("3. شغّل النبض المستمر", "3. Turn on all-day heart rate"),
       body: t("الساعة بتسجل النبض وقت ما تقيسه بس. شغّل القياس المستمر من إعدادات الساعة عشان النبض يوصل طول اليوم.", "A watch only records the pulse it measures. Turn on continuous monitoring in the watch settings so it arrives through the day."),
     },
     {
       icon: "check-circle-outline",
-      title: t("٤. اسمح هنا", "4. Allow here"),
+      title: t("4. اسمح هنا", "4. Allow here"),
       body: t("ارجع للشاشة دي واضغط الزرار تحت، ووافق على الأنواع اللي عايزها. كل نوع بإذنه، وتقدر تلغي أي واحد بعدين.", "Come back here, tap the button below, and allow the types you want. Each type has its own permission and you can remove any of them later."),
     },
   ];
