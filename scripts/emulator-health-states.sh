@@ -443,7 +443,13 @@ if tap_text "أضف بنفسك" >/dev/null 2>&1; then
   adb shell input keyevent 111 >/dev/null 2>&1 || true
   sleep 2
   shot 201-manual-typed
-  tap_text "حفظ" >/dev/null 2>&1 || echo "MISSING: save"
+  # الزر صغير وبيتحرك لما الكيبورد بيتقفل، فبنعيد المحاولة بدل ما نعدّيها مرة واحدة.
+  saved=0
+  for i in 1 2 3; do
+    if tap_text "حفظ" >/dev/null 2>&1; then saved=1; break; fi
+    sleep 2
+  done
+  [ "$saved" = "1" ] || echo "MISSING: save"
   sleep 3
   shot 202-manual-saved
   dump_texts

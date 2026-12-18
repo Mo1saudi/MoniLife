@@ -144,13 +144,21 @@ export async function readTodayMetrics(now = new Date()): Promise<MetricsState> 
   };
 
   if (info.granted.includes("steps")) {
+    // بنقرا السجلات نفسها بدل التجميع: التجميع بيرجع صفر لما مفيش أي سجل، وساعتها الشاشة
+    // هتقول «٠ خطوة» وكأن المستخدم مشي صفر، بدل «مفيش بيانات». السجل اللي فيه صفر حاجة،
+    // ومفيش سجلات خالص حاجة تانية.
     const total = await attempt(async () => {
-      const result = await mod.aggregateRecord({
-        recordType: "Steps",
+      const result = await mod.readRecords("Steps", {
         timeRangeFilter: { operator: "between", startTime: from, endTime: to },
       });
-      const value = Number(result?.COUNT_TOTAL);
-      return Number.isFinite(value) ? value : null;
+      const records = (result?.records ?? []) as { count?: number }[];
+      if (!records.length) return null;
+      let sum = 0;
+      for (const record of records) {
+        const value = Number(record?.count);
+        if (Number.isFinite(value)) sum += value;
+      }
+      return Number.isFinite(sum) ? sum : null;
     });
     if (total !== null) state.steps = { value: total, source: "health-connect", at: now.getTime() };
   }
@@ -171,14 +179,19 @@ export async function readTodayMetrics(now = new Date()): Promise<MetricsState> 
   }
 
   if (info.granted.includes("water")) {
+    // نفس السبب: من غير سجلات شرب خالص الشاشة لازم تقول «مفيش بيانات»، مش صفر لتر.
     const liters = await attempt(async () => {
-      const result = await mod.aggregateRecord({
-        recordType: "Hydration",
+      const result = await mod.readRecords("Hydration", {
         timeRangeFilter: { operator: "between", startTime: from, endTime: to },
       });
-      const volume = result?.VOLUME_TOTAL as { inLiters?: number } | undefined;
-      const value = Number(volume?.inLiters);
-      return Number.isFinite(value) ? value : null;
+      const records = (result?.records ?? []) as { volume?: { inLiters?: number; volume?: number } }[];
+      if (!records.length) return null;
+      let sum = 0;
+      for (const record of records) {
+        const value = Number(record?.volume?.inLiters ?? record?.volume?.volume);
+        if (Number.isFinite(value)) sum += value;
+      }
+      return Number.isFinite(sum) ? sum : null;
     });
     if (liters !== null) state.water = { value: liters, source: "health-connect", at: now.getTime() };
   }

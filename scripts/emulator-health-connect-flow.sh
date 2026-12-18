@@ -367,7 +367,14 @@ if tap_text "اتصال بـ Health Connect" >/dev/null 2>&1; then
   sleep 6
   shot 91-permission-screen
   dump_texts
-  # شاشة الأذونات الإنجليزية على الإيموليتور: Allow all / السماح للكل.
+  # أول مرة Health Connect بيعرض شاشة تعريف «Get Started with Health Connect» قبل الأذونات،
+  # فلازم «Get started» الأول وبعدها شاشة الأذونات نفسها.
+  if tap_text "Get started" >/dev/null 2>&1 || tap_text "ابدأ" >/dev/null 2>&1; then
+    echo "health connect intro passed"
+    sleep 5
+    shot 91a-permission-list
+    dump_texts
+  fi
   tap_text "Allow all" >/dev/null 2>&1 || tap_text "السماح للكل" >/dev/null 2>&1 || tap_text "Allow" >/dev/null 2>&1 || echo "no allow button"
   sleep 4
   shot 92-permission-answered

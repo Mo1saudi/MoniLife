@@ -436,42 +436,52 @@ recover_app
 tap_text "الصحة" >/dev/null 2>&1 || true
 sleep 4
 ensure_app_foreground
-shot 94-health-tab
 tap_text_scroll "الأدوية" 3 || echo "MISSING: meds section chip"
 sleep 3
 ensure_app_foreground
+# كارت Health Connect قاعد فوق التاب، فلازم نسكرول عشان كارت الدوا يبان كامل.
+adb shell input swipe 540 1750 540 700 350 >/dev/null 2>&1 || true
+sleep 2
 shot 95-meds-empty
 dump_texts
 
 if tap_text_scroll "اسم الدواء" 4; then
   adb shell input text "Metformin" >/dev/null 2>&1 || true
   sleep 1
-  adb shell input keyevent 66 >/dev/null 2>&1 || true
+  adb shell input keyevent 111 >/dev/null 2>&1 || true
   sleep 2
   ensure_app_foreground
   shot 96-med-name
+  dump_texts
 else
   echo "MISSING: med name field"
 fi
 
 tap_exact "3" || echo "MISSING: three-times chip"
 sleep 2
+adb shell input swipe 540 1750 540 900 350 >/dev/null 2>&1 || true
+sleep 2
 ensure_app_foreground
 shot 97-med-three-times
 dump_texts
 
-tap_text_scroll "7 أيام" 3 || echo "MISSING: course chip"
+tap_text_scroll "7 أيام" 4 || echo "MISSING: course chip"
 sleep 2
+ensure_app_foreground
 shot 98-med-course
+dump_texts
 
-if tap_text_scroll "حفظ الدواء" 4; then
-  sleep 3
-  ensure_app_foreground
-  shot 99-med-saved
-  dump_texts
-else
-  echo "MISSING: save medication button"
-fi
-
+saved=0
+for i in 1 2 3; do
+  if tap_text_scroll "حفظ الدواء" 3; then saved=1; break; fi
+  sleep 2
+done
+[ "$saved" = "1" ] || echo "MISSING: save medication button"
+sleep 3
+ensure_app_foreground
+adb shell input swipe 540 1750 540 700 350 >/dev/null 2>&1 || true
+sleep 2
+shot 99-med-saved
+dump_texts
 shot 100-meds-final
 logcat_dump
