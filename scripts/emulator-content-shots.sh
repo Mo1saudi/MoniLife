@@ -490,8 +490,11 @@ else
   echo "MISSING: faq link"
 fi
 
-# شاشة «كلّمنا»: من الإعدادات للأسفل، وبعدها اللقطة قبل أي كتابة وبعد ما نكتب رسالة.
-if tap_text_scroll "كلّمنا" 10; then
+# شاشة «كلّمنا»: لازم نرجع للإعدادات الأول لأننا لسه جوه صفحات المساعدة.
+tap_text "رجوع" >/dev/null 2>&1 || adb shell input keyevent 4 >/dev/null 2>&1 || true
+sleep 3
+recover_app
+if tap_text_scroll "كلّمنا" 12; then
   sleep 3
   recover_app
   shot 500-contact-empty
