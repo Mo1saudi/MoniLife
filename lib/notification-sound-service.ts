@@ -41,7 +41,18 @@ export function isVeryQuietSleepMode(at: Date = new Date()) { return isSleepMode
 export function normalizeNotificationSoundVariant(value?: number): NotificationSoundVariant { return value === 1 || value === 2 ? value : 0; }
 function soundSignatureForVariant(section: NotificationSoundSection, variant: NotificationSoundVariant) { return SOUND_SIGNATURES[SOUND_VARIANTS[section][variant]]; }
 export function getSoundFile(section: NotificationSoundSection, at: Date = new Date(), variant: NotificationSoundVariant = 0) { const signature = soundSignatureForVariant(section, variant); return activePreferences.useCustomSounds ? (isVeryQuietSleepMode(at) ? signature.quietFileName : signature.fileName) : "default"; }
-export function getSoundChannel(section: NotificationSoundSection, at: Date = new Date(), variant: NotificationSoundVariant = 0) { const mode = activePreferences.useCustomSounds ? (isVeryQuietSleepMode(at) ? "sleep" : "custom") : "system"; return `${SOUND_SIGNATURES[section].channelId}-${NOTIFICATION_SOUND_SET_VERSION}-${mode}-${normalizeNotificationSoundVariant(variant)}`; }
+/**
+ * في الوقت الهادي الإشعار بيروح على قناة صامتة (من غير صوت ولا اهتزاز)، وبره الوقت الهادي
+ * بيرجع لنغمته العادية. الوقت الهادي بيتحدد من وضع النوم في الإعدادات.
+ */
+export function getSoundChannel(section: NotificationSoundSection, at: Date = new Date(), variant: NotificationSoundVariant = 0) {
+  const quiet = isQuietHours(at);
+  const mode = quiet ? "silent" : activePreferences.useCustomSounds ? "custom" : "system";
+  return `${SOUND_SIGNATURES[section].channelId}-${NOTIFICATION_SOUND_SET_VERSION}-${mode}-${normalizeNotificationSoundVariant(variant)}`;
+}
+
+/** الوقت الهادي هو نفس نافذة وضع النوم، وبيتقرا في أي لحظة عشان يغطي الإشعارات المؤجلة كمان. */
+export function isQuietHours(at: Date = new Date()) { return isSleepModeActive(activePreferences.sleepMode, at); }
 
 export async function loadSoundPreferences(): Promise<SoundPreferences> {
   const stored = await AsyncStorage.getItem(SOUND_PREFERENCES_STORAGE_KEY);
@@ -65,6 +76,8 @@ export async function configureNotificationSoundChannels(useCustomSounds = activ
     return [
       Notifications.setNotificationChannelAsync(`${signature.channelId}-${NOTIFICATION_SOUND_SET_VERSION}-${mode}-${variant}`, { name: signature.channelName, description: signature.description, importance: Notifications.AndroidImportance.MAX, sound: useCustomSounds ? sound.fileName : "default", enableVibrate: true, vibrationPattern: signature.vibration, enableLights: true, lightColor: normalizeAndroidNotificationColor(signature.lightColor, "#2DD4BF") ?? "#2DD4BF", showBadge: true }),
       Notifications.setNotificationChannelAsync(`${signature.channelId}-${NOTIFICATION_SOUND_SET_VERSION}-sleep-${variant}`, { name: `${signature.channelName} · Sleep Mode`, description: `وضع نوم هادئ جدًا · ${signature.description}`, importance: Notifications.AndroidImportance.LOW, sound: useCustomSounds ? sound.quietFileName : "default", enableVibrate: false, enableLights: false, showBadge: true }),
+      // الوقت الهادي: الإشعار بيوصل ويبان، بس من غير أي صوت ولا اهتزاز.
+      Notifications.setNotificationChannelAsync(`${signature.channelId}-${NOTIFICATION_SOUND_SET_VERSION}-silent-${variant}`, { name: `${signature.channelName} · Quiet hours`, description: `وقت هادئ — من غير صوت · ${signature.description}`, importance: Notifications.AndroidImportance.LOW, sound: null, enableVibrate: false, enableLights: false, showBadge: true }),
     ];
   }));
   // Remove every channel from the previous sound set so the phone can never fall back to it.
