@@ -128,7 +128,7 @@ tap_text_scroll() {
       sleep 1
       attempt=$((attempt + 1))
     done
-    adb shell input swipe 360 1150 360 650 320 >/dev/null 2>&1 || true
+    adb shell input swipe 540 1500 540 500 400 >/dev/null 2>&1 || true
     sleep 2
     i=$((i + 1))
   done
@@ -468,7 +468,7 @@ adb shell input swipe 360 600 360 1250 300 >/dev/null 2>&1 || true
 sleep 2
 
 # روابط الصفحات نفسها هي اللي بتتضغط، مش عنوان القسم.
-if tap_text_scroll "الأسئلة الشائعة" 8; then
+if tap_text_scroll "الأسئلة الشائعة" 12; then
   sleep 3
   recover_app
   shot 403-faq
