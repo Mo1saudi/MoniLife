@@ -18,18 +18,28 @@ export type HealthConnectInfo = {
   missing: MetricKey[];
 };
 
-export const METRIC_PERMISSIONS: Record<MetricKey, string> = {
-  steps: "android.permission.health.READ_STEPS",
-  pulse: "android.permission.health.READ_HEART_RATE",
-  water: "android.permission.health.READ_HYDRATION",
-  sleep: "android.permission.health.READ_SLEEP",
+/** المكتبة بتستقبل أذونات ككائنات (نوع + قراءة/كتابة)، مش أسماء صلاحيات كنصوص. */
+export type HealthPermission = { accessType: "read"; recordType: "Steps" | "HeartRate" | "Hydration" | "SleepSession" };
+
+export const METRIC_PERMISSIONS: Record<MetricKey, HealthPermission> = {
+  steps: { accessType: "read", recordType: "Steps" },
+  pulse: { accessType: "read", recordType: "HeartRate" },
+  water: { accessType: "read", recordType: "Hydration" },
+  sleep: { accessType: "read", recordType: "SleepSession" },
+};
+
+const RECORD_TO_METRIC: Record<string, MetricKey> = {
+  Steps: "steps",
+  HeartRate: "pulse",
+  Hydration: "water",
+  SleepSession: "sleep",
 };
 
 type HealthConnectModule = {
   getSdkStatus: () => Promise<number>;
   initialize: (providerPackageName?: string) => Promise<boolean>;
-  requestPermission: (permissions: string[]) => Promise<{ permission?: string; accessType?: string }[]>;
-  getGrantedPermissions: () => Promise<{ permission?: string; accessType?: string }[]>;
+  requestPermission: (permissions: HealthPermission[]) => Promise<{ recordType?: string; accessType?: string }[]>;
+  getGrantedPermissions: () => Promise<{ recordType?: string; accessType?: string }[]>;
   openHealthConnectSettings: () => void;
   readRecords: (recordType: string, options: Record<string, unknown>) => Promise<{ records: Record<string, unknown>[] }>;
   aggregateRecord: (request: Record<string, unknown>) => Promise<Record<string, unknown>>;
@@ -49,9 +59,13 @@ function loadModule(): HealthConnectModule | null {
   }
 }
 
-function grantedKeys(permissions: { permission?: string; accessType?: string }[]): MetricKey[] {
-  const names = new Set(permissions.map((item) => item?.permission ?? ""));
-  return METRIC_ORDER.filter((key) => names.has(METRIC_PERMISSIONS[key]));
+function grantedKeys(permissions: { recordType?: string; accessType?: string }[]): MetricKey[] {
+  const granted = new Set<MetricKey>();
+  for (const item of permissions) {
+    const key = RECORD_TO_METRIC[item?.recordType ?? ""];
+    if (key && (item?.accessType ?? "read") === "read") granted.add(key);
+  }
+  return METRIC_ORDER.filter((key) => granted.has(key));
 }
 
 function describe(granted: MetricKey[], available: boolean): HealthConnectInfo {
@@ -146,7 +160,7 @@ export async function readTodayMetrics(now = new Date()): Promise<MetricsState> 
       const result = await mod.readRecords("HeartRate", {
         timeRangeFilter: { operator: "between", startTime: from, endTime: to },
         ascendingOrder: false,
-        limit: 1,
+        pageSize: 1,
       });
       const record = result?.records?.[0] as { samples?: { beatsPerMinute?: number }[] } | undefined;
       const samples = record?.samples ?? [];
@@ -162,7 +176,8 @@ export async function readTodayMetrics(now = new Date()): Promise<MetricsState> 
         recordType: "Hydration",
         timeRangeFilter: { operator: "between", startTime: from, endTime: to },
       });
-      const value = Number(result?.VOLUME_TOTAL);
+      const volume = result?.VOLUME_TOTAL as { inLiters?: number } | undefined;
+      const value = Number(volume?.inLiters);
       return Number.isFinite(value) ? value : null;
     });
     if (liters !== null) state.water = { value: liters, source: "health-connect", at: now.getTime() };
