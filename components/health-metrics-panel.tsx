@@ -124,6 +124,9 @@ export function HealthMetricsPanel({ t }: { t: (ar: string, en: string) => strin
         {METRIC_ORDER.map((key) => {
           const reading = metrics[key];
           const missing = isMissing(reading);
+          // «مفيش بيانات» و«مش مسموح» مش حاجة واحدة: الأولى معناها مفيش مصدر سجّل الرقم،
+          // والتانية معناها إن إذن النوع ده مقفول فمش بنقرا منه أصلًا.
+          const denied = missing && !unavailable && (info?.missing ?? []).includes(key);
           return (
             <View key={key} style={styles.tile}>
               <View style={styles.tileTop}>
@@ -131,10 +134,14 @@ export function HealthMetricsPanel({ t }: { t: (ar: string, en: string) => strin
                 <Text style={styles.tileLabel}>{t(METRIC_LABELS[key].ar, METRIC_LABELS[key].en)}</Text>
               </View>
               <Text style={[styles.tileValue, missing && styles.tileValueMissing]}>
-                {missing ? t("مفيش بيانات", "No data") : metricValueText(key, reading?.value ?? null)}
+                {missing ? (denied ? t("مش مسموح", "Not allowed") : t("مفيش بيانات", "No data")) : metricValueText(key, reading?.value ?? null)}
               </Text>
               <Text style={styles.tileSource}>
-                {missing ? t("مفيش مصدر سجّل الرقم", "No source recorded it") : metricSourceLabel(reading?.source ?? null, true)}
+                {missing
+                  ? denied
+                    ? t(`إذن ${METRIC_LABELS[key].ar} في Health Connect`, `${METRIC_LABELS[key].en} permission in Health Connect`)
+                    : t("مفيش مصدر سجّل الرقم", "No source recorded it")
+                  : metricSourceLabel(reading?.source ?? null, true)}
               </Text>
               {editing === key ? (
                 <View style={styles.editRow}>
