@@ -80,9 +80,9 @@ export const DEFAULT_FAQ: FAQItem[] = [
   {
     id: "health-connect",
     questionAr: "إيه اللي بييجي من Health Connect؟",
-    answerAr: "أربع حاجات: الخطوات، النبض، المية، والنوم. كل واحدة ليها إذن لوحدها، ولو إذن واحدة مقفولة باقي الأرقام بتشتغل عادي.",
+    answerAr: "الخطوات والنبض والمية والنوم، وكمان أكسجين الدم والسعرات والمسافة والتمرين والوزن لما ساعتك تبعتهم. كل نوع ليه إذن لوحده، ولو إذن نوع مقفول باقي الأرقام بتشتغل عادي.",
     questionEn: "What comes in from Health Connect?",
-    answerEn: "Four things: steps, heart rate, water, and sleep. Each has its own permission, and closing one leaves the others working.",
+    answerEn: "Steps, heart rate, water and sleep, plus blood oxygen, calories, distance, workouts and weight when your watch sends them. Each type has its own permission, and closing one leaves the others working.",
   },
   {
     id: "watch",

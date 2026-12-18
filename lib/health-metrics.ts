@@ -6,7 +6,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
  * قاعدة محمد (18 ديسمبر 2026): «مفيش بيانات» غير الصفر. الرقم اللي محدش سجّله بيتعرض «مفيش بيانات»
  * مهما كان، والصفر الحقيقي بيتعرض صفر. وكل رقم بيبان مصدره: Health Connect ولا إدخال يدوي.
  */
-export type MetricKey = "steps" | "pulse" | "water" | "sleep";
+export type MetricKey = "steps" | "pulse" | "water" | "sleep" | "oxygen" | "calories" | "distance" | "workout" | "weight";
 
 export type MetricSource = "health-connect" | "manual";
 
@@ -19,15 +19,24 @@ export type MetricReading = {
 
 export type MetricsState = Record<MetricKey, MetricReading | null>;
 
-export const EMPTY_METRICS: MetricsState = { steps: null, pulse: null, water: null, sleep: null };
+export const EMPTY_METRICS: MetricsState = { steps: null, pulse: null, water: null, sleep: null, oxygen: null, calories: null, distance: null, workout: null, weight: null };
 
-export const METRIC_ORDER: MetricKey[] = ["steps", "pulse", "water", "sleep"];
+/** أول أربعة هي اللي كانت في 1.0.111، والباقي بييجي من الساعة لما تبعتهم. */
+export const METRIC_ORDER: MetricKey[] = ["steps", "pulse", "water", "sleep", "oxygen", "calories", "distance", "workout", "weight"];
+
+/** الأنواع اللي الساعة بتسجلها بنفسها (مش إدخال يدوي بطبيعتها). */
+export const WATCH_METRICS: MetricKey[] = ["oxygen", "calories", "distance", "workout", "weight"];
 
 export const METRIC_LABELS: Record<MetricKey, { ar: string; en: string }> = {
   steps: { ar: "الخطوات", en: "Steps" },
   pulse: { ar: "النبض", en: "Pulse" },
   water: { ar: "المية", en: "Water" },
   sleep: { ar: "النوم", en: "Sleep" },
+  oxygen: { ar: "أكسجين الدم", en: "Blood oxygen" },
+  calories: { ar: "السعرات", en: "Calories" },
+  distance: { ar: "المسافة", en: "Distance" },
+  workout: { ar: "التمرين", en: "Workout" },
+  weight: { ar: "الوزن", en: "Weight" },
 };
 
 export const NO_DATA = "مفيش بيانات";
@@ -45,6 +54,16 @@ export function metricValueText(key: MetricKey, value: number | null): string {
       return `${Math.round(value)} نبضة/د`;
     case "water":
       return `${(Math.round(value * 10) / 10).toFixed(1)} لتر`;
+    case "oxygen":
+      return `${Math.round(value)}%`;
+    case "calories":
+      return `${Math.round(value)} سعرة`;
+    case "distance":
+      return `${(Math.round(value * 10) / 10).toFixed(1)} كم`;
+    case "workout":
+      return `${Math.round(value)} دقيقة تمرين`;
+    case "weight":
+      return `${(Math.round(value * 10) / 10).toFixed(1)} كجم`;
     case "sleep": {
       const minutes = Math.max(0, Math.round(value));
       const hours = Math.floor(minutes / 60);
@@ -74,6 +93,16 @@ export function metricTileText(key: MetricKey, value: number | null): string {
       return (Math.round(value * 10) / 10).toFixed(1);
     case "sleep":
       return (Math.round((value / 60) * 10) / 10).toFixed(1);
+    case "oxygen":
+      return String(Math.round(value));
+    case "calories":
+      return String(Math.round(value));
+    case "distance":
+      return (Math.round(value * 10) / 10).toFixed(1);
+    case "workout":
+      return String(Math.round(value));
+    case "weight":
+      return (Math.round(value * 10) / 10).toFixed(1);
     default:
       return NO_DATA;
   }
@@ -90,6 +119,16 @@ export function metricUnitLabel(key: MetricKey, isArabic = true): string {
       return isArabic ? "لتر" : "L";
     case "sleep":
       return isArabic ? "ساعة" : "h";
+    case "oxygen":
+      return "%";
+    case "calories":
+      return isArabic ? "سعرة" : "kcal";
+    case "distance":
+      return isArabic ? "كم" : "km";
+    case "workout":
+      return isArabic ? "دقيقة" : "min";
+    case "weight":
+      return isArabic ? "كجم" : "kg";
     default:
       return "";
   }
@@ -164,5 +203,10 @@ export function parseManualInput(key: MetricKey, text: string): number | null {
   if (!Number.isFinite(value) || value < 0) return null;
   if (key === "pulse" && value > 300) return null;
   if (key === "sleep" && value > 24 * 60) return null;
+  if (key === "oxygen" && (value < 50 || value > 100)) return null;
+  if (key === "calories" && value > 15000) return null;
+  if (key === "distance" && value > 500) return null;
+  if (key === "workout" && value > 24 * 60) return null;
+  if (key === "weight" && (value < 20 || value > 400)) return null;
   return value;
 }

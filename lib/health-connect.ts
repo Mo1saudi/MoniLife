@@ -3,7 +3,8 @@ import { Platform } from "react-native";
 import { EMPTY_METRICS, METRIC_ORDER, type MetricKey, type MetricsState } from "@/lib/health-metrics";
 
 /**
- * Health Connect: قراءة بس، أربع أنواع بس (خطوات، نبض، مية، نوم)، وكل نوع إذن لوحده.
+ * Health Connect: قراءة بس، وكل نوع إذن لوحده. الأنواع اللي بتتقرا: خطوات، نبض، مية، نوم،
+ * أكسجين الدم، سعرات، مسافة، تمرين، وزن — يعني اللي الساعة بتبعته فعلًا مش الخطوات بس.
  *
  * قواعد محمد (18 ديسمبر 2026): كل حاجة على الجهاز — مفيش أي إرسال لبيانات صحية لأي سيرفر ولا AI
  * ولا تحليلات. الأرقام بتتقرا على الموبايل وبتتعرض في التطبيق وخلاص.
@@ -21,13 +22,18 @@ export type HealthConnectInfo = {
 };
 
 /** المكتبة بتستقبل أذونات ككائنات (نوع + قراءة/كتابة)، مش أسماء صلاحيات كنصوص. */
-export type HealthPermission = { accessType: "read"; recordType: "Steps" | "HeartRate" | "Hydration" | "SleepSession" };
+export type HealthPermission = { accessType: "read"; recordType: "Steps" | "HeartRate" | "Hydration" | "SleepSession" | "OxygenSaturation" | "TotalCaloriesBurned" | "Distance" | "ExerciseSession" | "Weight" };
 
 export const METRIC_PERMISSIONS: Record<MetricKey, HealthPermission> = {
   steps: { accessType: "read", recordType: "Steps" },
   pulse: { accessType: "read", recordType: "HeartRate" },
   water: { accessType: "read", recordType: "Hydration" },
   sleep: { accessType: "read", recordType: "SleepSession" },
+  oxygen: { accessType: "read", recordType: "OxygenSaturation" },
+  calories: { accessType: "read", recordType: "TotalCaloriesBurned" },
+  distance: { accessType: "read", recordType: "Distance" },
+  workout: { accessType: "read", recordType: "ExerciseSession" },
+  weight: { accessType: "read", recordType: "Weight" },
 };
 
 const RECORD_TO_METRIC: Record<string, MetricKey> = {
@@ -35,6 +41,11 @@ const RECORD_TO_METRIC: Record<string, MetricKey> = {
   HeartRate: "pulse",
   Hydration: "water",
   SleepSession: "sleep",
+  OxygenSaturation: "oxygen",
+  TotalCaloriesBurned: "calories",
+  Distance: "distance",
+  ExerciseSession: "workout",
+  Weight: "weight",
 };
 
 type HealthConnectModule = {
@@ -102,7 +113,7 @@ export async function healthConnectInfo(): Promise<HealthConnectInfo> {
   }
 }
 
-/** بيطلب الأربعة مع بعض في شاشة نظام واحدة، والمستخدم بيشيل منها اللي مش عايزه. */
+/** بيطلب الأنواع كلها في شاشة نظام واحدة، والمستخدم بيشيل منها اللي مش عايزه. */
 export async function connectHealthConnect(): Promise<HealthConnectInfo> {
   const mod = loadModule();
   if (!mod) return describe([], false);
@@ -133,6 +144,10 @@ function startOfToday(now = new Date()) {
 
 function hoursAgo(hours: number, now = new Date()) {
   return new Date(now.getTime() - hours * 3_600_000);
+}
+
+function daysAgo(days: number, now = new Date()) {
+  return new Date(now.getTime() - days * 86_400_000);
 }
 
 /**
@@ -224,6 +239,92 @@ export async function readTodayMetrics(now = new Date()): Promise<MetricsState> 
       return total > 0 ? total : null;
     });
     if (minutes !== null) state.sleep = { value: minutes, source: "health-connect", at: now.getTime() };
+  }
+
+  // أكسجين الدم: آخر قياس في اليوم، والنسبة بتتخزن 0..1 أو 0..100 حسب المصدر.
+  if (info.granted.includes("oxygen")) {
+    const value = await attempt(async () => {
+      const result = await mod.readRecords("OxygenSaturation", {
+        timeRangeFilter: { operator: "between", startTime: from, endTime: to },
+        ascendingOrder: false,
+        pageSize: 1,
+      });
+      const record = result?.records?.[0] as { percentage?: number } | undefined;
+      const raw = Number(record?.percentage);
+      if (!Number.isFinite(raw)) return null;
+      const percent = raw <= 1 ? raw * 100 : raw;
+      return percent >= 50 && percent <= 100 ? Math.round(percent * 10) / 10 : null;
+    });
+    if (value !== null) state.oxygen = { value, source: "health-connect", at: now.getTime() };
+  }
+
+  // السعرات: مجموع اليوم بالسعرات.
+  if (info.granted.includes("calories")) {
+    const value = await attempt(async () => {
+      const result = await mod.readRecords("TotalCaloriesBurned", {
+        timeRangeFilter: { operator: "between", startTime: from, endTime: to },
+      });
+      const records = (result?.records ?? []) as { energy?: { inKilocalories?: number; inCalories?: number } }[];
+      if (!records.length) return null;
+      let sum = 0;
+      for (const record of records) {
+        const kcal = Number(record?.energy?.inKilocalories ?? Number(record?.energy?.inCalories) / 1000);
+        if (Number.isFinite(kcal)) sum += kcal;
+      }
+      return Number.isFinite(sum) && sum > 0 ? sum : null;
+    });
+    if (value !== null) state.calories = { value, source: "health-connect", at: now.getTime() };
+  }
+
+  // المسافة: Health Connect بيخزنها بالأمتار، والشاشة بتعرض كم.
+  if (info.granted.includes("distance")) {
+    const value = await attempt(async () => {
+      const result = await mod.readRecords("Distance", {
+        timeRangeFilter: { operator: "between", startTime: from, endTime: to },
+      });
+      const records = (result?.records ?? []) as { distance?: { inMeters?: number; inKilometers?: number } }[];
+      if (!records.length) return null;
+      let meters = 0;
+      for (const record of records) {
+        const value = Number(record?.distance?.inMeters ?? Number(record?.distance?.inKilometers) * 1000);
+        if (Number.isFinite(value)) meters += value;
+      }
+      return meters > 0 ? meters / 1000 : null;
+    });
+    if (value !== null) state.distance = { value, source: "health-connect", at: now.getTime() };
+  }
+
+  // التمرين: مجموع دقايق الجلسات النهاردة.
+  if (info.granted.includes("workout")) {
+    const value = await attempt(async () => {
+      const result = await mod.readRecords("ExerciseSession", {
+        timeRangeFilter: { operator: "between", startTime: from, endTime: to },
+      });
+      const records = (result?.records ?? []) as { startTime?: string; endTime?: string }[];
+      let minutes = 0;
+      for (const record of records) {
+        const start = record.startTime ? new Date(record.startTime).getTime() : Number.NaN;
+        const end = record.endTime ? new Date(record.endTime).getTime() : Number.NaN;
+        if (Number.isFinite(start) && Number.isFinite(end) && end > start) minutes += (end - start) / 60_000;
+      }
+      return minutes > 0 ? minutes : null;
+    });
+    if (value !== null) state.workout = { value, source: "health-connect", at: now.getTime() };
+  }
+
+  // الوزن: آخر قياس في آخر ٣٠ يوم — الوزن مش بيتقاس كل يوم، فاليوم لوحده كان هيقول «مفيش بيانات» دايمًا.
+  if (info.granted.includes("weight")) {
+    const value = await attempt(async () => {
+      const result = await mod.readRecords("Weight", {
+        timeRangeFilter: { operator: "between", startTime: daysAgo(30, now).toISOString(), endTime: to },
+        ascendingOrder: false,
+        pageSize: 1,
+      });
+      const record = result?.records?.[0] as { weight?: { inKilograms?: number; inGrams?: number } } | undefined;
+      const kg = Number(record?.weight?.inKilograms ?? Number(record?.weight?.inGrams) / 1000);
+      return Number.isFinite(kg) && kg >= 20 && kg <= 400 ? kg : null;
+    });
+    if (value !== null) state.weight = { value, source: "health-connect", at: now.getTime() };
   }
 
   return state;

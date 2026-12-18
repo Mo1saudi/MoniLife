@@ -34,9 +34,9 @@ export function HealthPermissionsCard({ isArabic }: Props) {
   const headline = unavailable
     ? t("Health Connect مش متاح على الجهاز ده", "Health Connect is not available on this phone")
     : status === "connected"
-      ? t("كل الأنواع مسموحة", "All four types are allowed")
+      ? t("كل الأنواع مسموحة", "All types are allowed")
       : status === "partial"
-        ? t(`${granted.length} من 4 أنواع مسموحة`, `${granted.length} of 4 types allowed`)
+        ? t(`${granted.length} من ${METRIC_ORDER.length} أنواع مسموحة`, `${granted.length} of ${METRIC_ORDER.length} types allowed`)
         : t("لسه ماسمحتش لأي نوع", "No type is allowed yet");
 
   const describe = (key: MetricKey) => {

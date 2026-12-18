@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { METRIC_ORDER } from "../lib/health-metrics";
+
 /**
  * التطبيق بيركب من أندرويد 7، ومكتبة Health Connect بتطلب 26. الحماية في الكود: تحت API 26
  * مابنلمسش الموديول خالص، والنتيجة إن الكارت يقول «مش متاح» بدل ما التطبيق يقع.
@@ -21,7 +23,7 @@ describe("Health Connect on an old Android", () => {
     const info = await healthConnectInfo();
     expect(info.status).toBe("unavailable");
     expect(info.granted).toEqual([]);
-    expect(info.missing).toHaveLength(4);
+    expect(info.missing).toHaveLength(METRIC_ORDER.length);
     const attempted = await connectHealthConnect();
     expect(attempted.status).toBe("unavailable");
   });

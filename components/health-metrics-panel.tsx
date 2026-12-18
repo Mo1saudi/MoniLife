@@ -28,10 +28,16 @@ const ICONS: Record<MetricKey, keyof typeof MaterialIcons.glyphMap> = {
   pulse: "favorite-border",
   water: "water-drop",
   sleep: "bedtime",
+  oxygen: "bloodtype",
+  calories: "local-fire-department",
+  distance: "straighten",
+  workout: "fitness-center",
+  weight: "monitor-weight",
 };
 
 /**
- * أول التاب: زر الاتصال بـ Health Connect، وبعده أربع بطاقات أرقام — خطوات، نبض، مية، نوم.
+ * أول التاب: زر الاتصال بـ Health Connect، وبعده بطاقة لكل نوع — خطوات، نبض، مية، نوم،
+ * وأكسجين وسعرات ومسافة وتمرين ووزن لما الساعة تبعتهم.
  *
  * كل بطاقة بتقول رقمها ومصدره، ولو مفيش رقم بتقول «مفيش بيانات» مش صفر. والإدخال اليدوي شغال في
  * كل الحالات: متصل، إذن جزئي، إذن ملغي، أو Health Connect مش موجود أصلًا.
@@ -236,8 +242,9 @@ const styles = StyleSheet.create({
   pillText: { color: palette.canvas, fontSize: 11.5, fontWeight: "800" },
   disabled: { opacity: 0.6 },
   pressed: { opacity: 0.85 },
-  grid: { flexDirection: "row-reverse", gap: 6 },
-  tile: { flex: 1, backgroundColor: palette.raised, borderRadius: 11, borderWidth: 1, borderColor: palette.border, paddingVertical: 8, paddingHorizontal: 7, gap: 2 },
+  // تسع بطاقات مش بتدخل في صف واحد على الموبايل، فبتتوزع تلاتة في السطر.
+  grid: { flexDirection: "row-reverse", flexWrap: "wrap", gap: 6 },
+  tile: { flexBasis: "31%", flexGrow: 1, backgroundColor: palette.raised, borderRadius: 11, borderWidth: 1, borderColor: palette.border, paddingVertical: 8, paddingHorizontal: 7, gap: 2 },
   tileOn: { borderColor: palette.cyan },
   tileTop: { flexDirection: "row-reverse", alignItems: "center", gap: 4 },
   tileLabel: { color: palette.ink, fontSize: 10.5, fontWeight: "700" },
