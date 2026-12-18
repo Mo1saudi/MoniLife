@@ -228,11 +228,10 @@ pass_first_run_gates() {
     elif grep -q "NO THANKS\|OK" /tmp/ui.xml; then
       # أول تشغيل على صورة أندرويد قديمة بيسأل عن خدمة الموقع؛ بنرفضها عشان نكمل.
       echo "system location prompt"
+      # «الرجوع» بيقفل التطبيق نفسه، فبنضغط «NO THANKS» بس. لو ظهر تاني بنضغطه تاني.
       tap_text "NO THANKS" || tap_text "OK" || true
       sleep 1
       tap_text "NO THANKS" || tap_text "OK" || true
-      # لو لسه ظاهر، الرجوع بيقفله.
-      adb shell input keyevent 4 >/dev/null 2>&1 || true
     elif grep -q "السماح\|Allow" /tmp/ui.xml; then
       echo "permission gate"
       tap_text "السماح" || tap_text "Allow" || true
