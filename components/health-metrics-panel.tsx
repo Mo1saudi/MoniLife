@@ -43,6 +43,7 @@ export function HealthMetricsPanel({ t }: { t: (ar: string, en: string) => strin
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<MetricKey | null>(null);
   const [draft, setDraft] = useState("");
+  const [editError, setEditError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     const nextInfo = await healthConnectInfo();
@@ -85,6 +86,19 @@ export function HealthMetricsPanel({ t }: { t: (ar: string, en: string) => strin
 
   const commit = async (key: MetricKey) => {
     const value = parseManualInput(key, draft);
+    // الرقم الغلط مينفعش يتقفل بالسكوت: لو مش منطقي بنسيب الخانة مفتوحة ونقول السبب،
+    // وإلا المستخدم فاكر إنه حفظ وهو محفظش حاجة.
+    if (value === null) {
+      setEditError(
+        key === "sleep"
+          ? t("النوم بالدقايق، من 0 لـ 1440.", "Sleep is in minutes, 0 to 1440.")
+          : key === "pulse"
+            ? t("النبض من 0 لـ 300.", "Heart rate is 0 to 300.")
+            : t("اكتب رقم صحيح أكبر من صفر.", "Enter a valid number above zero."),
+      );
+      return;
+    }
+    setEditError(null);
     setManual(await saveManualMetric(key, value));
     setEditing(null);
     setDraft("");
@@ -140,6 +154,7 @@ export function HealthMetricsPanel({ t }: { t: (ar: string, en: string) => strin
               key={key}
               onPress={() => {
                 setEditing(key);
+                setEditError(null);
                 setDraft(missing ? "" : String(Math.round((reading?.value ?? 0) * 10) / 10));
               }}
               accessibilityLabel={`${t(METRIC_LABELS[key].ar, METRIC_LABELS[key].en)} — ${t("أضف بنفسك", "Add it yourself")}`}
@@ -172,20 +187,26 @@ export function HealthMetricsPanel({ t }: { t: (ar: string, en: string) => strin
       </View>
 
       {editing ? (
-        <View style={styles.editRow}>
-          <Text style={styles.editLabel}>{t(METRIC_LABELS[editing].ar, METRIC_LABELS[editing].en)}</Text>
-          <TextInput
-            value={draft}
-            onChangeText={setDraft}
-            keyboardType="numeric"
-            placeholder={editing === "sleep" ? t("بالدقايق", "in minutes") : t("الرقم", "value")}
-            placeholderTextColor={palette.muted}
-            style={styles.input}
-            autoFocus
-          />
-          <Pressable onPress={() => void commit(editing)} style={({ pressed }) => [styles.saveBtn, pressed && styles.pressed]}>
-            <Text style={styles.saveText}>{t("حفظ", "Save")}</Text>
-          </Pressable>
+        <View style={styles.editWrap}>
+          <View style={styles.editRow}>
+            <Text style={styles.editLabel}>{t(METRIC_LABELS[editing].ar, METRIC_LABELS[editing].en)}</Text>
+            <TextInput
+              value={draft}
+              onChangeText={(next) => {
+                setDraft(next);
+                if (editError) setEditError(null);
+              }}
+              keyboardType="numeric"
+              placeholder={editing === "sleep" ? t("بالدقايق", "in minutes") : t("الرقم", "value")}
+              placeholderTextColor={palette.muted}
+              style={styles.input}
+              autoFocus
+            />
+            <Pressable onPress={() => void commit(editing)} style={({ pressed }) => [styles.saveBtn, pressed && styles.pressed]}>
+              <Text style={styles.saveText}>{t("حفظ", "Save")}</Text>
+            </Pressable>
+          </View>
+          {editError ? <Text style={styles.editError}>{editError}</Text> : null}
         </View>
       ) : null}
 
@@ -216,6 +237,8 @@ const styles = StyleSheet.create({
   tileUnit: { color: palette.muted, fontSize: 9 },
   tileValueMissing: { color: palette.muted, fontSize: 11, fontWeight: "700", textAlign: "right" },
   tileSource: { color: palette.muted, fontSize: 8.5, lineHeight: 12, textAlign: "right" },
+  editWrap: { gap: 4 },
+  editError: { color: palette.coral, fontSize: 10, textAlign: "right" },
   editRow: { flexDirection: "row-reverse", alignItems: "center", gap: 8, backgroundColor: palette.raised, borderRadius: 10, borderWidth: 1, borderColor: palette.border, paddingHorizontal: 10, paddingVertical: 8 },
   editLabel: { color: palette.ink, fontSize: 11.5, fontWeight: "700" },
   input: { flex: 1, backgroundColor: palette.canvas, borderRadius: 8, borderWidth: 1, borderColor: palette.border, color: palette.ink, fontSize: 12, paddingHorizontal: 8, paddingVertical: 6, textAlign: "right" },

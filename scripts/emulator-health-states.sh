@@ -436,7 +436,8 @@ shot 200-denied
 dump_texts
 
 # الإدخال اليدوي لازم يشتغل والإذن مقفول: نكتب 6400 خطوة ونحفظ.
-if tap_text "أضف بنفسك" >/dev/null 2>&1; then
+# الخطوات بالتحديد، مش أول بطاقة تقبل اللمس (كانت بتفتح النوم وتكتب فيه 6400).
+if tap_text "الخطوات — أضف بنفسك" >/dev/null 2>&1 || tap_text "أضف بنفسك" >/dev/null 2>&1; then
   sleep 2
   adb shell input text "6400" >/dev/null 2>&1 || true
   sleep 1
