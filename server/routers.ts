@@ -340,6 +340,23 @@ export const appRouter = router({
         throw new TRPCError({ code: message.includes("administrator") ? "FORBIDDEN" : "UNAUTHORIZED", message });
       }
     }),
+    /**
+     * حذف الحساب من جوه التطبيق للحسابات اللي مالهاش كلمة سر (جوجل/تليجرام).
+     * بيعتمد على هوية الجلسة نفسها، والتأكيد (كتابة DELETE) إجباري في العميل.
+     */
+    deleteMyAccount: protectedProcedure.input(z.object({ confirmation: z.literal("DELETE") })).mutation(async ({ ctx }) => {
+      const { email } = requireSignedInIdentity(ctx);
+      if (email === OMNI_ADMIN_EMAIL) throw new TRPCError({ code: "FORBIDDEN", message: "The administrator account cannot be deleted here." });
+      try {
+        await supabase.deleteSupabaseManualAccountByAdmin(email);
+      } catch (error) {
+        // حساب محلي على الجهاز بس (مفيش صف في Supabase) — بنكمل بمسح بياناته.
+        const message = error instanceof Error ? error.message : "";
+        if (!/not found/i.test(message)) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Unable to delete the account." });
+      }
+      await db.deleteManualAccountData(email);
+      return { deleted: true } as const;
+    }),
     exportData: publicProcedure.input(manualLoginSchema).mutation(async ({ input }) => {
       try {
         const profile = await supabase.loginSupabaseManualProfile(input.email, input.pin);
