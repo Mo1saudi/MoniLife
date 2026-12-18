@@ -497,7 +497,8 @@ back_to_settings() {
   while [ "$i" -lt 4 ]; do
     refresh_dump
     if [ -s /tmp/ui.xml ] && grep -q "إعدادات OMNI LIFE" /tmp/ui.xml; then return 0; fi
-    adb shell input keyevent 4 >/dev/null 2>&1 || true
+    # «رجوع» بتاع التطبيق نفسه، مش زرار النظام (ده بيقفل التطبيق ويطلع للاuncher).
+    tap_text "رجوع" >/dev/null 2>&1 || true
     sleep 2
     i=$((i + 1))
   done
@@ -526,7 +527,8 @@ if back_to_settings; then
     dump_texts
     fill_edit 0 "جرّبت أضيف دوا مرتين في نفس اليوم وماحصلش تنبيه."
     sleep 1
-    adb shell input keyevent 4 >/dev/null 2>&1 || true
+    # ESC بيقفل الكيبورد من غير ما يطلع من الشاشة.
+    adb shell input keyevent 111 >/dev/null 2>&1 || true
     sleep 1
     adb shell input swipe 540 1500 540 700 300 >/dev/null 2>&1 || true
     sleep 2
