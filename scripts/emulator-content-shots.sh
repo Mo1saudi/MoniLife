@@ -467,49 +467,22 @@ adb shell input swipe 360 600 360 1250 300 >/dev/null 2>&1 || true
 adb shell input swipe 360 600 360 1250 300 >/dev/null 2>&1 || true
 sleep 2
 
-if tap_text_scroll "معلومات ومساعدة" 5; then
+# روابط الصفحات نفسها هي اللي بتتضغط، مش عنوان القسم.
+if tap_text_scroll "الأسئلة الشائعة" 8; then
   sleep 3
   recover_app
-  shot 402-settings-help
+  shot 403-faq
   dump_texts
-  if tap_text "الأسئلة الشائعة"; then
-    sleep 3
-    shot 403-faq
-    dump_texts
-    adb shell input swipe 360 1200 360 500 300 >/dev/null 2>&1 || true
-    sleep 2
-    shot 404-faq-scrolled
-    adb shell input keyevent 4 >/dev/null 2>&1 || true
-    sleep 2
-  else
-    echo "MISSING: FAQ entry"
-  fi
-  if tap_text "سياسة الخصوصية"; then
-    sleep 3
-    shot 405-privacy
-    dump_texts
-    adb shell input keyevent 4 >/dev/null 2>&1 || true
-    sleep 2
-  else
-    echo "MISSING: privacy entry"
-  fi
-  if tap_text "كيفية استخدام التطبيق"; then
-    sleep 3
-    shot 406-howto
-    dump_texts
-    adb shell input keyevent 4 >/dev/null 2>&1 || true
-    sleep 2
-  else
-    echo "MISSING: how-to entry"
-  fi
+  adb shell input swipe 360 1200 360 500 300 >/dev/null 2>&1 || true
+  sleep 2
+  shot 404-faq-scrolled
+  # الشاشة فيها تابات لكل صفحة، فبنروح للباقي من التابات بدل الرجوع للإعدادات.
+  if tap_text "إيه الجديد"; then sleep 3; shot 407-changelog; dump_texts; fi
+  if tap_text "سياسة الخصوصية"; then sleep 3; shot 405-privacy; dump_texts; fi
+  if tap_text "كيفية استخدام التطبيق"; then sleep 3; shot 406-howto; dump_texts; adb shell input swipe 360 1200 360 500 300 >/dev/null 2>&1 || true; sleep 2; shot 406b-howto-scrolled; fi
+  if tap_text "من نحن"; then sleep 3; shot 408-about; fi
 else
-  echo "MISSING: help section"
-fi
-
-if tap_text_scroll "حول التطبيق" 5; then
-  sleep 3
-  shot 407-about
-  dump_texts
+  echo "MISSING: faq link"
 fi
 
 adb logcat -b crash -d > "$OUT/crash-buffer.txt" 2>/dev/null || true
