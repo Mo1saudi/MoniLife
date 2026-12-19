@@ -11,6 +11,8 @@ type Props = {
   busy: boolean;
   /** حسابات بكلمة سر بتطلب كلمة السر + DELETE. حسابات جوجل/تليجرام مالهاش كلمة سر، فبتطلب DELETE بس. */
   requiresPassword: boolean;
+  lastBackupAt?: string | null;
+  onBackupNow?: () => void;
   onExport: () => void;
   onDelete: (pin: string | null) => Promise<boolean>;
 };
@@ -21,7 +23,7 @@ type Props = {
  * الحذف بيتطلب كلمة السر (6 أرقام) وكتابة كلمة تأكيد، ومابيتمش من غيرهم. والحذف بيتم على السيرفر
  * من المسار الموجود أصلًا (`manualAuth.deleteAccount`)، وبعدها التطبيق بيمسح جلسته ويرجع للبداية.
  */
-export function AccountDataCard({ isArabic, email, busy, requiresPassword, onExport, onDelete }: Props) {
+export function AccountDataCard({ isArabic, email, busy, requiresPassword, lastBackupAt, onBackupNow, onExport, onDelete }: Props) {
   const t = (ar: string, en: string) => (isArabic ? ar : en);
   const [open, setOpen] = useState(false);
   const [pin, setPin] = useState("");
@@ -48,6 +50,24 @@ export function AccountDataCard({ isArabic, email, busy, requiresPassword, onExp
           <Text style={styles.title}>{t("بياناتي", "My data")}</Text>
           <Text style={styles.note}>{email || t("حساب محلي على الجهاز", "A local account on this device")}</Text>
         </View>
+      </View>
+
+      <View style={styles.backupBox}>
+        <Text style={styles.backupTitle}>{t("النسخة الاحتياطية", "Backup")}</Text>
+        <Text style={styles.backupBody}>
+          {t("نسخة تلقائية كل أسبوع على حسابك على سيرفر OMNI LIFE — مجاني وبدون كارت، ونفس التخزين اللي التطبيق شغال عليه.", "An automatic copy every week on your OMNI LIFE account — free, no card, on the same storage the app already uses.")}
+        </Text>
+        <Text style={styles.backupMeta}>
+          {lastBackupAt
+            ? t(`آخر نسخة: ${new Date(lastBackupAt).toLocaleDateString("ar-EG-u-nu-latn")}`, `Last backup: ${new Date(lastBackupAt).toLocaleDateString("en-GB")}`)
+            : t("لسه مفيش نسخة على الحساب", "No backup on the account yet")}
+        </Text>
+        {onBackupNow ? (
+          <Pressable onPress={onBackupNow} style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}>
+            <MaterialIcons name="cloud-upload" size={17} color={colors.cyan} />
+            <Text style={styles.secondaryText}>{t("خد نسخة احتياطية الآن", "Back up now")}</Text>
+          </Pressable>
+        ) : null}
       </View>
 
       <Pressable onPress={onExport} disabled={busy} style={({ pressed }) => [styles.secondary, (pressed || busy) && styles.pressed]}>
@@ -87,6 +107,10 @@ const styles = StyleSheet.create({
   copy: { flex: 1, gap: 3 },
   title: { color: colors.ink, fontSize: 15, fontWeight: "900", textAlign: "right" },
   note: { color: colors.muted, fontSize: 12, textAlign: "right" },
+  backupBox: { gap: 6, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.raised, padding: 12 },
+  backupTitle: { color: colors.ink, fontSize: 13, fontWeight: "900", textAlign: "right" },
+  backupBody: { color: "#D0DCE8", fontSize: 11.5, lineHeight: 19, textAlign: "right" },
+  backupMeta: { color: colors.muted, fontSize: 11, textAlign: "right" },
   secondary: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 14, borderWidth: 1, borderColor: colors.border, paddingVertical: 12 },
   secondaryText: { color: colors.cyan, fontSize: 13.5, fontWeight: "800" },
   danger: { gap: 10, borderRadius: 16, borderWidth: 1, borderColor: "rgba(239,83,80,0.45)", backgroundColor: "rgba(239,83,80,0.07)", padding: 14 },

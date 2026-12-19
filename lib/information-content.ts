@@ -29,6 +29,13 @@ export const INFORMATION_PAGE_LABELS: Record<InformationPageKey, { ar: string; e
  */
 export const DEFAULT_FAQ: FAQItem[] = [
   {
+    id: "where-is-my-data",
+    questionAr: "فين بياناتي محفوظة، وفيه نسخة احتياطية؟",
+    answerAr: "بياناتك على تليفونك، وبتتزامن مع حسابك على سيرفر OMNI LIFE. النسخة الاحتياطية بتتاخد تلقائي كل أسبوع على نفس الحساب، ومجانية وبدون أي كارت أو اشتراك. تقدر تاخد نسخة في أي وقت من الإعدادات ← بياناتي ← «خد نسخة احتياطية الآن»، وتقدر تصدّر كل بياناتك في ملف من نفس المكان.",
+    questionEn: "Where is my data kept, and is there a backup?",
+    answerEn: "Your data lives on your phone and syncs with your OMNI LIFE account. A backup is taken automatically every week on that same account, free and with no card or subscription. You can back up at any time from Settings, My data, Back up now, and export everything to a file from the same place.",
+  },
+  {
     id: "getting-started",
     questionAr: "كيف أبدأ استخدام OMNI LIFE؟",
     answerAr: "ابدأ من الرئيسية، اختر مزاجك وطاقتك، ثم أضف أول مهمة أو عادة من زر الإضافة السريعة.",
