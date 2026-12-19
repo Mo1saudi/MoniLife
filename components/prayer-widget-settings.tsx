@@ -270,7 +270,8 @@ export function PrayerWidgetSettings({ scope, onSaved }: Props) {
         </View>
         <Text style={styles.previewHint}>كل تغيير بيظهر هنا فورًا وبيوصل للشاشة الرئيسية لوحده، مفيش حفظ</Text>
       </View>
-      <ScrollView contentContainerStyle={styles.content}>
+      {/* من غير flex:1 القايمة بتاخد طول محتواها فبتخرج برا الشاشة ومبتتمررش — ده اللي كان بيمنع الوصول لآخر الإعدادات. */}
+      <ScrollView style={styles.scrollArea} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
 
       <Section title="الحجم">
         <View style={styles.segment}>
@@ -436,6 +437,7 @@ const styles = StyleSheet.create({
   rowLabelFull: { color: C.ink, fontSize: 12.5, fontWeight: "800", textAlign: "right", marginTop: 6 },
   prayerFixed: { fontSize: 11, fontWeight: "800", color: "#7E96A8", minWidth: 44, textAlign: "left" },
   screen: { flex: 1, backgroundColor: C.bg },
+  scrollArea: { flex: 1 },
   content: { padding: 20, paddingBottom: 48, gap: 16 },
   previewCard: { backgroundColor: C.card, borderRadius: 24, borderWidth: 1, borderColor: C.border, padding: 14, gap: 10, margin: 20, marginBottom: 0 },
   previewHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
