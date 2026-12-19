@@ -301,7 +301,7 @@ export const appRouter = router({
    * مفيش أي مشاركة قبل ما الدعوة تتحول accepted — والدعوة بتوصل بكود/لينك للإيميل أو الموبايل.
    */
   sharing: router({
-    create: protectedProcedure
+    create: publicProcedure
       .input(z.object({
         kind: z.enum(["expense", "task"]),
         target: z.string().trim().min(3).max(320),
@@ -313,12 +313,12 @@ export const appRouter = router({
         if (!invite) throw new TRPCError({ code: "BAD_REQUEST", message: "Enter a valid email or mobile number." });
         return invite;
       }),
-    list: protectedProcedure.query(async ({ ctx }) => {
+    list: publicProcedure.query(async ({ ctx }) => {
       const { email } = requireSignedInIdentity(ctx);
       const profile = await db.getManualProfileByEmail(email).catch(() => null);
       return listShareInvitesFor({ email, phone: profile?.phone ?? null });
     }),
-    respond: protectedProcedure
+    respond: publicProcedure
       .input(z.object({ code: z.string().trim().min(4).max(16), accept: z.boolean() }))
       .mutation(async ({ ctx, input }) => {
         const { email } = requireSignedInIdentity(ctx);
@@ -327,7 +327,7 @@ export const appRouter = router({
         if (!invite) throw new TRPCError({ code: "NOT_FOUND", message: "This invite is not yours or no longer exists." });
         return invite;
       }),
-    settle: protectedProcedure
+    settle: publicProcedure
       .input(z.object({ shareId: z.string().min(4).max(64), email: z.string().email(), settled: z.boolean() }))
       .mutation(async ({ ctx, input }) => {
         const requester = requireSignedInIdentity(ctx);
