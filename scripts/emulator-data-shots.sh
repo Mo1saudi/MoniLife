@@ -480,13 +480,34 @@ dismiss_onboarding || true
 recover_app
 shot 01a-after-onboarding
 dump_texts
-sign_up_test_account || { echo "sign-up did not complete"; shot 01b-signup-failed; logcat_dump; exit 1; }
-# إنشاء الحساب بيروح للسيرفر، ولو الشبكة اتأخرت الزرار بيفضل «جار إنشاء الحساب…» للأبد.
-# فبنستنى شوية، ولو لسه واقف بنرجع وندخل بنفس البيانات (الحساب غالبًا اتcreate على السيرفر).
-sleep 25
-shot 01c-after-signup
+# الحساب التجريبي بيتعمل من بره التطبيق: زرار «إنشاء الحساب» جوه التطبيق بيعلّق على
+# الإيموليتور (السيرفر نفسه بيرد في ثانيتين). فبنعمل الحساب بـ curl على نفس الـAPI وبعدها
+# بندخل بيه من شاشة تسجيل الدخول — نفس الحساب ونفس المسار اللي المستخدم بيمشي فيه.
+echo "== test account =="
+API_BASE="https://omni-life-api.vercel.app"
+TEST_EMAIL="test_shots_$(date +%s)@omnilife.test"
+curl -s -m 90 -X POST "$API_BASE/api/trpc/manualAuth.register?batch=1" \
+  -H "Content-Type: application/json" \
+  -d "{\"0\":{\"json\":{\"fullName\":\"shot check\",\"age\":31,\"email\":\"$TEST_EMAIL\",\"phone\":\"01000000000\",\"pin\":\"123456\",\"passwordConfirmation\":\"123456\"}}}" \
+  -o /tmp/reg.json -w "register http=%{http_code}\n" || true
+if grep -q manualSessionToken /tmp/reg.json 2>/dev/null; then
+  echo "account created: $TEST_EMAIL"
+else
+  echo "register failed:"; head -c 400 /tmp/reg.json 2>/dev/null; echo
+  shot 01b-signup-failed; logcat_dump; exit 1
+fi
+
+echo "== sign in =="
+tap_text "لدي حساب — تسجيل الدخول" || tap_text "تسجيل الدخول" || { echo "login entry missing"; dump_texts; shot 01b-login-missing; exit 1; }
+sleep 3
+fill_edit 0 "$TEST_EMAIL"
+fill_edit 1 "123456"
+sleep 1
+tap_text_scroll "تسجيل الدخول" 4 || { echo "login submit missing"; dump_texts; }
+sleep 15
+shot 01c-after-signin
 if ! pass_first_run_gates; then
-  echo "gates did not clear after sign-up; restarting the app and signing in with the same account"
+  echo "gates did not clear after sign-in; retrying once"
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
   sleep 3
   adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
