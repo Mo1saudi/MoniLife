@@ -10,13 +10,16 @@ export type MeHubTarget = "tasks" | "habits" | "community" | "settings" | "repor
  * «أنا»: everything that does not need its own tab. The bottom bar keeps five places, and the
  * screens that used to sit on it live here, one tap away.
  */
-export function MeHubView({ t, name, counts, onOpen, onOpenSharing, onOpenCalendarSync }: {
+export function MeHubView({ t, name, counts, onOpen, onOpenSharing, onOpenCalendarSync, onOpenTrash, trashCount, onExportTasksHabits }: {
   t: (ar: string, en: string) => string;
   name: string;
   counts: { tasks: number; habits: number };
   onOpen: (target: MeHubTarget) => void;
   onOpenSharing?: () => void;
   onOpenCalendarSync?: () => void;
+  onOpenTrash?: () => void;
+  trashCount?: number;
+  onExportTasksHabits?: () => void;
 }) {
   const tiles: { key: MeHubTarget; icon: keyof typeof MaterialIcons.glyphMap; title: string; meta: string; tone: string }[] = [
     { key: "tasks", icon: "task-alt", title: t("المهام", "Tasks"), meta: t(`${counts.tasks} مفتوحة`, `${counts.tasks} open`), tone: palette.cyan },
@@ -51,6 +54,32 @@ export function MeHubView({ t, name, counts, onOpen, onOpenSharing, onOpenCalend
           <View style={{ flex: 1 }}>
             <Text style={styles.tileTitle}>{t("المشترك", "Shared")}</Text>
             <Text style={styles.muted}>{t("مصروف يتقسم، أو مهمة تتبعت لحد", "Split an expense or send a task")}</Text>
+          </View>
+          <MaterialIcons name="chevron-left" size={18} color={palette.muted} />
+        </Pressable>
+      ) : null}
+
+      {onExportTasksHabits ? (
+        <Pressable onPress={onExportTasksHabits} style={({ pressed }) => [styles.card, { flexDirection: "row-reverse", alignItems: "center", gap: 12 }, pressed && styles.pressed]}>
+          <View style={[styles.icon, { backgroundColor: `${palette.emerald}22` }]}>
+            <MaterialIcons name="file-download" size={17} color={palette.emerald} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.tileTitle}>{t("تصدير المهام والعادات", "Export tasks & habits")}</Text>
+            <Text style={styles.muted}>{t("ملف CSV يفتح في Excel", "A CSV file that opens in Excel")}</Text>
+          </View>
+          <MaterialIcons name="chevron-left" size={18} color={palette.muted} />
+        </Pressable>
+      ) : null}
+
+      {onOpenTrash ? (
+        <Pressable onPress={onOpenTrash} style={({ pressed }) => [styles.card, { flexDirection: "row-reverse", alignItems: "center", gap: 12 }, pressed && styles.pressed]}>
+          <View style={[styles.icon, { backgroundColor: `${palette.coral}22` }]}>
+            <MaterialIcons name="restore-from-trash" size={17} color={palette.coral} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.tileTitle}>{t("سلة المحذوفات", "Recently deleted")}</Text>
+            <Text style={styles.muted}>{trashCount ? t(`${trashCount} عنصر — ترجّعهم لحد ٣٠ يوم`, `${trashCount} items — restorable for 30 days`) : t("مفيش حاجة محذوفة", "Nothing deleted")}</Text>
           </View>
           <MaterialIcons name="chevron-left" size={18} color={palette.muted} />
         </Pressable>
