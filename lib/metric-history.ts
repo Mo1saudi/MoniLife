@@ -13,8 +13,10 @@ export type MetricHistoryEntry = {
   values: Partial<Record<MetricKey, number>>;
 };
 
+/** تاريخ اليوم بتوقيت المستخدم (مش UTC) — عشان يوم ١٩ يفضل ١٩ حتى بعد نص الليل. */
 export function isoDay(date = new Date()): string {
-  return date.toISOString().slice(0, 10);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 export function upsertHistoryEntry(history: MetricHistoryEntry[], entry: MetricHistoryEntry, keepDays = HISTORY_DAYS): MetricHistoryEntry[] {
@@ -52,7 +54,7 @@ export async function recordMetricSnapshot(metrics: MetricsState, date = isoDay(
 
 /** آخر n يوم، مرتّبين من الأقدم للأحدث، مع الأيام اللي مفيش فيها قراية فاضية. */
 export function lastDays(history: MetricHistoryEntry[], days: number, today = isoDay()): MetricHistoryEntry[] {
-  const end = new Date(`${today}T00:00:00`);
+  const end = new Date(`${today}T12:00:00`);
   const rows: MetricHistoryEntry[] = [];
   for (let offset = days - 1; offset >= 0; offset -= 1) {
     const date = isoDay(new Date(end.getTime() - offset * 86_400_000));
