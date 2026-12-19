@@ -19,7 +19,7 @@ import {
   type MetricKey,
   type MetricsState,
 } from "@/lib/health-metrics";
-import { connectHealthConnect, healthConnectInfo, openHealthConnectPermissions, readTodayMetrics, type HealthConnectInfo } from "@/lib/health-connect";
+import { connectHealthConnect, disconnectHealthConnect, healthConnectInfo, openHealthConnectPermissions, readTodayMetrics, resyncHealthConnect, type HealthConnectInfo } from "@/lib/health-connect";
 
 const palette = { canvas: "#08182B", card: "#0A1D32", raised: "#0D2033", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56", amber: "#F2C14E", coral: "#EF5350", purple: "#B7A6FF" };
 
@@ -155,73 +155,111 @@ export function HealthMetricsPanel({ t, onOpenWatchGuide }: { t: (ar: string, en
         </Pressable>
       ) : null}
 
-      <View style={styles.grid}>
+      {/* قايمة مختصرة: كل قراية سطر واحد، والضغط عليه يفتح تفاصيلها والإدخال اليدوي. */}
+      <View style={styles.list}>
         {METRIC_ORDER.map((key) => {
           const reading = metrics[key];
           const missing = isMissing(reading);
-          // «مفيش بيانات» و«مش مسموح» مش حاجة واحدة: الأولى معناها مفيش مصدر سجّل الرقم،
-          // والتانية معناها إن إذن النوع ده مقفول فمش بنقرا منه أصلًا.
+          // «مفيش بيانات» و«مش مسموح» و«مش متاح من ساعتك» تلات حالات مختلفة:
+          // الإذن مقفول، ولا الساعة/تطبيقها مش بيبعت النوع ده أصلًا، ولا مفيش قراية.
           const denied = missing && !unavailable && (info?.missing ?? []).includes(key);
+          const notFromWatch = missing && !denied && (connectedAll || partial);
+          const open = editing === key;
+          const stateText = denied
+            ? t("مش مسموح", "Not allowed")
+            : notFromWatch
+              ? t("مش متاح من ساعتك", "Not sent by your watch")
+              : missing
+                ? t("مفيش بيانات", "No data")
+                : null;
           return (
-            <Pressable
-              key={key}
-              onPress={() => {
-                setEditing(key);
-                setEditError(null);
-                setDraft(missing ? "" : String(Math.round((reading?.value ?? 0) * 10) / 10));
-              }}
-              accessibilityLabel={`${t(METRIC_LABELS[key].ar, METRIC_LABELS[key].en)} — ${t("أضف بنفسك", "Add it yourself")}`}
-              style={({ pressed }) => [styles.tile, editing === key && styles.tileOn, pressed && styles.pressed]}
-            >
-              <View style={styles.tileTop}>
-                <MaterialIcons name={ICONS[key]} size={13} color={missing ? palette.muted : palette.cyan} />
-                <Text style={styles.tileLabel}>{t(METRIC_LABELS[key].ar, METRIC_LABELS[key].en)}</Text>
-              </View>
-              {missing ? (
-                <Text style={styles.tileValueMissing} numberOfLines={1}>
-                  {denied ? t("مش مسموح", "Not allowed") : t("مفيش بيانات", "No data")}
-                </Text>
-              ) : (
-                <View style={styles.tileValueRow}>
-                  <Text style={styles.tileValue} numberOfLines={1}>{metricTileText(key, reading?.value ?? null)}</Text>
-                  <Text style={styles.tileUnit}>{metricUnitLabel(key, true)}</Text>
+            <View key={key}>
+              <Pressable
+                onPress={() => {
+                  if (open) {
+                    setEditing(null);
+                    setEditError(null);
+                    return;
+                  }
+                  setEditing(key);
+                  setEditError(null);
+                  setDraft(missing ? "" : String(Math.round((reading?.value ?? 0) * 10) / 10));
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`${t(METRIC_LABELS[key].ar, METRIC_LABELS[key].en)} — ${stateText ?? metricTileText(key, reading?.value ?? null)}`}
+                style={({ pressed }) => [styles.row, open && styles.rowOn, pressed && styles.pressed]}
+              >
+                <MaterialIcons name="expand-more" size={18} color={palette.muted} style={open ? styles.chevronOpen : undefined} />
+                <View style={styles.rowBody}>
+                  <Text style={styles.rowLabel}>{t(METRIC_LABELS[key].ar, METRIC_LABELS[key].en)}</Text>
+                  <Text style={styles.rowSource} numberOfLines={1}>
+                    {missing ? t("اضغط تضيفه بإيدك", "Tap to add it yourself") : metricSourceLabel(reading?.source ?? null, true)}
+                  </Text>
                 </View>
-              )}
-              <Text style={styles.tileSource} numberOfLines={2}>
-                {missing
-                  ? denied
-                    ? t("الإذن مقفول", "Permission off")
-                    : t("مفيش مصدر سجّل الرقم", "No source recorded it")
-                  : metricSourceLabel(reading?.source ?? null, true)}
-              </Text>
-            </Pressable>
+                {missing ? (
+                  <Text style={styles.rowMissing} numberOfLines={1}>{stateText}</Text>
+                ) : (
+                  <View style={styles.rowValueWrap}>
+                    <Text style={styles.rowValue} numberOfLines={1}>{metricTileText(key, reading?.value ?? null)}</Text>
+                    <Text style={styles.rowUnit}>{metricUnitLabel(key, true)}</Text>
+                  </View>
+                )}
+                <MaterialIcons name={ICONS[key]} size={17} color={missing ? palette.muted : palette.cyan} />
+              </Pressable>
+              {open ? (
+                <View style={styles.detail}>
+                  <Text style={styles.detailLine}>
+                    {denied
+                      ? t("إذن النوع ده مقفول في Health Connect. افتح الأذونات واسمح له.", "This type is not allowed in Health Connect. Open permissions and allow it.")
+                      : notFromWatch
+                        ? t("Health Connect متوصل، بس مفيش قراية من النوع ده. غالبًا تطبيق ساعتك مش بيبعت النوع ده، أو لسه مزامنش النهاردة.", "Health Connect is connected, but nothing recorded this type. Your watch app may not send it, or it has not synced today.")
+                        : missing
+                          ? t("مفيش مصدر سجّل الرقم. اكتبه بإيدك تحت.", "No source recorded it. Add it yourself below.")
+                          : t("المصدر مكتوب تحت الرقم، والأرقام بتتقرا على تليفونك.", "The source is shown with the number, and everything is read on your phone.")}
+                  </Text>
+                  <View style={styles.editRow}>
+                    <Text style={styles.editLabel}>{t("أضف بنفسك", "Add yourself")}</Text>
+                    <TextInput
+                      value={draft}
+                      onChangeText={(next) => {
+                        setDraft(next);
+                        if (editError) setEditError(null);
+                      }}
+                      keyboardType="numeric"
+                      placeholder={key === "sleep" ? t("بالدقايق", "in minutes") : t("الرقم", "value")}
+                      placeholderTextColor={palette.muted}
+                      style={styles.input}
+                    />
+                    <Pressable onPress={() => void commit(key)} style={({ pressed }) => [styles.saveBtn, pressed && styles.pressed]}>
+                      <Text style={styles.saveText}>{t("حفظ", "Save")}</Text>
+                    </Pressable>
+                  </View>
+                  {editError ? <Text style={styles.editError}>{editError}</Text> : null}
+                </View>
+              ) : null}
+            </View>
           );
         })}
       </View>
 
-      {editing ? (
-        <View style={styles.editWrap}>
-          <View style={styles.editRow}>
-            <Text style={styles.editLabel}>{t(METRIC_LABELS[editing].ar, METRIC_LABELS[editing].en)}</Text>
-            <TextInput
-              value={draft}
-              onChangeText={(next) => {
-                setDraft(next);
-                if (editError) setEditError(null);
-              }}
-              keyboardType="numeric"
-              placeholder={editing === "sleep" ? t("بالدقايق", "in minutes") : t("الرقم", "value")}
-              placeholderTextColor={palette.muted}
-              style={styles.input}
-              autoFocus
-            />
-            <Pressable onPress={() => void commit(editing)} style={({ pressed }) => [styles.saveBtn, pressed && styles.pressed]}>
-              <Text style={styles.saveText}>{t("حفظ", "Save")}</Text>
-            </Pressable>
-          </View>
-          {editError ? <Text style={styles.editError}>{editError}</Text> : null}
-        </View>
-      ) : null}
+      <View style={styles.actions}>
+        <Pressable
+          onPress={() => { void (async () => { setBusy(true); try { const next = await disconnectHealthConnect(); setInfo(next); setConnected({ ...EMPTY_METRICS }); } finally { setBusy(false); } })(); }}
+          disabled={busy || unavailable || status === "not-connected"}
+          style={({ pressed }) => [styles.actionBtn, (busy || unavailable || status === "not-connected") && styles.disabled, pressed && styles.pressed]}
+        >
+          <MaterialIcons name="link-off" size={15} color={palette.coral} />
+          <Text style={styles.actionDanger}>{t("فصل الاتصال", "Disconnect")}</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => { void (async () => { setBusy(true); try { const result = await resyncHealthConnect(); setInfo(result.info); setConnected(result.metrics); } finally { setBusy(false); } })(); }}
+          disabled={busy || unavailable}
+          style={({ pressed }) => [styles.actionBtn, (busy || unavailable) && styles.disabled, pressed && styles.pressed]}
+        >
+          <MaterialIcons name="sync" size={15} color={palette.cyan} />
+          <Text style={styles.actionText}>{t("إعادة المزامنة من الأول", "Full resync")}</Text>
+        </Pressable>
+      </View>
 
       <Text style={styles.privacy}>{t("كل الأرقام بتتقرا على تليفونك ومابتتبعتش لأي سيرفر.", "Everything is read on your phone and never sent to a server.")}</Text>
     </View>
@@ -243,7 +281,23 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.6 },
   pressed: { opacity: 0.85 },
   // تسع بطاقات مش بتدخل في صف واحد على الموبايل، فبتتوزع تلاتة في السطر.
-  grid: { flexDirection: "row-reverse", flexWrap: "wrap", gap: 6 },
+  list: { gap: 6 },
+  row: { flexDirection: "row-reverse", alignItems: "center", gap: 8, backgroundColor: palette.raised, borderRadius: 11, borderWidth: 1, borderColor: palette.border, paddingVertical: 9, paddingHorizontal: 10 },
+  rowOn: { borderColor: palette.cyan },
+  rowBody: { flex: 1, gap: 1 },
+  rowLabel: { color: palette.ink, fontSize: 12.5, fontWeight: "800", textAlign: "right" },
+  rowSource: { color: palette.muted, fontSize: 9.5, textAlign: "right" },
+  rowValueWrap: { flexDirection: "row-reverse", alignItems: "baseline", gap: 3 },
+  rowValue: { color: palette.emerald, fontSize: 15, fontWeight: "800", textAlign: "right" },
+  rowUnit: { color: palette.muted, fontSize: 9 },
+  rowMissing: { color: palette.muted, fontSize: 10.5, fontWeight: "700", textAlign: "right" },
+  chevronOpen: { transform: [{ rotate: "180deg" }] },
+  detail: { marginTop: 4, marginBottom: 2, padding: 10, borderRadius: 11, borderWidth: 1, borderColor: palette.border, backgroundColor: "rgba(45,212,191,0.05)", gap: 8 },
+  detailLine: { color: palette.muted, fontSize: 10.5, lineHeight: 16, textAlign: "right" },
+  actions: { flexDirection: "row-reverse", gap: 8 },
+  actionBtn: { flex: 1, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 10, borderRadius: 11, borderWidth: 1, borderColor: palette.border },
+  actionText: { color: palette.cyan, fontSize: 11.5, fontWeight: "800" },
+  actionDanger: { color: palette.coral, fontSize: 11.5, fontWeight: "800" },
   tile: { flexBasis: "31%", flexGrow: 1, backgroundColor: palette.raised, borderRadius: 11, borderWidth: 1, borderColor: palette.border, paddingVertical: 8, paddingHorizontal: 7, gap: 2 },
   tileOn: { borderColor: palette.cyan },
   tileTop: { flexDirection: "row-reverse", alignItems: "center", gap: 4 },

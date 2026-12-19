@@ -129,6 +129,35 @@ export async function connectHealthConnect(): Promise<HealthConnectInfo> {
   }
 }
 
+/**
+ * «فصل الاتصال»: بيسحب إذن التطبيق من Health Connect. لو الإصدار المتسطّب من المكتبة مابيدعمش
+ * السحب المباشر، بنفتح شاشة أذونات Health Connect عشان المستخدم يشيلها من هناك بنفسه.
+ */
+export async function disconnectHealthConnect(): Promise<HealthConnectInfo> {
+  const mod = loadModule() as (NonNullable<ReturnType<typeof loadModule>> & { revokePermissions?: (permissions: HealthPermission[]) => Promise<void> }) | null;
+  if (!mod) return describe([], false);
+  try {
+    if (typeof mod.revokePermissions === "function") {
+      await mod.revokePermissions(METRIC_ORDER.map((key) => METRIC_PERMISSIONS[key]));
+    } else {
+      mod.openHealthConnectSettings();
+    }
+  } catch {
+    // سحب الإذن رفضه النظام: بنرجع الحالة الحقيقية زي ما هي.
+  }
+  return healthConnectInfo();
+}
+
+/**
+ * «إعادة المزامنة من الأول»: بيعيد طلب الإذن (فHealth Connect بيراجع مصادره من جديد) وبعدها
+ * بيقرا اليوم كله من الصفر بدل ما يعتمد على أي قراية قديمة.
+ */
+export async function resyncHealthConnect(now = new Date()): Promise<{ info: HealthConnectInfo; metrics: MetricsState }> {
+  const info = await connectHealthConnect();
+  const metrics = await readTodayMetrics(now);
+  return { info, metrics };
+}
+
 export function openHealthConnectPermissions() {
   const mod = loadModule();
   try {
