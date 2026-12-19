@@ -546,8 +546,31 @@ scroll_until() {
 }
 
 close_tool() {
-  tap_text "إغلاق" >/dev/null 2>&1 || true
+  tap_label "إغلاق" 3 >/dev/null 2>&1 || true
   sleep 2
+}
+
+# نفس tap_text بس بيعيد الـdump كذا مرة: الـdump بيفشل وقت الأنيميشن، وساعتها الزر بيبان
+# موجود في اللوج ومش بيتضغط أصلًا.
+tap_label() {
+  local label="$1"
+  local tries="${2:-5}"
+  local i=0
+  while [ "$i" -lt "$tries" ]; do
+    refresh_dump
+    local point
+    point=$(python3 /tmp/find_text.py "$label" 2>/dev/null)
+    if [ -n "$point" ]; then
+      echo "tap '$label' at $point"
+      adb shell input tap $point
+      sleep 2
+      return 0
+    fi
+    sleep 1
+    i=$((i + 1))
+  done
+  echo "NOT TAPPED: $label"
+  return 1
 }
 
 echo "== العبادة: أدوات جديدة =="
@@ -559,7 +582,7 @@ scroll_until "حاسبة الزكاة" 12 || true
 shot 1001-worship-tools
 dump_texts
 
-if tap_text "حاسبة الزكاة"; then
+if tap_label "حاسبة الزكاة"; then
   sleep 3
   recover_app
   shot 1002-zakat-empty
@@ -578,7 +601,7 @@ fi
 
 recover_app
 scroll_until "ختمة القرآن" 10 || true
-if tap_text "ختمة القرآن"; then
+if tap_label "ختمة القرآن"; then
   sleep 3
   recover_app
   shot 1004-khatma
@@ -588,7 +611,7 @@ fi
 
 recover_app
 scroll_until "متابعة الصيام" 10 || true
-if tap_text "متابعة الصيام"; then
+if tap_label "متابعة الصيام"; then
   sleep 3
   recover_app
   shot 1005-fasting
