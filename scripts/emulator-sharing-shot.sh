@@ -213,7 +213,7 @@ type_into_tall() {
   adb shell am broadcast -a ADB_INPUT_TEXT --es msg "$text" >/dev/null 2>&1 || adb shell input text "$text"
   sleep 1
   unicode_off
-  adb shell input keyevent 111 >/dev/null 2>&1 || true
+  hide_keyboard
   sleep 1
   return 0
 }
@@ -244,7 +244,7 @@ fill_edit() {
   adb shell input text "$text"
   sleep 1
   # Drop the keyboard again so the next field is not hidden behind it.
-  adb shell input keyevent 111 >/dev/null 2>&1 || true
+  hide_keyboard
   sleep 1
   return 0
 }
@@ -545,10 +545,13 @@ scroll_until() {
   return 1
 }
 
-# يقفل الكيبورد بس (مش بيقفل الشاشة زي زرار الرجوع).
+# يقفل الكيبورد بس لما يكون ظاهر فعلاً. زرار ESC/الرجوع بيقفل الشاشة نفسها لو الكيبورد مش ظاهر،
+# فبنبص على حالة الـIME الأول.
 hide_keyboard() {
-  adb shell input keyevent 111 >/dev/null 2>&1 || true
-  sleep 1
+  if adb shell dumpsys input_method 2>/dev/null | grep -q "mInputShown=true"; then
+    adb shell input keyevent 4 >/dev/null 2>&1 || true
+    sleep 1
+  fi
 }
 
 close_tool() {
@@ -626,7 +629,7 @@ if tap_label "المشترك"; then
   fill_edit 2 "friend_test_$(date +%s)@omnilife.test"
   hide_keyboard
   sleep 1
-  adb shell input keyevent 111 >/dev/null 2>&1 || true
+  hide_keyboard
   sleep 1
   # الزرار بيقع تحت الكيبورد أو الـdump بيرجع قديم؛ بنعيد الـdump والضغط لحد ما الدعوة تتعمل.
   submit_invite() {

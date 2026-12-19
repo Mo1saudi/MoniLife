@@ -213,7 +213,7 @@ type_into_tall() {
   adb shell am broadcast -a ADB_INPUT_TEXT --es msg "$text" >/dev/null 2>&1 || adb shell input text "$text"
   sleep 1
   unicode_off
-  adb shell input keyevent 111 >/dev/null 2>&1 || true
+  hide_keyboard
   sleep 1
   return 0
 }
@@ -244,7 +244,7 @@ fill_edit() {
   adb shell input text "$text"
   sleep 1
   # Drop the keyboard again so the next field is not hidden behind it.
-  adb shell input keyevent 111 >/dev/null 2>&1 || true
+  hide_keyboard
   sleep 1
   return 0
 }
@@ -545,10 +545,23 @@ scroll_until() {
   return 1
 }
 
-# يقفل الكيبورد بس (مش بيقفل الشاشة زي زرار الرجوع).
+# يقفل الكيبورد بس لما يكون ظاهر فعلاً. زرار ESC/الرجوع بيقفل الشاشة نفسها لو الكيبورد مش ظاهر،
+# فبنبص على حالة الـIME الأول.
 hide_keyboard() {
-  adb shell input keyevent 111 >/dev/null 2>&1 || true
-  sleep 1
+  if adb shell dumpsys input_method 2>/dev/null | grep -q "mInputShown=true"; then
+    adb shell input keyevent 4 >/dev/null 2>&1 || true
+    sleep 1
+  fi
+}
+
+# يرجّع القايمة لأولها قبل ما ندوّر على بند في الشريط اللي فوق.
+scroll_top() {
+  local i=0
+  while [ "$i" -lt 4 ]; do
+    adb shell input swipe 540 500 540 1500 180 >/dev/null 2>&1 || true
+    sleep 1
+    i=$((i + 1))
+  done
 }
 
 close_tool() {
@@ -647,6 +660,7 @@ else
 fi
 
 recover_app
+scroll_top
 if tap_label "مقارنة الشهور" 6 || tap_label "مقارنة" 4; then
   sleep 3
   recover_app
