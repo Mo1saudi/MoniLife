@@ -9,6 +9,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { scryptSync, timingSafeEqual } from "crypto";
 import * as db from "./db";
+import { createShareInvite, listShareInvitesFor, respondToShareInvite, setShareSettled } from "./share-store";
 import { dispatchNotificationCampaign, sendSubscriptionGrantPush, sendSubscriptionStatusPush } from "./notification-campaign-service";
 import { sectionForCategory, serializeMutedSections } from "../shared/notification-sections.js";
 import { isNotificationScreen } from "../shared/notification-screens.js";
@@ -294,6 +295,46 @@ export const appRouter = router({
       });
       return { message: message.replace(/\s+/g, " ").trim().slice(0, 180) };
     }),
+  }),
+  /**
+   * المشاركة بين اتنين: مصروف يتقسم أو مهمة تتبعت لحد.
+   * مفيش أي مشاركة قبل ما الدعوة تتحول accepted — والدعوة بتوصل بكود/لينك للإيميل أو الموبايل.
+   */
+  sharing: router({
+    create: protectedProcedure
+      .input(z.object({
+        kind: z.enum(["expense", "task"]),
+        target: z.string().trim().min(3).max(320),
+        payload: z.record(z.string(), z.unknown()),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const { email } = requireSignedInIdentity(ctx);
+        const invite = await createShareInvite({ ownerEmail: email, kind: input.kind, payload: input.payload, target: input.target });
+        if (!invite) throw new TRPCError({ code: "BAD_REQUEST", message: "Enter a valid email or mobile number." });
+        return invite;
+      }),
+    list: protectedProcedure.query(async ({ ctx }) => {
+      const { email } = requireSignedInIdentity(ctx);
+      const profile = await db.getManualProfileByEmail(email).catch(() => null);
+      return listShareInvitesFor({ email, phone: profile?.phone ?? null });
+    }),
+    respond: protectedProcedure
+      .input(z.object({ code: z.string().trim().min(4).max(16), accept: z.boolean() }))
+      .mutation(async ({ ctx, input }) => {
+        const { email } = requireSignedInIdentity(ctx);
+        const profile = await db.getManualProfileByEmail(email).catch(() => null);
+        const invite = await respondToShareInvite({ code: input.code, email, phone: profile?.phone ?? null, accept: input.accept });
+        if (!invite) throw new TRPCError({ code: "NOT_FOUND", message: "This invite is not yours or no longer exists." });
+        return invite;
+      }),
+    settle: protectedProcedure
+      .input(z.object({ shareId: z.string().min(4).max(64), email: z.string().email(), settled: z.boolean() }))
+      .mutation(async ({ ctx, input }) => {
+        const requester = requireSignedInIdentity(ctx);
+        const ok = await setShareSettled({ shareId: input.shareId, email: input.email, settled: input.settled, requesterEmail: requester.email });
+        if (!ok) throw new TRPCError({ code: "FORBIDDEN", message: "Only a participant of an accepted share can settle it." });
+        return { ok: true } as const;
+      }),
   }),
   manualAuth: router({
     // The public registration contract currently has no request-IP field and

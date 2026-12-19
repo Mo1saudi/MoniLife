@@ -131,6 +131,7 @@ import { scheduleAdhanFromSettings } from "@/lib/adhan-alarms";
 import { DirectionProvider, setDirectionLanguage, TextScaleProvider } from "@/components/omni-text";
 import { loadTextScale, saveTextScale, type TextScale } from "@/lib/text-scale";
 import { AppLockGate } from "@/components/app-lock-gate";
+import { SharingView } from "@/components/sharing-view";
 import * as ImagePicker from "expo-image-picker";
 import { loadPrivacyPreferences, savePrivacyPreferences, DEFAULT_PRIVACY_PREFERENCES, type PrivacyPreferences } from "@/lib/privacy-guard";
 import { loadFocusMode, saveFocusMode } from "@/lib/focus-mode";
@@ -473,6 +474,7 @@ export function OmniLifeCenter() {
   const [textScale, setTextScale] = useState<TextScale>("normal");
   const [privacyPrefs, setPrivacyPrefs] = useState<PrivacyPreferences>(DEFAULT_PRIVACY_PREFERENCES);
   const [focusMode, setFocusMode] = useState(false);
+  const [sharingOpen, setSharingOpen] = useState(false);
   useEffect(() => {
     void loadTextScale().then(setTextScale);
     void loadPrivacyPreferences().then(setPrivacyPrefs);
@@ -1049,6 +1051,10 @@ export function OmniLifeCenter() {
   const wheelAverage = Math.round(Object.values(wheel).reduce((sum, value) => sum + value, 0) / Object.keys(wheel).length);
   const auditQuery = trpc.admin.audit.list.useQuery(undefined, { enabled: isAdminDataScreen, staleTime: 60_000 });
   const recordAuditMutation = trpc.admin.audit.record.useMutation({ onSuccess: () => { void auditQuery.refetch(); } });
+  // المشاركة: كل حاجة بتمر على السيرفر، ومفيش مشاركة قبل القبول.
+  const shareCreateMutation = trpc.sharing.create.useMutation();
+  const shareRespondMutation = trpc.sharing.respond.useMutation();
+  const shareListQuery = trpc.sharing.list.useQuery(undefined, { enabled: sharingOpen, retry: false });
   const registerRemoteDeviceMutation = trpc.notifications.registerDevice.useMutation();
   const recordCampaignLinkClick = trpc.notifications.recordCampaignLinkClick.useMutation().mutateAsync;
   const setMutedSectionsMutation = trpc.notifications.setMutedSections.useMutation();
@@ -2689,7 +2695,7 @@ export function OmniLifeCenter() {
     : screen === "fitness" ? <FitnessView t={t} state={fitness} onChange={updateFitness} />
     : screen === "projects" ? <ProjectsView t={t} projects={projects} onChange={updateProjects} tasks={tasks.map((task) => ({ id: task.id, title: task.title, done: task.done, project: task.project }))} onOpenTasks={() => setScreen("tasks")} onAddTaskToProject={(projectName, title) => { const id = `task-${Date.now()}`; setTasks((current) => [{ id, title, detail: t("مهمة تابعة لمشروع", "Task inside a project"), energy: "medium", priority: "medium", done: false, reschedules: 0, project: projectName, createdAt: new Date().toISOString() }, ...current]); setToast(t("المهمة اتضافت جوه المشروع.", "Task added inside the project.")); }} />
     : screen === "health" ? <HealthView t={t} scope={snapshotScope} health={health} onHealthChange={updateHealth} fitness={fitness} onFitnessChange={updateFitness} onScheduleMedication={scheduleMedicationReminder} onScheduleAppointment={scheduleAppointmentReminder} onOpenWatchGuide={() => setScreen("connectWatch")} />
-    : screen === "me" ? <MeHubView t={t} name={manualProfile?.fullName ?? user?.email ?? ""} counts={{ tasks: tasks.filter((task) => !task.done).length, habits: habits.length }} onOpen={(target) => setScreen(target)} />
+    : screen === "me" ? <MeHubView t={t} name={manualProfile?.fullName ?? user?.email ?? ""} counts={{ tasks: tasks.filter((task) => !task.done).length, habits: habits.length }} onOpen={(target) => setScreen(target)} onOpenSharing={() => setSharingOpen(true)} />
     : screen === "habits" ? <HabitsView t={t} isArabic={isArabic} section={habitSection} setSection={setHabitSection} habits={habits} completionCounts={todayHabitCounts} isPremium={hasPlanningPremium} wheel={wheel} setWheel={setWheel} average={wheelAverage} zenRunning={zenRunning} zenSeconds={zenSeconds} onToggleZen={() => setZenRunning((running) => !running)} onResetZen={() => { setZenRunning(false); setZenSeconds(25 * 60); }} onComplete={completeHabit} onEmergency={(id) => setHabits((current) => current.map((habit) => habit.id === id ? { ...habit, emergency: !habit.emergency } : habit))} onDelete={confirmHabitDeletion} onAdd={() => setPlannerMode("habit")} />
     : screen === "finance" ? <><FinanceSectionNav t={t} onOpenWealth={() => setScreen("wealth")} onOpenAsk={() => setScreen("askMoney")} onOpenReport={() => setScreen("monthlyReport")} /><FinanceView t={t} tab="cashflow" setTab={() => undefined} pendingCard={<PendingBankNotificationsCard t={t} money={(amount: number) => t(`\u2066${amount.toLocaleString("ar-EG-u-nu-latn")}\u2069 ج.م`, `${amount.toLocaleString("en-US")} EGP`)} onResolve={resolveBankNotification} />} subs={subs} ideas={ideas} contacts={contacts} onOpenIdeas={() => setScreen("ideas")} onOpenRelationships={() => setScreen("relationships")} onImportContact={() => { void handleImportContact(); }} importingContact={isImportingContact} onToggleWaste={(id) => setSubs((current) => current.map((sub) => sub.id === id ? { ...sub, wasteful: !sub.wasteful } : sub))} onDelete={confirmRecurringFinanceDeletion} onAddRecurring={openRecurringFinanceEditor} onEditRecurring={editRecurringFinance} onToggleRecurringReminder={toggleRecurringFinanceReminder} onConvert={(idea) => { setTasks((current) => [{ id: `task-${Date.now()}`, title: idea.title, detail: idea.detail, energy: "medium", priority: "high", done: false, reschedules: 0 }, ...current]); setIdeas((current) => current.map((item) => item.id === idea.id ? { ...item, archived: true } : item)); setToast(t("تحولت الفكرة إلى مهمة في قائمة العمل.", "Idea converted to a task.")); }} onArchive={(id) => setIdeas((current) => current.map((idea) => idea.id === id ? { ...idea, archived: true } : idea))} onAdd={openDailyExpenseComposer} smsTracker={{ enabled: smsTrackerEnabled, dailyLimit: smsDailyLimit, scanning: isSmsScanRunning, onToggle: toggleBankSmsTracker, onDailyLimitChange: setSmsDailyLimit, onScan: () => { void importBankSmsTransactions(); }, summary: smsScanSummary }} /></>
     : screen === "ideas" ? <FinanceView t={t} tab="ideas" setTab={() => undefined} subs={subs} ideas={ideas} contacts={contacts} onOpenIdeas={() => undefined} onOpenRelationships={() => setScreen("relationships")} onImportContact={() => { void handleImportContact(); }} importingContact={isImportingContact} onToggleWaste={(id) => setSubs((current) => current.map((sub) => sub.id === id ? { ...sub, wasteful: !sub.wasteful } : sub))} onDelete={confirmRecurringFinanceDeletion} onAddRecurring={openRecurringFinanceEditor} onConvert={(idea) => { setTasks((current) => [{ id: `task-${Date.now()}`, title: idea.title, detail: idea.detail, energy: "medium", priority: "high", done: false, reschedules: 0 }, ...current]); setIdeas((current) => current.map((item) => item.id === idea.id ? { ...item, archived: true } : item)); setToast(t("تحولت الفكرة إلى مهمة في قائمة العمل.", "Idea converted to a task.")); }} onArchive={(id) => setIdeas((current) => current.map((idea) => idea.id === id ? { ...idea, archived: true } : idea))} onAdd={() => setComposer("idea")} />
@@ -2958,6 +2964,15 @@ export function OmniLifeCenter() {
         </Modal>
       </View>
     </ScreenContainer>
+          <SharingView
+            visible={sharingOpen}
+            isArabic={isArabic}
+            myEmail={snapshotScope}
+            onClose={() => setSharingOpen(false)}
+            onCreate={async (input) => (await shareCreateMutation.mutateAsync(input)) as never}
+            onList={async () => (await shareListQuery.refetch()).data ?? []}
+            onRespond={async (input) => (await shareRespondMutation.mutateAsync(input)) as never}
+          />
         </AppLockGate>
       </TextScaleProvider>
     </DirectionProvider>

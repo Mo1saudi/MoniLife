@@ -1,0 +1,166 @@
+import { and, desc, eq, or } from "drizzle-orm";
+
+import { getDb } from "@/server/db";
+import { shareInvites, shareParticipants, type ShareInvite } from "@/drizzle/schema";
+import { generateShareCode, parseInviteTarget, type ShareKind } from "@/lib/sharing";
+
+/**
+ * وصول قاعدة البيانات للمشاركة (مصروف مشترك / مهمة مشتركة).
+ * القاعدة الحاكمة: مفيش أي مشاركة قبل ما الدعوة تتحول accepted.
+ */
+
+export type ShareInviteView = {
+  id: string;
+  code: string;
+  kind: ShareKind;
+  ownerEmail: string;
+  targetKind: "email" | "phone";
+  targetValue: string;
+  status: ShareInvite["status"];
+  payload: unknown;
+  createdAt: string;
+  respondedAt: string | null;
+  acceptedByEmail: string | null;
+  participants: Array<{ email: string; shareAmount: number | null; settled: boolean }>;
+};
+
+function toView(invite: ShareInvite, participants: Array<{ email: string; shareAmount: string | null; settled: boolean }>): ShareInviteView {
+  let payload: unknown = null;
+  try {
+    payload = JSON.parse(invite.payloadJson);
+  } catch {
+    payload = null;
+  }
+  return {
+    id: invite.id,
+    code: invite.code,
+    kind: invite.kind,
+    ownerEmail: invite.ownerEmail,
+    targetKind: invite.targetKind,
+    targetValue: invite.targetValue,
+    status: invite.status,
+    payload,
+    createdAt: invite.createdAt instanceof Date ? invite.createdAt.toISOString() : String(invite.createdAt),
+    respondedAt: invite.respondedAt ? (invite.respondedAt instanceof Date ? invite.respondedAt.toISOString() : String(invite.respondedAt)) : null,
+    acceptedByEmail: invite.acceptedByEmail ?? null,
+    participants: participants.map((row) => ({
+      email: row.email,
+      shareAmount: row.shareAmount === null ? null : Number(row.shareAmount),
+      settled: row.settled,
+    })),
+  };
+}
+
+async function participantsFor(shareId: string) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(shareParticipants).where(eq(shareParticipants.shareId, shareId));
+}
+
+export async function createShareInvite(input: { ownerEmail: string; kind: ShareKind; payload: unknown; target: string }): Promise<ShareInviteView | null> {
+  const db = await getDb();
+  if (!db) return null;
+  const parsed = parseInviteTarget(input.target);
+  if (!parsed) return null;
+
+  const id = `share-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const code = generateShareCode();
+  await db.insert(shareInvites).values({
+    id,
+    code,
+    ownerEmail: input.ownerEmail.toLowerCase(),
+    kind: input.kind,
+    payloadJson: JSON.stringify(input.payload ?? {}),
+    targetKind: parsed.kind,
+    targetValue: parsed.value,
+    status: "pending",
+  });
+  const rows = await db.select().from(shareInvites).where(eq(shareInvites.id, id));
+  return rows[0] ? toView(rows[0], []) : null;
+}
+
+/** كل الدعوات اللي أنا بعتها، واللي متوجهة لإيميلي أو رقمي، بترتيب الأحدث. */
+export async function listShareInvitesFor(input: { email: string; phone?: string | null }): Promise<ShareInviteView[]> {
+  const db = await getDb();
+  if (!db) return [];
+  const email = input.email.toLowerCase();
+  const phone = input.phone?.trim();
+  const rows = await db
+    .select()
+    .from(shareInvites)
+    .where(
+      phone
+        ? or(eq(shareInvites.ownerEmail, email), eq(shareInvites.targetValue, email), eq(shareInvites.targetValue, phone))
+        : or(eq(shareInvites.ownerEmail, email), eq(shareInvites.targetValue, email)),
+    )
+    .orderBy(desc(shareInvites.createdAt))
+    .limit(50);
+
+  const views: ShareInviteView[] = [];
+  for (const row of rows) {
+    views.push(toView(row, await participantsFor(row.id)));
+  }
+  return views;
+}
+
+export async function respondToShareInvite(input: { code: string; email: string; phone?: string | null; accept: boolean }): Promise<ShareInviteView | null> {
+  const db = await getDb();
+  if (!db) return null;
+  const code = input.code.trim().toUpperCase();
+  const rows = await db.select().from(shareInvites).where(eq(shareInvites.code, code));
+  const invite = rows[0];
+  if (!invite) return null;
+
+  const email = input.email.toLowerCase();
+  // الدعوة متوجهة لحد معيّن: يا صاحبها يا اللي اتبعتت له، ومفيش حد تالت.
+  const isOwner = invite.ownerEmail === email;
+  const isTarget = invite.targetValue === email || (Boolean(input.phone) && invite.targetValue === input.phone);
+  if (!isOwner && !isTarget) return null;
+  if (invite.status !== "pending") return toView(invite, await participantsFor(invite.id));
+
+  const status = input.accept ? "accepted" : "declined";
+  await db
+    .update(shareInvites)
+    .set({ status, acceptedByEmail: input.accept ? email : null, respondedAt: new Date() })
+    .where(eq(shareInvites.id, invite.id));
+
+  if (input.accept) {
+    const existing = await db
+      .select()
+      .from(shareParticipants)
+      .where(and(eq(shareParticipants.shareId, invite.id), eq(shareParticipants.email, email)));
+    if (existing.length === 0) {
+      const payload = (() => {
+        try {
+          return JSON.parse(invite.payloadJson) as { amount?: number; people?: number };
+        } catch {
+          return {};
+        }
+      })();
+      const people = Math.max(2, Math.floor(payload.people ?? 2));
+      const total = Number(payload.amount ?? 0);
+      const shareAmount = invite.kind === "expense" && total > 0 ? (Math.round((total / people) * 100) / 100).toFixed(2) : null;
+      await db.insert(shareParticipants).values({ shareId: invite.id, email, shareAmount });
+    }
+  }
+
+  const updated = await db.select().from(shareInvites).where(eq(shareInvites.id, invite.id));
+  return updated[0] ? toView(updated[0], await participantsFor(invite.id)) : null;
+}
+
+export async function setShareSettled(input: { shareId: string; email: string; settled: boolean; requesterEmail: string }): Promise<boolean> {
+  const db = await getDb();
+  if (!db) return false;
+  const rows = await db.select().from(shareInvites).where(eq(shareInvites.id, input.shareId));
+  const invite = rows[0];
+  if (!invite) return false;
+  const requester = input.requesterEmail.toLowerCase();
+  const email = input.email.toLowerCase();
+  if (invite.ownerEmail !== requester && email !== requester) return false;
+  if (invite.status !== "accepted") return false;
+  await db
+    .update(shareParticipants)
+    .set({ settled: input.settled })
+    .where(and(eq(shareParticipants.shareId, input.shareId), eq(shareParticipants.email, email)));
+  return true;
+}
