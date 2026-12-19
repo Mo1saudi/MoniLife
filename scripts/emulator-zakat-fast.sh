@@ -213,7 +213,7 @@ type_into_tall() {
   adb shell am broadcast -a ADB_INPUT_TEXT --es msg "$text" >/dev/null 2>&1 || adb shell input text "$text"
   sleep 1
   unicode_off
-  adb shell input keyevent 4 >/dev/null 2>&1 || true
+  adb shell input keyevent 111 >/dev/null 2>&1 || true
   sleep 1
   return 0
 }
@@ -244,7 +244,7 @@ fill_edit() {
   adb shell input text "$text"
   sleep 1
   # Drop the keyboard again so the next field is not hidden behind it.
-  adb shell input keyevent 4 >/dev/null 2>&1 || true
+  adb shell input keyevent 111 >/dev/null 2>&1 || true
   sleep 1
   return 0
 }
@@ -614,7 +614,7 @@ if tap_text_scroll "حاسبة الزكاة" 8; then
   fill_edit 1 "12"
   fill_edit 2 "4000"
   sleep 1
-  adb shell input keyevent 4 >/dev/null 2>&1 || true
+  adb shell input keyevent 111 >/dev/null 2>&1 || true
   sleep 1
   scroll_until "صافي اللي معاك" 10 || true
   sleep 1
