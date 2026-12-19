@@ -112,10 +112,10 @@ export async function respondToShareInvite(input: { code: string; email: string;
   if (!invite) return null;
 
   const email = input.email.toLowerCase();
-  // الدعوة متوجهة لحد معيّن: يا صاحبها يا اللي اتبعتت له، ومفيش حد تالت.
-  const isOwner = invite.ownerEmail === email;
+  // القبول والرفض للطرف اللي اتبعتت له الدعوة بس — صاحب الدعوة ميقدرش يقبلها لنفسه.
   const isTarget = invite.targetValue === email || (Boolean(input.phone) && invite.targetValue === input.phone);
-  if (!isOwner && !isTarget) return null;
+  if (!isTarget) return null;
+  if (invite.ownerEmail === email) return null;
   if (invite.status !== "pending") return toView(invite, await participantsFor(invite.id));
 
   const status = input.accept ? "accepted" : "declined";
