@@ -20,6 +20,7 @@ import {
 } from "@/components/mushaf-text-page";
 import { muyassarFor } from "@/lib/tafsir-data";
 import { QURAN_INDEX, surahMeta } from "@/lib/quran-data";
+import { searchQuran } from "@/lib/quran-search";
 import {
   AVERAGE_PAGE_BYTES,
   MUSHAF_PAGE_COUNT,
@@ -321,6 +322,10 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
       (item) => stripMarks(item.name).includes(term) || String(item.id) === term || arabicNumber(item.id) === term,
     );
   }, [surahQuery]);
+
+  // بحث في نص المصحف كله (مش أسماء السور بس). محلي بالكامل.
+  const [textQuery, setTextQuery] = useState("");
+  const textResults = useMemo(() => (textQuery.trim().length >= 2 ? searchQuran(textQuery, 25) : null), [textQuery]);
 
   const resumeTarget = lastOpened && lastOpened.page !== page ? lastOpened : null;
 
@@ -721,6 +726,34 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
                 <Text style={{ color: palette.onAccent, fontWeight: "800", fontSize: 12 }}>{t("افتح", "Open")}</Text>
               </Pressable>
             </View>
+            <TextInput
+              value={textQuery}
+              onChangeText={setTextQuery}
+              placeholder={t("دوّر في نص المصحف… (كلمة من آية)", "Search the Quran text… (a word from an ayah)")}
+              placeholderTextColor={palette.muted}
+              style={{ borderWidth: 1, borderColor: palette.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 9, color: palette.panelInk, textAlign: "right" }}
+            />
+            {textResults ? (
+              <ScrollView style={{ maxHeight: 300 }} showsVerticalScrollIndicator={false}>
+                {textResults.matches.length === 0 ? (
+                  <Text style={{ color: palette.muted, fontSize: 11, textAlign: "right", paddingVertical: 10 }}>{t("مفيش آية فيها الكلمة دي.", "No ayah contains that word.")}</Text>
+                ) : null}
+                {textResults.matches.map((match) => (
+                  <Pressable
+                    key={`${match.surahId}-${match.ayahNumber}`}
+                    onPress={() => {
+                      goTo(pageForSurah(match.surahId));
+                      setTextQuery("");
+                      setJumpOpen(false);
+                    }}
+                    style={{ paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border, gap: 4 }}
+                  >
+                    <Text style={{ color: palette.accent, fontSize: 10.5, fontWeight: "800", textAlign: "right" }}>{match.surahName} · {t(`آية ${arabicNumber(match.ayahNumber)}`, `Ayah ${match.ayahNumber}`)}</Text>
+                    <Text style={{ color: palette.panelInk, fontSize: 14, lineHeight: 26, textAlign: "right", writingDirection: "rtl" }}>{match.text}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            ) : null}
             <TextInput
               value={surahQuery}
               onChangeText={setSurahQuery}

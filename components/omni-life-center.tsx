@@ -93,6 +93,8 @@ import { loadManualMetrics, mergeMetrics } from "@/lib/health-metrics";
 import { readTodayMetrics } from "@/lib/health-connect";
 import { loadPrayerLog } from "@/lib/prayer-log";
 import { exportReportPdf } from "@/lib/pdf-report";
+import { exportFinancePdf } from "@/lib/finance-report";
+import { monthForecast, monthForecastAr } from "@/lib/month-forecast";
 import { selectTaskForPomodoro } from "@/lib/account-reset-focus-guards";
 import { buildFrictionSteps, filterLifeTasks } from "@/lib/omni-life-center-utils";
 import { cancelEveningBrainDumpReminder, cancelScheduledOmniNotification, configureOmniNotificationChannel, scheduleAutomaticOmniRoutineNotifications, scheduleEveningBrainDumpReminder, sendInstantHighPriorityNotification } from "@/lib/omni-notifications";
@@ -3217,9 +3219,52 @@ function MonthlyReportView({ t, entries, cashWithdrawals, money, onOpenFinance }
   const cashTotal = monthCash.reduce((total, entry) => total + entry.amount, 0);
   const monthLabel = now.toLocaleDateString(t("ar-EG-u-nu-latn", "en-GB"), { month: "long", year: "numeric" });
   const daysSoFar = Math.max(1, now.getDate());
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const forecast = monthForecast({ spent, dayOfMonth: daysSoFar, daysInMonth, budget: 0 });
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfNote, setPdfNote] = useState("");
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scrollContent}>
       <ScreenTitle title={t("التقرير الشهري", "Monthly report")} subtitle={monthLabel} />
+      <View style={monthlyReportStyles.cashCard}>
+        <View style={monthlyReportStyles.cashHead}>
+          <MaterialIcons name="insights" size={18} color="#2DD4BF" />
+          <Text style={monthlyReportStyles.cashTitle}>{t("توقع آخر الشهر", "End-of-month forecast")}</Text>
+        </View>
+        <Text style={monthlyReportStyles.cashValue}>{money(forecast.projectedTotal)}</Text>
+        <Text style={styles.cardCaption}>{monthForecastAr(forecast, money)}</Text>
+        <Text style={styles.cardCaption}>{t(`باقي ${forecast.remainingDays} يوم في الشهر.`, `${forecast.remainingDays} days left in the month.`)}</Text>
+      </View>
+      <Pressable
+        onPress={() => {
+          void (async () => {
+            setPdfBusy(true);
+            setPdfNote("");
+            try {
+              await exportFinancePdf({
+                monthLabel,
+                income: earned,
+                expenses: spent,
+                topCategories: report.map((item) => ({ name: item.category, amount: item.amount, share: item.share })),
+                recurring: entries.filter((entry) => entry.kind === "subscription" || entry.kind === "installment").slice(0, 12).map((entry) => ({ name: entry.title, amount: entry.amount, day: new Date(entry.recordedAt ?? now.toISOString()).getDate() })),
+                budget: 0,
+                projected: forecast.projectedTotal,
+              });
+              setPdfNote(t("الملف اتجهّز — اختار تطبيق تبعته منه.", "The file is ready — pick an app to send it with."));
+            } catch {
+              setPdfNote(t("التصدير مش متاح على الجهاز ده.", "Export is not available on this device."));
+            } finally {
+              setPdfBusy(false);
+            }
+          })();
+        }}
+        disabled={pdfBusy}
+        style={({ pressed }) => [monthlyReportStyles.cashCard, { alignItems: "center", flexDirection: "row-reverse", gap: 8 }, pressed && styles.pressed]}
+      >
+        <MaterialIcons name="picture-as-pdf" size={18} color="#2DD4BF" />
+        <Text style={[monthlyReportStyles.cashTitle, { flex: 1 }]}>{pdfBusy ? t("بيتجهّز…", "Preparing…") : t("تقرير فلوس PDF", "Money PDF report")}</Text>
+      </Pressable>
+      {pdfNote ? <Text style={styles.cardCaption}>{pdfNote}</Text> : null}
       <View style={monthlyReportStyles.hero}>
         <View>
           <Text style={styles.cardCaption}>{t("إجمالي مصروفات الشهر", "Spent this month")}</Text>

@@ -21,6 +21,9 @@ import {
 } from "@/lib/health-metrics";
 import { connectHealthConnect, disconnectHealthConnect, healthConnectInfo, openHealthConnectPermissions, readSleepDetail, readTodayMetrics, resyncHealthConnect, type HealthConnectInfo } from "@/lib/health-connect";
 import { describeSleepStages, type SleepSummary } from "@/lib/sleep-summary";
+import { MetricTrendChart } from "@/components/metric-trend-chart";
+import { loadMetricHistory, recordMetricSnapshot, type MetricHistoryEntry } from "@/lib/metric-history";
+import { exportHealthCsv } from "@/lib/health-csv-export";
 
 const palette = { canvas: "#08182B", card: "#0A1D32", raised: "#0D2033", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56", amber: "#F2C14E", coral: "#EF5350", purple: "#B7A6FF" };
 
@@ -87,6 +90,18 @@ export function HealthMetricsPanel({ t, onOpenWatchGuide }: { t: (ar: string, en
   }, [refresh]);
 
   const metrics = useMemo(() => mergeMetrics(manual, connected), [manual, connected]);
+
+  // سجل يومي عشان الرسم البياني — بنحفظ قرايات النهاردة كل مرة الأرقام تتغيّر.
+  const [history, setHistory] = useState<MetricHistoryEntry[]>([]);
+  const [trendMetric, setTrendMetric] = useState<MetricKey>("steps");
+  const [csvBusy, setCsvBusy] = useState(false);
+  const [csvNote, setCsvNote] = useState("");
+  useEffect(() => {
+    void loadMetricHistory().then(setHistory);
+  }, []);
+  useEffect(() => {
+    void recordMetricSnapshot(metrics).then(setHistory);
+  }, [metrics]);
 
   const connect = async () => {
     setBusy(true);
@@ -274,6 +289,42 @@ export function HealthMetricsPanel({ t, onOpenWatchGuide }: { t: (ar: string, en
         </Pressable>
       </View>
 
+      {/* الاتجاه: آخر ٣٠ يوم لكل قراية، مع تصدير CSV */}
+      <View style={styles.trendCard}>
+        <View style={{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between" }}>
+          <Text style={styles.trendTitle}>{t("الاتجاه — آخر ٣٠ يوم", "Trend — last 30 days")}</Text>
+          <MaterialIcons name="show-chart" size={18} color={palette.cyan} />
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexDirection: "row-reverse", gap: 6 }}>
+          {METRIC_ORDER.map((key) => (
+            <Pressable key={key} onPress={() => setTrendMetric(key)} style={[styles.trendChip, trendMetric === key && styles.trendChipOn]}>
+              <Text style={[styles.trendChipText, trendMetric === key && styles.trendChipTextOn]}>{t(METRIC_LABELS[key].ar, METRIC_LABELS[key].en)}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+        <MetricTrendChart history={history} metric={trendMetric} isArabic />
+        <Pressable
+          onPress={() => {
+            void (async () => {
+              setCsvBusy(true);
+              setCsvNote("");
+              try {
+                const result = await exportHealthCsv(history);
+                setCsvNote(result.ok ? t(`الملف جاهز: ${result.filename}`, `File ready: ${result.filename}`) : t("التصدير مش متاح على الجهاز ده.", "Export is not available on this device."));
+              } finally {
+                setCsvBusy(false);
+              }
+            })();
+          }}
+          disabled={csvBusy}
+          style={({ pressed }) => [styles.actionBtn, csvBusy && styles.disabled, pressed && styles.pressed]}
+        >
+          <MaterialIcons name="table-view" size={15} color={palette.cyan} />
+          <Text style={styles.actionText}>{csvBusy ? t("بيتصدّر…", "Exporting…") : t("تصدير قراءات الصحة CSV", "Export health CSV")}</Text>
+        </Pressable>
+        {csvNote ? <Text style={styles.privacy}>{csvNote}</Text> : null}
+      </View>
+
       <Text style={styles.privacy}>{t("كل الأرقام بتتقرا على تليفونك ومابتتبعتش لأي سيرفر.", "Everything is read on your phone and never sent to a server.")}</Text>
     </View>
   );
@@ -334,5 +385,11 @@ const styles = StyleSheet.create({
   input: { flex: 1, backgroundColor: palette.canvas, borderRadius: 8, borderWidth: 1, borderColor: palette.border, color: palette.ink, fontSize: 12, paddingHorizontal: 8, paddingVertical: 6, textAlign: "right" },
   saveBtn: { backgroundColor: palette.cyan, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 7 },
   saveText: { color: palette.canvas, fontSize: 11.5, fontWeight: "800" },
+  trendCard: { gap: 10, backgroundColor: palette.card, borderRadius: 18, borderWidth: 1, borderColor: palette.border, padding: 14, marginTop: 14 },
+  trendTitle: { color: palette.ink, fontSize: 13, fontWeight: "800" },
+  trendChip: { borderRadius: 999, borderWidth: 1, borderColor: palette.border, paddingHorizontal: 11, paddingVertical: 6 },
+  trendChipOn: { borderColor: "rgba(45,212,191,0.55)", backgroundColor: "rgba(45,212,191,0.14)" },
+  trendChipText: { color: palette.muted, fontSize: 10.5, fontWeight: "800" },
+  trendChipTextOn: { color: palette.cyan },
   privacy: { color: palette.muted, fontSize: 9.5, textAlign: "right" },
 });

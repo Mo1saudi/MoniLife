@@ -10,6 +10,9 @@ import { syncPrayerWidgetFromSettings } from "@/lib/prayer-widget";
 import { ADHAN_CATALOG } from "@/lib/adhan-library";
 
 import { findPrayerPlace, resolveDevicePlace, type ResolvedPlace } from "@/lib/prayer-location";
+import { FastingView } from "@/components/fasting-view";
+import { KhatmaView } from "@/components/khatma-view";
+import { ZakatView } from "@/components/zakat-view";
 import { muyassarFor } from "@/lib/tafsir-data";
 import { loadPrayerLog, prayerLoggable, togglePrayerLogged } from "@/lib/prayer-log";
 import { cityOffsetMinutes, computePrayerTimes, formatClock, formatCountdown, hijriDate, nextPrayer, PRAYER_LABELS, type PrayerKey } from "@/lib/prayer-times";
@@ -123,6 +126,7 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
   const hijriLabel = isArabic ? hijri.textAr : hijri.text;
   const ayah = AYAHS[now.getDate() % AYAHS.length];
   const [tafsirOpen, setTafsirOpen] = useState(Boolean(openTafsir));
+  const [tool, setTool] = useState<null | "zakat" | "khatma" | "fasting">(null);
   const loggedToday = ORDER;
   const doneCount = loggedToday.filter((key) => logged.includes(key)).length;
 
@@ -135,6 +139,9 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
     { id: "adhan", title: t("الأذان", "Adhan"), note: t(`${ADHAN_CATALOG.length} صوت · اختيار المؤذن`, `${ADHAN_CATALOG.length} voices · pick the muezzin`), icon: "notifications-active", color: C.gold, onPress: onOpenAdhan },
     { id: "qibla", title: t("القبلة", "Qibla"), note: t("بوصلة لايف مع اهتزاز", "Live compass with haptics"), icon: "explore", color: C.purple, onPress: onOpenQibla },
     { id: "widget", title: t("الويدجت", "Widget"), note: t("شكل ودجت الشاشة الرئيسية", "How the home-screen widget looks"), icon: "widgets", color: C.emerald, onPress: onOpenWidget },
+    { id: "zakat", title: t("حاسبة الزكاة", "Zakat calculator"), note: t("٢.٥٪ على صافي اللي معاك — بالسعر اللي تكتبه", "2.5% of your net wealth at the price you enter"), icon: "calculate", color: C.gold, onPress: () => setTool("zakat") },
+    { id: "khatma", title: t("ختمة القرآن", "Quran khatma"), note: t("صفحات في اليوم · تقدمك · هتخلص امتى", "Pages per day, progress and finish date"), icon: "auto-stories", color: C.cyan, onPress: () => setTool("khatma") },
+    { id: "fasting", title: t("متابعة الصيام", "Fasting"), note: t("رمضان · تطوّع · والقضاء اللي عليك", "Ramadan, voluntary and make-up days"), icon: "nightlight-round", color: C.purple, onPress: () => setTool("fasting") },
   ];
 
   const goldRule = { height: 1, backgroundColor: "rgba(242,193,78,0.35)", width: 46, marginTop: 8 };
@@ -318,6 +325,10 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
           </Pressable>
         </Pressable>
       </Modal>
+
+      <ZakatView visible={tool === "zakat"} isArabic={isArabic} scope={scope} onClose={() => setTool(null)} />
+      <KhatmaView visible={tool === "khatma"} isArabic={isArabic} scope={scope} onClose={() => setTool(null)} />
+      <FastingView visible={tool === "fasting"} isArabic={isArabic} scope={scope} onClose={() => setTool(null)} />
     </ScrollView>
   );
 }

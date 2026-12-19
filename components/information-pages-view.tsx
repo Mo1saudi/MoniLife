@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 
@@ -20,6 +20,7 @@ type Props = {
 export function InformationPagesView({ isArabic, page, content, onPageChange, onOpenContact, onBack }: Props) {
   const [activePage, setActivePage] = useState(page);
   const [openFaqId, setOpenFaqId] = useState(content.faq[0]?.id ?? "");
+  const [faqQuery, setFaqQuery] = useState("");
   const [changelog, setChangelog] = useState<Changelog | null>(null);
   useEffect(() => {
     if (page !== "changelog") return;
@@ -39,6 +40,11 @@ export function InformationPagesView({ isArabic, page, content, onPageChange, on
   const label = INFORMATION_PAGE_LABELS[activePage];
   const isFaq = activePage === "faq";
   const isChangelog = activePage === "changelog";
+  // بحث في الأسئلة الشائعة: بيدوّر في السؤال والإجابة، عربي وإنجليزي.
+  const faqTerm = faqQuery.trim().toLowerCase();
+  const visibleFaq = faqTerm
+    ? content.faq.filter((item) => [item.questionAr, item.answerAr, item.questionEn, item.answerEn].join(" ").toLowerCase().includes(faqTerm))
+    : content.faq;
   return (
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
@@ -59,7 +65,17 @@ export function InformationPagesView({ isArabic, page, content, onPageChange, on
       </View>
       {isFaq ? <View style={styles.faqList}>
         <View style={styles.faqIntro}><View style={styles.cardIcon}><MaterialIcons name="quiz" size={23} color={colors.cyan} /></View><Text style={styles.cardTitle}>{isArabic ? "إجابات سريعة لتبدأ بثقة" : "Quick answers to get started"}</Text><Text style={styles.paragraph}>{isArabic ? "اختر السؤال الأقرب لما تريد معرفته. يمكنك فتح أكثر من إجابة أثناء التعرف على التطبيق." : "Choose the question closest to what you need. You can open answers as you learn the app."}</Text></View>
-        {content.faq.map((item) => {
+        <TextInput
+          value={faqQuery}
+          onChangeText={setFaqQuery}
+          placeholder={isArabic ? "دوّر على سؤال…" : "Search a question…"}
+          placeholderTextColor={colors.muted}
+          style={[styles.faqSearch, { textAlign: isArabic ? "right" : "left" }]}
+        />
+        {faqTerm && visibleFaq.length === 0 ? (
+          <Text style={styles.paragraph}>{isArabic ? "مفيش سؤال بالكلمة دي. جرّب كلمة أقصر أو كلّمنا من «كلّمنا»." : "No question matches that word. Try a shorter one or contact us."}</Text>
+        ) : null}
+        {visibleFaq.map((item) => {
           const open = item.id === openFaqId;
           return <Pressable key={item.id} onPress={() => setOpenFaqId(open ? "" : item.id)} style={({ pressed }) => [styles.faqItem, open && styles.faqItemOpen, pressed && styles.pressed]} accessibilityRole="button" accessibilityState={{ expanded: open }}><View style={styles.faqQuestionRow}><Text style={styles.faqQuestion}>{isArabic ? item.questionAr : item.questionEn}</Text><MaterialIcons name={open ? "expand-less" : "expand-more"} size={22} color={open ? colors.cyan : colors.muted} /></View>{open ? <Text style={styles.faqAnswer}>{isArabic ? item.answerAr : item.answerEn}</Text> : null}</Pressable>;
         })}
@@ -113,6 +129,7 @@ const styles = StyleSheet.create({
   cardTitle: { color: colors.ink, fontSize: 20, fontWeight: "900", textAlign: "right" },
   paragraph: { color: "#D0DCE8", fontSize: 16, lineHeight: 29, textAlign: "right" },
   faqList: { gap: 12 },
+  faqSearch: { backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.border, color: colors.ink, fontSize: 13, paddingHorizontal: 14, paddingVertical: 11 },
   changelogList: { gap: 12 },
   contactCard: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.border, padding: 16 },
   contactIcon: { width: 42, height: 42, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.13)" },
