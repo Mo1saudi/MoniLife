@@ -13,6 +13,7 @@ type Props = {
   requiresPassword: boolean;
   lastBackupAt?: string | null;
   onBackupNow?: () => void;
+  backupBusy?: boolean;
   onExportReport?: () => void;
   reportBusy?: boolean;
   onExport: () => void;
@@ -25,7 +26,7 @@ type Props = {
  * الحذف بيتطلب كلمة السر (6 أرقام) وكتابة كلمة تأكيد، ومابيتمش من غيرهم. والحذف بيتم على السيرفر
  * من المسار الموجود أصلًا (`manualAuth.deleteAccount`)، وبعدها التطبيق بيمسح جلسته ويرجع للبداية.
  */
-export function AccountDataCard({ isArabic, email, busy, requiresPassword, lastBackupAt, onBackupNow, onExportReport, reportBusy, onExport, onDelete }: Props) {
+export function AccountDataCard({ isArabic, email, busy, requiresPassword, lastBackupAt, onBackupNow, backupBusy, onExportReport, reportBusy, onExport, onDelete }: Props) {
   const t = (ar: string, en: string) => (isArabic ? ar : en);
   const [open, setOpen] = useState(false);
   const [pin, setPin] = useState("");
@@ -61,13 +62,16 @@ export function AccountDataCard({ isArabic, email, busy, requiresPassword, lastB
         </Text>
         <Text style={styles.backupMeta}>
           {lastBackupAt
-            ? t(`آخر نسخة: ${new Date(lastBackupAt).toLocaleDateString("ar-EG-u-nu-latn")}`, `Last backup: ${new Date(lastBackupAt).toLocaleDateString("en-GB")}`)
+            ? t(
+                `آخر نسخة: ${new Date(lastBackupAt).toLocaleDateString("ar-EG-u-nu-latn")} · ${new Date(lastBackupAt).toLocaleTimeString("ar-EG-u-nu-latn", { hour: "2-digit", minute: "2-digit" })}`,
+                `Last backup: ${new Date(lastBackupAt).toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}`,
+              )
             : t("لسه مفيش نسخة على الحساب", "No backup on the account yet")}
         </Text>
         {onBackupNow ? (
-          <Pressable onPress={onBackupNow} style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}>
+          <Pressable onPress={onBackupNow} disabled={backupBusy} style={({ pressed }) => [styles.secondary, (pressed || backupBusy) && styles.pressed]}>
             <MaterialIcons name="cloud-upload" size={17} color={colors.cyan} />
-            <Text style={styles.secondaryText}>{t("خد نسخة احتياطية الآن", "Back up now")}</Text>
+            <Text style={styles.secondaryText}>{backupBusy ? t("بياخد نسخة…", "Backing up…") : t("خد نسخة احتياطية الآن", "Back up now")}</Text>
           </Pressable>
         ) : null}
       </View>
