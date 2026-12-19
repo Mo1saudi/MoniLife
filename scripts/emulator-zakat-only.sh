@@ -488,7 +488,7 @@ API_BASE="https://omni-life-api.vercel.app"
 TEST_EMAIL="test_shots_$(date +%s)@omnilife.test"
 curl -s -m 90 -X POST "$API_BASE/api/trpc/manualAuth.register?batch=1" \
   -H "Content-Type: application/json" \
-  -d "{\"0\":{\"json\":{\"fullName\":\"shot check\",\"age\":31,\"email\":\"$TEST_EMAIL\",\"phone\":\"01000000000\",\"pin\":\"123456\",\"passwordConfirmation\":\"123456\"}}}" \
+  -d "{\"0\":{\"json\":{\"fullName\":\"محمد\",\"age\":31,\"email\":\"$TEST_EMAIL\",\"phone\":\"01000000000\",\"pin\":\"123456\",\"passwordConfirmation\":\"123456\"}}}" \
   -o /tmp/reg.json -w "register http=%{http_code}\n" || true
 if grep -q manualSessionToken /tmp/reg.json 2>/dev/null; then
   echo "account created: $TEST_EMAIL"
