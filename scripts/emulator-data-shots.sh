@@ -558,7 +558,11 @@ shot 902-data-card-backup-pdf
 dump_texts
 
 if tap_text "خد نسخة احتياطية الآن"; then
-  sleep 6
+  # التوست بيختفي في ثواني، فبنصوّره فورًا قبل ما يروح.
+  sleep 1
+  shot 903a-backup-toast
+  dump_texts
+  sleep 5
   recover_app
   shot 903-backup-now-result
   dump_texts
@@ -567,12 +571,15 @@ else
 fi
 
 if tap_text "تقرير PDF عن كل حاجة"; then
-  sleep 8
+  # تصدير الـPDF بيفتح شيت المشاركة بتاع أندرويد — بنصوّره قبل ما نرجع التطبيق.
+  sleep 4
+  shot 904a-pdf-share-sheet
+  adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus || true
+  adb shell input keyevent 4 >/dev/null 2>&1 || true
+  sleep 2
   recover_app
   shot 904-pdf-report-result
   dump_texts
-  adb shell input keyevent 4 >/dev/null 2>&1 || true
-  sleep 2
 else
   echo "MISSING: pdf report button"
 fi
