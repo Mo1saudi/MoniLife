@@ -365,62 +365,6 @@ for node in re.findall(r"<node[^>]*>", xml):
 print("VISIBLE:", " | ".join(dict.fromkeys(seen))[:1500])
 PYEOF
 
-echo "== boot =="
-adb wait-for-device
-adb shell settings put global window_animation_scale 0 || true
-adb shell settings put global transition_animation_scale 0 || true
-adb shell settings put global animator_duration_scale 0 || true
-# Stop the system ANR dialogs (Pixel Launcher on a slow runner) from stealing the app.
-adb shell settings put global hide_error_dialogs 1 || true
-adb emu geo fix 31.2357 30.0444 || true
-# صورة أندرويد القديمة بتطلع سؤال «تشغيل خدمة الموقع؟» فوق التطبيق كل مرة. بنفعّل الموقع من
-# إعدادات النظام قبل ما نفتح التطبيق، فالسؤال مايظهرش أصلًا.
-# ملاحظة: إيقاف خدمات جوجل على صورة أندرويد 7 بيقفل التطبيق، فبنعالج سؤال الموقع
-# بالضغط على «NO THANKS» في كل مرة بيظهر، مش بإيقاف الخدمة.
-adb shell settings put secure location_mode 3 >/dev/null 2>&1 || true
-adb shell settings put secure location_providers_allowed +gps,+network >/dev/null 2>&1 || true
-adb shell cmd location set-location-enabled true >/dev/null 2>&1 || true
-
-echo "== install =="
-adb install -r "$APK" || exit 1
-for perm in android.permission.ACCESS_FINE_LOCATION android.permission.ACCESS_COARSE_LOCATION android.permission.POST_NOTIFICATIONS; do
-  adb shell pm grant "$PKG" "$perm" >/dev/null 2>&1 || true
-done
-
-# The emulator boots in UTC, so the widget clock and the Cairo prayer times would sit two hours
-# apart and the screenshot would read as a bug that isn't one. Put the device in the same zone as
-# the city it shows.
-echo "== device timezone =="
-adb root >/dev/null 2>&1 || true
-sleep 3
-adb shell setprop persist.sys.timezone Africa/Cairo >/dev/null 2>&1 || true
-sleep 1
-adb shell date >/dev/null 2>&1
-
-echo "== launch =="
-adb shell am start -n "$PKG/.MainActivity" || exit 1
-sleep 30
-recover_app
-shot 01-launch
-dismiss_onboarding || true
-recover_app
-shot 01a-after-onboarding
-dump_texts
-sign_up_test_account || { echo "sign-up did not complete"; shot 01b-signup-failed; logcat_dump; exit 1; }
-# إنشاء الحساب بيروح للسيرفر، ولو الشبكة اتأخرت الزرار بيفضل «جار إنشاء الحساب…» للأبد.
-# فبنستنى شوية، ولو لسه واقف بنرجع وندخل بنفس البيانات (الحساب غالبًا اتcreate على السيرفر).
-sleep 25
-shot 01c-after-signup
-if ! pass_first_run_gates; then
-  echo "gates did not clear after sign-up; trying a sign-in with the same account"
-  login_if_needed || true
-  if ! pass_first_run_gates; then
-    echo "first-run gates did not clear"; dump_texts; shot 01d-gates-stuck; logcat_dump; exit 1
-  fi
-fi
-sleep 2
-shot 01e-ready
-
 # Exact-text tapper: chip labels like "3" must not match a longer string somewhere else.
 cat > /tmp/find_exact.py <<'PYEOF'
 import re, sys
@@ -495,7 +439,66 @@ open_health_tab() {
   return 0
 }
 
+echo "== boot =="
+adb wait-for-device
+adb shell settings put global window_animation_scale 0 || true
+adb shell settings put global transition_animation_scale 0 || true
+adb shell settings put global animator_duration_scale 0 || true
+# Stop the system ANR dialogs (Pixel Launcher on a slow runner) from stealing the app.
+adb shell settings put global hide_error_dialogs 1 || true
+adb emu geo fix 31.2357 30.0444 || true
+# صورة أندرويد القديمة بتطلع سؤال «تشغيل خدمة الموقع؟» فوق التطبيق كل مرة. بنفعّل الموقع من
+# إعدادات النظام قبل ما نفتح التطبيق، فالسؤال مايظهرش أصلًا.
+# ملاحظة: إيقاف خدمات جوجل على صورة أندرويد 7 بيقفل التطبيق، فبنعالج سؤال الموقع
+# بالضغط على «NO THANKS» في كل مرة بيظهر، مش بإيقاف الخدمة.
+adb shell settings put secure location_mode 3 >/dev/null 2>&1 || true
+adb shell settings put secure location_providers_allowed +gps,+network >/dev/null 2>&1 || true
+adb shell cmd location set-location-enabled true >/dev/null 2>&1 || true
 
+echo "== install =="
+adb install -r "$APK" || exit 1
+for perm in android.permission.ACCESS_FINE_LOCATION android.permission.ACCESS_COARSE_LOCATION android.permission.POST_NOTIFICATIONS; do
+  adb shell pm grant "$PKG" "$perm" >/dev/null 2>&1 || true
+done
+
+# The emulator boots in UTC, so the widget clock and the Cairo prayer times would sit two hours
+# apart and the screenshot would read as a bug that isn't one. Put the device in the same zone as
+# the city it shows.
+echo "== device timezone =="
+adb root >/dev/null 2>&1 || true
+sleep 3
+adb shell setprop persist.sys.timezone Africa/Cairo >/dev/null 2>&1 || true
+sleep 1
+adb shell date >/dev/null 2>&1
+
+echo "== launch =="
+adb shell am start -n "$PKG/.MainActivity" || exit 1
+sleep 30
+recover_app
+shot 01-launch
+dismiss_onboarding || true
+recover_app
+shot 01a-after-onboarding
+dump_texts
+sign_up_test_account || { echo "sign-up did not complete"; shot 01b-signup-failed; logcat_dump; exit 1; }
+# إنشاء الحساب بيروح للسيرفر، ولو الشبكة اتأخرت الزرار بيفضل «جار إنشاء الحساب…» للأبد.
+# فبنستنى شوية، ولو لسه واقف بنرجع وندخل بنفس البيانات (الحساب غالبًا اتcreate على السيرفر).
+sleep 25
+shot 01c-after-signup
+if ! pass_first_run_gates; then
+  echo "gates did not clear after sign-up; restarting the app and signing in with the same account"
+  adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+  sleep 3
+  adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+  sleep 18
+  recover_app
+  login_if_needed || true
+  if ! pass_first_run_gates; then
+    echo "first-run gates did not clear"; dump_texts; shot 01d-gates-stuck; logcat_dump; exit 1
+  fi
+fi
+sleep 2
+shot 01e-ready
 # ---------------------------------------------------------------------------
 # لقطات «بياناتي»: صندوق النسخة الاحتياطية + زرار النسخة الآن + تقرير PDF.
 # ---------------------------------------------------------------------------
