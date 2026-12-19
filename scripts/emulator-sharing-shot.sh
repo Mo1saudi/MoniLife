@@ -618,7 +618,34 @@ if tap_label "المشترك"; then
   sleep 1
   adb shell input keyevent 111 >/dev/null 2>&1 || true
   sleep 1
-  if tap_label "ابعت الدعوة"; then
+  # الزرار بيقع تحت الكيبورد أو الـdump بيرجع قديم؛ بنعيد الـdump والضغط لحد ما الدعوة تتعمل.
+  submit_invite() {
+    local i=0
+    while [ "$i" -lt 6 ]; do
+      hide_keyboard
+      sleep 1
+      rm -f /tmp/ui.xml
+      timeout 25 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+      adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || true
+      if [ -s /tmp/ui.xml ]; then
+        local point
+        point=$(python3 /tmp/find_text.py "ابعت الدعوة" 2>/dev/null)
+        if [ -n "$point" ]; then
+          echo "submit tap at $point (try $i)"
+          adb shell input tap $point
+          sleep 6
+          refresh_dump
+          if [ -s /tmp/ui.xml ] && grep -q "كود" /tmp/ui.xml; then return 0; fi
+        fi
+      fi
+      echo "submit retry $i"
+      sleep 2
+      i=$((i + 1))
+    done
+    return 1
+  }
+
+  if submit_invite; then
     echo "invite submitted"
     sleep 8
     recover_app
