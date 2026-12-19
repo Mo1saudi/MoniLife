@@ -10,12 +10,13 @@ export type MeHubTarget = "tasks" | "habits" | "community" | "settings" | "repor
  * «أنا»: everything that does not need its own tab. The bottom bar keeps five places, and the
  * screens that used to sit on it live here, one tap away.
  */
-export function MeHubView({ t, name, counts, onOpen, onOpenSharing }: {
+export function MeHubView({ t, name, counts, onOpen, onOpenSharing, onOpenCalendarSync }: {
   t: (ar: string, en: string) => string;
   name: string;
   counts: { tasks: number; habits: number };
   onOpen: (target: MeHubTarget) => void;
   onOpenSharing?: () => void;
+  onOpenCalendarSync?: () => void;
 }) {
   const tiles: { key: MeHubTarget; icon: keyof typeof MaterialIcons.glyphMap; title: string; meta: string; tone: string }[] = [
     { key: "tasks", icon: "task-alt", title: t("المهام", "Tasks"), meta: t(`${counts.tasks} مفتوحة`, `${counts.tasks} open`), tone: palette.cyan },
@@ -50,6 +51,19 @@ export function MeHubView({ t, name, counts, onOpen, onOpenSharing }: {
           <View style={{ flex: 1 }}>
             <Text style={styles.tileTitle}>{t("المشترك", "Shared")}</Text>
             <Text style={styles.muted}>{t("مصروف يتقسم، أو مهمة تتبعت لحد", "Split an expense or send a task")}</Text>
+          </View>
+          <MaterialIcons name="chevron-left" size={18} color={palette.muted} />
+        </Pressable>
+      ) : null}
+
+      {onOpenCalendarSync ? (
+        <Pressable onPress={onOpenCalendarSync} style={({ pressed }) => [styles.card, { flexDirection: "row-reverse", alignItems: "center", gap: 12 }, pressed && styles.pressed]}>
+          <View style={[styles.icon, { backgroundColor: `${palette.cyan}22` }]}>
+            <MaterialIcons name="event-available" size={17} color={palette.cyan} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.tileTitle}>{t("مزامنة الكالندر", "Calendar sync")}</Text>
+            <Text style={styles.muted}>{t("كالندر OMNI LIFE على جهازك", "The OMNI LIFE calendar on your device")}</Text>
           </View>
           <MaterialIcons name="chevron-left" size={18} color={palette.muted} />
         </Pressable>

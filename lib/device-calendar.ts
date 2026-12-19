@@ -7,6 +7,7 @@
  */
 import * as Calendar from "expo-calendar";
 import { Platform } from "react-native";
+import { OMNI_LIFE_CALENDAR_NAME } from "@/lib/calendar-sync";
 
 export type DeviceCalendarEvent = {
   id: string;
@@ -68,4 +69,62 @@ export async function addTaskToDeviceCalendar(input: { title: string; notes?: st
     endDate: end,
     timeZone: undefined,
   });
+}
+
+/**
+ * قراءة حالة إذن الكالندر من غير ما نطلبه. الشاشات اللي بتحضّر بس مبتطلبش إذن.
+ */
+export async function checkCalendarAccess(): Promise<CalendarAccess> {
+  if (Platform.OS === "web") return "unsupported";
+  const existing = await Calendar.getCalendarPermissionsAsync();
+  return existing.granted ? "granted" : "denied";
+}
+
+/** كالندر «OMNI LIFE» على الجهاز: بنستخدمه لو موجود، وبننشئه لو مش موجود. */
+export async function ensureOmniLifeCalendar(name: string = "OMNI LIFE"): Promise<string | null> {
+  if (Platform.OS === "web") return null;
+  const calendars = await Calendar.getCalendarsAsync(Calendar.EntityTypes.EVENT);
+  const existing = calendars.find((calendar) => calendar.title === name && calendar.allowsModifications);
+  if (existing) return existing.id;
+  const writable = calendars.find((calendar) => calendar.allowsModifications);
+  if (!writable) return null;
+  return Calendar.createCalendarAsync({
+    title: name,
+    color: "#2DD4BF",
+    entityType: Calendar.EntityTypes.EVENT,
+    name,
+    ownerAccount: writable.ownerAccount ?? "personal",
+    accessLevel: Calendar.CalendarAccessLevel.OWNER,
+    sourceId: writable.sourceId,
+    source: writable.source ?? { isLocalAccount: true, name, type: Calendar.SourceType.LOCAL },
+  });
+}
+
+/**
+ * بيكتب البنود في كالندر «OMNI LIFE» مرة واحدة بس (بعلامة في الملاحظات تمنع التكرار).
+ * مبيطلبش أي إذن: لو الإذن مش متاح بيرجّع null والشاشة بتقول للمستخدم.
+ */
+export async function syncItemsToOmniLifeCalendar(items: { key: string; title: string; notes: string; startsAt: Date; minutes: number }[]): Promise<{ created: number; calendarTitle: string } | null> {
+  if (Platform.OS === "web") return null;
+  const access = await checkCalendarAccess();
+  if (access !== "granted") return null;
+  const calendarId = await ensureOmniLifeCalendar();
+  if (!calendarId) return null;
+
+  const now = Date.now();
+  const written = await Calendar.getEventsAsync([calendarId], new Date(now - 365 * 86_400_000), new Date(now + 2 * 365 * 86_400_000));
+  const notes = written.map((event) => (event.notes ?? "").trim());
+  let created = 0;
+  for (const item of items) {
+    if (notes.includes(item.notes.trim())) continue;
+    await Calendar.createEventAsync(calendarId, {
+      title: item.title,
+      notes: item.notes,
+      startDate: item.startsAt,
+      endDate: new Date(item.startsAt.getTime() + Math.max(15, item.minutes) * 60_000),
+      calendarId,
+    });
+    created += 1;
+  }
+  return { created, calendarTitle: OMNI_LIFE_CALENDAR_NAME };
 }
