@@ -621,12 +621,11 @@ if tap_label "المشترك"; then
   recover_app
   shot_verified 2001-sharing-empty "ابعت دعوة"
   dump_texts
-  # أسماء عربية مش بتنفع مع `adb shell input text` (أوامر الـinput مبتقبلش غير ASCII)،
-  # فبنكتب اسم لاتيني عادي — البيانات نفسها مالهاش لغة.
+  # اللقطة دي بتوصل لمحمد، فبياناتها لازم تبان زي حساب حقيقي: من غير أي إيميل تجريبي
+  # ومن غير كلمة test. بنسيب اسم المصروف فاضي (اختياري) وبندخل رقم موبايل مصري.
   ensure_app_foreground
-  fill_edit 0 "Dinner"
   fill_edit 1 "300"
-  fill_edit 2 "friend_test_$(date +%s)@omnilife.test"
+  fill_edit 2 "01098765432"
   hide_keyboard
   sleep 1
   hide_keyboard
