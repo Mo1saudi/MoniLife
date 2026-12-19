@@ -19,7 +19,8 @@ import {
   type MetricKey,
   type MetricsState,
 } from "@/lib/health-metrics";
-import { connectHealthConnect, disconnectHealthConnect, healthConnectInfo, openHealthConnectPermissions, readTodayMetrics, resyncHealthConnect, type HealthConnectInfo } from "@/lib/health-connect";
+import { connectHealthConnect, disconnectHealthConnect, healthConnectInfo, openHealthConnectPermissions, readSleepDetail, readTodayMetrics, resyncHealthConnect, type HealthConnectInfo } from "@/lib/health-connect";
+import { describeSleepStages, type SleepSummary } from "@/lib/sleep-summary";
 
 const palette = { canvas: "#08182B", card: "#0A1D32", raised: "#0D2033", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56", amber: "#F2C14E", coral: "#EF5350", purple: "#B7A6FF" };
 
@@ -50,12 +51,14 @@ export function HealthMetricsPanel({ t, onOpenWatchGuide }: { t: (ar: string, en
   const [editing, setEditing] = useState<MetricKey | null>(null);
   const [draft, setDraft] = useState("");
   const [editError, setEditError] = useState<string | null>(null);
+  const [sleepDetail, setSleepDetail] = useState<SleepSummary | null>(null);
 
   const refresh = useCallback(async () => {
     const nextInfo = await healthConnectInfo();
     setInfo(nextInfo);
     if (nextInfo.status === "connected" || nextInfo.status === "partial") {
       setConnected(await readTodayMetrics());
+      setSleepDetail(await readSleepDetail());
     } else {
       setConnected({ ...EMPTY_METRICS });
     }
@@ -85,6 +88,7 @@ export function HealthMetricsPanel({ t, onOpenWatchGuide }: { t: (ar: string, en
       const nextInfo = await connectHealthConnect();
       setInfo(nextInfo);
       setConnected(nextInfo.status === "connected" || nextInfo.status === "partial" ? await readTodayMetrics() : { ...EMPTY_METRICS });
+      setSleepDetail(nextInfo.status === "connected" || nextInfo.status === "partial" ? await readSleepDetail() : null);
     } finally {
       setBusy(false);
     }
@@ -217,6 +221,14 @@ export function HealthMetricsPanel({ t, onOpenWatchGuide }: { t: (ar: string, en
                           ? t("مفيش مصدر سجّل الرقم. اكتبه بإيدك تحت.", "No source recorded it. Add it yourself below.")
                           : t("المصدر مكتوب تحت الرقم، والأرقام بتتقرا على تليفونك.", "The source is shown with the number, and everything is read on your phone.")}
                   </Text>
+                  {key === "sleep" && sleepDetail ? (
+                    <View style={styles.sleepBox}>
+                      <Text style={styles.detailLine}>
+                        {t(`نمت ${Math.floor(sleepDetail.totalMinutes / 60)} ساعة و${sleepDetail.totalMinutes % 60} دقيقة`, `Slept ${Math.floor(sleepDetail.totalMinutes / 60)}h ${sleepDetail.totalMinutes % 60}m`)}
+                      </Text>
+                      <Text style={styles.sleepStages}>{describeSleepStages(sleepDetail, true)}</Text>
+                    </View>
+                  ) : null}
                   <View style={styles.editRow}>
                     <Text style={styles.editLabel}>{t("أضف بنفسك", "Add yourself")}</Text>
                     <TextInput
@@ -293,6 +305,8 @@ const styles = StyleSheet.create({
   rowMissing: { color: palette.muted, fontSize: 10.5, fontWeight: "700", textAlign: "right" },
   chevronOpen: { transform: [{ rotate: "180deg" }] },
   detail: { marginTop: 4, marginBottom: 2, padding: 10, borderRadius: 11, borderWidth: 1, borderColor: palette.border, backgroundColor: "rgba(45,212,191,0.05)", gap: 8 },
+  sleepBox: { gap: 3, paddingBottom: 2 },
+  sleepStages: { color: palette.cyan, fontSize: 10.5, fontWeight: "800", textAlign: "right" },
   detailLine: { color: palette.muted, fontSize: 10.5, lineHeight: 16, textAlign: "right" },
   actions: { flexDirection: "row-reverse", gap: 8 },
   actionBtn: { flex: 1, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 10, borderRadius: 11, borderWidth: 1, borderColor: palette.border },

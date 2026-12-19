@@ -1,6 +1,7 @@
 import { Platform } from "react-native";
 
 import { EMPTY_METRICS, METRIC_ORDER, type MetricKey, type MetricsState } from "@/lib/health-metrics";
+import { summarizeSleep, type SleepSummary } from "@/lib/sleep-summary";
 
 /**
  * Health Connect: قراءة بس، وكل نوع إذن لوحده. الأنواع اللي بتتقرا: خطوات، نبض، مية، نوم،
@@ -177,6 +178,25 @@ function hoursAgo(hours: number, now = new Date()) {
 
 function daysAgo(days: number, now = new Date()) {
   return new Date(now.getTime() - days * 86_400_000);
+}
+
+/**
+ * تفاصيل النوم: المدة + المراحل لو المصدر بعتها. نفس المسار بيغطي Sleep as Android لأنه بيكتب
+ * في Health Connect، وأي تطبيق ساعة بيكتب نوم بيمشي على نفس السجل.
+ */
+export async function readSleepDetail(now = new Date()): Promise<SleepSummary | null> {
+  const mod = loadModule();
+  if (!mod) return null;
+  const info = await healthConnectInfo();
+  if (!info.granted.includes("sleep")) return null;
+  try {
+    const result = await mod.readRecords("SleepSession", {
+      timeRangeFilter: { operator: "between", startTime: hoursAgo(30, now).toISOString(), endTime: now.toISOString() },
+    });
+    return summarizeSleep((result?.records ?? []) as never);
+  } catch {
+    return null;
+  }
 }
 
 /**
