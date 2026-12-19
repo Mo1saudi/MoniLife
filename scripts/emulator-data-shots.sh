@@ -524,8 +524,15 @@ shot 01e-ready
 # لقطات «بياناتي»: صندوق النسخة الاحتياطية + زرار النسخة الآن + تقرير PDF.
 # ---------------------------------------------------------------------------
 echo "== بياناتي =="
+# الإعدادات مش تاب في الشريط: بتتفتح من تاب «أنا». من غيره الصفحة بتفضل على «اليوم».
 recover_app
-wait_for "الإعدادات" 8 || { echo "MISSING: settings tab"; dump_texts; exit 1; }
+wait_for "أنا" 8 || echo "me tab missing"
+sleep 2
+tap_text "أنا" || true
+sleep 3
+recover_app
+dump_texts
+wait_for "الإعدادات" 8 || { echo "MISSING: settings row"; dump_texts; exit 1; }
 sleep 3
 recover_app
 shot 900-settings-top
