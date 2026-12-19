@@ -524,6 +524,18 @@ adb shell input keyevent 93 >/dev/null 2>&1 || true
 sleep 2
 recover_app
 shot 802-health-actions
+
+# آخر حل: نقلّل كثافة الشاشة مؤقتًا عشان القايمة كلها تدخل في لقطة واحدة بالزرارين،
+# وبعدها نرجّع الكثافة الأصلية.
+adb shell wm density 280 >/dev/null 2>&1 || true
+sleep 3
+restart_app || true
+open_health_tab || true
+sleep 2
+shot 803-health-actions-compact
+dump_texts
+adb shell wm density reset >/dev/null 2>&1 || true
+sleep 2
 dump_texts
 adb logcat -b crash -d > "$OUT/crash-buffer.txt" 2>/dev/null || true
 tail -15 "$OUT/crash-buffer.txt"
