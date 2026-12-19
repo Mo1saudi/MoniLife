@@ -508,11 +508,19 @@ if tap_text "النبض"; then
   dump_texts
 fi
 # ننزل لآخر القايمة عند أزرار الفصل وإعادة المزامنة.
-# السحب من على الحيطة اليمين (مش على صف قابل للضغط) عشان الصفحة تنزل فعلًا.
-for i in 1 2 3 4; do
-  adb shell input swipe 770 1350 770 420 500 >/dev/null 2>&1 || true
-  sleep 1
-done
+# السحب العادي على الصفوف بيتاكل من الضغط عليها، فبنجرب تلات طرق بالترتيب.
+adb shell input swipe 400 1150 400 700 800 >/dev/null 2>&1 || true
+sleep 1
+adb shell input swipe 400 1150 400 700 800 >/dev/null 2>&1 || true
+sleep 2
+shot 802a-health-scroll1
+# لو لسه مفيش حركة، مفتاح Page Down بينزّل قوايم أندرويد من غير لمس.
+adb shell input keyevent 93 >/dev/null 2>&1 || true
+sleep 1
+adb shell input keyevent 93 >/dev/null 2>&1 || true
+sleep 2
+shot 802b-health-scroll2
+adb shell input keyevent 93 >/dev/null 2>&1 || true
 sleep 2
 recover_app
 shot 802-health-actions
