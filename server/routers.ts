@@ -9,7 +9,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { scryptSync, timingSafeEqual } from "crypto";
 import * as db from "./db";
-import { createShareInvite, listShareInvitesFor, respondToShareCode, respondToShareInvite, revokeShareInvite, setShareSettled } from "./share-store";
+import { addShareListItem, createShareInvite, createShareList, joinShareList, listShareInvitesFor, listShareLists, respondToShareCode, respondToShareInvite, revokeShareInvite, setShareSettled, toggleShareListItem } from "./share-store";
 import { verifyShareCaller, type ShareCaller } from "./share-service";
 import { dispatchNotificationCampaign, sendSubscriptionGrantPush, sendSubscriptionStatusPush } from "./notification-campaign-service";
 import { sectionForCategory, serializeMutedSections } from "../shared/notification-sections.js";
@@ -388,6 +388,42 @@ export const appRouter = router({
         const ok = await setShareSettled({ shareId: input.shareId, email: input.email, settled: input.settled, requesterEmail: caller.identity });
         if (!ok) throw new TRPCError({ code: "FORBIDDEN", message: "Only a participant of an accepted share can settle it." });
         return { ok: true } as const;
+      }),
+    createList: publicProcedure
+      .input(z.object({ name: z.string().trim().min(2).max(120) }))
+      .mutation(async ({ ctx, input }) => {
+        const caller = requireShareCaller(ctx);
+        const list = await createShareList({ ownerEmail: caller.identity, name: input.name });
+        if (!list) throw new TRPCError({ code: "BAD_REQUEST", message: "Give the list a name first." });
+        return list;
+      }),
+    listLists: publicProcedure.query(async ({ ctx }) => {
+      const caller = requireShareCaller(ctx);
+      return listShareLists(caller.identity);
+    }),
+    joinList: publicProcedure
+      .input(z.object({ code: z.string().trim().min(4).max(16) }))
+      .mutation(async ({ ctx, input }) => {
+        const caller = requireShareCaller(ctx);
+        const list = await joinShareList({ email: caller.identity, code: input.code });
+        if (!list) throw new TRPCError({ code: "NOT_FOUND", message: "No list with that code." });
+        return list;
+      }),
+    addListItem: publicProcedure
+      .input(z.object({ listId: z.string().min(4).max(64), text: z.string().trim().min(1).max(240), amount: z.number().positive().max(1_000_000).nullable().optional() }))
+      .mutation(async ({ ctx, input }) => {
+        const caller = requireShareCaller(ctx);
+        const list = await addShareListItem({ listId: input.listId, email: caller.identity, text: input.text, amount: input.amount ?? null });
+        if (!list) throw new TRPCError({ code: "FORBIDDEN", message: "Only a member of the list can add items." });
+        return list;
+      }),
+    toggleListItem: publicProcedure
+      .input(z.object({ listId: z.string().min(4).max(64), itemId: z.string().min(4).max(64) }))
+      .mutation(async ({ ctx, input }) => {
+        const caller = requireShareCaller(ctx);
+        const list = await toggleShareListItem({ listId: input.listId, email: caller.identity, itemId: input.itemId });
+        if (!list) throw new TRPCError({ code: "FORBIDDEN", message: "Only a member of the list can change it." });
+        return list;
       }),
     revoke: publicProcedure
       .input(z.object({ shareId: z.string().min(4).max(64) }))

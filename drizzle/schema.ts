@@ -464,3 +464,46 @@ export const shareParticipants = mysqlTable("share_participants", {
 
 export type ShareParticipant = typeof shareParticipants.$inferSelect;
 export type InsertShareParticipant = typeof shareParticipants.$inferInsert;
+
+/**
+ * قوايم مشتركة: قائمة واحدة بين شخصين أو أكتر، أي طرف يضيف فيها مصروف أو مهمة.
+ * الجداول دي زيادة بس — مفيش أي تعديل على جداول موجودة.
+ */
+export const shareLists = mysqlTable("share_lists", {
+  id: varchar("id", { length: 64 }).primaryKey(),
+  code: varchar("code", { length: 16 }).notNull().unique(),
+  ownerEmail: varchar("ownerEmail", { length: 320 }).notNull(),
+  name: varchar("name", { length: 120 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [
+  index("share_lists_owner_idx").on(table.ownerEmail, table.createdAt),
+]);
+
+export type ShareList = typeof shareLists.$inferSelect;
+export type InsertShareList = typeof shareLists.$inferInsert;
+
+export const shareListMembers = mysqlTable("share_list_members", {
+  id: int("id").autoincrement().primaryKey(),
+  listId: varchar("listId", { length: 64 }).notNull(),
+  email: varchar("email", { length: 320 }).notNull(),
+  joinedAt: timestamp("joinedAt").defaultNow().notNull(),
+}, (table) => [
+  index("share_list_members_list_idx").on(table.listId),
+  index("share_list_members_email_idx").on(table.email),
+]);
+
+export const shareListItems = mysqlTable("share_list_items", {
+  id: varchar("id", { length: 64 }).primaryKey(),
+  listId: varchar("listId", { length: 64 }).notNull(),
+  authorEmail: varchar("authorEmail", { length: 320 }).notNull(),
+  text: varchar("text", { length: 240 }).notNull(),
+  /** المبلغ بالجنيه لو البند مصروف، أو null لو مهمة. */
+  amount: varchar("amount", { length: 24 }),
+  done: boolean("done").default(false).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [
+  index("share_list_items_list_idx").on(table.listId, table.createdAt),
+]);
+
+export type ShareListItem = typeof shareListItems.$inferSelect;
+export type InsertShareListItem = typeof shareListItems.$inferInsert;

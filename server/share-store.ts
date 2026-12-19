@@ -1,7 +1,7 @@
-import { and, desc, eq, or } from "drizzle-orm";
+import { and, desc, eq, inArray, or } from "drizzle-orm";
 
 import { getDb } from "@/server/db";
-import { shareInvites, shareParticipants, type ShareInvite } from "@/drizzle/schema";
+import { shareInvites, shareListItems, shareListMembers, shareLists, shareParticipants, type ShareInvite } from "@/drizzle/schema";
 import { generateShareCode, parseInviteTarget, type ShareKind } from "@/lib/sharing";
 
 /**
@@ -239,4 +239,129 @@ export async function respondToShareCode(input: { code: string; identity: string
 
   const updated = await db.select().from(shareInvites).where(eq(shareInvites.id, invite.id));
   return updated[0] ? toView(updated[0], await participantsFor(invite.id)) : null;
+}
+
+/**
+ * القوايم المشتركة: قائمة باسم، كود انضمام، وبنود بيضيفها أي عضو.
+ * مفيش أي وصول لقائمة قبل الانضمام بالكود.
+ */
+
+export type ShareListView = {
+  id: string;
+  code: string;
+  name: string;
+  ownerEmail: string;
+  members: string[];
+  items: Array<{ id: string; text: string; amount: number | null; done: boolean; authorEmail: string; createdAt: string }>;
+  createdAt: string;
+};
+
+async function listViewFor(listId: string): Promise<ShareListView | null> {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db.select().from(shareLists).where(eq(shareLists.id, listId));
+  const list = rows[0];
+  if (!list) return null;
+  const members = await db.select().from(shareListMembers).where(eq(shareListMembers.listId, listId));
+  const items = await db.select().from(shareListItems).where(eq(shareListItems.listId, listId)).orderBy(desc(shareListItems.createdAt));
+  return {
+    id: list.id,
+    code: list.code,
+    name: list.name,
+    ownerEmail: list.ownerEmail,
+    members: Array.from(new Set([list.ownerEmail, ...members.map((member) => member.email)])),
+    items: items.map((item) => ({
+      id: item.id,
+      text: item.text,
+      amount: item.amount === null ? null : Number(item.amount),
+      done: item.done,
+      authorEmail: item.authorEmail,
+      createdAt: item.createdAt instanceof Date ? item.createdAt.toISOString() : String(item.createdAt),
+    })),
+    createdAt: list.createdAt instanceof Date ? list.createdAt.toISOString() : String(list.createdAt),
+  };
+}
+
+export async function createShareList(input: { ownerEmail: string; name: string }): Promise<ShareListView | null> {
+  const db = await getDb();
+  if (!db) return null;
+  const name = input.name.trim().slice(0, 120);
+  if (!name) return null;
+  const id = `list-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  await db.insert(shareLists).values({ id, code: generateShareCode(), ownerEmail: input.ownerEmail.toLowerCase(), name });
+  return listViewFor(id);
+}
+
+export async function listShareLists(email: string): Promise<ShareListView[]> {
+  const db = await getDb();
+  if (!db) return [];
+  const normalized = email.toLowerCase();
+  const memberships = await db.select().from(shareListMembers).where(eq(shareListMembers.email, normalized));
+  const listIds = memberships.map((row) => row.listId);
+  const owned = await db.select().from(shareLists).where(eq(shareLists.ownerEmail, normalized));
+  const joined = listIds.length
+    ? await db.select().from(shareLists).where(inArray(shareLists.id, listIds))
+    : [];
+  const seen = new Set<string>();
+  const result: ShareListView[] = [];
+  for (const row of [...owned, ...joined]) {
+    if (seen.has(row.id)) continue;
+    seen.add(row.id);
+    const view = await listViewFor(row.id);
+    if (view) result.push(view);
+  }
+  return result.sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+}
+
+export async function joinShareList(input: { email: string; code: string }): Promise<ShareListView | null> {
+  const db = await getDb();
+  if (!db) return null;
+  const normalized = input.email.toLowerCase();
+  const rows = await db.select().from(shareLists).where(eq(shareLists.code, input.code.trim().toUpperCase()));
+  const list = rows[0];
+  if (!list) return null;
+  if (list.ownerEmail !== normalized) {
+    const existing = await db.select().from(shareListMembers).where(and(eq(shareListMembers.listId, list.id), eq(shareListMembers.email, normalized)));
+    if (!existing.length) await db.insert(shareListMembers).values({ listId: list.id, email: normalized });
+  }
+  return listViewFor(list.id);
+}
+
+async function assertMember(listId: string, email: string): Promise<boolean> {
+  const db = await getDb();
+  if (!db) return false;
+  const normalized = email.toLowerCase();
+  const rows = await db.select().from(shareLists).where(eq(shareLists.id, listId));
+  const list = rows[0];
+  if (!list) return false;
+  if (list.ownerEmail === normalized) return true;
+  const members = await db.select().from(shareListMembers).where(and(eq(shareListMembers.listId, listId), eq(shareListMembers.email, normalized)));
+  return members.length > 0;
+}
+
+export async function addShareListItem(input: { listId: string; email: string; text: string; amount?: number | null }): Promise<ShareListView | null> {
+  const db = await getDb();
+  if (!db) return null;
+  if (!(await assertMember(input.listId, input.email))) return null;
+  const text = input.text.trim().slice(0, 240);
+  if (!text) return null;
+  await db.insert(shareListItems).values({
+    id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    listId: input.listId,
+    authorEmail: input.email.toLowerCase(),
+    text,
+    amount: input.amount === null || input.amount === undefined ? null : String(input.amount),
+  });
+  return listViewFor(input.listId);
+}
+
+export async function toggleShareListItem(input: { listId: string; email: string; itemId: string }): Promise<ShareListView | null> {
+  const db = await getDb();
+  if (!db) return null;
+  if (!(await assertMember(input.listId, input.email))) return null;
+  const rows = await db.select().from(shareListItems).where(eq(shareListItems.id, input.itemId));
+  const item = rows[0];
+  if (!item || item.listId !== input.listId) return null;
+  await db.update(shareListItems).set({ done: !item.done }).where(eq(shareListItems.id, item.id));
+  return listViewFor(input.listId);
 }
