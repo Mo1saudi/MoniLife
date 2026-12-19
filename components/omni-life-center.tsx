@@ -132,6 +132,7 @@ import { DirectionProvider, setDirectionLanguage, TextScaleProvider } from "@/co
 import { loadTextScale, saveTextScale, type TextScale } from "@/lib/text-scale";
 import { AppLockGate } from "@/components/app-lock-gate";
 import { SharingView } from "@/components/sharing-view";
+import { shareService } from "@/lib/share-service-client";
 import * as ImagePicker from "expo-image-picker";
 import { loadPrivacyPreferences, savePrivacyPreferences, DEFAULT_PRIVACY_PREFERENCES, type PrivacyPreferences } from "@/lib/privacy-guard";
 import { loadFocusMode, saveFocusMode } from "@/lib/focus-mode";
@@ -1051,10 +1052,8 @@ export function OmniLifeCenter() {
   const wheelAverage = Math.round(Object.values(wheel).reduce((sum, value) => sum + value, 0) / Object.keys(wheel).length);
   const auditQuery = trpc.admin.audit.list.useQuery(undefined, { enabled: isAdminDataScreen, staleTime: 60_000 });
   const recordAuditMutation = trpc.admin.audit.record.useMutation({ onSuccess: () => { void auditQuery.refetch(); } });
-  // المشاركة: كل حاجة بتمر على السيرفر، ومفيش مشاركة قبل القبول.
-  const shareCreateMutation = trpc.sharing.create.useMutation();
-  const shareRespondMutation = trpc.sharing.respond.useMutation();
-  const shareListQuery = trpc.sharing.list.useQuery(undefined, { enabled: sharingOpen, retry: false });
+  // المشاركة: خدمة مستقلة على سيرفر المشاركة، بهوية المستخدم في التطبيق — مفيش أي اعتماد على جلسة الـAPI الأساسية.
+  const shareUserId = (manualProfile?.id ?? snapshotScope ?? "").trim();
   const registerRemoteDeviceMutation = trpc.notifications.registerDevice.useMutation();
   const recordCampaignLinkClick = trpc.notifications.recordCampaignLinkClick.useMutation().mutateAsync;
   const setMutedSectionsMutation = trpc.notifications.setMutedSections.useMutation();
@@ -2969,9 +2968,9 @@ export function OmniLifeCenter() {
             isArabic={isArabic}
             myEmail={snapshotScope}
             onClose={() => setSharingOpen(false)}
-            onCreate={async (input) => (await shareCreateMutation.mutateAsync(input)) as never}
-            onList={async () => (await shareListQuery.refetch()).data ?? []}
-            onRespond={async (input) => (await shareRespondMutation.mutateAsync(input)) as never}
+            onCreate={async (input) => (await shareService.create(shareUserId, input)) as never}
+            onList={async () => (await shareService.list(shareUserId)) as never}
+            onRespond={async (input) => (await shareService.respond(shareUserId, input)) as never}
           />
         </AppLockGate>
       </TextScaleProvider>

@@ -9,7 +9,8 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { scryptSync, timingSafeEqual } from "crypto";
 import * as db from "./db";
-import { createShareInvite, listShareInvitesFor, respondToShareInvite, setShareSettled } from "./share-store";
+import { createShareInvite, listShareInvitesFor, respondToShareCode, respondToShareInvite, revokeShareInvite, setShareSettled } from "./share-store";
+import { verifyShareCaller, type ShareCaller } from "./share-service";
 import { dispatchNotificationCampaign, sendSubscriptionGrantPush, sendSubscriptionStatusPush } from "./notification-campaign-service";
 import { sectionForCategory, serializeMutedSections } from "../shared/notification-sections.js";
 import { isNotificationScreen } from "../shared/notification-screens.js";
@@ -67,6 +68,25 @@ const supportLinkInputSchema = supportLinkFieldsSchema.transform(normalizeSuppor
 const supportLinkUpdateSchema = supportLinkFieldsSchema.extend({ id: z.number().int().positive() }).transform(normalizeSupportLinkInput).refine((input) => isSupportedSupportLinkUrl(input.url), { message: "A valid HTTP(S) support link is required.", path: ["url"] });
 const subscriptionInputSchema = z.object({ userName: z.string().trim().min(2).max(160), plan: z.enum(["pro_monthly", "pro_annual", "lifetime"]), amountEgp: z.number().int().positive().max(10_000), paymentMethod: z.enum(["instapay", "vodafone_cash"]), senderPhone: z.string().trim().min(7).max(32), receiptBase64: z.string().min(64).max(7_000_000), receiptContentType: z.enum(["image/jpeg", "image/png", "image/webp"]), promoCode: z.string().trim().max(24).optional() });
 const manualAccountDeletionSchema = manualLoginSchema.extend({ confirmation: z.literal("DELETE") });
+
+
+/**
+ * خدمة المشاركة المستقلة: بتتحقق من هوية المتصل من هيدرز التطبيق (userId + توكن HMAC)،
+ * مش من جلسة التطبيق الأساسية. أي متصل من غير توكن سليم بياخد UNAUTHORIZED فورًا.
+ */
+function requireShareCaller(ctx: { req: { headers: Record<string, string | string[] | undefined> } }): ShareCaller {
+  const headerValue = (name: string) => {
+    const raw = ctx.req.headers[name];
+    return Array.isArray(raw) ? raw[0] ?? null : raw ?? null;
+  };
+  const caller = verifyShareCaller({
+    userId: headerValue("x-omni-user-id"),
+    token: headerValue("x-omni-share-token"),
+    key: process.env.SHARE_TOKEN_KEY ?? "",
+  });
+  if (!caller) throw new TRPCError({ code: "UNAUTHORIZED", message: "A valid share token is required." });
+  return caller;
+}
 
 function requireSignedInIdentity(ctx: { user?: { id: number; email: string | null; name: string | null } | null; manualUserId?: number | null; manualUserEmail?: string | null }) {
   const email = ctx.manualUserEmail ?? ctx.user?.email;
@@ -333,6 +353,48 @@ export const appRouter = router({
         const requester = requireSignedInIdentity(ctx);
         const ok = await setShareSettled({ shareId: input.shareId, email: input.email, settled: input.settled, requesterEmail: requester.email });
         if (!ok) throw new TRPCError({ code: "FORBIDDEN", message: "Only a participant of an accepted share can settle it." });
+        return { ok: true } as const;
+      }),
+  }),
+  sharingService: router({
+    create: publicProcedure
+      .input(z.object({
+        kind: z.enum(["expense", "task"]),
+        target: z.string().trim().min(3).max(320),
+        payload: z.record(z.string(), z.unknown()),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const caller = requireShareCaller(ctx);
+        const invite = await createShareInvite({ ownerEmail: caller.identity, kind: input.kind, payload: input.payload, target: input.target });
+        if (!invite) throw new TRPCError({ code: "BAD_REQUEST", message: "Enter a valid email or mobile number." });
+        return invite;
+      }),
+    list: publicProcedure.query(async ({ ctx }) => {
+      const caller = requireShareCaller(ctx);
+      return listShareInvitesFor({ email: caller.identity });
+    }),
+    respond: publicProcedure
+      .input(z.object({ code: z.string().trim().min(4).max(16), accept: z.boolean() }))
+      .mutation(async ({ ctx, input }) => {
+        const caller = requireShareCaller(ctx);
+        const invite = await respondToShareCode({ code: input.code, identity: caller.identity, accept: input.accept });
+        if (!invite) throw new TRPCError({ code: "NOT_FOUND", message: "This invite is not yours or no longer exists." });
+        return invite;
+      }),
+    settle: publicProcedure
+      .input(z.object({ shareId: z.string().min(4).max(64), email: z.string().min(3).max(320), settled: z.boolean() }))
+      .mutation(async ({ ctx, input }) => {
+        const caller = requireShareCaller(ctx);
+        const ok = await setShareSettled({ shareId: input.shareId, email: input.email, settled: input.settled, requesterEmail: caller.identity });
+        if (!ok) throw new TRPCError({ code: "FORBIDDEN", message: "Only a participant of an accepted share can settle it." });
+        return { ok: true } as const;
+      }),
+    revoke: publicProcedure
+      .input(z.object({ shareId: z.string().min(4).max(64) }))
+      .mutation(async ({ ctx, input }) => {
+        const caller = requireShareCaller(ctx);
+        const ok = await revokeShareInvite({ shareId: input.shareId, requesterEmail: caller.identity });
+        if (!ok) throw new TRPCError({ code: "FORBIDDEN", message: "Only the sender can revoke a pending invite." });
         return { ok: true } as const;
       }),
   }),

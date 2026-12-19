@@ -96,8 +96,25 @@ export async function listShareInvitesFor(input: { email: string; phone?: string
     .orderBy(desc(shareInvites.createdAt))
     .limit(50);
 
+  // المشارك اللي قبل الدعوة لازم يشوفها هي كمان، مش صاحبها وبس.
+  const joined = await db
+    .select()
+    .from(shareParticipants)
+    .where(eq(shareParticipants.email, email))
+    .limit(50);
+  const seen = new Set(rows.map((row) => row.id));
+  const extra = [];
+  for (const participant of joined) {
+    if (seen.has(participant.shareId)) continue;
+    const found = await db.select().from(shareInvites).where(eq(shareInvites.id, participant.shareId));
+    if (found[0]) {
+      extra.push(found[0]);
+      seen.add(found[0].id);
+    }
+  }
+
   const views: ShareInviteView[] = [];
-  for (const row of rows) {
+  for (const row of [...rows, ...extra].sort((a, b) => Number(b.createdAt) - Number(a.createdAt))) {
     views.push(toView(row, await participantsFor(row.id)));
   }
   return views;
@@ -163,4 +180,63 @@ export async function setShareSettled(input: { shareId: string; email: string; s
     .set({ settled: input.settled })
     .where(and(eq(shareParticipants.shareId, input.shareId), eq(shareParticipants.email, email)));
   return true;
+}
+
+/** إلغاء الدعوة — صاحب الدعوة بس. */
+export async function revokeShareInvite(input: { shareId: string; requesterEmail: string }): Promise<boolean> {
+  const db = await getDb();
+  if (!db) return false;
+  const rows = await db.select().from(shareInvites).where(eq(shareInvites.id, input.shareId));
+  const invite = rows[0];
+  if (!invite) return false;
+  if (invite.ownerEmail !== input.requesterEmail.toLowerCase()) return false;
+  if (invite.status !== "pending") return false;
+  await db.update(shareInvites).set({ status: "revoked", respondedAt: new Date() }).where(eq(shareInvites.id, invite.id));
+  return true;
+}
+
+/**
+ * قبول/رفض بكود الدعوة لخدمة المشاركة المستقلة.
+ * الهوية هنا معرّف مستخدم التطبيق (مش إيميل)، فالمطابقة بتحصل بالكود نفسه:
+ * اللي معاه الكود هو اللي يقبل — وصاحب الدعوة ميقدرش يقبل دعوته.
+ */
+export async function respondToShareCode(input: { code: string; identity: string; accept: boolean }): Promise<ShareInviteView | null> {
+  const db = await getDb();
+  if (!db) return null;
+  const code = input.code.trim().toUpperCase();
+  const rows = await db.select().from(shareInvites).where(eq(shareInvites.code, code));
+  const invite = rows[0];
+  if (!invite) return null;
+  const identity = input.identity.toLowerCase();
+  if (invite.ownerEmail === identity) return null;
+  if (invite.status !== "pending") return toView(invite, await participantsFor(invite.id));
+
+  const status = input.accept ? "accepted" : "declined";
+  await db
+    .update(shareInvites)
+    .set({ status, acceptedByEmail: input.accept ? identity : null, respondedAt: new Date() })
+    .where(eq(shareInvites.id, invite.id));
+
+  if (input.accept) {
+    const existing = await db
+      .select()
+      .from(shareParticipants)
+      .where(and(eq(shareParticipants.shareId, invite.id), eq(shareParticipants.email, identity)));
+    if (existing.length === 0) {
+      const payload = (() => {
+        try {
+          return JSON.parse(invite.payloadJson) as { amount?: number; people?: number };
+        } catch {
+          return {};
+        }
+      })();
+      const people = Math.max(2, Math.floor(payload.people ?? 2));
+      const total = Number(payload.amount ?? 0);
+      const shareAmount = invite.kind === "expense" && total > 0 ? (Math.round((total / people) * 100) / 100).toFixed(2) : null;
+      await db.insert(shareParticipants).values({ shareId: invite.id, email: identity, shareAmount });
+    }
+  }
+
+  const updated = await db.select().from(shareInvites).where(eq(shareInvites.id, invite.id));
+  return updated[0] ? toView(updated[0], await participantsFor(invite.id)) : null;
 }
