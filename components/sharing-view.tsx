@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
+import { friendlyShareIdentity } from "@/lib/share-identity";
 import { ToolScreen, toolStyles as S } from "@/components/tool-screen";
 
 /**
@@ -26,6 +27,8 @@ type Props = {
   visible: boolean;
   isArabic: boolean;
   myEmail: string;
+  /** معرّف المشاركة الداخلي بتاع صاحب الحساب، عشان نعرف الدعوة اللي بعتها هو. */
+  myIdentity?: string;
   onClose: () => void;
   onCreate: (input: { kind: "expense" | "task"; target: string; payload: Record<string, unknown> }) => Promise<ShareInviteView | null>;
   onList: () => Promise<ShareInviteView[]>;
@@ -39,7 +42,7 @@ const STATUS_AR: Record<ShareInviteView["status"], string> = {
   revoked: "اتلغت",
 };
 
-export function SharingView({ visible, isArabic, myEmail, onClose, onCreate, onList, onRespond }: Props) {
+export function SharingView({ visible, isArabic, myEmail, myIdentity, onClose, onCreate, onList, onRespond }: Props) {
   const t = (ar: string, en: string) => (isArabic ? ar : en);
   const [kind, setKind] = useState<"expense" | "task">("expense");
   const [title, setTitle] = useState("");
@@ -153,7 +156,8 @@ export function SharingView({ visible, isArabic, myEmail, onClose, onCreate, onL
         </View>
         {invites.length === 0 ? <Text style={S.hint}>{t("مفيش دعوات لسه. اضغط «تحديث» بعد ما تبعت واحدة.", "No invites yet. Tap refresh after sending one.")}</Text> : null}
         {invites.map((invite) => {
-          const mine = invite.ownerEmail === myEmail.toLowerCase();
+          const mine = invite.ownerEmail === (myIdentity || myEmail.toLowerCase());
+          const owner = friendlyShareIdentity(invite.ownerEmail) ?? t("مشارك تاني", "another member");
           const payload = (invite.payload ?? {}) as { title?: string; amount?: number };
           return (
             <View key={invite.id} style={{ borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)", paddingTop: 8, gap: 4 }}>
@@ -162,7 +166,7 @@ export function SharingView({ visible, isArabic, myEmail, onClose, onCreate, onL
                 {payload.amount ? ` · ${payload.amount} ج.م` : ""}
               </Text>
               <Text style={S.hint}>
-                {mine ? t("بعتها لـ", "sent to") : t("جاية من", "from")} {mine ? invite.targetValue : invite.ownerEmail} · {STATUS_AR[invite.status]} · {t("كود", "code")} {invite.code}
+                {mine ? t("بعتها لـ", "sent to") : t("جاية من", "from")} {mine ? invite.targetValue : owner} · {STATUS_AR[invite.status]} · {t("كود", "code")} {invite.code}
               </Text>
               {invite.participants.length ? (
                 <Text style={S.hint}>

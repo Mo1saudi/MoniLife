@@ -60,6 +60,7 @@ import { MonthCompareView } from "@/components/month-compare-view";
 import { WeeklyVoiceReviewView } from "@/components/weekly-voice-review-view";
 import { CalendarSyncView } from "@/components/calendar-sync-view";
 import { monthEntries } from "@/lib/month-compare";
+import { shareIdentityFor } from "@/lib/share-identity";
 import { isPlanFinished, loadInstallments, nextDueDate } from "@/lib/installments";
 import { HealthView } from "@/components/health-view";
 import { EMPTY_FITNESS, type FitnessState } from "@/lib/fitness";
@@ -3008,6 +3009,7 @@ export function OmniLifeCenter() {
             visible={sharingOpen}
             isArabic={isArabic}
             myEmail={snapshotScope}
+            myIdentity={shareIdentityFor(shareUserId)}
             onClose={() => setSharingOpen(false)}
             onCreate={async (input) => (await shareService.create(shareUserId, input)) as never}
             onList={async () => (await shareService.list(shareUserId)) as never}
