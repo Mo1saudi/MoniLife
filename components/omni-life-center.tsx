@@ -88,6 +88,11 @@ import { AdhanLibraryView } from "@/components/adhan-library-view";
 import { MushafView } from "@/components/mushaf-view";
 import { exportAccountData } from "@/lib/account-data-export";
 import { markBackupTaken, readLastBackupAt, shouldRunWeeklyBackup } from "@/lib/backup-schedule";
+import { buildImprovements, buildReportHtml, buildReportSections } from "@/lib/health-report";
+import { loadManualMetrics, mergeMetrics } from "@/lib/health-metrics";
+import { readTodayMetrics } from "@/lib/health-connect";
+import { loadPrayerLog } from "@/lib/prayer-log";
+import { exportReportPdf } from "@/lib/pdf-report";
 import { selectTaskForPomodoro } from "@/lib/account-reset-focus-guards";
 import { buildFrictionSteps, filterLifeTasks } from "@/lib/omni-life-center-utils";
 import { cancelEveningBrainDumpReminder, cancelScheduledOmniNotification, configureOmniNotificationChannel, scheduleAutomaticOmniRoutineNotifications, scheduleEveningBrainDumpReminder, sendInstantHighPriorityNotification } from "@/lib/omni-notifications";
@@ -458,6 +463,7 @@ export function OmniLifeCenter() {
   const manualBackupRequested = useRef(false);
   const [manualBackup, setManualBackup] = useState<"idle" | "working" | "done" | "recent" | "error">("idle");
   const [lastBackupAt, setLastBackupAt] = useState<string | null>(null);
+  const [reportBusy, setReportBusy] = useState(false);
   const currentScope = useRef(snapshotScope);
   currentScope.current = snapshotScope;
   useEffect(() => {
@@ -1311,6 +1317,48 @@ export function OmniLifeCenter() {
       alive = false;
     };
   }, [snapshotScope]);
+
+  /** تقرير PDF شامل من بيانات المستخدم، بيتولد على الجهاز. */
+  const handleExportReport = async () => {
+    if (reportBusy) return;
+    setReportBusy(true);
+    try {
+      const now = new Date();
+      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      const spent = subs.reduce((total, entry) => {
+        const at = entry.recordedAt ? new Date(entry.recordedAt).getTime() : Number.NaN;
+        if (!Number.isFinite(at) || at < monthStart.getTime()) return total;
+        return entry.transactionDirection === "income" ? total : total + entry.amount;
+      }, 0);
+      const income = subs.reduce((total, entry) => {
+        const at = entry.recordedAt ? new Date(entry.recordedAt).getTime() : Number.NaN;
+        if (!Number.isFinite(at) || at < monthStart.getTime()) return total;
+        return entry.transactionDirection === "income" ? total + entry.amount : total;
+      }, 0);
+      // الأرقام الصحية بتتقرا من نفس المصدر اللي التاب بيعرضه: قرايات الجهاز + الإدخال اليدوي.
+      const manualMetrics = await loadManualMetrics();
+      const deviceMetrics = await readTodayMetrics(now);
+      const metrics = mergeMetrics(manualMetrics, deviceMetrics);
+      const loggedPrayers = showsReligiousFeatures(religionChoice) ? (await loadPrayerLog(snapshotScope, now)).length : 0;
+      const input = {
+        isArabic,
+        now,
+        tasks: { total: tasks.length, done: tasks.filter((task) => task.done).length, overdue: tasks.filter((task) => !task.done && task.scheduledAt && new Date(task.scheduledAt).getTime() < now.getTime()).length },
+        habits: { total: habits.length, doneToday: completedHabitIds.length, bestStreak: habits.reduce((best, habit) => Math.max(best, (habit as { streak?: number }).streak ?? 0), 0) },
+        health: { steps: metrics.steps?.value ?? null, sleepMinutes: metrics.sleep?.value ?? null, waterLiters: metrics.water?.value ?? null, pulse: metrics.pulse?.value ?? null },
+        money: { spentThisMonth: spent, incomeThisMonth: income, currency: isArabic ? "ج.م" : "EGP" },
+        worship: showsReligiousFeatures(religionChoice) ? { prayersLogged: loggedPrayers, prayersExpected: 5 } : null,
+      };
+      const sections = buildReportSections(input as never);
+      const html = buildReportHtml(input as never, sections, buildImprovements(input as never));
+      const result = await exportReportPdf(html, `omni-life-report-${now.toISOString().slice(0, 10)}`);
+      setToast(result.shared ? t("التقرير جاهز واتفتح شيت المشاركة.", "The report is ready and the share sheet opened.") : t("التقرير اتحفظ على الجهاز.", "The report was saved on the device."));
+    } catch {
+      setToast(t("تعذر تجهيز التقرير دلوقتي.", "The report could not be prepared."));
+    } finally {
+      setReportBusy(false);
+    }
+  };
 
   const handleBackupNow = async () => {
     const scope = snapshotScope;
@@ -2619,7 +2667,7 @@ export function OmniLifeCenter() {
     : screen === "connectWatch" ? <ConnectWatchView isArabic={isArabic} onBack={() => setScreen("health")} />
     : screen === "contact" ? <ContactUsView isArabic={isArabic} userName={manualProfile?.fullName ?? snapshotScope} accountEmail={snapshotScope} onBack={() => setScreen("settings")} onToast={setToast} />
     : screen === "information" ? <InformationPagesView isArabic={isArabic} page={informationPage} content={informationContent} onPageChange={setInformationPage} onOpenContact={() => setScreen("contact")} onBack={() => setScreen("settings")} />
-    : screen === "settings" ? <SettingsView cloudSync={{ status: cloudState, email: snapshotScope, onPress: () => { void openCloudPanel(); } }} isArabic={isArabic} religionLabel={religionLabel(religionChoice, isArabic)} onOpenReligion={() => setReligionStepOpen(true)} onOpenReports={() => setScreen("reports")} hapticsEnabled={hapticsEnabled} homeGuidanceEnabled={homeGuidanceProgress?.enabled ?? Boolean(welcomeCompletedAt)} dailyBriefingEnabled={dailyBriefingEnabled} eveningClosureEnabled={eveningClosureEnabled} eveningClosureAt={eveningClosureAt} customNotificationSounds={soundPreferences.useCustomSounds} sleepMode={soundPreferences.sleepMode} pomodoroDurations={pomodoroDurations} focusDndEnabled={focusDndEnabled} backgroundReliability={backgroundReliability} t={t} onToggleLanguage={() => setIsArabic((value) => !value)} onToggleHaptics={setHapticsEnabled} onToggleHomeGuidance={toggleHomeGuidance} onRestartHomeGuidance={restartInteractiveGuidance} onOpenHints={() => setHintsOpen(true)} onToggleDailyBriefing={setDailyBriefingEnabled} onToggleEveningClosure={setEveningClosureEnabled} onChangeEveningClosureAt={setEveningClosureAt} onOpenEveningClosure={() => setBrainDumpVisible(true)} onToggleCustomNotificationSounds={(value) => updateSoundPreferences({ ...soundPreferences, useCustomSounds: value })} onToggleSleepMode={(enabled) => updateSoundPreferences({ ...soundPreferences, sleepMode: { ...soundPreferences.sleepMode, enabled } })} onChangeSleepModeStart={(startsAtMinutes) => updateSoundPreferences({ ...soundPreferences, sleepMode: { ...soundPreferences.sleepMode, startsAtMinutes } })} onChangeSleepModeEnd={(endsAtMinutes) => updateSoundPreferences({ ...soundPreferences, sleepMode: { ...soundPreferences.sleepMode, endsAtMinutes } })} onPreviewNotificationSound={(section: NotificationSoundSection) => { void previewNotificationSound(section); }} onChangePomodoroDurations={(next) => setPomodoroDurations(normalizePomodoroDurations(next))} onToggleFocusDnd={setFocusDndEnabled} onRequestFocusDndAccess={openFocusDndAccess} onRefreshBackgroundReliability={refreshBackgroundReliability} onOpenExactAlarmSettings={openExactAlarmAccess} onOpenBatteryOptimizationSettings={openBatteryOptimizationAccess} onOpenNotifications={() => setScreen("notifications")} onOpenAdminDashboard={() => { if (isAdmin) setScreen("admin"); }} isAuthenticated={isAuthenticated || Boolean(manualProfile)} isAdmin={isAdmin} adminEmail={adminEmail} onSignIn={() => { void startOAuthLogin(); }} onLogout={() => { void handleLogout(); }} adminBusy={recordAuditMutation.isPending} adminTasks={tasks.map((task) => ({ id: task.id, title: task.title, done: task.done }))} adminHabits={habits.map((habit) => ({ id: habit.id, title: habit.title, complete: completedHabitIds.includes(habit.id) }))} auditEntries={auditQuery.data ?? []} campaigns={campaignQuery.data ?? []} campaignBusy={createCampaignMutation.isPending} onCreateCampaign={(input) => { void handleCreateCampaign(input); }} inAppAds={inAppAdsQuery.data ?? []} inAppAdsBusy={createInAppAdMutation.isPending || setInAppAdActiveMutation.isPending} onCreateInAppAd={(input) => { void handleCreateInAppAd(input); }} onSetInAppAdActive={(id, active) => { void handleSetInAppAdActive(id, active); }} onAdminTaskAction={(id, action) => { void handleAdminTaskAction(id, action); }} onAdminHabitAction={(id, action) => { void handleAdminHabitAction(id, action); }} onAdminBulkAction={(action) => { void handleAdminBulkAction(action); }} informationContent={informationContent} onOpenInformationPage={openInformationPage} onOpenContact={() => setScreen("contact")} accountEmail={snapshotScope} accountHasPassword={Boolean(manualProfile?.email)} lastBackupAt={lastBackupAt} onBackupNow={handleBackupNow} onDeleteAccount={handleDeleteAccount} onExportData={handleExportData} onSaveInformationContent={saveEditableInformation} adminSummary={{ activeTasks: tasks.filter((task) => !task.done).length, habits: habits.length, unreadAlerts: unreadCount }} />
+    : screen === "settings" ? <SettingsView cloudSync={{ status: cloudState, email: snapshotScope, onPress: () => { void openCloudPanel(); } }} isArabic={isArabic} religionLabel={religionLabel(religionChoice, isArabic)} onOpenReligion={() => setReligionStepOpen(true)} onOpenReports={() => setScreen("reports")} hapticsEnabled={hapticsEnabled} homeGuidanceEnabled={homeGuidanceProgress?.enabled ?? Boolean(welcomeCompletedAt)} dailyBriefingEnabled={dailyBriefingEnabled} eveningClosureEnabled={eveningClosureEnabled} eveningClosureAt={eveningClosureAt} customNotificationSounds={soundPreferences.useCustomSounds} sleepMode={soundPreferences.sleepMode} pomodoroDurations={pomodoroDurations} focusDndEnabled={focusDndEnabled} backgroundReliability={backgroundReliability} t={t} onToggleLanguage={() => setIsArabic((value) => !value)} onToggleHaptics={setHapticsEnabled} onToggleHomeGuidance={toggleHomeGuidance} onRestartHomeGuidance={restartInteractiveGuidance} onOpenHints={() => setHintsOpen(true)} onToggleDailyBriefing={setDailyBriefingEnabled} onToggleEveningClosure={setEveningClosureEnabled} onChangeEveningClosureAt={setEveningClosureAt} onOpenEveningClosure={() => setBrainDumpVisible(true)} onToggleCustomNotificationSounds={(value) => updateSoundPreferences({ ...soundPreferences, useCustomSounds: value })} onToggleSleepMode={(enabled) => updateSoundPreferences({ ...soundPreferences, sleepMode: { ...soundPreferences.sleepMode, enabled } })} onChangeSleepModeStart={(startsAtMinutes) => updateSoundPreferences({ ...soundPreferences, sleepMode: { ...soundPreferences.sleepMode, startsAtMinutes } })} onChangeSleepModeEnd={(endsAtMinutes) => updateSoundPreferences({ ...soundPreferences, sleepMode: { ...soundPreferences.sleepMode, endsAtMinutes } })} onPreviewNotificationSound={(section: NotificationSoundSection) => { void previewNotificationSound(section); }} onChangePomodoroDurations={(next) => setPomodoroDurations(normalizePomodoroDurations(next))} onToggleFocusDnd={setFocusDndEnabled} onRequestFocusDndAccess={openFocusDndAccess} onRefreshBackgroundReliability={refreshBackgroundReliability} onOpenExactAlarmSettings={openExactAlarmAccess} onOpenBatteryOptimizationSettings={openBatteryOptimizationAccess} onOpenNotifications={() => setScreen("notifications")} onOpenAdminDashboard={() => { if (isAdmin) setScreen("admin"); }} isAuthenticated={isAuthenticated || Boolean(manualProfile)} isAdmin={isAdmin} adminEmail={adminEmail} onSignIn={() => { void startOAuthLogin(); }} onLogout={() => { void handleLogout(); }} adminBusy={recordAuditMutation.isPending} adminTasks={tasks.map((task) => ({ id: task.id, title: task.title, done: task.done }))} adminHabits={habits.map((habit) => ({ id: habit.id, title: habit.title, complete: completedHabitIds.includes(habit.id) }))} auditEntries={auditQuery.data ?? []} campaigns={campaignQuery.data ?? []} campaignBusy={createCampaignMutation.isPending} onCreateCampaign={(input) => { void handleCreateCampaign(input); }} inAppAds={inAppAdsQuery.data ?? []} inAppAdsBusy={createInAppAdMutation.isPending || setInAppAdActiveMutation.isPending} onCreateInAppAd={(input) => { void handleCreateInAppAd(input); }} onSetInAppAdActive={(id, active) => { void handleSetInAppAdActive(id, active); }} onAdminTaskAction={(id, action) => { void handleAdminTaskAction(id, action); }} onAdminHabitAction={(id, action) => { void handleAdminHabitAction(id, action); }} onAdminBulkAction={(action) => { void handleAdminBulkAction(action); }} informationContent={informationContent} onOpenInformationPage={openInformationPage} onOpenContact={() => setScreen("contact")} accountEmail={snapshotScope} accountHasPassword={Boolean(manualProfile?.email)} lastBackupAt={lastBackupAt} onBackupNow={handleBackupNow} onExportReport={handleExportReport} reportBusy={reportBusy} onDeleteAccount={handleDeleteAccount} onExportData={handleExportData} onSaveInformationContent={saveEditableInformation} adminSummary={{ activeTasks: tasks.filter((task) => !task.done).length, habits: habits.length, unreadAlerts: unreadCount }} />
     : <NotificationsView t={t} isArabic={isArabic} notifications={notifications} promotions={promotionInbox} onBack={() => setScreen("dashboard")} onMarkAll={() => { setNotifications((current) => current.map((item) => ({ ...item, read: true }))); setPromotionInbox((current) => markPromotionInboxRead(current)); setToast(t("تم تعليم الإشعارات كمقروءة.", "Notifications marked as read.")); }} onToggle={(id) => setNotifications((current) => current.map((item) => item.id === id ? { ...item, read: !item.read } : item))} onRemovePromotion={(campaignId) => { setPromotionInbox((current) => removePromotionInboxItem(current, campaignId)); setToast(t("تم حذف الإشعار.", "Notification deleted.")); }} onOpenPromotion={openPromotionCard} notificationScope={notificationScope} onMutedChange={syncMutedSections} />;
 
   if (screen === "finance") content = <FinanceCashflowV2 onClearExpenses={() => setClearExpensesOpen(true)} navCard={<FinanceSectionNav t={t} onOpenWealth={() => setScreen("wealth")} onOpenAsk={() => setScreen("askMoney")} onOpenReport={() => setScreen("monthlyReport")} />}

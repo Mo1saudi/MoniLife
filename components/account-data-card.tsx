@@ -13,6 +13,8 @@ type Props = {
   requiresPassword: boolean;
   lastBackupAt?: string | null;
   onBackupNow?: () => void;
+  onExportReport?: () => void;
+  reportBusy?: boolean;
   onExport: () => void;
   onDelete: (pin: string | null) => Promise<boolean>;
 };
@@ -23,7 +25,7 @@ type Props = {
  * الحذف بيتطلب كلمة السر (6 أرقام) وكتابة كلمة تأكيد، ومابيتمش من غيرهم. والحذف بيتم على السيرفر
  * من المسار الموجود أصلًا (`manualAuth.deleteAccount`)، وبعدها التطبيق بيمسح جلسته ويرجع للبداية.
  */
-export function AccountDataCard({ isArabic, email, busy, requiresPassword, lastBackupAt, onBackupNow, onExport, onDelete }: Props) {
+export function AccountDataCard({ isArabic, email, busy, requiresPassword, lastBackupAt, onBackupNow, onExportReport, reportBusy, onExport, onDelete }: Props) {
   const t = (ar: string, en: string) => (isArabic ? ar : en);
   const [open, setOpen] = useState(false);
   const [pin, setPin] = useState("");
@@ -69,6 +71,13 @@ export function AccountDataCard({ isArabic, email, busy, requiresPassword, lastB
           </Pressable>
         ) : null}
       </View>
+
+      {onExportReport ? (
+        <Pressable onPress={onExportReport} disabled={reportBusy} style={({ pressed }) => [styles.secondary, (pressed || reportBusy) && styles.pressed]}>
+          <MaterialIcons name="picture-as-pdf" size={17} color={colors.cyan} />
+          <Text style={styles.secondaryText}>{reportBusy ? t("بيتجهّز…", "Preparing…") : t("تقرير PDF عن كل حاجة", "PDF report")}</Text>
+        </Pressable>
+      ) : null}
 
       <Pressable onPress={onExport} disabled={busy} style={({ pressed }) => [styles.secondary, (pressed || busy) && styles.pressed]}>
         <MaterialIcons name="download" size={17} color={colors.cyan} />
