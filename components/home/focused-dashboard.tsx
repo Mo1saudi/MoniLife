@@ -5,6 +5,8 @@ import { HomeHabitsWidget } from "@/components/home/home-habits-widget";
 import { HomeMedicationCard, HomeProjectsCard, HomeWorkoutCard } from "@/components/home/home-today-cards";
 import { HomePrayerWidget } from "@/components/home/home-prayer-widget";
 import { HomeTasksWidget } from "@/components/home/home-tasks-widget";
+import { buildDailySummaryText, DailySummarySpeak } from "@/components/daily-summary-speak";
+import { ShareAchievementCard } from "@/components/share-achievement";
 import { getDailyEncouragement, type DailyEnergyLevel, type DailyMood } from "@/lib/daily-home-guidance";
 import { XP_PER_LEVEL, type GamificationState } from "@/lib/gamification";
 import type { HomeGuidanceTip } from "@/lib/home-guidance";
@@ -105,6 +107,28 @@ export function FocusedDashboard({ isArabic, prayer, isSyncing, tasks, habits, c
         <Text style={styles.weeklyTitle}>{t("خطة اليوم", "Today’s plan")}</Text>
         {todayTasks.length ? todayTasks.map((task, index) => <View key={task.id} style={[styles.todayLine, isArabic && { flexDirection: "row-reverse" }]}><Text style={styles.todayNumber}>{format(index + 1)}</Text><Text style={[styles.todayText, { textAlign: isArabic ? "right" : "left" }]} numberOfLines={2}>{task.title}</Text></View>) : <Text style={styles.todayEmpty}>{t("مفيش مهام لليوم. ابدأ بمهمة واحدة صغيرة.", "No tasks for today. Start with one small task.")}</Text>}
         <Text style={styles.todayStats}>{isArabic ? `عادات اكتملت ${ltrNumber(format(habitsDone))} من ${ltrNumber(format(habits.length))} · مصروف اليوم ${ltrNumber(format(todaySpend))} ج.م` : `${format(habitsDone)} of ${format(habits.length)} habits done · ${format(todaySpend)} EGP spent today`}</Text>
+        <ShareAchievementCard
+          isArabic={isArabic}
+          title={t("إنجاز النهاردة", "Today’s progress")}
+          lines={[
+            isArabic ? `مهام مفتوحة: ${ltrNumber(format(tasks.filter((task) => !task.done).length))}` : `Open tasks: ${format(tasks.filter((task) => !task.done).length)}`,
+            isArabic ? `عادات: ${ltrNumber(format(habitsDone))} من ${ltrNumber(format(habits.length))}` : `Habits: ${format(habitsDone)} of ${format(habits.length)}`,
+            isArabic ? `مصروف اليوم: ${ltrNumber(format(todaySpend))} ج.م` : `Spent today: ${format(todaySpend)} EGP`,
+          ]}
+          caption={isArabic ? "من OMNI LIFE" : "From OMNI LIFE"}
+        />
+        <DailySummarySpeak
+          isArabic={isArabic}
+          summary={buildDailySummaryText({
+            isArabic,
+            tasksLeft: tasks.filter((task) => !task.done).length,
+            firstTask: tasks.find((task) => !task.done)?.title ?? null,
+            habitsDone,
+            habitsTotal: habits.length,
+            spent: todaySpend,
+            nextPrayer: prayer?.nextReminder?.title ?? null,
+          })}
+        />
       </View>
       {!tasks.length && !habits.length && <View style={styles.todayCard}>
         <Text style={styles.weeklyTitle}>{t("ابدأ بخطوة واحدة", "Start with one step")}</Text>

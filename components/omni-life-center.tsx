@@ -131,6 +131,7 @@ import { scheduleAdhanFromSettings } from "@/lib/adhan-alarms";
 import { DirectionProvider, setDirectionLanguage, TextScaleProvider } from "@/components/omni-text";
 import { loadTextScale, saveTextScale, type TextScale } from "@/lib/text-scale";
 import { AppLockGate } from "@/components/app-lock-gate";
+import * as ImagePicker from "expo-image-picker";
 import { loadPrivacyPreferences, savePrivacyPreferences, DEFAULT_PRIVACY_PREFERENCES, type PrivacyPreferences } from "@/lib/privacy-guard";
 import { syncPrayerWidgetFromSettings, syncPrayerWidgetIfPlaceChanged } from "@/lib/prayer-widget";
 import type { CampaignCard, CampaignLinkClick, OmniNotificationTarget } from "@/lib/notification-routing";
@@ -176,7 +177,7 @@ type Task = {
 
 type Habit = { id: string; title: string; category: string; detail: string; frequency: HabitFrequency; reminderTimes: string[]; reminderNotificationIds?: string[]; streak: number; emergency: boolean; ifThenPlan?: IfThenPlan; isMicroGoal?: boolean; lastCompletedAt?: string; createdAt?: string };
 type Idea = { id: string; title: string; detail: string; old: boolean; archived: boolean; createdAt?: string };
-type Subscription = { id: string; title: string; amount: number; category: string; wasteful: boolean; kind?: "installment" | "savings_circle" | "subscription" | "daily_expense"; recordedAt?: string; reminderFrequency?: RecurringFinanceReminderFrequency; reminderAt?: string; reminderNotificationIds?: string[]; reminderEnabled?: boolean; endsAt?: string; earlyReminderMinutes?: number; source?: "manual" | "sms" | "notification"; smsFingerprint?: string; transactionDirection?: "expense" | "income"; installmentMonths?: number; bank?: string; accountLast4?: string; accountKind?: string; balance?: number; flow?: string };
+type Subscription = { id: string; title: string; amount: number; receiptUri?: string; category: string; wasteful: boolean; kind?: "installment" | "savings_circle" | "subscription" | "daily_expense"; recordedAt?: string; reminderFrequency?: RecurringFinanceReminderFrequency; reminderAt?: string; reminderNotificationIds?: string[]; reminderEnabled?: boolean; endsAt?: string; earlyReminderMinutes?: number; source?: "manual" | "sms" | "notification"; smsFingerprint?: string; transactionDirection?: "expense" | "income"; installmentMonths?: number; bank?: string; accountLast4?: string; accountKind?: string; balance?: number; flow?: string };
 type Contact = { id: string; name: string; phone: string; relation: string; note: string; reminder?: ContactRelationshipReminder };
 type ChatMessage = { id: string; from: "ai" | "user"; text: string };
 
@@ -901,6 +902,7 @@ export function OmniLifeCenter() {
   // اتجاه الحركة في نفس شاشة المصروف: «صرفت» خارج، و«دخلت/قبضت» داخل.
   const [expenseDirection, setExpenseDirection] = useState<"expense" | "income">("expense");
   const [expenseCategory, setExpenseCategory] = useState("");
+  const [receiptUri, setReceiptUri] = useState<string | null>(null);
   const [categoryTargetId, setCategoryTargetId] = useState<string | null>(null);
   const [smsTrackerEnabled, setSmsTrackerEnabled] = useState(false);
   const [smsScanSummary, setSmsScanSummary] = useState<{ scanned: number; imported: number; at: number } | null>(null);
@@ -2416,7 +2418,7 @@ export function OmniLifeCenter() {
       }
       const expenseCategoryLabel = expenseCategory || t("مصروف يومي", "Daily expense");
       const direction = expenseDirection;
-      setSubs((current) => [{ id, title: text, amount, category: expenseCategoryLabel, wasteful: false, kind: "daily_expense", recordedAt: new Date().toISOString(), source: "manual", transactionDirection: direction }, ...current]);
+      setSubs((current) => [{ id, title: text, amount, category: expenseCategoryLabel, wasteful: false, kind: "daily_expense", recordedAt: new Date().toISOString(), source: "manual", transactionDirection: direction, ...(receiptUri ? { receiptUri } : {}) }, ...current]);
       awardXp("expense");
       setToast(direction === "income" ? t("تم تسجيل الدخل في حركة اليوم.", "Income recorded in today’s money.") : t("تم تسجيل المصروف اليومي وإضافته إلى إجمالي اليوم.", "Daily expense recorded and added to today’s total."));
       const monthStart = new Date();
@@ -2434,6 +2436,7 @@ export function OmniLifeCenter() {
       setDraft("");
       setExpenseAmount("");
       setExpenseCategory("");
+      setReceiptUri(null);
       return;
     }
     setToast(t("تمت الإضافة إلى مركز حياتك.", "Added to your life center."));
@@ -2890,6 +2893,29 @@ export function OmniLifeCenter() {
               <Text style={styles.composerTitle}>{composer === "task" ? t("مهمة جديدة", "New task") : composer === "habit" ? t("عادة جديدة", "New habit") : composer === "idea" ? t("فكرة جديدة", "New idea") : composer === "contact" ? t("جهة اتصال جديدة", "New contact") : composer === "category" ? t("تصحيح تصنيف المعاملة", "Correct transaction category") : t("مصروف يومي جديد", "New daily expense")}</Text>
               <Text style={styles.composerSub}>{composer === "expense" ? t("ابدأ بالمبلغ فقط. اسم المصروف اختياري ويمكن اختياره لاحقًا.", "Start with the amount only. The expense name is optional and can be refined later.") : composer === "category" ? t("اكتب التصنيف المناسب، مثل طعام ومشروبات أو مواصلات أو فواتير.", "Enter a suitable category, such as Food & drinks, Transport, or Bills.") : t("اكتب الفكرة كما خطرت لك؛ التفاصيل دائمًا اختيارية.", "Write the idea as it arrives; details are always optional.")}</Text>
               {composer === "expense" ? <TextInput value={expenseAmount} onChangeText={setExpenseAmount} autoFocus placeholder={t("المبلغ بالجنيه المصري", "Amount in EGP")} placeholderTextColor={palette.muted} style={styles.composerInput} keyboardType="decimal-pad" textAlign={isArabic ? "right" : "left"} returnKeyType="done" onSubmitEditing={submitComposer} /> : null}
+              {composer === "expense" ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    void (async () => {
+                      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync().catch(() => null);
+                      if (permission && !permission.granted) {
+                        setToast(t("محتاج إذن الصور عشان تعلّق الفاتورة.", "Photo permission is needed to attach a receipt."));
+                        return;
+                      }
+                      const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.7, allowsMultipleSelection: false }).catch(() => null);
+                      const uri = picked && !picked.canceled ? picked.assets?.[0]?.uri ?? null : null;
+                      if (uri) setReceiptUri(uri);
+                    })();
+                  }}
+                  style={({ pressed }) => [{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 7, borderRadius: 12, borderWidth: 1, borderColor: receiptUri ? "rgba(45,212,191,0.5)" : "rgba(255,255,255,0.14)", backgroundColor: receiptUri ? "rgba(45,212,191,0.12)" : "transparent", paddingVertical: 10, marginTop: 8 }, pressed && { opacity: 0.8 }]}
+                >
+                  <MaterialIcons name={receiptUri ? "check-circle" : "photo-camera"} size={16} color={receiptUri ? palette.cyan : palette.muted} />
+                  <Text style={{ color: receiptUri ? palette.cyan : palette.muted, fontSize: 11.5, fontWeight: "800" }}>
+                    {receiptUri ? t("الفاتورة اتعلقت", "Receipt attached") : t("علّق صورة الفاتورة", "Attach a receipt")}
+                  </Text>
+                </Pressable>
+              ) : null}
               <TextInput value={draft} onChangeText={setDraft} autoFocus={composer !== "expense"} placeholder={composer === "category" ? t("التصنيف", "Category") : composer === "expense" ? t("اسم المصروف اختياري: قهوة، مواصلات…", "Optional name: coffee, transport…") : t("اكتب هنا…", "Type here…")} placeholderTextColor={palette.muted} style={styles.composerInput} textAlign={isArabic ? "right" : "left"} returnKeyType="done" onSubmitEditing={submitComposer} />
               {composer === "expense" ? <View style={expenseComposerStyles.categories}>{(isArabic ? [{ key: "expense" as const, label: "مصروف" }, { key: "income" as const, label: "دخل" }] : [{ key: "expense" as const, label: "Expense" }, { key: "income" as const, label: "Income" }]).map((chip) => <Pressable key={chip.key} onPress={() => setExpenseDirection(chip.key)} style={({ pressed }) => [expenseComposerStyles.category, expenseDirection === chip.key && expenseComposerStyles.categoryActive, pressed && styles.pressed]}><Text style={[expenseComposerStyles.categoryText, expenseDirection === chip.key && expenseComposerStyles.categoryTextActive]}>{chip.label}</Text></Pressable>)}</View> : null}
               {composer === "expense" ? <View style={expenseComposerStyles.categories}>{(isArabic ? ["مصروف يومي", "طعام", "مواصلات", "فواتير", "تسوق"] : ["Daily expense", "Food", "Transport", "Bills", "Shopping"]).map((category) => <Pressable key={category} onPress={() => setExpenseCategory(category)} style={({ pressed }) => [expenseComposerStyles.category, expenseCategory === category && expenseComposerStyles.categoryActive, pressed && styles.pressed]}><Text style={[expenseComposerStyles.categoryText, expenseCategory === category && expenseComposerStyles.categoryTextActive]}>{category}</Text></Pressable>)}</View> : null}
