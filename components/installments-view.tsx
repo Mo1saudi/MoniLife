@@ -27,9 +27,15 @@ import { syncInstallmentReminders } from "@/lib/installment-reminder-scheduler";
 const money = (value: number) => `${Math.round(value).toLocaleString("en-US")} ج.م`;
 const monthName = (date: Date) => date.toLocaleDateString("ar-EG-u-nu-latn", { month: "long", day: "numeric" });
 
-type Props = { visible: boolean; isArabic: boolean; onClose: () => void };
+type Props = {
+  visible: boolean;
+  isArabic: boolean;
+  onClose: () => void;
+  /** بيتنادى لما يتسجل قسط مدفوع، عشان يتكتب مصروف في «الفلوس» تلقائيًا. */
+  onRecordExpense?: (input: { title: string; amount: number; category: string }) => void;
+};
 
-export function InstallmentsView({ visible, isArabic, onClose }: Props) {
+export function InstallmentsView({ visible, isArabic, onClose, onRecordExpense }: Props) {
   const [state, setState] = useState<InstallmentState>({ plans: [], remindDaysBefore: 2 });
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
@@ -129,7 +135,7 @@ export function InstallmentsView({ visible, isArabic, onClose }: Props) {
             <Text style={S.hint}>{t(`اتسدد ${plan.paidCount} من ${plan.count}${due && left > 0 ? ` · الجاي ${monthName(due)}` : ""}`, `${plan.paidCount} of ${plan.count} paid${due && left > 0 ? ` · next ${monthName(due)}` : ""}`)}</Text>
             <View style={{ flexDirection: "row-reverse", gap: 8 }}>
               {left > 0 ? (
-                <Pressable style={[S.primary, { flex: 1 }]} onPress={() => persist({ ...state, plans: state.plans.map((item) => (item.id === plan.id ? markInstallmentPaid(item) : item)) })}>
+                <Pressable style={[S.primary, { flex: 1 }]} onPress={() => { persist({ ...state, plans: state.plans.map((item) => (item.id === plan.id ? markInstallmentPaid(item) : item)) }); onRecordExpense?.({ title: t(`قسط ${plan.name}`, `${plan.name} installment`), amount: monthlyAmount(plan), category: t("أقساط", "Installments") }); }}>
                   <Text style={S.primaryText}>{t("سددت قسط", "Paid one")}</Text>
                 </Pressable>
               ) : (

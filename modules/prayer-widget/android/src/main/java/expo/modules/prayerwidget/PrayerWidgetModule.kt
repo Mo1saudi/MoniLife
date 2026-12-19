@@ -37,6 +37,23 @@ class PrayerWidgetModule : Module() {
       OmniWaterWidgetProvider.hasWidgets(ctx)
     }
 
+    AsyncFunction("updateHabitsAsync") { json: String ->
+      val ctx = context() ?: return@AsyncFunction false
+      OmniHabitWidgetProvider.store(ctx, json)
+      OmniHabitWidgetProvider.refresh(ctx)
+      true
+    }
+
+    AsyncFunction("hasHabitWidgetAsync") {
+      val ctx = context() ?: return@AsyncFunction false
+      OmniHabitWidgetProvider.hasWidgets(ctx)
+    }
+
+    AsyncFunction("takeHabitTogglesAsync") {
+      val ctx = context() ?: return@AsyncFunction "[]"
+      OmniHabitWidgetProvider.takePending(ctx)
+    }
+
     AsyncFunction("refreshAsync") {
       val ctx = context() ?: return@AsyncFunction false
       OmniPrayerWidgetProvider.refresh(ctx)

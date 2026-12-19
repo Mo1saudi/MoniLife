@@ -19,6 +19,19 @@
         android:resource="@xml/omni_water_widget_info" />
     </receiver>
     <receiver
+      android:name=".OmniHabitWidgetProvider"
+      android:enabled="true"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        <action android:name="omni.habit.TOGGLE" />
+        <action android:name="omni.habit.REFRESH" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/omni_habit_widget_info" />
+    </receiver>
+    <receiver
       android:name=".OmniPrayerWidgetProvider"
       android:enabled="true"
       android:exported="false">

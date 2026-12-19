@@ -13,6 +13,9 @@ export {
   requestPinPrayerWidget,
   updateWaterWidget,
   hasWaterWidgets,
+  updateHabitWidget,
+  hasHabitWidgets,
+  takeHabitWidgetToggles,
   scheduleAdhanAlarms,
   stopAdhan,
 } from "./src/PrayerWidgetModule";

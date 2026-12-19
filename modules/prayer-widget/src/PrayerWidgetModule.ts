@@ -17,6 +17,9 @@ declare class PrayerWidgetModule extends NativeModule {
   renderPreviewAsync(json: string, widthDp: number, heightDp: number): Promise<string>;
   updateWaterAsync(ml: number, goalMl: number): Promise<boolean>;
   hasWaterWidgetAsync(): Promise<boolean>;
+  updateHabitsAsync(json: string): Promise<boolean>;
+  hasHabitWidgetAsync(): Promise<boolean>;
+  takeHabitTogglesAsync(): Promise<string>;
 }
 
 /** Android-only; resolves to null on iOS, web and Expo Go. */
@@ -31,6 +34,28 @@ export async function configurePrayerWidget(config: PrayerWidgetJson) {
 export async function updateWaterWidget(ml: number, goalMl: number) {
   if (!PrayerWidgetNative) return false;
   return PrayerWidgetNative.updateWaterAsync(Math.max(0, Math.round(ml)), Math.max(250, Math.round(goalMl)));
+}
+
+/** ودجت العادات: عادات النهاردة وحالتها، والضغط جوه الودجت بيرجع هنا كتسجيل. */
+export async function updateHabitWidget(items: Array<{ id: string; title: string; done: boolean }>) {
+  if (!PrayerWidgetNative) return false;
+  return PrayerWidgetNative.updateHabitsAsync(JSON.stringify(items));
+}
+
+export async function hasHabitWidgets() {
+  if (!PrayerWidgetNative) return false;
+  return PrayerWidgetNative.hasHabitWidgetAsync();
+}
+
+export async function takeHabitWidgetToggles(): Promise<string[]> {
+  if (!PrayerWidgetNative) return [];
+  try {
+    const raw = await PrayerWidgetNative.takeHabitTogglesAsync();
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+  } catch {
+    return [];
+  }
 }
 
 export async function hasWaterWidgets() {

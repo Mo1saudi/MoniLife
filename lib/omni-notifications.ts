@@ -1,6 +1,7 @@
 import { Linking, Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 
+import { categoryForTarget, parseOmniNotificationAction, registerOmniNotificationCategories, type OmniNotificationAction } from "@/lib/notification-actions";
 import { buildOmniNotificationRoute, parseCampaignExternalUrl, parseCampaignLinkClick, parseCampaignNotification, parseOmniNotificationTarget, supportsNativeNotifications, type CampaignCard, type CampaignLinkClick, type OmniNotificationTarget } from "@/lib/notification-routing";
 import { buildRecurringRoutineReminders } from "@/lib/automatic-routine-plan";
 import type { NotificationDensityPreferences } from "@/lib/notification-density";
@@ -100,6 +101,7 @@ function notificationContent({ title, body, target, section, badge = 1 }: OmniNo
     ...(safeColor ? { color: safeColor } : {}),
     priority: Notifications.AndroidNotificationPriority.MAX,
     interruptionLevel: "timeSensitive",
+    ...(categoryForTarget(target.kind) ? { categoryIdentifier: categoryForTarget(target.kind) as string } : {}),
     data: {
       target,
       url: buildOmniNotificationRoute(target),
@@ -332,6 +334,17 @@ export function observeOmniNotificationResponses(onTarget: (target: OmniNotifica
   if (!supportsNativeNotifications(Platform.OS)) return () => undefined;
   const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
     void handleOmniNotificationResponse(response.notification.request.content.data, onTarget, onCampaignLinkClick, onCampaignCard, onCampaignSection, response.notification.date, onCampaignScreen);
+  });
+  return () => subscription.remove();
+}
+
+/** «تم» من جوه الإشعار: بيسجّل العادة أو يخلّص المهمة من غير ما التطبيق يتفتح. */
+export function observeOmniNotificationActions(onAction: (action: OmniNotificationAction) => void) {
+  if (!supportsNativeNotifications(Platform.OS)) return () => undefined;
+  void registerOmniNotificationCategories();
+  const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
+    const action = parseOmniNotificationAction(response as never);
+    if (action) onAction(action);
   });
   return () => subscription.remove();
 }
