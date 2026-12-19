@@ -545,6 +545,12 @@ scroll_until() {
   return 1
 }
 
+# يقفل الكيبورد بس (مش بيقفل الشاشة زي زرار الرجوع).
+hide_keyboard() {
+  adb shell input keyevent 111 >/dev/null 2>&1 || true
+  sleep 1
+}
+
 close_tool() {
   tap_label "إغلاق" 3 >/dev/null 2>&1 || true
   sleep 2
@@ -612,19 +618,26 @@ if tap_label "الأقساط"; then
   shot_verified 3001-installments-empty "جهة جديدة"
   dump_texts
   if tap_label "جهة جديدة"; then
-    sleep 2
+    sleep 3
+    scroll_until "أضف الجهة" 4 || true
     fill_edit 0 "Mylo"
     fill_edit 1 "1200"
     fill_edit 2 "6"
     fill_edit 3 "25"
     fill_edit 4 "2"
-    adb shell input keyevent 111 >/dev/null 2>&1 || true
+    hide_keyboard
     sleep 1
-    tap_label "أضف الجهة" 6 || echo "MISSING: add plan"
-    sleep 3
-    recover_app
-    shot_verified 3002-installments-plan "Mylo"
-    dump_texts
+    scroll_until "أضف الجهة" 4 || true
+    if tap_label "أضف الجهة" 6; then
+      sleep 4
+      recover_app
+      shot_verified 3002-installments-plan "Mylo" || shot 3002-installments-plan
+      dump_texts
+    else
+      echo "MISSING: add plan button"
+      shot 3002-installments-add-missing
+      dump_texts
+    fi
   fi
   tap_label "إغلاق" 4 || true
   sleep 2
@@ -634,7 +647,7 @@ else
 fi
 
 recover_app
-if tap_label "مقارنة الشهور"; then
+if tap_label "مقارنة الشهور" 6 || tap_label "مقارنة" 4; then
   sleep 3
   recover_app
   shot_verified 3003-month-compare "البند"

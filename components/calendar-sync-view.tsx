@@ -82,9 +82,9 @@ export function CalendarSyncView({ visible, isArabic, onClose, tasks, plans }: P
         disabled={access !== "granted" || items.length === 0 || busy}
         accessibilityRole="button"
         accessibilityLabel={t("زامن دلوقتي", "Sync now")}
-        style={({ pressed }) => [S.primary, { opacity: access === "granted" && items.length > 0 && !busy ? 1 : 0.45 }, pressed && { opacity: 0.8 }]}
+        style={({ pressed }) => [access === "granted" && items.length > 0 && !busy ? S.primary : S.ghost, pressed && { opacity: 0.8 }]}
       >
-        <Text style={S.primaryText}>{busy ? t("بيزامن…", "Syncing…") : t("زامن دلوقتي", "Sync now")}</Text>
+        <Text style={access === "granted" && items.length > 0 && !busy ? S.primaryText : S.ghostText}>{busy ? t("بيزامن…", "Syncing…") : t("زامن دلوقتي", "Sync now")}</Text>
       </Pressable>
       {result ? <Text style={S.hint}>{result}</Text> : null}
     </ToolScreen>
