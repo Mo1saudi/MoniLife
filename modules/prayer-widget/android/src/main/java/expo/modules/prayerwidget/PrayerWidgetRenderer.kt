@@ -210,9 +210,10 @@ class PrayerWidgetRenderer(private val context: Context) {
     val cityStyle = config.el("city", hex(textStyle.color), textStyle.size, textStyle.font)
     val dateStyle = config.el("date", hex(textStyle.color), textStyle.size, textStyle.font)
     val weatherStyle = config.el("weather", hex(textStyle.color), textStyle.size, textStyle.font)
-    val showCity = config.layoutTopLine != "hijri"
-    val showWeather = config.layoutTopLine == "weather+hijri+city"
-    val showHijri = config.layoutDayName != "none" && config.contentHijri.isNotBlank()
+    // مفاتيح الإعدادات بتحكم فعليًا في الظهور — من غير كده تبقى أزرار مش بتعمل حاجة.
+    val showCity = config.option("showCity", true) && config.layoutTopLine != "hijri"
+    val showWeather = config.option("showWeather", true) && config.layoutTopLine == "weather+hijri+city"
+    val showHijri = config.option("showHijri", true) && config.layoutDayName != "none" && config.contentHijri.isNotBlank()
     if (cityStyle.visible && showCity) {
       canvas.drawText(config.contentCity, width - pad, y, paint(cityStyle, scale, Paint.Align.RIGHT, shadow, shadowColor))
     }

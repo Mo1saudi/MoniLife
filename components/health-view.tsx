@@ -93,8 +93,8 @@ export function HealthView({ t, health, onHealthChange, fitness, onFitnessChange
   ];
 
   return (
-    <View style={styles.wrap}>
-      {/* أول التاب: الاتصال بـ Health Connect والأرقام الأربعة. الإدخال اليدوي شغال دايمًا. */}
+    <ScrollView style={styles.wrap} contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      {/* القرايات أول التاب، وبعدها الأقسام التلاتة — كله في تمرير واحد. */}
       <View style={styles.panelWrap}>
         <HealthMetricsPanel t={t} onOpenWatchGuide={onOpenWatchGuide} />
       </View>
@@ -110,7 +110,7 @@ export function HealthView({ t, health, onHealthChange, fitness, onFitnessChange
       {section === "fitness" ? <FitnessView t={t} state={fitness} onChange={onFitnessChange} /> : null}
 
       {section === "meds" ? (
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.scroll, health.medications.length === 0 && styles.scrollCentered]} showsVerticalScrollIndicator={false}>
+        <View style={styles.scroll}>
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{t("الدوا الجاي", "Next dose")}</Text>
             {nextMed ? (
@@ -208,11 +208,11 @@ export function HealthView({ t, health, onHealthChange, fitness, onFitnessChange
               <Text style={styles.primaryText}>{t("حفظ الدواء", "Save medication")}</Text>
             </Pressable>
           </View>
-        </ScrollView>
+        </View>
       ) : null}
 
       {section === "appointments" ? (
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.scroll, health.appointments.length === 0 && styles.scrollCentered]} showsVerticalScrollIndicator={false}>
+        <View style={styles.scroll}>
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{t("الموعد الجاي", "Next appointment")}</Text>
             {next ? (
@@ -260,14 +260,15 @@ export function HealthView({ t, health, onHealthChange, fitness, onFitnessChange
               <Text style={styles.primaryText}>{t("حفظ الموعد", "Save appointment")}</Text>
             </Pressable>
           </View>
-        </ScrollView>
+        </View>
       ) : null}
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { flex: 1 },
+  page: { paddingBottom: 28 },
   panelWrap: { paddingHorizontal: 16, paddingTop: 12 },
   segments: { flexDirection: "row-reverse", gap: 8, paddingHorizontal: 16, paddingTop: 12 },
   segment: { flex: 1, minHeight: 40, borderRadius: 12, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card, alignItems: "center", justifyContent: "center", flexDirection: "row-reverse", gap: 6 },

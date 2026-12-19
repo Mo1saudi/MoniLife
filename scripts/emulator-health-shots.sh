@@ -537,6 +537,32 @@ dump_texts
 adb shell wm density reset >/dev/null 2>&1 || true
 sleep 2
 dump_texts
+echo "== إعدادات الويدجت =="
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 2
+adb shell am start -n "$PKG/.MainActivity" --es omni-route widgetSettings >/dev/null 2>&1 || true
+sleep 14
+recover_app
+wait_for "معاينة حقيقية" 8 || true
+sleep 3
+shot 810-widget-settings-top
+adb shell input swipe 400 1200 400 600 600 >/dev/null 2>&1 || true
+sleep 1
+adb shell input swipe 400 1200 400 600 600 >/dev/null 2>&1 || true
+sleep 2
+shot 811-widget-settings-mid
+adb shell input swipe 400 1200 400 600 600 >/dev/null 2>&1 || true
+sleep 1
+adb shell input swipe 400 1200 400 600 600 >/dev/null 2>&1 || true
+sleep 2
+shot 812-widget-settings-countdown
+dump_texts
+adb shell input swipe 400 1200 400 600 600 >/dev/null 2>&1 || true
+sleep 1
+adb shell input swipe 400 1200 400 600 600 >/dev/null 2>&1 || true
+sleep 2
+shot 813-widget-settings-elements
+
 adb logcat -b crash -d > "$OUT/crash-buffer.txt" 2>/dev/null || true
 tail -15 "$OUT/crash-buffer.txt"
 logcat_dump
