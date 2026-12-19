@@ -16,7 +16,8 @@ type Section = "fitness" | "meds" | "appointments";
  * «الصحة»: fitness, medications and appointments in one tab. The numbers on this screen come from
  * what the user logged or from Health Connect once it is wired; nothing is estimated.
  */
-export function HealthView({ t, health, onHealthChange, fitness, onFitnessChange, onScheduleMedication, onScheduleAppointment, onOpenWatchGuide }: {
+export function HealthView({ t, scope, health, onHealthChange, fitness, onFitnessChange, onScheduleMedication, onScheduleAppointment, onOpenWatchGuide }: {
+  scope: string;
   t: (ar: string, en: string) => string;
   health: HealthState;
   onHealthChange: (next: HealthState) => void;
@@ -96,7 +97,7 @@ export function HealthView({ t, health, onHealthChange, fitness, onFitnessChange
     <ScrollView style={styles.wrap} contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
       {/* القرايات أول التاب، وبعدها الأقسام التلاتة — كله في تمرير واحد. */}
       <View style={styles.panelWrap}>
-        <HealthMetricsPanel t={t} onOpenWatchGuide={onOpenWatchGuide} />
+        <HealthMetricsPanel t={t} scope={scope} onOpenWatchGuide={onOpenWatchGuide} />
       </View>
       <View style={styles.segments}>
         {segments.map((item) => (

@@ -24,6 +24,7 @@ import { describeSleepStages, type SleepSummary } from "@/lib/sleep-summary";
 import { MetricTrendChart } from "@/components/metric-trend-chart";
 import { loadMetricHistory, recordMetricSnapshot, type MetricHistoryEntry } from "@/lib/metric-history";
 import { exportHealthCsv } from "@/lib/health-csv-export";
+import { WaterReminderCard } from "@/components/water-reminder-card";
 
 const palette = { canvas: "#08182B", card: "#0A1D32", raised: "#0D2033", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56", amber: "#F2C14E", coral: "#EF5350", purple: "#B7A6FF" };
 
@@ -52,7 +53,7 @@ const GROUPS: Array<{ key: string; ar: string; en: string; keys: MetricKey[] }> 
  * كل بطاقة بتقول رقمها ومصدره، ولو مفيش رقم بتقول «مفيش بيانات» مش صفر. والإدخال اليدوي شغال في
  * كل الحالات: متصل، إذن جزئي، إذن ملغي، أو Health Connect مش موجود أصلًا.
  */
-export function HealthMetricsPanel({ t, onOpenWatchGuide }: { t: (ar: string, en: string) => string; onOpenWatchGuide?: () => void }) {
+export function HealthMetricsPanel({ t, scope, onOpenWatchGuide }: { t: (ar: string, en: string) => string; scope: string; onOpenWatchGuide?: () => void }) {
   const [info, setInfo] = useState<HealthConnectInfo | null>(null);
   const [manual, setManual] = useState<MetricsState>({ ...EMPTY_METRICS });
   const [connected, setConnected] = useState<MetricsState>({ ...EMPTY_METRICS });
@@ -324,6 +325,8 @@ export function HealthMetricsPanel({ t, onOpenWatchGuide }: { t: (ar: string, en
         </Pressable>
         {csvNote ? <Text style={styles.privacy}>{csvNote}</Text> : null}
       </View>
+
+      <WaterReminderCard scope={scope} t={t} />
 
       <Text style={styles.privacy}>{t("كل الأرقام بتتقرا على تليفونك ومابتتبعتش لأي سيرفر.", "Everything is read on your phone and never sent to a server.")}</Text>
     </View>

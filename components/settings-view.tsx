@@ -14,6 +14,7 @@ import { BankNotificationsCard } from "@/components/bank-notifications-card";
 import type { PomodoroDurations } from "@/lib/pomodoro-engine";
 import { exportAccountData } from "@/lib/account-data-export";
 import { AccountDataCard } from "@/components/account-data-card";
+import { textScaleLabel, type TextScale } from "@/lib/text-scale";
 import { INFORMATION_PAGE_LABELS, type FAQItem, type InformationContent, type InformationPageKey } from "@/lib/information-content";
 import { sleepModeMinutesToDate, type SleepModePreferences } from "@/lib/sleep-mode";
 
@@ -47,6 +48,10 @@ type SettingsViewProps = {
   backgroundReliability: { available: boolean; exactAlarmAllowed: boolean; batteryOptimizationIgnored: boolean };
   t: (ar: string, en: string) => string;
   onToggleLanguage: () => void;
+  textScale: TextScale;
+  appLockEnabled: boolean;
+  onToggleAppLock: (enabled: boolean) => void;
+  onChangeTextScale: (scale: TextScale) => void;
   onToggleHaptics: (value: boolean) => void;
   onToggleHomeGuidance: (value: boolean) => void;
   onRestartHomeGuidance: () => void;
@@ -104,12 +109,14 @@ type SettingsViewProps = {
 
 const colors = { canvas: "#08182B", card: "#0A1D32", cyan: "#2DD4BF", emerald: "#5EEAD4", warning: "#F2C14E", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56" };
 
-export function SettingsView({ cloudSync, isArabic, religionLabel, onOpenReligion, onOpenReports, hapticsEnabled, homeGuidanceEnabled, dailyBriefingEnabled, eveningClosureEnabled, eveningClosureAt, customNotificationSounds, sleepMode, pomodoroDurations, focusDndEnabled, backgroundReliability, t, onToggleLanguage, onToggleHaptics, onToggleHomeGuidance, onRestartHomeGuidance, onOpenHints, onToggleDailyBriefing, onToggleEveningClosure, onChangeEveningClosureAt, onOpenEveningClosure, onToggleCustomNotificationSounds, onToggleSleepMode, onChangeSleepModeStart, onChangeSleepModeEnd, onPreviewNotificationSound, onChangePomodoroDurations, onToggleFocusDnd, onRequestFocusDndAccess, onRefreshBackgroundReliability, onOpenExactAlarmSettings, onOpenBatteryOptimizationSettings, onOpenNotifications, onOpenAdminDashboard, isAuthenticated, isAdmin, adminEmail, onSignIn, adminSummary, onLogout, adminBusy, adminTasks, adminHabits, auditEntries, onAdminTaskAction, onAdminHabitAction, onAdminBulkAction, campaigns, campaignBusy, onCreateCampaign, inAppAds, inAppAdsBusy, onCreateInAppAd, onSetInAppAdActive, informationContent, onOpenInformationPage, onOpenContact, accountEmail, accountHasPassword, lastBackupAt, onBackupNow, onExportReport, reportBusy, onDeleteAccount, onExportData, onSaveInformationContent }: SettingsViewProps) {
+export function SettingsView({ cloudSync, isArabic, textScale, onChangeTextScale, appLockEnabled, onToggleAppLock, religionLabel, onOpenReligion, onOpenReports, hapticsEnabled, homeGuidanceEnabled, dailyBriefingEnabled, eveningClosureEnabled, eveningClosureAt, customNotificationSounds, sleepMode, pomodoroDurations, focusDndEnabled, backgroundReliability, t, onToggleLanguage, onToggleHaptics, onToggleHomeGuidance, onRestartHomeGuidance, onOpenHints, onToggleDailyBriefing, onToggleEveningClosure, onChangeEveningClosureAt, onOpenEveningClosure, onToggleCustomNotificationSounds, onToggleSleepMode, onChangeSleepModeStart, onChangeSleepModeEnd, onPreviewNotificationSound, onChangePomodoroDurations, onToggleFocusDnd, onRequestFocusDndAccess, onRefreshBackgroundReliability, onOpenExactAlarmSettings, onOpenBatteryOptimizationSettings, onOpenNotifications, onOpenAdminDashboard, isAuthenticated, isAdmin, adminEmail, onSignIn, adminSummary, onLogout, adminBusy, adminTasks, adminHabits, auditEntries, onAdminTaskAction, onAdminHabitAction, onAdminBulkAction, campaigns, campaignBusy, onCreateCampaign, inAppAds, inAppAdsBusy, onCreateInAppAd, onSetInAppAdActive, informationContent, onOpenInformationPage, onOpenContact, accountEmail, accountHasPassword, lastBackupAt, onBackupNow, onExportReport, reportBusy, onDeleteAccount, onExportData, onSaveInformationContent }: SettingsViewProps) {
   return <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
     <View style={styles.hero}><View style={styles.heroIcon}><MaterialIcons name="settings" size={23} color={colors.cyan} /></View><View style={{ flex: 1 }}><Text style={styles.title}>{t("إعدادات OMNI LIFE", "OMNI LIFE settings")}</Text><Text style={styles.subtitle}>{t("خصص الإيقاع والتنبيهات وتجربة OMNI LIFE.", "Personalize your rhythm, alerts, and OMNI LIFE experience.")}</Text></View></View>
 
     <SectionTitle label={t("التجربة", "Experience")} />
     <SettingsRow icon="diversity-3" title={t("الديانة", "Religion")} description={t(`${religionLabel} — بتحدد إذا كانت مواقيت الصلاة والويدجت والقرآن ظاهرة لك.`, `${religionLabel} — decides whether prayer times, the widget, and the Quran appear for you.`)} action={<Pressable onPress={onOpenReligion} style={styles.openButton}><MaterialIcons name="arrow-back" size={17} color={colors.cyan} /></Pressable>} />
+    <SettingsRow icon="fingerprint" title={t("قفل التطبيق بالبصمة", "App lock")} description={t("يتقفل لما تسيبه شوية ويفتح ببصمتك. على جهازك بس.", "Locks after you leave it and opens with your fingerprint.")} action={<Switch value={appLockEnabled} onValueChange={onToggleAppLock} trackColor={{ false: "#1C3B56", true: "rgba(45,212,191,0.55)" }} thumbColor={appLockEnabled ? "#2DD4BF" : "#7E96A8"} />} />
+    <SettingsRow icon="format-size" title={t("حجم الخط", "Text size")} description={t("بيتطبق على كل شاشات التطبيق.", "Applies to every screen.")} action={<View style={{ flexDirection: "row-reverse", gap: 6 }}>{(["small", "normal", "large"] as TextScale[]).map((option) => <Pressable key={option} onPress={() => onChangeTextScale(option)} style={({ pressed }) => [styles.languageButton, textScale === option && styles.languageButtonOn, pressed && styles.pressed]}><Text style={styles.languageText}>{textScaleLabel(option, isArabic)}</Text></Pressable>)}</View>} />
     <SettingsRow icon="language" title={t("لغة التطبيق", "App language")} description={isArabic ? "العربية" : "English"} action={<Pressable onPress={onToggleLanguage} style={({ pressed }) => [styles.languageButton, pressed && styles.pressed]}><Text style={styles.languageText}>{isArabic ? "EN" : "ع"}</Text></Pressable>} />
     <SettingsRow icon="vibration" title={t("الاستجابة اللمسية", "Haptic feedback")} description={t("تأكيد خفيف عند إنجاز المهام والعادات.", "Light confirmation for task and habit completion.")} action={<Switch value={hapticsEnabled} onValueChange={onToggleHaptics} trackColor={{ false: colors.border, true: "#1F6B80" }} thumbColor={hapticsEnabled ? colors.cyan : colors.muted} />} />
     <SettingsRow icon="help-outline" title={t("التلميحات التفاعلية", "Interactive tips")} description={t("إرشاد قصير في الرئيسية خلال أول أسبوع؛ يمكنك إيقافه أو تشغيله متى شئت.", "Short Home guidance during the first week; turn it on or off anytime.")} action={<Switch value={homeGuidanceEnabled} onValueChange={onToggleHomeGuidance} trackColor={{ false: colors.border, true: "#1F6B80" }} thumbColor={homeGuidanceEnabled ? colors.cyan : colors.muted} />} />
@@ -250,6 +257,7 @@ const styles = StyleSheet.create({
   rowCopy: { flex: 1 },
   rowTitle: { color: colors.ink, fontSize: 12, fontWeight: "900" },
   rowDescription: { color: colors.muted, fontSize: 9, lineHeight: 14, marginTop: 2 },
+  languageButtonOn: { borderColor: "rgba(45,212,191,0.6)", backgroundColor: "rgba(45,212,191,0.14)" },
   languageButton: { width: 38, height: 34, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.12)", borderWidth: 1, borderColor: "rgba(45,212,191,0.42)" },
   languageText: { color: colors.cyan, fontSize: 11, fontWeight: "900" },
   pomodoroSettings: { gap: 9, padding: 12, borderRadius: 16, backgroundColor: "#0A1D32", borderWidth: 1, borderColor: "rgba(45,212,191,0.18)" }, pomodoroSettingsHead: { flexDirection: "row", alignItems: "center", gap: 10 }, durationRow: { minHeight: 38, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.06)", paddingTop: 8 }, durationLabel: { color: colors.ink, fontSize: 10, fontWeight: "800" }, durationControls: { flexDirection: "row", alignItems: "center", gap: 8 }, durationButton: { width: 28, height: 28, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.14)" }, durationValue: { color: "#5EEAD4", minWidth: 46, textAlign: "center", fontSize: 10, fontWeight: "900" },
