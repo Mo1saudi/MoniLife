@@ -557,18 +557,27 @@ recover_app
 shot 902-data-card-backup-pdf
 dump_texts
 
-if tap_text "خد نسخة احتياطية الآن"; then
-  # التوست بيختفي في ثواني، فبنصوّره فورًا قبل ما يروح.
+# اللمسة على زرار جوه صفحة لسه بتتحرك بيتاكلها السكرول على الإيموليتور، فبنستنى الحركة
+# تهدى وبنضغط لحد ما التوست يظهر فعلًا في الـdump.
+backup_ok="no"
+for attempt in 1 2 3; do
+  sleep 2
+  tap_text "خد نسخة احتياطية الآن" || { echo "tap $attempt missed"; continue; }
   sleep 1
-  shot 903a-backup-toast
-  dump_texts
-  sleep 5
-  recover_app
-  shot 903-backup-now-result
-  dump_texts
-else
-  echo "MISSING: backup now button"
-fi
+  refresh_dump
+  if grep -q "نسخة احتياطية على حسابك" /tmp/ui.xml 2>/dev/null; then
+    shot 903a-backup-toast
+    dump_texts
+    backup_ok="yes"
+    break
+  fi
+  echo "no toast yet (attempt $attempt)"
+done
+if [ "$backup_ok" = "no" ]; then echo "MISSING: backup toast"; fi
+sleep 4
+recover_app
+shot 903-backup-now-result
+dump_texts
 
 if tap_text "تقرير PDF عن كل حاجة"; then
   # تصدير الـPDF بيفتح شيت المشاركة بتاع أندرويد — بنصوّره قبل ما نرجع التطبيق.
