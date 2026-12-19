@@ -596,6 +596,37 @@ shot_verified() {
 }
 
 
+
+# بياخد dump جديد مضمون (بيتأكد إن الملف اتكتب دلوقتي) وبعدين يدوس.
+fresh_tap() {
+  local label="$1"
+  local i=0
+  while [ "$i" -lt 10 ]; do
+    local before=$(date +%s)
+    rm -f /tmp/ui.xml
+    timeout 25 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || true
+    if [ -s /tmp/ui.xml ]; then
+      local point
+      point=$(python3 /tmp/find_text.py "$label" 2>/dev/null)
+      if [ -n "$point" ]; then
+        echo "fresh tap '$label' at $point"
+        adb shell input tap $point
+        sleep 4
+        refresh_dump
+        if [ -s /tmp/ui.xml ] && grep -q "إغلاق" /tmp/ui.xml; then
+          echo "tool opened: $label"
+          return 0
+        fi
+      fi
+    fi
+    echo "retry dump+tap '$label' ($i)"
+    sleep 2
+    i=$((i + 1))
+  done
+  return 1
+}
+
 open_tool() {
   local label="$1"
   local i=0
@@ -629,7 +660,7 @@ tap_text "العبادة" || true
 sleep 3
 recover_app
 scroll_until "حاسبة الزكاة" 12 || true
-if open_tool "حاسبة الزكاة"; then
+if fresh_tap "حاسبة الزكاة"; then
   dump_texts
   fill_edit 0 "100000"
   sleep 1
