@@ -7,6 +7,7 @@ import { HomePrayerWidget } from "@/components/home/home-prayer-widget";
 import { HomeTasksWidget } from "@/components/home/home-tasks-widget";
 import { buildDailySummaryText, DailySummarySpeak } from "@/components/daily-summary-speak";
 import { ShareAchievementCard } from "@/components/share-achievement";
+import { isCardHiddenByFocusMode } from "@/lib/focus-mode";
 import { getDailyEncouragement, type DailyEnergyLevel, type DailyMood } from "@/lib/daily-home-guidance";
 import { XP_PER_LEVEL, type GamificationState } from "@/lib/gamification";
 import type { HomeGuidanceTip } from "@/lib/home-guidance";
@@ -32,6 +33,7 @@ type FocusTimeSummary = { totalMinutes: number; projects: Array<{ name: string; 
 
 type Props = {
   isArabic: boolean;
+  focusMode?: boolean;
   prayer?: { scope: string; visible: boolean; onOpenPrayer: () => void; nextReminder?: { title: string; at: Date } | null };
   isSyncing: boolean;
   tasks: Task[];
@@ -82,7 +84,7 @@ type Props = {
 
 const colors = { obsidian: "#070C1B", glass: "#0F172A", cyan: "#2DD4BF", emerald: "#5EEAD4", amber: "#F2C14E", purple: "#3F9C93", ink: "#EAF7F8", muted: "#7E96A8" };
 
-export function FocusedDashboard({ isArabic, prayer, isSyncing, tasks, habits, completedHabitIds, onSync, onQuickAddTask, onToggleTask, onBreakFriction, onCompleteHabit, onOpenTasks, onOpenHabits, onOpenFinance, onOpenWealth, netWorth, onOpenIdeas, onOpenRelationships, onOpenAdvisor, onOpenCommunity, onOpenNotifications, onOpenSettings, isAdmin, onOpenAppControl, dailyEnergy, dailyMood, onDailyEnergyChange, onDailyMoodChange, gamification, focusTimeSummary, monthlySpend = 0, todaySpend, todayTasks, onFirstTask, onFirstHabit, onImportBackup, homeGuidanceTip, onHomeGuidanceAction, onDismissHomeGuidance, medicationDoses = [], workoutSessionsToday = 0, workoutActive = false, projects = [], onOpenHealth, onOpenWorkout, onOpenProjects }: Props) {
+export function FocusedDashboard({ focusMode = false, isArabic, prayer, isSyncing, tasks, habits, completedHabitIds, onSync, onQuickAddTask, onToggleTask, onBreakFriction, onCompleteHabit, onOpenTasks, onOpenHabits, onOpenFinance, onOpenWealth, netWorth, onOpenIdeas, onOpenRelationships, onOpenAdvisor, onOpenCommunity, onOpenNotifications, onOpenSettings, isAdmin, onOpenAppControl, dailyEnergy, dailyMood, onDailyEnergyChange, onDailyMoodChange, gamification, focusTimeSummary, monthlySpend = 0, todaySpend, todayTasks, onFirstTask, onFirstHabit, onImportBackup, homeGuidanceTip, onHomeGuidanceAction, onDismissHomeGuidance, medicationDoses = [], workoutSessionsToday = 0, workoutActive = false, projects = [], onOpenHealth, onOpenWorkout, onOpenProjects }: Props) {
   const t = (ar: string, en: string) => (isArabic ? ar : en);
   const { width } = useWindowDimensions();
   const isCompact = isSmallPhoneViewport(width);
@@ -139,9 +141,9 @@ export function FocusedDashboard({ isArabic, prayer, isSyncing, tasks, habits, c
         </View>
       </View>}
 
-      {onOpenHealth ? <HomeMedicationCard isArabic={isArabic} doses={medicationDoses} onOpen={onOpenHealth} /> : null}
-      {onOpenWorkout ? <HomeWorkoutCard isArabic={isArabic} sessionsToday={workoutSessionsToday} active={workoutActive} onOpen={onOpenWorkout} /> : null}
-      {onOpenProjects ? <HomeProjectsCard isArabic={isArabic} projects={projects} onOpen={onOpenProjects} /> : null}
+      {onOpenHealth && !isCardHiddenByFocusMode(focusMode, "medication") ? <HomeMedicationCard isArabic={isArabic} doses={medicationDoses} onOpen={onOpenHealth} /> : null}
+      {onOpenWorkout && !isCardHiddenByFocusMode(focusMode, "workout") ? <HomeWorkoutCard isArabic={isArabic} sessionsToday={workoutSessionsToday} active={workoutActive} onOpen={onOpenWorkout} /> : null}
+      {onOpenProjects && !isCardHiddenByFocusMode(focusMode, "projects") ? <HomeProjectsCard isArabic={isArabic} projects={projects} onOpen={onOpenProjects} /> : null}
 
       <HomeTasksWidget tasks={tasks} isArabic={isArabic} onAddTask={onQuickAddTask} onToggleTask={onToggleTask} onBreakFriction={onBreakFriction} onOpenTasks={onOpenTasks} />
       <HomeHabitsWidget habits={habits} completedIds={completedHabitIds} isArabic={isArabic} onCompleteHabit={onCompleteHabit} onOpenHabits={onOpenHabits} />
@@ -189,7 +191,7 @@ export function FocusedDashboard({ isArabic, prayer, isSyncing, tasks, habits, c
         <Text style={styles.dailyQuoteFooter}>{t("خذ منها خطوة صغيرة الآن.", "Turn it into one small action now.")}</Text>
       </View>
 
-      {homeGuidanceTip ? <HomeGuidanceCard tip={homeGuidanceTip} isArabic={isArabic} onAction={() => onHomeGuidanceAction(homeGuidanceTip.target)} onDismiss={onDismissHomeGuidance} /> : null}
+      {homeGuidanceTip && !isCardHiddenByFocusMode(focusMode, "guidance-tip") ? <HomeGuidanceCard tip={homeGuidanceTip} isArabic={isArabic} onAction={() => onHomeGuidanceAction(homeGuidanceTip.target)} onDismiss={onDismissHomeGuidance} /> : null}
 
       <View style={styles.gamificationCard}>
         <View style={styles.gamificationHead}><View style={styles.gamificationIcon}><MaterialIcons name="military-tech" size={20} color={colors.amber} /></View><View style={{ flex: 1 }}><Text style={styles.gamificationTitle}>{t("رحلة الإنجاز", "Achievement journey")}</Text><Text style={styles.gamificationHint}>{t(`${gamification.badges.length} أوسمة مفتوحة`, `${gamification.badges.length} badges unlocked`)}</Text></View><Text style={styles.levelText}>{t(`المستوى ${gamification.level}`, `Level ${gamification.level}`)}</Text></View>
