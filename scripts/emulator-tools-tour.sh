@@ -573,19 +573,41 @@ tap_label() {
   return 1
 }
 
+# بيصوّر ويتأكد إن اللي المفروض يبان لسه في الشاشة بعد التصوير — اللقطة على إيموليتور بطيء
+# ممكن تطلع فريم قديم حتى لو الـdump سليم.
+shot_verified() {
+  local name="$1"
+  local label="$2"
+  local i=0
+  while [ "$i" -lt 3 ]; do
+    sleep 2
+    adb exec-out screencap -p > "$OUT/$name.png" 2>/dev/null
+    refresh_dump
+    if [ -s /tmp/ui.xml ] && grep -q "$label" /tmp/ui.xml; then
+      echo "shot ok: $name ($label)"
+      return 0
+    fi
+    echo "shot retry: $name ($label not on screen)"
+    sleep 2
+    i=$((i + 1))
+  done
+  echo "SHOT UNVERIFIED: $name"
+  return 1
+}
+
 echo "== العبادة: أدوات جديدة =="
 recover_app
 wait_for "العبادة" 8 || echo "MISSING: worship tab"
 sleep 3
 recover_app
 scroll_until "حاسبة الزكاة" 12 || true
-shot 1001-worship-tools
+shot_verified 1001-worship-tools "حاسبة الزكاة"
 dump_texts
 
 if tap_label "حاسبة الزكاة"; then
   sleep 3
   recover_app
-  shot 1002-zakat-empty
+  shot_verified 1002-zakat-empty "النتيجة"
   fill_edit 0 "50000"
   fill_edit 1 "10"
   fill_edit 2 "4000"
@@ -594,7 +616,7 @@ if tap_label "حاسبة الزكاة"; then
   sleep 1
   scroll_until "النتيجة" 8 || true
   sleep 1
-  shot 1003-zakat-result
+  shot_verified 1003-zakat-result "النتيجة"
   dump_texts
   close_tool
 fi
@@ -604,7 +626,7 @@ scroll_until "ختمة القرآن" 10 || true
 if tap_label "ختمة القرآن"; then
   sleep 3
   recover_app
-  shot 1004-khatma
+  shot_verified 1004-khatma "صفحات في اليوم"
   dump_texts
   close_tool
 fi
@@ -614,7 +636,7 @@ scroll_until "متابعة الصيام" 10 || true
 if tap_label "متابعة الصيام"; then
   sleep 3
   recover_app
-  shot 1005-fasting
+  shot_verified 1005-fasting "سجّل النهاردة"
   dump_texts
   close_tool
 fi
@@ -626,10 +648,10 @@ sleep 3
 recover_app
 shot 1010-health-top
 scroll_until "الاتجاه" 10 || true
-shot 1011-health-trend
+shot_verified 1011-health-trend "الاتجاه"
 dump_texts
 scroll_until "تذكير شرب المية" 10 || true
-shot 1012-health-water-reminder
+shot_verified 1012-health-water-reminder "تذكير شرب المية"
 dump_texts
 
 echo "== التقرير الشهري: التوقع و PDF =="
@@ -642,7 +664,7 @@ recover_app
 if tap_text_scroll "التقرير الشهري" 10; then
   sleep 3
   recover_app
-  shot 1020-monthly-report
+  shot_verified 1020-monthly-report "توقع آخر الشهر"
   dump_texts
 fi
 
@@ -657,7 +679,7 @@ wait_for "الإعدادات" 8 || echo "MISSING: settings row"
 sleep 3
 recover_app
 scroll_until "حجم الخط" 10 || true
-shot 1031-settings-appearance
+shot_verified 1031-settings-appearance "حجم الخط"
 dump_texts
 
 echo "== الأسئلة الشائعة: البحث =="
@@ -665,7 +687,7 @@ recover_app
 if tap_text_scroll "الأسئلة الشائعة" 10; then
   sleep 3
   recover_app
-  shot 1040-faq-search
+  shot_verified 1040-faq-search "دوّر على سؤال"
   dump_texts
 fi
 
@@ -677,7 +699,7 @@ tap_text "اليوم" || true
 sleep 3
 recover_app
 scroll_until "إنجاز النهاردة" 10 || true
-shot 1050-today-speak-share
+shot_verified 1050-today-speak-share "إنجاز النهاردة"
 dump_texts
 
 echo "== المصروف: صورة الفاتورة =="
@@ -688,7 +710,7 @@ recover_app
 if tap_text_scroll "إضافة مصروف يومي" 10; then
   sleep 3
   recover_app
-  shot 1060-expense-receipt
+  shot_verified 1060-expense-receipt "علّق صورة الفاتورة"
   dump_texts
 fi
 
