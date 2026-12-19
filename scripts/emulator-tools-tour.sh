@@ -526,61 +526,74 @@ shot 01e-ready
 # ---------------------------------------------------------------------------
 # جولة الأدوات الجديدة في 1.0.117: كل شاشة جديدة بلقطة.
 # ---------------------------------------------------------------------------
+# بيفضل ينزّل شوية صغيرة لحد ما الكلام المطلوب يبان، وبعدها يوقف — عشان اللقطة تبقى على المكان الصح.
+scroll_until() {
+  local label="$1"
+  local tries="${2:-10}"
+  local i=0
+  while [ "$i" -lt "$tries" ]; do
+    refresh_dump
+    if [ -s /tmp/ui.xml ] && grep -q "$label" /tmp/ui.xml; then
+      echo "visible: $label"
+      return 0
+    fi
+    adb shell input swipe 540 1400 540 1000 300 >/dev/null 2>&1 || true
+    sleep 1
+    i=$((i + 1))
+  done
+  echo "NOT VISIBLE: $label"
+  return 1
+}
+
+close_tool() {
+  tap_text "إغلاق" >/dev/null 2>&1 || true
+  sleep 2
+}
+
 echo "== العبادة: أدوات جديدة =="
 recover_app
-wait_for "العبادة" 8 || { echo "MISSING: worship tab"; dump_texts; }
+wait_for "العبادة" 8 || echo "MISSING: worship tab"
 sleep 3
 recover_app
-shot 1000-worship-top
-# ننزل لحد ما كارت «حاسبة الزكاة» يبان
-i=0
-while [ "$i" -lt 12 ]; do
-  refresh_dump
-  if [ -s /tmp/ui.xml ] && grep -q "حاسبة الزكاة" /tmp/ui.xml; then break; fi
-  adb shell input swipe 540 1450 540 700 250 >/dev/null 2>&1 || true
-  sleep 1
-  i=$((i + 1))
-done
+scroll_until "حاسبة الزكاة" 12 || true
 shot 1001-worship-tools
+dump_texts
 
 if tap_text "حاسبة الزكاة"; then
   sleep 3
   recover_app
   shot 1002-zakat-empty
-  dump_texts
-  # ندخل أرقام: فلوس ٥٠٠٠٠، سعر جرام الذهب ٤٠٠٠
   fill_edit 0 "50000"
   fill_edit 1 "10"
   fill_edit 2 "4000"
-  sleep 2
+  sleep 1
   adb shell input keyevent 4 >/dev/null 2>&1 || true
   sleep 1
-  adb shell input swipe 540 1400 540 700 250 >/dev/null 2>&1 || true
-  sleep 2
-  recover_app
+  scroll_until "النتيجة" 8 || true
+  sleep 1
   shot 1003-zakat-result
   dump_texts
-  tap_text "إغلاق" >/dev/null 2>&1 || true
-  adb shell input keyevent 4 >/dev/null 2>&1 || true
-  sleep 2
+  close_tool
 fi
 
+recover_app
+scroll_until "ختمة القرآن" 10 || true
 if tap_text "ختمة القرآن"; then
   sleep 3
   recover_app
   shot 1004-khatma
   dump_texts
-  adb shell input keyevent 4 >/dev/null 2>&1 || true
-  sleep 2
+  close_tool
 fi
 
+recover_app
+scroll_until "متابعة الصيام" 10 || true
 if tap_text "متابعة الصيام"; then
   sleep 3
   recover_app
   shot 1005-fasting
   dump_texts
-  adb shell input keyevent 4 >/dev/null 2>&1 || true
-  sleep 2
+  close_tool
 fi
 
 echo "== تاب الصحة: الرسم والتذكير =="
@@ -589,31 +602,26 @@ wait_for "الصحة" 8 || echo "MISSING: health tab"
 sleep 3
 recover_app
 shot 1010-health-top
-adb shell input swipe 540 1450 540 600 250 >/dev/null 2>&1 || true
-sleep 1
-adb shell input swipe 540 1450 540 600 250 >/dev/null 2>&1 || true
-sleep 2
-recover_app
+scroll_until "الاتجاه" 10 || true
 shot 1011-health-trend
 dump_texts
-adb shell input swipe 540 1450 540 600 250 >/dev/null 2>&1 || true
-sleep 1
-adb shell input swipe 540 1450 540 600 250 >/dev/null 2>&1 || true
-sleep 2
-recover_app
+scroll_until "تذكير شرب المية" 10 || true
 shot 1012-health-water-reminder
 dump_texts
 
 echo "== التقرير الشهري: التوقع و PDF =="
-adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-sleep 2
-adb shell am start -n "$PKG/.MainActivity" --es omni-route monthlyReport >/dev/null 2>&1 || true
-sleep 12
 recover_app
-wait_for "الفلوس" 6 || true
+wait_for "الفلوس" 8 || true
 sleep 2
-shot 1020-monthly-report
-dump_texts
+tap_text "الفلوس" || true
+sleep 3
+recover_app
+if tap_text_scroll "التقرير الشهري" 10; then
+  sleep 3
+  recover_app
+  shot 1020-monthly-report
+  dump_texts
+fi
 
 echo "== الإعدادات: حجم الخط + القفل + وضع مركّز =="
 recover_app
@@ -622,13 +630,10 @@ sleep 2
 tap_text "أنا" || true
 sleep 3
 recover_app
-wait_for "الإعدادات" 8 || { echo "MISSING: settings row"; dump_texts; }
+wait_for "الإعدادات" 8 || echo "MISSING: settings row"
 sleep 3
 recover_app
-shot 1030-settings-top
-adb shell input swipe 540 1450 540 700 250 >/dev/null 2>&1 || true
-sleep 2
-recover_app
+scroll_until "حجم الخط" 10 || true
 shot 1031-settings-appearance
 dump_texts
 
@@ -648,9 +653,7 @@ sleep 2
 tap_text "اليوم" || true
 sleep 3
 recover_app
-adb shell input swipe 540 1450 540 800 250 >/dev/null 2>&1 || true
-sleep 2
-recover_app
+scroll_until "إنجاز النهاردة" 10 || true
 shot 1050-today-speak-share
 dump_texts
 
@@ -659,7 +662,7 @@ recover_app
 wait_for "الفلوس" 8 || true
 sleep 3
 recover_app
-if tap_text_scroll "إضافة مصروف يومي" 8; then
+if tap_text_scroll "إضافة مصروف يومي" 10; then
   sleep 3
   recover_app
   shot 1060-expense-receipt
