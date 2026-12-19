@@ -44,7 +44,7 @@ const config: ExpoConfig = {
   slug: env.appSlug,
   owner: "mosaudifinal",
   // Promo codes and exceptional subscriptions release; keep the Android version strictly increasing.
-  version: "1.0.114",
+  version: "1.0.115",
   orientation: "portrait",
   icon: "./assets/images/icon.png",
   scheme: env.scheme,
@@ -77,7 +77,7 @@ const config: ExpoConfig = {
     predictiveBackGestureEnabled: false,
     package: env.androidPackage,
     // Android compares this integer, not the display version. It must always increase for updates.
-    versionCode: 10114,
+    versionCode: 10115,
     googleServicesFile: "./google-services.json",
     // READ_SMS is Android-only and requested only after the user enables the opt-in bank-SMS tracker.
     // Play distribution requires the applicable SMS Permissions Declaration and Data safety disclosure.
