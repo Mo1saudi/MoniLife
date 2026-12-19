@@ -7,6 +7,18 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
   <application>
     <receiver
+      android:name=".OmniWaterWidgetProvider"
+      android:enabled="true"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        <action android:name="omni.water.ADD_CUP" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/omni_water_widget_info" />
+    </receiver>
+    <receiver
       android:name=".OmniPrayerWidgetProvider"
       android:enabled="true"
       android:exported="false">

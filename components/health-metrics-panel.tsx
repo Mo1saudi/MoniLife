@@ -25,6 +25,7 @@ import { MetricTrendChart } from "@/components/metric-trend-chart";
 import { loadMetricHistory, recordMetricSnapshot, type MetricHistoryEntry } from "@/lib/metric-history";
 import { exportHealthCsv } from "@/lib/health-csv-export";
 import { WaterReminderCard } from "@/components/water-reminder-card";
+import { updateWaterWidget } from "@/modules/prayer-widget";
 
 const palette = { canvas: "#08182B", card: "#0A1D32", raised: "#0D2033", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56", amber: "#F2C14E", coral: "#EF5350", purple: "#B7A6FF" };
 
@@ -103,6 +104,12 @@ export function HealthMetricsPanel({ t, scope, onOpenWatchGuide }: { t: (ar: str
   useEffect(() => {
     void recordMetricSnapshot(metrics).then(setHistory);
   }, [metrics]);
+
+  // ودجت المية بياخد نفس رقم التطبيق، عشان اللي بيزيد من الشاشة الرئيسية والتطبيق يفضلوا متساويين.
+  useEffect(() => {
+    const water = metrics.water?.value;
+    if (typeof water === "number") void updateWaterWidget(water, 2000).catch(() => undefined);
+  }, [metrics.water?.value]);
 
   const connect = async () => {
     setBusy(true);

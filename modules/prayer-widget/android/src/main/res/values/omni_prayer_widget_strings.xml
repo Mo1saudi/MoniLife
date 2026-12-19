@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="omni_prayer_widget_description">OMNI LIFE — مواقيت الصلاة والوقت الفاضل للصلاة الجاية</string>
+  <string name="omni_water_widget_description">OMNI LIFE — متابعة شرب المية: اضغط الكوباية تزيد من غير ما تفتح التطبيق</string>
 </resources>

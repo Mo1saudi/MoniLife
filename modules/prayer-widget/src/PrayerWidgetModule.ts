@@ -15,6 +15,8 @@ declare class PrayerWidgetModule extends NativeModule {
   getAdhanStatusAsync(): Promise<{ scheduled?: number; lastScheduledAt?: string; lastFiredAt?: number; exactAlarmAllowed?: boolean; sound?: string; variant?: string }>;
   stopAdhanAsync(): Promise<boolean>;
   renderPreviewAsync(json: string, widthDp: number, heightDp: number): Promise<string>;
+  updateWaterAsync(ml: number, goalMl: number): Promise<boolean>;
+  hasWaterWidgetAsync(): Promise<boolean>;
 }
 
 /** Android-only; resolves to null on iOS, web and Expo Go. */
@@ -23,6 +25,17 @@ export const PrayerWidgetNative = requireOptionalNativeModule<PrayerWidgetModule
 export async function configurePrayerWidget(config: PrayerWidgetJson) {
   if (!PrayerWidgetNative) return false;
   return PrayerWidgetNative.configureAsync(JSON.stringify(config));
+}
+
+/** ودجت المية: بياخد اللي شربته والهدف، والودجت بيرسمه بنفسه. */
+export async function updateWaterWidget(ml: number, goalMl: number) {
+  if (!PrayerWidgetNative) return false;
+  return PrayerWidgetNative.updateWaterAsync(Math.max(0, Math.round(ml)), Math.max(250, Math.round(goalMl)));
+}
+
+export async function hasWaterWidgets() {
+  if (!PrayerWidgetNative) return false;
+  return PrayerWidgetNative.hasWaterWidgetAsync();
 }
 
 export async function refreshPrayerWidget() {

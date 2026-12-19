@@ -25,6 +25,18 @@ class PrayerWidgetModule : Module() {
       true
     }
 
+    AsyncFunction("updateWaterAsync") { ml: Int, goalMl: Int ->
+      val ctx = context() ?: return@AsyncFunction false
+      OmniWaterWidgetProvider.store(ctx, ml, goalMl)
+      OmniWaterWidgetProvider.refresh(ctx)
+      true
+    }
+
+    AsyncFunction("hasWaterWidgetAsync") {
+      val ctx = context() ?: return@AsyncFunction false
+      OmniWaterWidgetProvider.hasWidgets(ctx)
+    }
+
     AsyncFunction("refreshAsync") {
       val ctx = context() ?: return@AsyncFunction false
       OmniPrayerWidgetProvider.refresh(ctx)
