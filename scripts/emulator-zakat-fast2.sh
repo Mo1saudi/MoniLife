@@ -603,6 +603,27 @@ hide_keyboard() {
   fi
 }
 
+
+# بيفتح كارت أداة: بيجرّب يدوس عليه كذا مرة وبيتأكد إن الشاشة فتحت فعلًا.
+open_tool() {
+  local label="$1"
+  local i=0
+  while [ "$i" -lt 5 ]; do
+    tap_text_scroll "$label" 3 || true
+    sleep 3
+    refresh_dump
+    if [ -s /tmp/ui.xml ] && grep -q "إغلاق" /tmp/ui.xml; then
+      echo "tool opened: $label"
+      return 0
+    fi
+    echo "tool not open yet: $label (try $i)"
+    recover_app
+    sleep 2
+    i=$((i + 1))
+  done
+  return 1
+}
+
 echo "== الزكاة =="
 recover_app
 wait_for "العبادة" 8 || echo "MISSING: worship tab"
@@ -611,7 +632,7 @@ tap_text "العبادة" || true
 sleep 3
 recover_app
 scroll_until "حاسبة الزكاة" 12 || true
-tap_text "حاسبة الزكاة" || echo "MISSING: zakat tap"
+open_tool "حاسبة الزكاة" || echo "MISSING: zakat tap"
 sleep 4
 recover_app
 dump_texts
@@ -629,7 +650,7 @@ sleep 2
 echo "== الصيام =="
 recover_app
 scroll_until "متابعة الصيام" 12 || true
-tap_text "متابعة الصيام" || echo "MISSING: fasting tap"
+open_tool "متابعة الصيام" || echo "MISSING: fasting tap"
 sleep 4
 recover_app
 shot 1005-fasting
