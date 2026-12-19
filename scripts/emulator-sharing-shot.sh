@@ -545,6 +545,12 @@ scroll_until() {
   return 1
 }
 
+# يقفل الكيبورد بس (مش بيقفل الشاشة زي زرار الرجوع).
+hide_keyboard() {
+  adb shell input keyevent 111 >/dev/null 2>&1 || true
+  sleep 1
+}
+
 close_tool() {
   tap_label "إغلاق" 3 >/dev/null 2>&1 || true
   sleep 2
@@ -612,9 +618,13 @@ if tap_label "المشترك"; then
   recover_app
   shot_verified 2001-sharing-empty "ابعت دعوة"
   dump_texts
-  fill_edit 0 "عشاء الجمعة"
+  # أسماء عربية مش بتنفع مع `adb shell input text` (أوامر الـinput مبتقبلش غير ASCII)،
+  # فبنكتب اسم لاتيني عادي — البيانات نفسها مالهاش لغة.
+  ensure_app_foreground
+  fill_edit 0 "Dinner"
   fill_edit 1 "300"
   fill_edit 2 "friend_test_$(date +%s)@omnilife.test"
+  hide_keyboard
   sleep 1
   adb shell input keyevent 111 >/dev/null 2>&1 || true
   sleep 1
