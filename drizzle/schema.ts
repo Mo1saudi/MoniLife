@@ -421,3 +421,46 @@ export const subscriptionGrants = mysqlTable("subscription_grants", {
 
 export type SubscriptionGrant = typeof subscriptionGrants.$inferSelect;
 export type InsertSubscriptionGrant = typeof subscriptionGrants.$inferInsert;
+
+/**
+ * مشاركة بين اتنين: مصروف يتقسم، أو مهمة تتبعت لحد.
+ * القاعدة: مفيش أي مشاركة قبل ما الطرف التاني يقبل الدعوة. الدعوة بتوصل بلينك/كود،
+ * وممكن تتوجه لإيميل أو رقم موبايل. كل الجداول دي جديدة — مفيش أي تغيير على جدول قديم.
+ */
+export const shareInvites = mysqlTable("share_invites", {
+  id: varchar("id", { length: 64 }).primaryKey(),
+  /** الكود اللي الطرف التاني بيكتبه أو بيفتح بيه اللينك. */
+  code: varchar("code", { length: 16 }).notNull().unique(),
+  ownerEmail: varchar("ownerEmail", { length: 320 }).notNull(),
+  kind: mysqlEnum("kind", ["expense", "task"]).notNull(),
+  /** بيانات المصروف أو المهمة وقت الإرسال — نسخة مجمّدة عشان لو الأصل اتغير. */
+  payloadJson: longtext("payloadJson").notNull(),
+  targetKind: mysqlEnum("targetKind", ["email", "phone"]).notNull(),
+  targetValue: varchar("targetValue", { length: 320 }).notNull(),
+  status: mysqlEnum("status", ["pending", "accepted", "declined", "revoked"]).default("pending").notNull(),
+  acceptedByEmail: varchar("acceptedByEmail", { length: 320 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  respondedAt: timestamp("respondedAt"),
+}, (table) => [
+  index("share_invites_owner_idx").on(table.ownerEmail, table.createdAt),
+  index("share_invites_target_idx").on(table.targetValue, table.status),
+]);
+
+export type ShareInvite = typeof shareInvites.$inferSelect;
+export type InsertShareInvite = typeof shareInvites.$inferInsert;
+
+export const shareParticipants = mysqlTable("share_participants", {
+  id: int("id").autoincrement().primaryKey(),
+  shareId: varchar("shareId", { length: 64 }).notNull(),
+  email: varchar("email", { length: 320 }).notNull(),
+  /** نصيب المشارك من المصروف، أو null للمهمة. */
+  shareAmount: varchar("shareAmount", { length: 24 }),
+  settled: boolean("settled").default(false).notNull(),
+  joinedAt: timestamp("joinedAt").defaultNow().notNull(),
+}, (table) => [
+  index("share_participants_share_idx").on(table.shareId),
+  index("share_participants_email_idx").on(table.email),
+]);
+
+export type ShareParticipant = typeof shareParticipants.$inferSelect;
+export type InsertShareParticipant = typeof shareParticipants.$inferInsert;
