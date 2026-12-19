@@ -508,9 +508,11 @@ if tap_text "النبض"; then
   dump_texts
 fi
 # ننزل لآخر القايمة عند أزرار الفصل وإعادة المزامنة.
-adb shell input swipe 540 1450 540 600 300 >/dev/null 2>&1 || true
-sleep 2
-adb shell input swipe 540 1450 540 600 300 >/dev/null 2>&1 || true
+# السحب من على الحيطة اليمين (مش على صف قابل للضغط) عشان الصفحة تنزل فعلًا.
+for i in 1 2 3 4; do
+  adb shell input swipe 770 1350 770 420 500 >/dev/null 2>&1 || true
+  sleep 1
+done
 sleep 2
 recover_app
 shot 802-health-actions
