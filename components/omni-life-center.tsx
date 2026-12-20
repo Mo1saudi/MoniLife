@@ -75,6 +75,7 @@ import { isPlanFinished, loadInstallments, nextDueDate } from "@/lib/installment
 import { HealthView } from "@/components/health-view";
 import { EMPTY_FITNESS, type FitnessState } from "@/lib/fitness";
 import { loadFitness, saveFitness } from "@/lib/fitness-store";
+import { EXERCISES_VISIBLE_KEY, parseExercisesVisible, serializeExercisesVisible } from "@/lib/fitness-prefs";
 import { sortProjects } from "@/lib/projects-store";
 import { EMPTY_HEALTH, loadHealth, saveHealth, todaysDoses, type HealthAppointment, type HealthState, type Medication } from "@/lib/health-store";
 import { loadProjects, saveProjects, type Project } from "@/lib/projects-store";
@@ -352,6 +353,19 @@ export function OmniLifeCenter() {
 
   const [screen, setScreen] = useState<Screen>("dashboard");
   const [fitness, setFitness] = useState<FitnessState>(EMPTY_FITNESS);
+  const [exercisesVisible, setExercisesVisible] = useState(true);
+  useEffect(() => {
+    void AsyncStorage.getItem(EXERCISES_VISIBLE_KEY).then((raw) => setExercisesVisible(parseExercisesVisible(raw))).catch(() => undefined);
+  }, []);
+  const toggleExercises = () => {
+    setExercisesVisible((current) => {
+      const next = !current;
+      void AsyncStorage.setItem(EXERCISES_VISIBLE_KEY, serializeExercisesVisible(next));
+      setToast(next ? t("رجعت التمارين.", "Exercises are back.") : t("التمارين اتخفت — بياناتك زي ما هي.", "Exercises hidden. Your data stays."));
+      return next;
+    });
+  };
+
   useEffect(() => {
     void loadFitness().then(setFitness);
   }, []);
@@ -2787,11 +2801,12 @@ export function OmniLifeCenter() {
       workoutActive={Boolean(fitness.active)}
       projects={sortProjects(projects).filter((project) => project.status === "active")}
       onOpenHealth={() => setScreen("health")}
-      onOpenWorkout={() => setScreen("fitness")}
+      onOpenWorkout={exercisesVisible ? () => setScreen("fitness") : undefined}
       onOpenProjects={() => setScreen("projects")}
     />
   );
 
+  if (!exercisesVisible && screen === "fitness") setScreen("dashboard");
   if (!manualReady) return <View style={[styles.app, styles.emptyState]}><Text style={styles.emptyTitle}>OMNI LIFE</Text></View>;
   if (!manualProfile && !isAuthenticated) return <ManualAccessGate welcomeSeen={welcomeSeen} onWelcomeSeen={handleWelcomeSeen} onAuthenticated={(profile) => { void handleManualProfile(profile); }} />;
 
@@ -2860,7 +2875,7 @@ export function OmniLifeCenter() {
     : screen === "fitness" ? <FitnessView t={t} state={fitness} onChange={updateFitness} />
     : screen === "projects" ? <ProjectsView t={t} projects={projects} onChange={updateProjects} tasks={tasks.map((task) => ({ id: task.id, title: task.title, done: task.done, project: task.project }))} onOpenTasks={() => setScreen("tasks")} onAddTaskToProject={(projectName, title) => { const id = `task-${Date.now()}`; setTasks((current) => [{ id, title, detail: t("مهمة تابعة لمشروع", "Task inside a project"), energy: "medium", priority: "medium", done: false, reschedules: 0, project: projectName, createdAt: new Date().toISOString() }, ...current]); setToast(t("المهمة اتضافت جوه المشروع.", "Task added inside the project.")); }} />
     : screen === "health" ? <HealthView t={t} scope={snapshotScope} health={health} onHealthChange={updateHealth} fitness={fitness} onFitnessChange={updateFitness} onScheduleMedication={scheduleMedicationReminder} onScheduleAppointment={scheduleAppointmentReminder} onOpenWatchGuide={() => setScreen("connectWatch")} />
-    : screen === "me" ? <MeHubView t={t} name={manualProfile?.fullName ?? user?.email ?? ""} counts={{ tasks: tasks.filter((task) => !task.done).length, habits: habits.length }} onOpen={(target) => setScreen(target)} onOpenSharing={() => setSharingOpen(true)} onOpenCalendarSync={() => setCalendarSyncOpen(true)} onOpenTrash={() => setTrashOpen(true)} trashCount={trash.length} onExportTasksHabits={() => { void exportTasksHabitsCsv(tasks.map((task) => ({ id: task.id, title: task.title, done: task.done, priority: task.priority, scheduledAt: task.scheduledAt ?? null, timeSpentSeconds: task.timeSpentSeconds, project: task.project })), habits.map((habit) => ({ id: habit.id, title: habit.title, streak: habit.streak, frequency: habit.frequency }))).then((name) => setToast(t(`جاهز: ${name}`, `Ready: ${name}`))).catch(() => setToast(t("التصدير ما كملش.", "The export did not finish."))); }} />
+    : screen === "me" ? <MeHubView t={t} name={manualProfile?.fullName ?? user?.email ?? ""} counts={{ tasks: tasks.filter((task) => !task.done).length, habits: habits.length }} onOpen={(target) => setScreen(target)} onOpenSharing={() => setSharingOpen(true)} onOpenCalendarSync={() => setCalendarSyncOpen(true)} onOpenTrash={() => setTrashOpen(true)} trashCount={trash.length} exercisesVisible={exercisesVisible} onToggleExercises={toggleExercises} onExportTasksHabits={() => { void exportTasksHabitsCsv(tasks.map((task) => ({ id: task.id, title: task.title, done: task.done, priority: task.priority, scheduledAt: task.scheduledAt ?? null, timeSpentSeconds: task.timeSpentSeconds, project: task.project })), habits.map((habit) => ({ id: habit.id, title: habit.title, streak: habit.streak, frequency: habit.frequency }))).then((name) => setToast(t(`جاهز: ${name}`, `Ready: ${name}`))).catch(() => setToast(t("التصدير ما كملش.", "The export did not finish."))); }} />
     : screen === "habits" ? <HabitsView t={t} isArabic={isArabic} section={habitSection} setSection={setHabitSection} habits={habits} habitCounts={habitCompletionCounts} habitNotesFor={(id) => notesForHabit(habitNotes, id, 1)} onAddHabitNote={(id) => { setNoteHabitId(id); setNoteDraft(""); }} completionCounts={todayHabitCounts} isPremium={hasPlanningPremium} wheel={wheel} setWheel={setWheel} average={wheelAverage} zenRunning={zenRunning} zenSeconds={zenSeconds} onToggleZen={() => setZenRunning((running) => !running)} onResetZen={() => { setZenRunning(false); setZenSeconds(25 * 60); }} onComplete={completeHabit} onEmergency={(id) => setHabits((current) => current.map((habit) => habit.id === id ? { ...habit, emergency: !habit.emergency } : habit))} onDelete={confirmHabitDeletion} onAdd={() => setPlannerMode("habit")} onOpenTemplates={() => setTemplatesOpen(true)} />
     : screen === "finance" ? <><FinanceSectionNav t={t} onOpenWealth={() => setScreen("wealth")} onOpenAsk={() => setScreen("askMoney")} onOpenReport={() => setScreen("monthlyReport")} onOpenInstallments={() => setInstallmentsOpen(true)} onOpenMonthCompare={() => setMonthCompareOpen(true)} /><FinanceView t={t} tab="cashflow" setTab={() => undefined} pendingCard={<PendingBankNotificationsCard t={t} money={(amount: number) => t(`\u2066${amount.toLocaleString("ar-EG-u-nu-latn")}\u2069 ج.م`, `${amount.toLocaleString("en-US")} EGP`)} onResolve={resolveBankNotification} />} subs={subs} ideas={ideas} contacts={contacts} onOpenIdeas={() => setScreen("ideas")} onOpenRelationships={() => setScreen("relationships")} onImportContact={() => { void handleImportContact(); }} importingContact={isImportingContact} onToggleWaste={(id) => setSubs((current) => current.map((sub) => sub.id === id ? { ...sub, wasteful: !sub.wasteful } : sub))} onDelete={confirmRecurringFinanceDeletion} onAddRecurring={openRecurringFinanceEditor} onEditRecurring={editRecurringFinance} onToggleRecurringReminder={toggleRecurringFinanceReminder} onConvert={(idea) => { setTasks((current) => [{ id: `task-${Date.now()}`, title: idea.title, detail: idea.detail, energy: "medium", priority: "high", done: false, reschedules: 0 }, ...current]); setIdeas((current) => current.map((item) => item.id === idea.id ? { ...item, archived: true } : item)); setToast(t("تحولت الفكرة إلى مهمة في قائمة العمل.", "Idea converted to a task.")); }} onArchive={(id) => setIdeas((current) => current.map((idea) => idea.id === id ? { ...idea, archived: true } : idea))} onAdd={openDailyExpenseComposer} smsTracker={{ enabled: smsTrackerEnabled, dailyLimit: smsDailyLimit, scanning: isSmsScanRunning, onToggle: toggleBankSmsTracker, onDailyLimitChange: setSmsDailyLimit, onScan: () => { void importBankSmsTransactions(); }, summary: smsScanSummary }} /></>
     : screen === "ideas" ? <FinanceView t={t} tab="ideas" setTab={() => undefined} subs={subs} ideas={ideas} contacts={contacts} onOpenIdeas={() => undefined} onOpenRelationships={() => setScreen("relationships")} onImportContact={() => { void handleImportContact(); }} importingContact={isImportingContact} onToggleWaste={(id) => setSubs((current) => current.map((sub) => sub.id === id ? { ...sub, wasteful: !sub.wasteful } : sub))} onDelete={confirmRecurringFinanceDeletion} onAddRecurring={openRecurringFinanceEditor} onConvert={(idea) => { setTasks((current) => [{ id: `task-${Date.now()}`, title: idea.title, detail: idea.detail, energy: "medium", priority: "high", done: false, reschedules: 0 }, ...current]); setIdeas((current) => current.map((item) => item.id === idea.id ? { ...item, archived: true } : item)); setToast(t("تحولت الفكرة إلى مهمة في قائمة العمل.", "Idea converted to a task.")); }} onArchive={(id) => setIdeas((current) => current.map((idea) => idea.id === id ? { ...idea, archived: true } : idea))} onAdd={() => setComposer("idea")} />
