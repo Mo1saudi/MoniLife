@@ -5,7 +5,7 @@ import { HomeHabitsWidget } from "@/components/home/home-habits-widget";
 import { HomeMedicationCard, HomeProjectsCard, HomeWorkoutCard } from "@/components/home/home-today-cards";
 import { HomePrayerWidget } from "@/components/home/home-prayer-widget";
 import { HomeTasksWidget } from "@/components/home/home-tasks-widget";
-import { buildDailySummaryText, DailySummarySpeak } from "@/components/daily-summary-speak";
+import { buildDailySummaryRows, DailySummaryText } from "@/components/daily-summary-text";
 import { ShareAchievementCard } from "@/components/share-achievement";
 import { isCardHiddenByFocusMode } from "@/lib/focus-mode";
 import { getDailyEncouragement, type DailyEnergyLevel, type DailyMood } from "@/lib/daily-home-guidance";
@@ -119,9 +119,9 @@ export function FocusedDashboard({ focusMode = false, isArabic, prayer, isSyncin
           ]}
           caption={isArabic ? "من OMNI LIFE" : "From OMNI LIFE"}
         />
-        <DailySummarySpeak
+        <DailySummaryText
           isArabic={isArabic}
-          summary={buildDailySummaryText({
+          rows={buildDailySummaryRows({
             isArabic,
             tasksLeft: tasks.filter((task) => !task.done).length,
             firstTask: tasks.find((task) => !task.done)?.title ?? null,
