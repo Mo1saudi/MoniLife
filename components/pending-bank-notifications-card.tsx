@@ -4,8 +4,9 @@ import { AppState, Pressable, ScrollView, StyleSheet, TextInput, View } from "re
 import { OmniText as Text } from "@/components/omni-text";
 
 import { loadInbox, saveInbox, type InboxItem } from "@/lib/bank-notification-store";
+import { D } from "@/lib/design-tokens";
 
-const palette = { canvas: "#08182B", card: "#0A1D32", raised: "#0D2033", cyan: "#2DD4BF", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56", amber: "#F2C14E", coral: "#EF5350" };
+const palette = { canvas: D.bg, card: D.panelAlt, raised: D.panel, cyan: D.accent, ink: D.ink, muted: D.muted, border: D.border, amber: D.gold, coral: D.danger };
 
 const CATEGORIES = ["طعام ومشروبات", "مواصلات", "فواتير وخدمات", "تسوق", "صحة", "تعليم", "ترفيه", "سحب نقدي", "تحويلات", "أخرى"];
 

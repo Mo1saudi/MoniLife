@@ -5,8 +5,9 @@ import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 
 import { INFORMATION_PAGE_LABELS, type InformationContent, type InformationPageKey } from "@/lib/information-content";
 import { formatChangelogDate, loadChangelog, type Changelog } from "@/lib/changelog";
+import { D } from "@/lib/design-tokens";
 
-const colors = { canvas: "#08182B", card: "#0A1D32", cyan: "#2DD4BF", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56" };
+const colors = { canvas: D.bg, card: D.panelAlt, cyan: D.accent, ink: D.ink, muted: D.muted, border: D.border };
 
 type Props = {
   isArabic: boolean;

@@ -5,6 +5,7 @@ import { Pressable, View } from "react-native";
 import { captureRef } from "react-native-view-shot";
 
 import { OmniText as Text } from "@/components/omni-text";
+import { D } from "@/lib/design-tokens";
 
 /**
  * «شارك إنجازك»: بياخد صورة للكارت اللي جنبه ويبعتها من شيت المشاركة.
@@ -47,14 +48,14 @@ export function ShareAchievementCard({ isArabic, title, lines, caption }: Props)
       <View
         ref={cardRef}
         collapsable={false}
-        style={{ backgroundColor: "#08182B", borderRadius: 18, borderWidth: 1, borderColor: "rgba(45,212,191,0.35)", padding: 16, gap: 8 }}
+        style={{ backgroundColor: D.bg, borderRadius: 18, borderWidth: 1, borderColor: "rgba(45,212,191,0.35)", padding: 16, gap: 8 }}
       >
-        <Text style={{ color: "#2DD4BF", fontSize: 11, fontWeight: "800", textAlign: isArabic ? "right" : "left" }}>OMNI LIFE</Text>
-        <Text style={{ color: "#EAF7F8", fontSize: 16, fontWeight: "900", textAlign: isArabic ? "right" : "left" }}>{title}</Text>
+        <Text style={{ color: D.accent, fontSize: 11, fontWeight: "800", textAlign: isArabic ? "right" : "left" }}>OMNI LIFE</Text>
+        <Text style={{ color: D.ink, fontSize: 16, fontWeight: "900", textAlign: isArabic ? "right" : "left" }}>{title}</Text>
         {lines.map((line) => (
           <Text key={line} style={{ color: "#B7CBD8", fontSize: 12, lineHeight: 20, textAlign: isArabic ? "right" : "left" }}>{line}</Text>
         ))}
-        {caption ? <Text style={{ color: "#7E96A8", fontSize: 10, textAlign: isArabic ? "right" : "left" }}>{caption}</Text> : null}
+        {caption ? <Text style={{ color: D.muted, fontSize: 10, textAlign: isArabic ? "right" : "left" }}>{caption}</Text> : null}
       </View>
       <Pressable
         accessibilityRole="button"
@@ -62,10 +63,10 @@ export function ShareAchievementCard({ isArabic, title, lines, caption }: Props)
         disabled={busy}
         style={({ pressed }) => [{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 7, borderRadius: 12, borderWidth: 1, borderColor: "rgba(242,193,78,0.45)", backgroundColor: "rgba(242,193,78,0.12)", paddingVertical: 10, opacity: busy ? 0.6 : 1 }, pressed && { opacity: 0.8 }]}
       >
-        <MaterialIcons name="ios-share" size={17} color="#F2C14E" />
-        <Text style={{ color: "#F2C14E", fontSize: 11.5, fontWeight: "800" }}>{busy ? t("بيتصوّر…", "Capturing…") : t("شارك إنجازك كصورة", "Share as an image")}</Text>
+        <MaterialIcons name="ios-share" size={17} color={D.gold} />
+        <Text style={{ color: D.gold, fontSize: 11.5, fontWeight: "800" }}>{busy ? t("بيتصوّر…", "Capturing…") : t("شارك إنجازك كصورة", "Share as an image")}</Text>
       </Pressable>
-      {note ? <Text style={{ color: "#7E96A8", fontSize: 10, textAlign: isArabic ? "right" : "left" }}>{note}</Text> : null}
+      {note ? <Text style={{ color: D.muted, fontSize: 10, textAlign: isArabic ? "right" : "left" }}>{note}</Text> : null}
     </View>
   );
 }

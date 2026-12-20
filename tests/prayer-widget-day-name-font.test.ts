@@ -9,10 +9,10 @@ import { describe, expect, it } from "vitest";
  * The config module pulls in the native widget bridge and storage, so the rules are checked on the
  * source the app ships rather than by importing it here.
  */
-const source = readFileSync(new URL("../lib/prayer-widget.ts", import.meta.url), "utf8");
+const source = readFileSync(new URL("../lib/prayer-widget.ts", import.meta.url).pathname, "utf8");
 
 /** The `name:` element of each preset (omni and roofa), with its font. */
-const dayNameFonts = [...source.matchAll(/^ {2}name: \{ color: "#[0-9A-F]{6}", size: \d+, font: "(\w+)", bold: true \},$/gm)].map(
+const dayNameFonts = [...source.matchAll(/^ {2}name: \{ color: (?:D\.\w+|"#[0-9A-F]{6}"), size: \d+, font: "(\w+)", bold: true \},$/gm)].map(
   (match) => match[1],
 );
 

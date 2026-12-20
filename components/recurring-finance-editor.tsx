@@ -5,6 +5,7 @@ import { OmniText as Text } from "@/components/omni-text";
 
 import { NativeDateTimePicker } from "@/components/native-date-time-picker";
 import { RECURRING_FINANCE_REMINDER_FREQUENCIES, type RecurringFinanceReminderFrequency } from "@/lib/recurring-finance-rules";
+import { D } from "@/lib/design-tokens";
 
 export type RecurringFinanceKind = "installment" | "savings_circle" | "subscription";
 export type { RecurringFinanceReminderFrequency } from "@/lib/recurring-finance-rules";
@@ -43,28 +44,28 @@ export function RecurringFinanceEditor({ visible, isArabic, onClose, onSave, ini
         <View style={styles.sheet}>
           <View style={styles.handle} />
           <View style={styles.head}>
-            <View style={styles.icon}><MaterialIcons name={initialDraft ? "edit-notifications" : "add-card"} size={18} color="#08182B" /></View>
+            <View style={styles.icon}><MaterialIcons name={initialDraft ? "edit-notifications" : "add-card"} size={18} color={D.bg} /></View>
             <View style={{ flex: 1 }}>
               <Text style={styles.title}>{initialDraft ? t("تعديل الالتزام والتذكير", "Edit commitment and reminder") : t("إضافة التزام مالي دوري", "Add recurring commitment")}</Text>
             </View>
-            <Pressable onPress={onClose} style={styles.close} accessibilityRole="button" accessibilityLabel={t("إغلاق", "Close")}><MaterialIcons name="close" size={18} color="#7E96A8" /></Pressable>
+            <Pressable onPress={onClose} style={styles.close} accessibilityRole="button" accessibilityLabel={t("إغلاق", "Close")}><MaterialIcons name="close" size={18} color={D.muted} /></Pressable>
           </View>
 
           <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <View style={styles.pairRow}>
-              <TextInput value={title} onChangeText={setTitle} style={[styles.input, { flex: 1.25 }]} placeholder={t("اسم الالتزام، مثل: قسط هاتف", "Entry name, e.g. phone installment")} placeholderTextColor="#7E96A8" textAlign={isArabic ? "right" : "left"} maxLength={100} />
-              <TextInput value={amount} onChangeText={setAmount} style={[styles.input, { flex: 1 }]} placeholder={t("المبلغ", "Amount")} placeholderTextColor="#7E96A8" keyboardType="decimal-pad" textAlign={isArabic ? "right" : "left"} />
+              <TextInput value={title} onChangeText={setTitle} style={[styles.input, { flex: 1.25 }]} placeholder={t("اسم الالتزام، مثل: قسط هاتف", "Entry name, e.g. phone installment")} placeholderTextColor={D.muted} textAlign={isArabic ? "right" : "left"} maxLength={100} />
+              <TextInput value={amount} onChangeText={setAmount} style={[styles.input, { flex: 1 }]} placeholder={t("المبلغ", "Amount")} placeholderTextColor={D.muted} keyboardType="decimal-pad" textAlign={isArabic ? "right" : "left"} />
             </View>
 
             <View style={styles.pairRow}>
               <View style={{ flex: 1.6 }}>
                 <Text style={styles.label}>{t("النوع", "Type")}</Text>
-                <View style={styles.row}>{(Object.keys(copy) as RecurringFinanceKind[]).map((item) => <Pressable key={item} onPress={() => setKind(item)} style={({ pressed }) => [styles.chip, kind === item && styles.active, pressed && styles.pressed]}><MaterialIcons name={copy[item].icon} size={14} color={kind === item ? "#2DD4BF" : "#7E96A8"} /><Text style={[styles.chipText, kind === item && styles.chipTextActive]}>{isArabic ? copy[item].ar : copy[item].en}</Text></Pressable>)}</View>
+                <View style={styles.row}>{(Object.keys(copy) as RecurringFinanceKind[]).map((item) => <Pressable key={item} onPress={() => setKind(item)} style={({ pressed }) => [styles.chip, kind === item && styles.active, pressed && styles.pressed]}><MaterialIcons name={copy[item].icon} size={14} color={kind === item ? D.accent : D.muted} /><Text style={[styles.chipText, kind === item && styles.chipTextActive]}>{isArabic ? copy[item].ar : copy[item].en}</Text></Pressable>)}</View>
               </View>
               {kind === "installment" ? (
                 <View style={{ flex: 1 }}>
                   <Text style={styles.label}>{t("عدد الشهور", "Months")}</Text>
-                  <TextInput value={months} onChangeText={setMonths} style={styles.input} placeholder="12" placeholderTextColor="#7E96A8" keyboardType="number-pad" textAlign={isArabic ? "right" : "left"} />
+                  <TextInput value={months} onChangeText={setMonths} style={styles.input} placeholder="12" placeholderTextColor={D.muted} keyboardType="number-pad" textAlign={isArabic ? "right" : "left"} />
                 </View>
               ) : null}
             </View>
@@ -81,18 +82,18 @@ export function RecurringFinanceEditor({ visible, isArabic, onClose, onSave, ini
             <Text style={styles.label}>{t("تنبيه مبكر", "Early alert")}</Text>
             <View style={styles.row}>
               {QUICK_EARLY_ALERTS.map((minutes) => <Pressable key={minutes} onPress={() => setEarlyReminderMinutes(minutes ? String(minutes) : "")} style={({ pressed }) => [styles.chip, earlyMinutes === minutes && styles.active, pressed && styles.pressed]}><Text style={[styles.chipText, earlyMinutes === minutes && styles.chipTextActive]}>{quickLabel(minutes)}</Text></Pressable>)}
-              <TextInput value={earlyReminderMinutes} onChangeText={setEarlyReminderMinutes} style={[styles.input, styles.inlineInput]} placeholder={t("دقائق مخصصة", "Custom min")} placeholderTextColor="#7E96A8" keyboardType="number-pad" textAlign={isArabic ? "right" : "left"} />
+              <TextInput value={earlyReminderMinutes} onChangeText={setEarlyReminderMinutes} style={[styles.input, styles.inlineInput]} placeholder={t("دقائق مخصصة", "Custom min")} placeholderTextColor={D.muted} keyboardType="number-pad" textAlign={isArabic ? "right" : "left"} />
             </View>
 
             <View style={styles.pairRow}>
-              <Pressable onPress={() => setHasEndDate((value) => !value)} style={({ pressed }) => [styles.chip, styles.chipGrow, hasEndDate && styles.active, pressed && styles.pressed]}><MaterialIcons name={hasEndDate ? "event-available" : "event"} size={15} color={hasEndDate ? "#2DD4BF" : "#7E96A8"} /><Text style={[styles.chipText, hasEndDate && styles.chipTextActive]}>{hasEndDate ? t("تاريخ الانتهاء مفعّل", "End date on") : t("تحديد تاريخ انتهاء", "Set end date")}</Text></Pressable>
+              <Pressable onPress={() => setHasEndDate((value) => !value)} style={({ pressed }) => [styles.chip, styles.chipGrow, hasEndDate && styles.active, pressed && styles.pressed]}><MaterialIcons name={hasEndDate ? "event-available" : "event"} size={15} color={hasEndDate ? D.accent : D.muted} /><Text style={[styles.chipText, hasEndDate && styles.chipTextActive]}>{hasEndDate ? t("تاريخ الانتهاء مفعّل", "End date on") : t("تحديد تاريخ انتهاء", "Set end date")}</Text></Pressable>
               {hasEndDate ? <View style={{ flex: 1 }}><NativeDateTimePicker label={t("ينتهي في", "Ends on")} value={endsAt} mode="date" minimumDate={reminderAt} onChange={setEndsAt} isArabic={isArabic} /></View> : null}
             </View>
             {!endIsValid ? <Text style={styles.error}>{t("يجب أن يكون تاريخ الانتهاء بعد أول موعد تذكير.", "The end date must be after the first reminder.")}</Text> : null}
           </ScrollView>
 
           <Pressable onPress={save} disabled={!canSave} style={({ pressed }) => [styles.save, (pressed || !canSave) && styles.disabled]} accessibilityRole="button">
-            <MaterialIcons name="notifications-active" size={18} color="#08182B" />
+            <MaterialIcons name="notifications-active" size={18} color={D.bg} />
             <Text style={styles.saveText}>{initialDraft ? t("حفظ التعديل وإعادة الجدولة", "Save and reschedule") : t("إضافة الالتزام وضبط التذكير", "Add entry and set reminder")}</Text>
           </Pressable>
         </View>
@@ -106,25 +107,25 @@ const styles = StyleSheet.create({
   sheet: { maxHeight: "90%", paddingHorizontal: 14, paddingTop: 8, paddingBottom: 14, borderTopLeftRadius: 22, borderTopRightRadius: 22, backgroundColor: "#0E2438", borderWidth: 1, borderColor: "rgba(45,212,191,0.32)", gap: 8 },
   handle: { alignSelf: "center", width: 38, height: 4, borderRadius: 4, backgroundColor: "#2A4A63" },
   head: { flexDirection: "row-reverse", alignItems: "center", gap: 9 },
-  icon: { width: 32, height: 32, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: "#2DD4BF" },
-  title: { color: "#EAF7F8", fontSize: 13.5, fontWeight: "900", textAlign: "right" },
+  icon: { width: 32, height: 32, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: D.accent },
+  title: { color: D.ink, fontSize: 13.5, fontWeight: "900", textAlign: "right" },
   close: { width: 28, height: 28, alignItems: "center", justifyContent: "center" },
   body: { flexGrow: 0 },
   bodyContent: { gap: 6, paddingBottom: 4 },
   pairRow: { flexDirection: "row-reverse", alignItems: "flex-end", gap: 8 },
   row: { flexDirection: "row-reverse", alignItems: "center", gap: 6, flexWrap: "wrap" },
-  label: { color: "#7E96A8", fontSize: 10, fontWeight: "800", textAlign: "right", marginTop: 2 },
-  hint: { color: "#7E96A8", fontSize: 9.5, textAlign: "right", lineHeight: 14 },
-  input: { minHeight: 38, borderRadius: 10, borderWidth: 1, borderColor: "rgba(255,255,255,0.10)", backgroundColor: "#0B1F30", color: "#EAF7F8", paddingHorizontal: 10, fontSize: 12, paddingVertical: 0 },
+  label: { color: D.muted, fontSize: 10, fontWeight: "800", textAlign: "right", marginTop: 2 },
+  hint: { color: D.muted, fontSize: 9.5, textAlign: "right", lineHeight: 14 },
+  input: { minHeight: 38, borderRadius: 10, borderWidth: 1, borderColor: "rgba(255,255,255,0.10)", backgroundColor: "#0B1F30", color: D.ink, paddingHorizontal: 10, fontSize: 12, paddingVertical: 0 },
   inlineInput: { flex: 1, minWidth: 78 },
   chip: { minHeight: 34, paddingHorizontal: 9, borderRadius: 9, borderWidth: 1, borderColor: "rgba(255,255,255,0.10)", backgroundColor: "#0B1F30", flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 4 },
   chipGrow: { flex: 1 },
-  chipText: { color: "#7E96A8", fontSize: 10.5, fontWeight: "800" },
-  chipTextActive: { color: "#2DD4BF" },
-  active: { borderColor: "#2DD4BF", backgroundColor: "rgba(45,212,191,0.12)" },
+  chipText: { color: D.muted, fontSize: 10.5, fontWeight: "800" },
+  chipTextActive: { color: D.accent },
+  active: { borderColor: D.accent, backgroundColor: "rgba(45,212,191,0.12)" },
   pressed: { opacity: 0.8 },
-  error: { color: "#EF5350", fontSize: 10, textAlign: "right" },
-  save: { minHeight: 46, borderRadius: 12, backgroundColor: "#2DD4BF", flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 4 },
-  saveText: { color: "#08182B", fontSize: 12.5, fontWeight: "900" },
+  error: { color: D.danger, fontSize: 10, textAlign: "right" },
+  save: { minHeight: 46, borderRadius: 12, backgroundColor: D.accent, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 4 },
+  saveText: { color: D.bg, fontSize: 12.5, fontWeight: "900" },
   disabled: { opacity: 0.45 },
 });

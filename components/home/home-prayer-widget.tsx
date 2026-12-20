@@ -3,8 +3,9 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { usePrayerClock } from "@/hooks/use-prayer-clock";
 import { arabicDigits, egyptOffsetMinutes, formatClock, formatCountdownWords, ltrNumber, PRAYER_LABELS, qiblaBearing, type PrayerKey } from "@/lib/prayer-times";
+import { D } from "@/lib/design-tokens";
 
-const colors = { card: "#0A1D32", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "rgba(45,212,191,0.22)" };
+const colors = { card: D.panelAlt, cyan: D.accent, emerald: D.accentSoft, ink: D.ink, muted: D.muted, border: "rgba(45,212,191,0.22)" };
 
 const WEEKDAYS = [
   { ar: "الأحد", en: "Sunday" },

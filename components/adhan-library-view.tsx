@@ -6,14 +6,15 @@ import { OmniText as Text } from "@/components/omni-text";
 
 import { ADHAN_CATALOG, adhanAsset, formatSize, type AdhanVariant } from "@/lib/adhan-library";
 import { loadPrayerSettings, savePrayerSettings, type PrayerSettings } from "@/lib/prayer-settings";
+import { D } from "@/lib/design-tokens";
 
 const C = {
   bg: "#050B18",
-  card: "#0A1D32",
-  panel: "#0D2033",
+  card: D.panelAlt,
+  panel: D.panel,
   accent: "#25E0C4",
-  ink: "#EAF7F8",
-  muted: "#7E96A8",
+  ink: D.ink,
+  muted: D.muted,
   border: "rgba(37,224,196,0.22)",
   gold: "#F5B400",
 };

@@ -2,10 +2,11 @@ import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useEffect, useState } from "react";
 import { Modal, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
+import { D } from "@/lib/design-tokens";
 
 type Props = { visible: boolean; isArabic: boolean; onClose: () => void; onSave: (entries: string[]) => void };
 
-const colors = { canvas: "#08182B", card: "#0A1D32", cyan: "#2DD4BF", emerald: "#5EEAD4", purple: "#3F9C93", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56" };
+const colors = { canvas: D.bg, card: D.panelAlt, cyan: D.accent, emerald: D.accentSoft, purple: "#3F9C93", ink: D.ink, muted: D.muted, border: D.border };
 
 export function EveningBrainDumpModal({ visible, isArabic, onClose, onSave }: Props) {
   const t = (ar: string, en: string) => isArabic ? ar : en;

@@ -1,9 +1,10 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { Modal, Pressable, StyleSheet, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
+import { D } from "@/lib/design-tokens";
 
 type Props = { visible: boolean; isArabic: boolean; taskTitle: string; onRecover: () => void; onDismiss: () => void };
-const colors = { canvas: "#08182B", card: "#0E2438", emerald: "#5EEAD4", cyan: "#2DD4BF", ink: "#EAF7F8", muted: "#7E96A8" };
+const colors = { canvas: D.bg, card: "#0E2438", emerald: D.accentSoft, cyan: D.accent, ink: D.ink, muted: D.muted };
 
 export function ZeroGuiltRecoveryModal({ visible, isArabic, taskTitle, onRecover, onDismiss }: Props) {
   const t = (ar: string, en: string) => isArabic ? ar : en;

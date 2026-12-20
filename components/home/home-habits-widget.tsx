@@ -1,5 +1,6 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { D } from "@/lib/design-tokens";
 
 type HomeHabit = { id: string; title: string; category: string; streak: number; emergency: boolean };
 
@@ -11,7 +12,7 @@ type HomeHabitsWidgetProps = {
   onOpenHabits: () => void;
 };
 
-const colors = { glass: "#0A1D32", cyan: "#2DD4BF", emerald: "#5EEAD4", amber: "#F2C14E", ink: "#EAF7F8", muted: "#7E96A8", track: "#123049" };
+const colors = { glass: D.panelAlt, cyan: D.accent, emerald: D.accentSoft, amber: D.gold, ink: D.ink, muted: D.muted, track: "#123049" };
 
 const HABIT_ICONS: Record<string, keyof typeof MaterialIcons.glyphMap> = {
   "صحة": "favorite-border",
@@ -45,7 +46,7 @@ export function HomeHabitsWidget({ habits, completedIds, isArabic, onCompleteHab
           return (
             <Pressable key={habit.id} onPress={() => onCompleteHabit(habit.id)} style={({ pressed }) => [styles.habitRow, pressed && styles.pressed]}>
               <View style={[styles.habitIcon, completed && styles.habitIconComplete]}>
-                <MaterialIcons name={completed ? "check" : habitIcon(habit.category)} size={18} color={completed ? "#08182B" : colors.cyan} />
+                <MaterialIcons name={completed ? "check" : habitIcon(habit.category)} size={18} color={completed ? D.bg : colors.cyan} />
               </View>
               <View style={styles.habitBody}>
                 <Text style={styles.habitTitle} numberOfLines={1}>{habit.title}</Text>

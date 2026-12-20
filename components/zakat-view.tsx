@@ -4,6 +4,7 @@ import { TextInput, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
 import { ToolScreen, toolStyles as S } from "@/components/tool-screen";
 import { calculateZakat, EMPTY_ZAKAT_INPUT, GOLD_NISAB_GRAMS, SILVER_NISAB_GRAMS, zakatSummaryAr, type ZakatInput } from "@/lib/zakat";
+import { D } from "@/lib/design-tokens";
 
 const KEY = (scope: string) => `omni-life:zakat:v1:${scope}`;
 
@@ -70,7 +71,7 @@ export function ZakatView({ visible, isArabic, scope, onClose }: { visible: bool
       visible={visible}
       isArabic={isArabic}
       title={t("حاسبة الزكاة", "Zakat calculator")}
-      subtitle={t("احسب اللي عليك في خطوتين — ٢.٥٪ على صافي اللي معاك.", "Work out your zakat: 2.5% of net wealth above the nisab.")}
+      subtitle={t("احسب اللي عليك في خطوتين — 2.5٪ على صافي اللي معاك.", "Work out your zakat: 2.5% of net wealth above the nisab.")}
       onClose={onClose}
     >
       {FIELDS.map((field) => (
@@ -81,7 +82,7 @@ export function ZakatView({ visible, isArabic, scope, onClose }: { visible: bool
             onChangeText={(value) => update(field.key, value)}
             keyboardType="decimal-pad"
             placeholder="0"
-            placeholderTextColor="#5C7387"
+            placeholderTextColor={D.mutedDeep}
             style={[S.input, { textAlign: isArabic ? "right" : "left" }]}
           />
           {field.hint ? <Text style={S.hint}>{t(field.hint, field.hint)}</Text> : null}
@@ -90,7 +91,7 @@ export function ZakatView({ visible, isArabic, scope, onClose }: { visible: bool
 
       <View style={[S.card, { borderColor: result.reachedNisab ? "rgba(45,212,191,0.45)" : "rgba(255,255,255,0.08)" }]}>
         <Text style={S.label}>{t("النتيجة", "Result")}</Text>
-        <Text style={[S.value, { color: result.reachedNisab ? "#2DD4BF" : "#EAF7F8" }]}>{money(result.due)}</Text>
+        <Text style={[S.value, { color: result.reachedNisab ? D.accent : D.ink }]}>{money(result.due)}</Text>
         <Text style={S.hint}>{zakatSummaryAr(result, money)}</Text>
         <Text style={S.hint}>
           {t(

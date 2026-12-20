@@ -6,8 +6,9 @@ import { OmniText as Text } from "@/components/omni-text";
 
 import { trpc } from "@/lib/trpc";
 import { PAYMENT_METHODS, SUBSCRIPTION_PLANS } from "@/shared/subscription-plans";
+import { D } from "@/lib/design-tokens";
 
-const colors = { canvas: "#08182B", card: "#0A1D32", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56", amber: "#F2C14E", coral: "#EF5350" };
+const colors = { canvas: D.bg, card: D.panelAlt, cyan: D.accent, emerald: D.accentSoft, ink: D.ink, muted: D.muted, border: D.border, amber: D.gold, coral: D.danger };
 type FeedbackType = "suggestion" | "question";
 type Plan = "pro_monthly" | "pro_annual" | "lifetime";
 type Method = "instapay" | "vodafone_cash";

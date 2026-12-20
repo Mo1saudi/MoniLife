@@ -2,6 +2,7 @@ import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useState } from "react";
 import { Pressable, StyleSheet, Switch, TextInput, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
+import { D } from "@/lib/design-tokens";
 
 export type InAppAdvertisement = {
   id: number;
@@ -23,7 +24,7 @@ type Props = {
   onSetActive: (id: number, active: boolean) => void;
 };
 
-const colors = { card: "#0E2438", canvas: "#08182B", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56" };
+const colors = { card: "#0E2438", canvas: D.bg, cyan: D.accent, emerald: D.accentSoft, ink: D.ink, muted: D.muted, border: D.border };
 
 export function AdminAdvertisingPanel({ isArabic, busy, ads, onCreate, onSetActive }: Props) {
   const [title, setTitle] = useState("");

@@ -22,16 +22,17 @@ import {
 import { PRAYER_PLACES, findPrayerPlace } from "@/lib/prayer-location";
 import { PRAYER_LABELS, type PrayerKey } from "@/lib/prayer-times";
 import { loadPrayerSettings, savePrayerSettings } from "@/lib/prayer-settings";
+import { D } from "@/lib/design-tokens";
 
 const C = {
   bg: "#050B18",
-  card: "#0A1D32",
-  panel: "#0D2033",
+  card: D.panelAlt,
+  panel: D.panel,
   accent: "#25E0C4",
-  ink: "#EAF7F8",
-  muted: "#7E96A8",
+  ink: D.ink,
+  muted: D.muted,
   border: "rgba(37,224,196,0.22)",
-  gold: "#F2C14E",
+  gold: D.gold,
 };
 
 type Props = {
@@ -435,7 +436,7 @@ export function PrayerWidgetSettings({ scope, onSaved }: Props) {
 
 const styles = StyleSheet.create({
   rowLabelFull: { color: C.ink, fontSize: 12.5, fontWeight: "800", textAlign: "right", marginTop: 6 },
-  prayerFixed: { fontSize: 11, fontWeight: "800", color: "#7E96A8", minWidth: 44, textAlign: "left" },
+  prayerFixed: { fontSize: 11, fontWeight: "800", color: D.muted, minWidth: 44, textAlign: "left" },
   screen: { flex: 1, backgroundColor: C.bg },
   scrollArea: { flex: 1 },
   content: { padding: 16, paddingBottom: 56, gap: 16 },
@@ -448,7 +449,7 @@ const styles = StyleSheet.create({
   realSizeButton: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: C.border },
   realSizeOn: { backgroundColor: C.accent, borderColor: C.accent },
   realSizeText: { color: C.muted, fontSize: 11, fontWeight: "700" },
-  realSizeTextOn: { color: "#08182B" },
+  realSizeTextOn: { color: D.bg },
   previewHint: { color: C.muted, fontSize: 11, textAlign: "right" },
   previewEmpty: { alignItems: "center", justifyContent: "center" },
   section: { backgroundColor: C.panel, borderRadius: 20, borderWidth: 1, borderColor: "rgba(255,255,255,0.06)", padding: 14, gap: 10 },

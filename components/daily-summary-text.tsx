@@ -2,6 +2,7 @@ import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { View } from "react-native";
 
 import { OmniText as Text } from "@/components/omni-text";
+import { D } from "@/lib/design-tokens";
 
 /**
  * «ملخص يومك» بالنص: عناوين وأرقام واضحة، من غير أي صوت.
@@ -15,13 +16,13 @@ export function DailySummaryText({ isArabic, rows }: { isArabic: boolean; rows: 
   return (
     <View style={{ gap: 8, marginTop: 10, padding: 13, borderRadius: 15, borderWidth: 1, borderColor: "rgba(45,212,191,0.28)", backgroundColor: "rgba(45,212,191,0.06)" }}>
       <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 7 }}>
-        <MaterialIcons name="summarize" size={16} color="#2DD4BF" />
-        <Text style={{ color: "#2DD4BF", fontSize: 12, fontWeight: "900" }}>{t("ملخص يومك", "Your day")}</Text>
+        <MaterialIcons name="summarize" size={16} color={D.accent} />
+        <Text style={{ color: D.accent, fontSize: 12, fontWeight: "900" }}>{t("ملخص يومك", "Your day")}</Text>
       </View>
       {rows.map((row) => (
         <View key={row.label} style={{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-          <Text style={{ color: "#7E96A8", fontSize: 11, fontWeight: "700", textAlign: "right" }}>{row.label}</Text>
-          <Text style={{ color: "#EAF7F8", fontSize: 11.5, fontWeight: "900", textAlign: isArabic ? "right" : "left" }}>{row.value}</Text>
+          <Text style={{ color: D.muted, fontSize: 11, fontWeight: "700", textAlign: "right" }}>{row.label}</Text>
+          <Text style={{ color: D.ink, fontSize: 11.5, fontWeight: "900", textAlign: isArabic ? "right" : "left" }}>{row.value}</Text>
         </View>
       ))}
     </View>

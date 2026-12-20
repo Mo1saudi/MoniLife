@@ -5,11 +5,12 @@ import { OmniText as Text } from "@/components/omni-text";
 
 import { isCompassSupported, startCompass, stopCompass, subscribeHeading, type CompassAccuracy } from "@/lib/qibla-compass";
 import { angleDelta, isAligned, needleRotation } from "@/lib/qibla-geometry";
+import { D } from "@/lib/design-tokens";
 
-const ACCENT = "#2DD4BF";
+const ACCENT = D.accent;
 const EMERALD = "#34D399";
 const MUTED = "#8FA6BC";
-const WARN = "#F2C14E";
+const WARN = D.gold;
 
 /**
  * The Qibla needle that follows the phone. It reads the device's rotation vector through the app's own

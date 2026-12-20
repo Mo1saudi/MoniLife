@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { TASK_PRIORITY_META, normalizeTaskPriority, type TaskPriority } from "@/lib/task-priority";
+import { D } from "@/lib/design-tokens";
 
 type HomeTask = {
   id: string;
@@ -25,14 +26,14 @@ type HomeTasksWidgetProps = {
 };
 
 const colors = {
-  obsidian: "#08182B",
-  glass: "#0A1D32",
-  cyan: "#2DD4BF",
-  emerald: "#5EEAD4",
-  coral: "#EF5350",
-  amber: "#F2C14E",
-  ink: "#EAF7F8",
-  muted: "#7E96A8",
+  obsidian: D.bg,
+  glass: D.panelAlt,
+  cyan: D.accent,
+  emerald: D.accentSoft,
+  coral: D.danger,
+  amber: D.gold,
+  ink: D.ink,
+  muted: D.muted,
 };
 
 export function HomeTasksWidget({ tasks, isArabic, onAddTask, onToggleTask, onBreakFriction, onOpenTasks }: HomeTasksWidgetProps) {

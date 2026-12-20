@@ -4,6 +4,7 @@ import { Pressable, TextInput, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
 import { ToolScreen, toolStyles as S } from "@/components/tool-screen";
 import { buildKhatmaPlan, khatmaProgress, khatmaSummaryAr, TOTAL_QURAN_PAGES } from "@/lib/khatma-plan";
+import { D } from "@/lib/design-tokens";
 
 const KEY = (scope: string) => `omni-life:khatma:v1:${scope}`;
 const DAILY_OPTIONS = [4, 8, 10, 20, 30];
@@ -78,11 +79,11 @@ export function KhatmaView({ visible, isArabic, scope, onClose }: { visible: boo
           }}
           keyboardType="number-pad"
           placeholder="0"
-          placeholderTextColor="#5C7387"
+          placeholderTextColor={D.mutedDeep}
           style={[S.input, { textAlign: isArabic ? "right" : "left" }]}
         />
         <View style={{ height: 10, borderRadius: 999, backgroundColor: "#0A1A2C", overflow: "hidden" }}>
-          <View style={{ width: `${Math.min(100, progress.percent)}%`, height: "100%", backgroundColor: "#2DD4BF" }} />
+          <View style={{ width: `${Math.min(100, progress.percent)}%`, height: "100%", backgroundColor: D.accent }} />
         </View>
         <Text style={S.value}>{progress.percent}%</Text>
         <Text style={S.hint}>

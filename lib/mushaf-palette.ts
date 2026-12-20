@@ -1,3 +1,4 @@
+import { D } from "@/lib/design-tokens";
 /**
  * ألوان صفحة المصحف في الوضعين. الـpanel غامق في الفاتح والغامق، فالنص اللي عليه بياخد
  * panelInk مش ink: ink مخصص للورق الكريمي في الوضع الفاتح، ولو اتستخدم على البانل بيختفي.
@@ -30,7 +31,7 @@ export type MushafPalette = {
  */
 export const MUSHAF_PALETTE: Record<MushafTheme, MushafPalette> = {
   light: {
-    canvas: "#08182B",
+    canvas: D.bg,
     paper: "#FBF6EC",
     ink: "#14202B",
     gold: "#B8862B",
@@ -40,26 +41,26 @@ export const MUSHAF_PALETTE: Record<MushafTheme, MushafPalette> = {
     chip: "#FFF4D6",
     chipInk: "#8A6520",
     /** الفاتح بيفضل على بانل غامق، فاللون المميز لازم يبان عليه مش يغرق فيه. */
-    accent: "#2DD4BF",
+    accent: D.accent,
     onAccent: "#04211D",
-    panelInk: "#EAF7F8",
-    panel: "#0D2033",
+    panelInk: D.ink,
+    panel: D.panel,
     border: "rgba(184,134,43,0.35)",
   },
   dark: {
-    canvas: "#050F1C",
+    canvas: D.bgDeep,
     paper: "#112637",
     ink: "#F5FAFC",
-    gold: "#F2C14E",
+    gold: D.gold,
     goldLine: "rgba(242,193,78,0.45)",
     muted: "#8FA2B4",
     highlight: "rgba(242,193,78,0.22)",
     chip: "#123A32",
-    chipInk: "#F2C14E",
-    accent: "#2DD4BF",
+    chipInk: D.gold,
+    accent: D.accent,
     onAccent: "#04211D",
-    panelInk: "#EAF7F8",
-    panel: "#0D2033",
+    panelInk: D.ink,
+    panel: D.panel,
     border: "rgba(242,193,78,0.28)",
   },
 };

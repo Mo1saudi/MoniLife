@@ -3,8 +3,9 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { minutesToClock, type DoseSlot } from "@/lib/health-store";
 import { projectProgress, type Project } from "@/lib/projects-store";
+import { D } from "@/lib/design-tokens";
 
-const palette = { card: "#0A1D32", raised: "#0D2033", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56", amber: "#F2C14E", coral: "#EF5350", purple: "#B7A6FF" };
+const palette = { card: D.panelAlt, raised: D.panel, cyan: D.accent, emerald: D.accentSoft, ink: D.ink, muted: D.muted, border: D.border, amber: D.gold, coral: D.danger, purple: "#B7A6FF" };
 
 type CardShellProps = {
   isArabic: boolean;

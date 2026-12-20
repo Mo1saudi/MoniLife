@@ -6,8 +6,9 @@ import { OmniText as Text } from "@/components/omni-text";
 import { cachedUpdate, checkForUpdate, currentVersionName, downloadAndInstall, isNewer, type UpdateManifest } from "@/lib/app-updater";
 
 import { arabicUpdateNotes } from "@/lib/update-notes";
+import { D } from "@/lib/design-tokens";
 
-const colors = { card: "#0A1D32", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "rgba(45,212,191,0.22)", amber: "#F2C14E", coral: "#EF5350" };
+const colors = { card: D.panelAlt, cyan: D.accent, emerald: D.accentSoft, ink: D.ink, muted: D.muted, border: "rgba(45,212,191,0.22)", amber: D.gold, coral: D.danger };
 
 type Status = "idle" | "checking" | "current" | "available" | "downloading" | "failed";
 
@@ -113,7 +114,7 @@ export function AppUpdateCard({ isArabic }: { isArabic: boolean }) {
         </Pressable>
         {available ? (
           <Pressable disabled={busy} onPress={() => void install()} style={({ pressed }) => [styles.primary, (pressed || busy) && styles.dim]}>
-            <MaterialIcons name="download" size={16} color="#08182B" />
+            <MaterialIcons name="download" size={16} color={D.bg} />
             <Text style={styles.primaryText}>{downloading ? t("بينزّل…", "Downloading…") : t("نزّل وثبّت", "Download & install")}</Text>
           </Pressable>
         ) : null}
@@ -138,7 +139,7 @@ const styles = StyleSheet.create({
   message: { color: colors.amber, fontSize: 9, lineHeight: 14, textAlign: "right" },
   actions: { flexDirection: "row-reverse", gap: 8 },
   primary: { flex: 1, minHeight: 40, borderRadius: 11, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6, backgroundColor: colors.cyan },
-  primaryText: { color: "#08182B", fontSize: 10, fontWeight: "900" },
+  primaryText: { color: D.bg, fontSize: 10, fontWeight: "900" },
   secondary: { flex: 1, minHeight: 40, borderRadius: 11, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6, borderWidth: 1, borderColor: colors.border, backgroundColor: "rgba(45,212,191,0.07)" },
   secondaryText: { color: colors.cyan, fontSize: 10, fontWeight: "900" },
   dim: { opacity: 0.6 },

@@ -3,6 +3,7 @@ import { Pressable, TextInput, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
 import { ToolScreen, toolStyles as S } from "@/components/tool-screen";
 import { searchQuran } from "@/lib/quran-search";
+import { D } from "@/lib/design-tokens";
 
 /**
  * بحث في نص المصحف كله — محلي على الجهاز، مفيش أي إرسال. الضغط على نتيجة بيفتح السورة.
@@ -24,7 +25,7 @@ export function QuranSearchView({ visible, isArabic, onClose, onOpenSurah }: { v
         value={query}
         onChangeText={setQuery}
         placeholder={t("مثال: الرحمن", "e.g. الرحمن")}
-        placeholderTextColor="#5C7387"
+        placeholderTextColor={D.mutedDeep}
         style={[S.input, { textAlign: isArabic ? "right" : "left" }]}
         autoFocus
       />
@@ -37,10 +38,10 @@ export function QuranSearchView({ visible, isArabic, onClose, onOpenSurah }: { v
 
       {result.matches.map((match) => (
         <Pressable key={`${match.surahId}-${match.ayahNumber}`} onPress={() => onOpenSurah(match.surahId)} style={S.card}>
-          <Text style={[S.label, { color: "#2DD4BF" }]}>
+          <Text style={[S.label, { color: D.accent }]}>
             {match.surahName} · {t(`آية ${match.ayahNumber}`, `Ayah ${match.ayahNumber}`)}
           </Text>
-          <Text style={{ color: "#EAF7F8", fontSize: 16, lineHeight: 30, textAlign: "right", writingDirection: "rtl" }}>{match.text}</Text>
+          <Text style={{ color: D.ink, fontSize: 16, lineHeight: 30, textAlign: "right", writingDirection: "rtl" }}>{match.text}</Text>
         </Pressable>
       ))}
     </ToolScreen>

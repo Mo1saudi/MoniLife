@@ -3,8 +3,9 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
 
 import { habitMomentum, habitMomentumCopy, habitWeek, habitWeekStats, smallestStep, weekdayName, type HabitLike } from "@/lib/habit-psychology";
+import { D } from "@/lib/design-tokens";
 
-const colors = { cyan: "#2DD4BF", emerald: "#5EEAD4", amber: "#F2C14E", muted: "#7E96A8", card: "#0A1D32", panel: "#0D2033", ink: "#EAF7F8", coral: "#EF5350", purple: "#B59CFF" };
+const colors = { cyan: D.accent, emerald: D.accentSoft, amber: D.gold, muted: D.muted, card: D.panelAlt, panel: D.panel, ink: D.ink, coral: D.danger, purple: D.purple };
 
 const WEEKDAY_LETTERS_AR = ["ح", "ن", "ث", "ر", "خ", "ج", "س"];
 const WEEKDAY_LETTERS_EN = ["S", "M", "T", "W", "T", "F", "S"];

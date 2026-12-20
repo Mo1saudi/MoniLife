@@ -3,8 +3,9 @@ import { Modal, Pressable, ScrollView, View } from "react-native";
 
 import { OmniText as Text } from "@/components/omni-text";
 import { buildWeeklyReviewScript, type WeeklyVoiceInput } from "@/lib/weekly-voice-review";
+import { D } from "@/lib/design-tokens";
 
-const colors = { card: "#0A1D32", border: "rgba(255,255,255,0.10)", ink: "#EAF7F8", muted: "#7E96A8", cyan: "#2DD4BF", canvas: "#050F1C" };
+const colors = { card: D.panelAlt, border: "rgba(255,255,255,0.10)", ink: D.ink, muted: D.muted, cyan: D.accent, canvas: D.bgDeep };
 
 /**
  * «اقرا مراجعة الأسبوع»: نفس أرقام المراجعة، بس مكتوبة ومنسقة — من غير أي صوت.

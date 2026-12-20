@@ -16,6 +16,7 @@ import type { Project } from "@/lib/projects-store";
 import type { TaskPriority } from "@/lib/task-priority";
 import { ltrNumber } from "@/lib/prayer-times";
 import { isSmallPhoneViewport } from "@/lib/responsive-layout";
+import { D } from "@/lib/design-tokens";
 
 type Task = {
   id: string;
@@ -82,7 +83,7 @@ type Props = {
   onOpenProjects?: () => void;
 };
 
-const colors = { obsidian: "#070C1B", glass: "#0F172A", cyan: "#2DD4BF", emerald: "#5EEAD4", amber: "#F2C14E", purple: "#3F9C93", ink: "#EAF7F8", muted: "#7E96A8" };
+const colors = { obsidian: "#070C1B", glass: "#0F172A", cyan: D.accent, emerald: D.accentSoft, amber: D.gold, purple: "#3F9C93", ink: D.ink, muted: D.muted };
 
 export function FocusedDashboard({ focusMode = false, isArabic, prayer, isSyncing, tasks, habits, completedHabitIds, onSync, onQuickAddTask, onToggleTask, onBreakFriction, onCompleteHabit, onOpenTasks, onOpenHabits, onOpenFinance, onOpenWealth, netWorth, onOpenIdeas, onOpenRelationships, onOpenAdvisor, onOpenCommunity, onOpenNotifications, onOpenSettings, isAdmin, onOpenAppControl, dailyEnergy, dailyMood, onDailyEnergyChange, onDailyMoodChange, gamification, focusTimeSummary, monthlySpend = 0, todaySpend, todayTasks, onFirstTask, onFirstHabit, onImportBackup, homeGuidanceTip, onHomeGuidanceAction, onDismissHomeGuidance, medicationDoses = [], workoutSessionsToday = 0, workoutActive = false, projects = [], onOpenHealth, onOpenWorkout, onOpenProjects }: Props) {
   const t = (ar: string, en: string) => (isArabic ? ar : en);
@@ -104,6 +105,8 @@ export function FocusedDashboard({ focusMode = false, isArabic, prayer, isSyncin
       </View>
 
       {prayer?.visible ? <HomePrayerWidget isArabic={isArabic} scope={prayer.scope} tasks={tasks} onToggleTask={onToggleTask} onOpenPrayer={prayer.onOpenPrayer} nextReminder={prayer.nextReminder ?? null} /> : null}
+      <HomeTasksWidget tasks={tasks} isArabic={isArabic} onAddTask={onQuickAddTask} onToggleTask={onToggleTask} onBreakFriction={onBreakFriction} onOpenTasks={onOpenTasks} />
+      <HomeHabitsWidget habits={habits} completedIds={completedHabitIds} isArabic={isArabic} onCompleteHabit={onCompleteHabit} onOpenHabits={onOpenHabits} />
 
       <View style={styles.todayCard}>
         <Text style={styles.weeklyTitle}>{t("خطة اليوم", "Today’s plan")}</Text>
@@ -144,9 +147,6 @@ export function FocusedDashboard({ focusMode = false, isArabic, prayer, isSyncin
       {onOpenHealth && !isCardHiddenByFocusMode(focusMode, "medication") ? <HomeMedicationCard isArabic={isArabic} doses={medicationDoses} onOpen={onOpenHealth} /> : null}
       {onOpenWorkout && !isCardHiddenByFocusMode(focusMode, "workout") ? <HomeWorkoutCard isArabic={isArabic} sessionsToday={workoutSessionsToday} active={workoutActive} onOpen={onOpenWorkout} /> : null}
       {onOpenProjects && !isCardHiddenByFocusMode(focusMode, "projects") ? <HomeProjectsCard isArabic={isArabic} projects={projects} onOpen={onOpenProjects} /> : null}
-
-      <HomeTasksWidget tasks={tasks} isArabic={isArabic} onAddTask={onQuickAddTask} onToggleTask={onToggleTask} onBreakFriction={onBreakFriction} onOpenTasks={onOpenTasks} />
-      <HomeHabitsWidget habits={habits} completedIds={completedHabitIds} isArabic={isArabic} onCompleteHabit={onCompleteHabit} onOpenHabits={onOpenHabits} />
 
       <View style={styles.weeklyCard}>
         <Text style={styles.weeklyTitle}>{t("نظرة سريعة", "Quick summary")}</Text>

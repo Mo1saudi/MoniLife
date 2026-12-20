@@ -6,10 +6,11 @@ import { OmniText as Text } from "@/components/omni-text";
 import { NativeDateTimePicker } from "@/components/native-date-time-picker";
 import { NotificationSectionMutes } from "@/components/notification-section-mutes";
 import { configureOmniNotificationChannel, requestOmniNotificationPermissions, scheduleHabitReminderNotification, sendInstantHighPriorityNotification, type HabitReminderRepeat } from "@/lib/omni-notifications";
+import { D } from "@/lib/design-tokens";
 
 type Props = { t: (ar: string, en: string) => string; onStatus: (message: string) => void; scope?: string; isArabic?: boolean; onMutedChange?: (muted: import("../shared/notification-sections").NotificationSection[]) => void };
 
-const colors = { cyan: "#2DD4BF", emerald: "#5EEAD4", muted: "#7E96A8", card: "#0A1D32", ink: "#EAF7F8" };
+const colors = { cyan: D.accent, emerald: D.accentSoft, muted: D.muted, card: D.panelAlt, ink: D.ink };
 
 export function NotificationControlPanel({ t, onStatus, scope = "", isArabic = true, onMutedChange }: Props) {
   const [busy, setBusy] = useState(false);

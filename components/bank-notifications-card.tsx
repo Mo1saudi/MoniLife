@@ -7,8 +7,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { hasBankNotificationAccess, listInstalledApps, openBankNotificationSettings, preselectPackages, readAllowlist, setBankNotificationCaptureEnabled, writeAllowlist, type InstalledApp } from "@/lib/bank-notifications";
 import { isBankApp } from "@/lib/bank-sms-templates";
 import { loadInbox, type InboxItem } from "@/lib/bank-notification-store";
+import { D } from "@/lib/design-tokens";
 
-const palette = { canvas: "#08182B", card: "#0A1D32", raised: "#0D2033", cyan: "#2DD4BF", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56", amber: "#F2C14E", coral: "#EF5350" };
+const palette = { canvas: D.bg, card: D.panelAlt, raised: D.panel, cyan: D.accent, ink: D.ink, muted: D.muted, border: D.border, amber: D.gold, coral: D.danger };
 const ENABLED_KEY = "omni-life:bank-notification-enabled:v1";
 const SEEDED_KEY = "omni-life:bank-notification-seeded:v1";
 
@@ -102,7 +103,7 @@ export function BankNotificationsCard({ t }: { t: (ar: string, en: string) => st
               <Text style={styles.rowTitle}>{t("تشغيل قراءة الإشعارات", "Turn notification reading on")}</Text>
               <Text style={styles.rowCopy}>{t("لما تفعّله هنفتح شاشة النظام مرة واحدة لمنح الإذن.", "Turning it on opens the system screen once so you can grant access.")}</Text>
             </View>
-            <Switch value={enabled} onValueChange={(value) => void toggleEnabled(value)} trackColor={{ true: palette.cyan, false: palette.border }} thumbColor="#FFFFFF" />
+            <Switch value={enabled} onValueChange={(value) => void toggleEnabled(value)} trackColor={{ true: palette.cyan, false: palette.border }} thumbColor={D.white} />
           </View>
 
           <View style={styles.row}>
@@ -136,7 +137,7 @@ export function BankNotificationsCard({ t }: { t: (ar: string, en: string) => st
                       <Text style={styles.appLabel} numberOfLines={1}>{app.label}</Text>
                       <Text style={styles.appPackage} numberOfLines={1}>{app.package}</Text>
                     </View>
-                    <Switch value={checked} onValueChange={(value) => void toggleApp(app.package, value)} trackColor={{ true: palette.cyan, false: palette.border }} thumbColor="#FFFFFF" />
+                    <Switch value={checked} onValueChange={(value) => void toggleApp(app.package, value)} trackColor={{ true: palette.cyan, false: palette.border }} thumbColor={D.white} />
                   </View>
                 );
               })}

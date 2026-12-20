@@ -4,8 +4,9 @@ import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
 
 import { RELIGION_OPTIONS, type ReligionChoice } from "@/lib/religion-preference";
+import { D } from "@/lib/design-tokens";
 
-const colors = { canvas: "#08182B", card: "#0A1D32", panel: "#0D2033", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "rgba(45,212,191,0.22)" };
+const colors = { canvas: D.bg, card: D.panelAlt, panel: D.panel, cyan: D.accent, emerald: D.accentSoft, ink: D.ink, muted: D.muted, border: "rgba(45,212,191,0.22)" };
 
 type Props = {
   isArabic: boolean;

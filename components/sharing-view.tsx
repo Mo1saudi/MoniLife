@@ -3,6 +3,7 @@ import { Pressable, TextInput, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
 import { friendlyShareIdentity } from "@/lib/share-identity";
 import { ToolScreen, toolStyles as S } from "@/components/tool-screen";
+import { D } from "@/lib/design-tokens";
 
 /**
  * «المشترك»: مصروف يتقسم مع حد، أو مهمة تتبعت لحد.
@@ -141,11 +142,11 @@ export function SharingView({ visible, isArabic, myEmail, myIdentity, onClose, o
             </Pressable>
           ))}
         </View>
-        <TextInput value={title} onChangeText={setTitle} placeholder={t("اسم الحاجة (اختياري)", "What is it (optional)")} placeholderTextColor="#5C7387" style={[S.input, { textAlign: isArabic ? "right" : "left" }]} />
+        <TextInput value={title} onChangeText={setTitle} placeholder={t("اسم الحاجة (اختياري)", "What is it (optional)")} placeholderTextColor={D.mutedDeep} style={[S.input, { textAlign: isArabic ? "right" : "left" }]} />
         {kind === "expense" ? (
-          <TextInput value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder={t("المبلغ بالجنيه", "Amount in EGP")} placeholderTextColor="#5C7387" style={[S.input, { textAlign: isArabic ? "right" : "left" }]} />
+          <TextInput value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder={t("المبلغ بالجنيه", "Amount in EGP")} placeholderTextColor={D.mutedDeep} style={[S.input, { textAlign: isArabic ? "right" : "left" }]} />
         ) : null}
-        <TextInput value={target} onChangeText={setTarget} placeholder={t("إيميل أو رقم موبايل", "Email or mobile number")} placeholderTextColor="#5C7387" style={[S.input, { textAlign: isArabic ? "right" : "left" }]} autoCapitalize="none" />
+        <TextInput value={target} onChangeText={setTarget} placeholder={t("إيميل أو رقم موبايل", "Email or mobile number")} placeholderTextColor={D.mutedDeep} style={[S.input, { textAlign: isArabic ? "right" : "left" }]} autoCapitalize="none" />
         <Pressable onPress={() => { void create(); }} disabled={busy} style={[S.primary, busy && { opacity: 0.6 }]}>
           <Text style={S.primaryText}>{busy ? t("لحظة…", "One moment…") : t("ابعت الدعوة", "Send the invite")}</Text>
         </Pressable>
@@ -153,7 +154,7 @@ export function SharingView({ visible, isArabic, myEmail, myIdentity, onClose, o
 
       <View style={S.card}>
         <Text style={S.label}>{t("عندك كود؟ اكتبه هنا", "Got a code? Enter it")}</Text>
-        <TextInput value={code} onChangeText={setCode} placeholder="ABCD2345" placeholderTextColor="#5C7387" style={[S.input, { textAlign: "center", letterSpacing: 3 }]} autoCapitalize="characters" />
+        <TextInput value={code} onChangeText={setCode} placeholder="ABCD2345" placeholderTextColor={D.mutedDeep} style={[S.input, { textAlign: "center", letterSpacing: 3 }]} autoCapitalize="characters" />
         <View style={[S.row, { gap: 8 }]}>
           <Pressable onPress={() => { void respond(true); }} disabled={busy} style={[S.primary, { flex: 1 }]}>
             <Text style={S.primaryText}>{t("أوافق", "Accept")}</Text>
@@ -164,14 +165,14 @@ export function SharingView({ visible, isArabic, myEmail, myIdentity, onClose, o
         </View>
       </View>
 
-      {note ? <Text style={[S.hint, { color: "#F2C14E" }]}>{note}</Text> : null}
+      {note ? <Text style={[S.hint, { color: D.gold }]}>{note}</Text> : null}
 
       {onCreateList && onListLists ? (
         <View style={S.card}>
           <Text style={S.label}>{t("قوايم مشتركة", "Shared lists")}</Text>
           <Text style={S.hint}>{t("قائمة واحدة بينك وبين حد — أي طرف يضيف فيها، وتفضل موجودة.", "One list between you and someone else; either of you can add to it.")}</Text>
           <View style={{ flexDirection: "row-reverse", gap: 8 }}>
-            <TextInput value={listName} onChangeText={setListName} placeholder={t("اسم القائمة", "List name")} placeholderTextColor="#5C7387" style={[S.input, { flex: 1, textAlign: isArabic ? "right" : "left" }]} />
+            <TextInput value={listName} onChangeText={setListName} placeholder={t("اسم القائمة", "List name")} placeholderTextColor={D.mutedDeep} style={[S.input, { flex: 1, textAlign: isArabic ? "right" : "left" }]} />
             <Pressable
               onPress={async () => {
                 if (!listName.trim()) return;
@@ -190,7 +191,7 @@ export function SharingView({ visible, isArabic, myEmail, myIdentity, onClose, o
             </Pressable>
           </View>
           <View style={{ flexDirection: "row-reverse", gap: 8 }}>
-            <TextInput value={listCode} onChangeText={setListCode} placeholder={t("كود قائمة عندك؟", "Got a list code?")} placeholderTextColor="#5C7387" autoCapitalize="characters" style={[S.input, { flex: 1, textAlign: "center", letterSpacing: 2 }]} />
+            <TextInput value={listCode} onChangeText={setListCode} placeholder={t("كود قائمة عندك؟", "Got a list code?")} placeholderTextColor={D.mutedDeep} autoCapitalize="characters" style={[S.input, { flex: 1, textAlign: "center", letterSpacing: 2 }]} />
             <Pressable
               onPress={async () => {
                 if (!listCode.trim() || !onJoinList) return;
@@ -213,7 +214,7 @@ export function SharingView({ visible, isArabic, myEmail, myIdentity, onClose, o
           {lists.map((list) => (
             <View key={list.id} style={{ borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)", paddingTop: 10, marginTop: 6, gap: 6 }}>
               <View style={{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between" }}>
-                <Text style={{ color: "#EAF7F8", fontSize: 13, fontWeight: "900", textAlign: "right", flex: 1 }} numberOfLines={1}>{list.name}</Text>
+                <Text style={{ color: D.ink, fontSize: 13, fontWeight: "900", textAlign: "right", flex: 1 }} numberOfLines={1}>{list.name}</Text>
                 <Text style={S.hint}>{t("كود", "code")} {list.code}</Text>
               </View>
               <Text style={S.hint}>{t(`${list.members.length} أعضاء · ${list.items.length} بند`, `${list.members.length} members · ${list.items.length} items`)}</Text>
@@ -226,9 +227,9 @@ export function SharingView({ visible, isArabic, myEmail, myIdentity, onClose, o
                   accessibilityLabel={item.text}
                   style={({ pressed }) => [{ flexDirection: "row-reverse", alignItems: "center", gap: 7 }, pressed && { opacity: 0.8 }]}
                 >
-                  <Text style={{ color: item.done ? "#5EEAD4" : "#7E96A8", fontSize: 13, fontWeight: "900" }}>{item.done ? "✓" : "○"}</Text>
-                  <Text style={{ flex: 1, color: item.done ? "#7E96A8" : "#EAF7F8", fontSize: 12, fontWeight: "700", textAlign: "right", textDecorationLine: item.done ? "line-through" : "none" }} numberOfLines={1}>{item.text}</Text>
-                  {item.amount !== null ? <Text style={{ color: "#F2C14E", fontSize: 11, fontWeight: "900" }}>{item.amount} ج.م</Text> : null}
+                  <Text style={{ color: item.done ? D.accentSoft : D.muted, fontSize: 13, fontWeight: "900" }}>{item.done ? "✓" : "○"}</Text>
+                  <Text style={{ flex: 1, color: item.done ? D.muted : D.ink, fontSize: 12, fontWeight: "700", textAlign: "right", textDecorationLine: item.done ? "line-through" : "none" }} numberOfLines={1}>{item.text}</Text>
+                  {item.amount !== null ? <Text style={{ color: D.gold, fontSize: 11, fontWeight: "900" }}>{item.amount} ج.م</Text> : null}
                 </Pressable>
               ))}
               <View style={{ flexDirection: "row-reverse", gap: 8 }}>
@@ -236,7 +237,7 @@ export function SharingView({ visible, isArabic, myEmail, myIdentity, onClose, o
                   value={itemDrafts[list.id] ?? ""}
                   onChangeText={(value) => setItemDrafts((current) => ({ ...current, [list.id]: value }))}
                   placeholder={t("أضف بند للقائمة", "Add an item")}
-                  placeholderTextColor="#5C7387"
+                  placeholderTextColor={D.mutedDeep}
                   style={[S.input, { flex: 1, textAlign: isArabic ? "right" : "left" }]}
                 />
                 <Pressable
@@ -264,7 +265,7 @@ export function SharingView({ visible, isArabic, myEmail, myIdentity, onClose, o
         <View style={[S.row, { justifyContent: "space-between" }]}>
           <Text style={S.label}>{t("دعواتك", "Your invites")}</Text>
           <Pressable onPress={() => { void refresh(); }} disabled={busy}>
-            <Text style={[S.chipText, { color: "#2DD4BF" }]}>{t("تحديث", "Refresh")}</Text>
+            <Text style={[S.chipText, { color: D.accent }]}>{t("تحديث", "Refresh")}</Text>
           </Pressable>
         </View>
         {invites.length === 0 ? <Text style={S.hint}>{t("مفيش دعوات لسه. اضغط «تحديث» بعد ما تبعت واحدة.", "No invites yet. Tap refresh after sending one.")}</Text> : null}
@@ -274,7 +275,7 @@ export function SharingView({ visible, isArabic, myEmail, myIdentity, onClose, o
           const payload = (invite.payload ?? {}) as { title?: string; amount?: number };
           return (
             <View key={invite.id} style={{ borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)", paddingTop: 8, gap: 4 }}>
-              <Text style={{ color: "#EAF7F8", fontSize: 12, fontWeight: "800", textAlign: isArabic ? "right" : "left" }}>
+              <Text style={{ color: D.ink, fontSize: 12, fontWeight: "800", textAlign: isArabic ? "right" : "left" }}>
                 {payload.title || (invite.kind === "expense" ? t("مصروف", "Expense") : t("مهمة", "Task"))}
                 {payload.amount ? ` · ${payload.amount} ج.م` : ""}
               </Text>

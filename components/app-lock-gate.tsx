@@ -5,8 +5,9 @@ import { AppState, Pressable, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
 
 import { loadPrivacyPreferences, shouldLockAfterBackground, type PrivacyPreferences } from "@/lib/privacy-guard";
+import { D } from "@/lib/design-tokens";
 
-const palette = { canvas: "#050F1C", card: "#0D2033", cyan: "#2DD4BF", ink: "#EAF7F8", muted: "#7E96A8", border: "rgba(255,255,255,0.08)" };
+const palette = { canvas: D.bgDeep, card: D.panel, cyan: D.accent, ink: D.ink, muted: D.muted, border: "rgba(255,255,255,0.08)" };
 
 /**
  * قفل التطبيق: لو المستخدم فعّله، الشاشة بتتقفل لما يسيب التطبيق شوية، وبتفتح بالبصمة
@@ -79,7 +80,7 @@ export function AppLockGate({ isArabic, children }: { isArabic: boolean; childre
       <Text style={{ color: palette.muted, fontSize: 12, textAlign: "center", lineHeight: 20 }}>
         {t("افتح ببصمتك أو برقم الموبايل. القفل ده على جهازك بس.", "Unlock with your fingerprint or phone PIN. The lock stays on this device.")}
       </Text>
-      {message ? <Text style={{ color: "#F2C14E", fontSize: 11.5, textAlign: "center", lineHeight: 18 }}>{message}</Text> : null}
+      {message ? <Text style={{ color: D.gold, fontSize: 11.5, textAlign: "center", lineHeight: 18 }}>{message}</Text> : null}
       <Pressable onPress={() => { void unlock(); }} disabled={busy} style={({ pressed }) => [{ backgroundColor: palette.cyan, borderRadius: 14, paddingVertical: 13, paddingHorizontal: 34, opacity: busy ? 0.6 : 1 }, pressed && { opacity: 0.85 }]}>
         <Text style={{ color: "#04212A", fontSize: 13, fontWeight: "900" }}>{busy ? t("بيتحقق…", "Checking…") : t("افتح", "Unlock")}</Text>
       </Pressable>

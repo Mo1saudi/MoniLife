@@ -4,8 +4,10 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native
 import { OmniText as Text } from "@/components/omni-text";
 
 import { answerFinanceQuestion, FINANCE_QA_SUGGESTIONS, type QaAnswer, type QaEntry } from "@/lib/finance-qa";
+import { D } from "@/lib/design-tokens";
+import { formatNumber } from "@/lib/money-format";
 
-const palette = { canvas: "#08182B", card: "#0A1D32", raised: "#0D2033", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56", amber: "#F2C14E", coral: "#EF5350", track: "rgba(255,255,255,0.08)" };
+const palette = { canvas: D.bg, card: D.panelAlt, raised: D.panel, cyan: D.accent, emerald: D.accentSoft, ink: D.ink, muted: D.muted, border: D.border, amber: D.gold, coral: D.danger, track: "rgba(255,255,255,0.08)" };
 
 /**
  * «اسأل عن فلوسك»: answers come from the entries saved on this device. The parser, the maths and
@@ -64,7 +66,7 @@ export function FinanceQaView({ t, entries, money }: { t: (ar: string, en: strin
           {answer.ok ? (
             <View style={styles.statsRow}>
               <View style={styles.stat}><Text style={styles.statValue}>{money(answer.total)}</Text><Text style={styles.statLabel}>{t("الإجمالي", "Total")}</Text></View>
-              <View style={styles.stat}><Text style={styles.statValue}>{answer.count.toLocaleString("ar-EG-u-nu-latn")}</Text><Text style={styles.statLabel}>{t("عمليات", "Entries")}</Text></View>
+              <View style={styles.stat}><Text style={styles.statValue}>{formatNumber(answer.count)}</Text><Text style={styles.statLabel}>{t("عمليات", "Entries")}</Text></View>
               <View style={styles.stat}><Text style={styles.statValue}>{answer.range.label}</Text><Text style={styles.statLabel}>{t("الفترة", "Period")}</Text></View>
             </View>
           ) : null}

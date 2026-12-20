@@ -11,6 +11,7 @@ import { createFocusAlertController, createFocusExitGate } from "@/lib/focus-ale
 import { showFocusCountdown, showFocusReturnNudge, clearFocusCountdown, clearFocusReturnNudge } from "@/lib/android-background-reliability";
 import { startAmbientFocusAudio, stopAmbientFocusAudio } from "@/lib/ambient-audio-service";
 import { FOCUS_SOUNDSCAPES, getFocusSoundscape, type FocusSoundscapeId } from "@/lib/focus-soundscapes";
+import { D } from "@/lib/design-tokens";
 
 type TunnelTask = { id: string; title: string; detail: string; isMicroGoal?: boolean; ifThenPlan?: IfThenPlan; estimatedPomodoros?: number; completedPomodoros?: number; project?: string; tags?: string[] };
 
@@ -28,7 +29,7 @@ type Props = {
   onExit: () => void;
 };
 
-const colors = { canvas: "#08182B", cyan: "#2DD4BF", emerald: "#5EEAD4", amber: "#F2C14E", ink: "#EAF7F8", muted: "#7E96A8", coral: "#EF5350", purple: "#3F9C93" };
+const colors = { canvas: D.bg, cyan: D.accent, emerald: D.accentSoft, amber: D.gold, ink: D.ink, muted: D.muted, coral: D.danger, purple: "#3F9C93" };
 
 export function TunnelVisionScreen({ isArabic, task, durations, focusDndEnabled, onFocusDndChange, remaining, onComplete, onPomodoroComplete, onExtend, onDefer, onExit }: Props) {
   const t = (ar: string, en: string) => isArabic ? ar : en;

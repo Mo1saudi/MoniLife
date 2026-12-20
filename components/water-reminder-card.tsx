@@ -3,8 +3,9 @@ import { useEffect, useState } from "react";
 import { Pressable, Switch, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
 import { loadWaterReminder, reminderHours, saveWaterReminder, scheduleWaterReminders, type WaterReminderSettings } from "@/lib/water-reminder";
+import { D } from "@/lib/design-tokens";
 
-const palette = { card: "#0A1D32", raised: "#0D2033", cyan: "#2DD4BF", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56", gold: "#F2C14E" };
+const palette = { card: D.panelAlt, raised: D.panel, cyan: D.accent, ink: D.ink, muted: D.muted, border: D.border, gold: D.gold };
 const OPTIONS = [1, 2, 3, 4];
 
 /** تذكير المية: مفتاح تشغيل + كل كام ساعة. الإشعارات بتتجدول على الجهاز ومابتتبعتش لأي سيرفر. */
@@ -36,8 +37,8 @@ export function WaterReminderCard({ scope, t }: { scope: string; t: (ar: string,
         <Switch
           value={settings.enabled}
           onValueChange={(value) => { void apply({ ...settings, enabled: value }); }}
-          trackColor={{ false: "#1C3B56", true: "rgba(45,212,191,0.55)" }}
-          thumbColor={settings.enabled ? palette.cyan : "#7E96A8"}
+          trackColor={{ false: D.border, true: "rgba(45,212,191,0.55)" }}
+          thumbColor={settings.enabled ? palette.cyan : D.muted}
         />
       </View>
 

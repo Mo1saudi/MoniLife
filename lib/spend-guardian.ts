@@ -3,6 +3,7 @@ import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 
 import { geminiText, hasGeminiKey } from "@/lib/gemini";
+import { D } from "@/lib/design-tokens";
 
 /**
  * Spend guardian: when a purchase is large, or the day/month crosses the user's limit, OMNI LIFE
@@ -191,7 +192,7 @@ export async function deliverSpendAlert(alert: SpendAlert): Promise<boolean> {
         name: "OMNI LIFE · تنبيه الصرف",
         importance: Notifications.AndroidImportance.HIGH,
         vibrationPattern: [0, 120, 90, 120],
-        lightColor: "#F2C14E",
+        lightColor: D.gold,
         showBadge: true,
       });
     }

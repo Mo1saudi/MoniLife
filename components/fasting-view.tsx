@@ -4,6 +4,7 @@ import { Pressable, TextInput, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
 import { ToolScreen, toolStyles as S } from "@/components/tool-screen";
 import { addFastingDay, EMPTY_FASTING_STATE, fastingKindLabel, fastingSummary, fastingSummaryAr, removeFastingDay, setMissedFastingDays, type FastingKind, type FastingState } from "@/lib/fasting-tracker";
+import { D } from "@/lib/design-tokens";
 
 const KEY = (scope: string) => `omni-life:fasting:v1:${scope}`;
 const KINDS: FastingKind[] = ["voluntary", "ramadan", "makeup"];
@@ -72,7 +73,7 @@ export function FastingView({ visible, isArabic, scope, onClose }: { visible: bo
           }}
           keyboardType="number-pad"
           placeholder="0"
-          placeholderTextColor="#5C7387"
+          placeholderTextColor={D.mutedDeep}
           style={[S.input, { textAlign: isArabic ? "right" : "left" }]}
         />
       </View>
@@ -83,7 +84,7 @@ export function FastingView({ visible, isArabic, scope, onClose }: { visible: bo
         {state.days.slice(0, 12).map((day) => (
           <View key={day.date} style={[S.row, { justifyContent: "space-between" }]}>
             <Text style={S.hint}>{day.date}</Text>
-            <Text style={[S.chipText, { color: "#EAF7F8" }]}>{isArabic ? fastingKindLabel(day.kind) : day.kind}</Text>
+            <Text style={[S.chipText, { color: D.ink }]}>{isArabic ? fastingKindLabel(day.kind) : day.kind}</Text>
             <Pressable onPress={() => persist(removeFastingDay(state, day.date))} hitSlop={8}>
               <Text style={[S.chipText, { color: "#F08A8A" }]}>{t("مسح", "Remove")}</Text>
             </Pressable>

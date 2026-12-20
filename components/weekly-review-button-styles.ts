@@ -1,4 +1,5 @@
 import { StyleSheet } from "react-native";
+import { D } from "@/lib/design-tokens";
 
 export const weeklyReviewButtonStyles = StyleSheet.create({
   button: {
@@ -8,7 +9,7 @@ export const weeklyReviewButtonStyles = StyleSheet.create({
     backgroundColor: "rgba(45,212,191,0.14)",
     borderWidth: 1,
     borderColor: "rgba(45,212,191,0.55)",
-    shadowColor: "#2DD4BF",
+    shadowColor: D.accent,
     shadowOpacity: 0.32,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },

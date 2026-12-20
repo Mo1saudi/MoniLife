@@ -8,6 +8,7 @@
 import * as Calendar from "expo-calendar";
 import { Platform } from "react-native";
 import { OMNI_LIFE_CALENDAR_NAME } from "@/lib/calendar-sync";
+import { D } from "@/lib/design-tokens";
 
 export type DeviceCalendarEvent = {
   id: string;
@@ -90,7 +91,7 @@ export async function ensureOmniLifeCalendar(name: string = "OMNI LIFE"): Promis
   if (!writable) return null;
   return Calendar.createCalendarAsync({
     title: name,
-    color: "#2DD4BF",
+    color: D.accent,
     entityType: Calendar.EntityTypes.EVENT,
     name,
     ownerAccount: writable.ownerAccount ?? "personal",

@@ -4,9 +4,10 @@ import { Modal, Pressable, StyleSheet, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
 
 import type { EnergyImpact } from "@/lib/behavioral-recovery";
+import { D } from "@/lib/design-tokens";
 
 type Props = { visible: boolean; isArabic: boolean; onSelect: (impact: EnergyImpact) => void; onDismiss: () => void };
-const colors = { canvas: "#08182B", card: "#0A1D32", cyan: "#2DD4BF", emerald: "#5EEAD4", amber: "#F2C14E", coral: "#EF5350", ink: "#EAF7F8", muted: "#7E96A8" };
+const colors = { canvas: D.bg, card: D.panelAlt, cyan: D.accent, emerald: D.accentSoft, amber: D.gold, coral: D.danger, ink: D.ink, muted: D.muted };
 
 export function EnergyImpactFeedback({ visible, isArabic, onSelect, onDismiss }: Props) {
   const t = (ar: string, en: string) => isArabic ? ar : en;

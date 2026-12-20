@@ -4,6 +4,7 @@ import { Modal, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
 
 import { isSupportedSupportLinkUrl, normalizeSupportLinkUrl } from "@/lib/support-link-url";
+import { D } from "@/lib/design-tokens";
 
 type LinkType = "support" | "faq";
 type SupportLink = { id: number; label: string; url: string; type: LinkType; active: boolean };
@@ -93,7 +94,7 @@ export function AdminSupportLinksPanel({
   </View>;
 }
 
-const colors = { canvas: "#08182B", card: "#0A1D32", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56", coral: "#EF5350", amber: "#F2C14E", purple: "#3F9C93" };
+const colors = { canvas: D.bg, card: D.panelAlt, cyan: D.accent, emerald: D.accentSoft, ink: D.ink, muted: D.muted, border: D.border, coral: D.danger, amber: D.gold, purple: "#3F9C93" };
 const styles = StyleSheet.create({
   panel: { gap: 11, padding: 14, borderRadius: 17, backgroundColor: colors.card, borderWidth: 1, borderColor: "rgba(45,212,191,0.25)" },
   intro: { flexDirection: "row", alignItems: "flex-start", gap: 10 }, introIcon: { width: 39, height: 39, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.11)" }, title: { color: colors.ink, fontSize: 14, fontWeight: "900" }, subtitle: { color: colors.muted, fontSize: 10, lineHeight: 15, marginTop: 3 },

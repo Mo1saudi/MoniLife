@@ -11,11 +11,12 @@ import { classifyManualRegistrationError } from "@/lib/manual-registration-error
 import { ONBOARDING_TOUR, type OnboardingTourSlide } from "@/lib/onboarding-tour";
 import { trpc } from "@/lib/trpc";
 import { normalizeNumericInput, parseAgeInput } from "../shared/telegram-recovery-input";
+import { D } from "@/lib/design-tokens";
 
 type Mode = "welcome" | "access" | "register" | "login" | "forgot" | "reset" | "linkTelegram";
 type Props = { welcomeSeen: boolean; onWelcomeSeen: () => void; onAuthenticated: (profile: ManualProfileSession) => void };
 
-const palette = { canvas: "#08182B", card: "#0A1D32", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56", error: "#EF5350" };
+const palette = { canvas: D.bg, card: D.panelAlt, cyan: D.accent, emerald: D.accentSoft, ink: D.ink, muted: D.muted, border: D.border, error: D.danger };
 
 function keepSupportedDigits(value: string, maxLength: number) {
   return value.normalize("NFKC").replace(/[^0-9٠-٩۰-۹]/g, "").slice(0, maxLength);

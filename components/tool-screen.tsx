@@ -1,14 +1,15 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
+import { D } from "@/lib/design-tokens";
 
 /**
  * الهيكل الموحّد لأي شاشة أدوات جديدة: نفس الخلفية والهيدر والتمرير، عشان كل الشاشات
  * تطلع بنفس الشكل ومفيش حاجة تخرج برا الشاشة.
  */
 const C = {
-  canvas: "#050F1C", card: "#0D2033", raised: "#0A1A2C", cyan: "#2DD4BF", ink: "#EAF7F8",
-  muted: "#7E96A8", gold: "#F2C14E", border: "rgba(255,255,255,0.08)",
+  canvas: D.bgDeep, card: D.panel, raised: "#0A1A2C", cyan: D.accent, ink: D.ink,
+  muted: D.muted, gold: D.gold, border: "rgba(255,255,255,0.08)",
 };
 
 type Props = {

@@ -1,3 +1,4 @@
+import { D } from "@/lib/design-tokens";
 /**
  * Four-level task priority.
  *
@@ -13,9 +14,9 @@ export const TASK_PRIORITIES = ["urgent", "high", "medium", "low"] as const;
 export type TaskPriority = (typeof TASK_PRIORITIES)[number];
 
 export const TASK_PRIORITY_META: Record<TaskPriority, { labelAr: string; labelEn: string; color: string; weight: number }> = {
-  urgent: { labelAr: "عاجل", labelEn: "Urgent", color: "#EF5350", weight: 4 },
-  high: { labelAr: "مهم", labelEn: "High", color: "#F2C14E", weight: 3 },
-  medium: { labelAr: "متوسط", labelEn: "Medium", color: "#2DD4BF", weight: 2 },
+  urgent: { labelAr: "عاجل", labelEn: "Urgent", color: D.danger, weight: 4 },
+  high: { labelAr: "مهم", labelEn: "High", color: D.gold, weight: 3 },
+  medium: { labelAr: "متوسط", labelEn: "Medium", color: D.accent, weight: 2 },
   low: { labelAr: "عادي", labelEn: "Low", color: "#8FA6BF", weight: 1 },
 };
 

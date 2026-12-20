@@ -4,8 +4,9 @@ import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
 
 import { promoStatus, promoStatusLabels, validatePromoCodeInput, type PromoCodeLike, type PromoStatus } from "@/shared/promo-codes";
+import { D } from "@/lib/design-tokens";
 
-const colors = { card: "#0A1D32", canvas: "#08182B", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56", coral: "#EF5350", amber: "#F2C14E" };
+const colors = { card: D.panelAlt, canvas: D.bg, cyan: D.accent, emerald: D.accentSoft, ink: D.ink, muted: D.muted, border: D.border, coral: D.danger, amber: D.gold };
 
 export type PromoCodeListItem = PromoCodeLike & { id: number; maxUses: number | null; expiresAt: string | Date | null; uses: number };
 export type PromoRedemptionItem = { id: number; code: string | null; email: string; discountEgp: number; createdAt: string | Date };

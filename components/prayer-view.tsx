@@ -11,8 +11,9 @@ import { syncPrayerWidgetFromSettings } from "@/lib/prayer-widget";
 import { adhanAsset } from "@/lib/adhan-library";
 import { QiblaCompass } from "@/components/qibla-compass";
 import { arabicDigits, cityOffsetMinutes, egyptOffsetMinutes, ltrNumber, computePrayerTimes, formatClock, formatCountdown, formatCountdownWords, hijriDate, nextPrayer, PRAYER_LABELS, PRAYER_METHODS, qiblaBearing, type PrayerKey } from "@/lib/prayer-times";
+import { D } from "@/lib/design-tokens";
 
-const colors = { canvas: "#08182B", card: "#0A1D32", panel: "#0D2033", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "rgba(45,212,191,0.22)", gold: "#F2C14E" };
+const colors = { canvas: D.bg, card: D.panelAlt, panel: D.panel, cyan: D.accent, emerald: D.accentSoft, ink: D.ink, muted: D.muted, border: "rgba(45,212,191,0.22)", gold: D.gold };
 
 const ORDER: PrayerKey[] = ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"];
 

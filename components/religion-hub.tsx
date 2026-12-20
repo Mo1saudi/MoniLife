@@ -18,10 +18,11 @@ import { loadPrayerLog, prayerLoggable, togglePrayerLogged } from "@/lib/prayer-
 import { cityOffsetMinutes, computePrayerTimes, formatClock, formatCountdown, hijriDate, nextPrayer, PRAYER_LABELS, type PrayerKey } from "@/lib/prayer-times";
 import { loadPrayerSettings, type PrayerSettings } from "@/lib/prayer-settings";
 import type { AdhanStatus } from "@/modules/prayer-widget";
+import { D } from "@/lib/design-tokens";
 
 const C = {
-  canvas: "#050F1C", card: "#0D2033", raised: "#0A1A2C", cyan: "#2DD4BF", emerald: "#34D399",
-  ink: "#EAF7F8", muted: "#7E96A8", gold: "#F2C14E", purple: "#B59CFF", border: "rgba(255,255,255,0.06)",
+  canvas: D.bgDeep, card: D.panel, raised: "#0A1A2C", cyan: D.accent, emerald: "#34D399",
+  ink: D.ink, muted: D.muted, gold: D.gold, purple: D.purple, border: "rgba(255,255,255,0.06)",
 };
 
 const AYAHS: { text: string; ref: string; surah: number; ayah: number }[] = [
@@ -139,7 +140,7 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
     { id: "adhan", title: t("الأذان", "Adhan"), note: t(`${ADHAN_CATALOG.length} صوت · اختيار المؤذن`, `${ADHAN_CATALOG.length} voices · pick the muezzin`), icon: "notifications-active", color: C.gold, onPress: onOpenAdhan },
     { id: "qibla", title: t("القبلة", "Qibla"), note: t("بوصلة لايف مع اهتزاز", "Live compass with haptics"), icon: "explore", color: C.purple, onPress: onOpenQibla },
     { id: "widget", title: t("الويدجت", "Widget"), note: t("شكل ودجت الشاشة الرئيسية", "How the home-screen widget looks"), icon: "widgets", color: C.emerald, onPress: onOpenWidget },
-    { id: "zakat", title: t("حاسبة الزكاة", "Zakat calculator"), note: t("٢.٥٪ على صافي اللي معاك — بالسعر اللي تكتبه", "2.5% of your net wealth at the price you enter"), icon: "calculate", color: C.gold, onPress: () => setTool("zakat") },
+    { id: "zakat", title: t("حاسبة الزكاة", "Zakat calculator"), note: t("2.5٪ على صافي اللي معاك — بالسعر اللي تكتبه", "2.5% of your net wealth at the price you enter"), icon: "calculate", color: C.gold, onPress: () => setTool("zakat") },
     { id: "khatma", title: t("ختمة القرآن", "Quran khatma"), note: t("صفحات في اليوم · تقدمك · هتخلص امتى", "Pages per day, progress and finish date"), icon: "auto-stories", color: C.cyan, onPress: () => setTool("khatma") },
     { id: "fasting", title: t("متابعة الصيام", "Fasting"), note: t("رمضان · تطوّع · والقضاء اللي عليك", "Ramadan, voluntary and make-up days"), icon: "nightlight-round", color: C.purple, onPress: () => setTool("fasting") },
   ];
@@ -320,7 +321,7 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
             </ScrollView>
             <Text style={{ color: C.muted, fontSize: 10.5, textAlign: "right" }}>{t("المصدر: تفسير الميسر — مجمع الملك فهد لطباعة المصحف الشريف", "Source: Muyassar tafsir, King Fahd Quran Printing Complex")}</Text>
             <Pressable onPress={() => { setTafsirOpen(false); onOpenMushaf(); }} style={{ backgroundColor: C.gold, borderRadius: 14, paddingVertical: 11, alignItems: "center" }}>
-              <Text style={{ color: "#08182B", fontWeight: "800", fontSize: 13 }}>{t("افتح في المصحف", "Open in the mushaf")}</Text>
+              <Text style={{ color: D.bg, fontWeight: "800", fontSize: 13 }}>{t("افتح في المصحف", "Open in the mushaf")}</Text>
             </Pressable>
           </Pressable>
         </Pressable>

@@ -3,8 +3,9 @@ import { useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { HINT_STEPS } from "@/lib/hints";
+import { D } from "@/lib/design-tokens";
 
-const palette = { canvas: "#08182B", card: "#0D2033", cyan: "#2DD4BF", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56" };
+const palette = { canvas: D.bg, card: D.panel, cyan: D.accent, ink: D.ink, muted: D.muted, border: D.border };
 
 /**
  * توريال التلميحات: خطوة لكل قسم، جملة عملية واحدة، ويتقفل بعد آخر خطوة أو بـ«تخطي».

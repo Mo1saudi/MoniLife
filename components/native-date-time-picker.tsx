@@ -3,6 +3,7 @@ import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useState } from "react";
 import { Modal, Platform, Pressable, StyleSheet, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
+import { D } from "@/lib/design-tokens";
 
 type PickerMode = "date" | "time";
 
@@ -17,7 +18,7 @@ type Props = {
   placeholder?: string;
 };
 
-const colors = { canvas: "#08182B", card: "#0A1D32", ink: "#EAF7F8", muted: "#7E96A8", cyan: "#2DD4BF", border: "#1C3B56" };
+const colors = { canvas: D.bg, card: D.panelAlt, ink: D.ink, muted: D.muted, cyan: D.accent, border: D.border };
 
 function formatValue(value: Date | null, mode: PickerMode, isArabic: boolean, placeholder?: string) {
   if (!value) return placeholder ?? (isArabic ? "اختر" : "Select");

@@ -5,10 +5,11 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, T
 import { OmniText as OmniTextAlias } from "@/components/omni-text";
 import { trpc } from "@/lib/trpc";
 import { BUILD_VERSION_CODE, BUILD_VERSION_NAME } from "@/shared/build-info";
+import { D } from "@/lib/design-tokens";
 
 const C = {
-  canvas: "#050F1C", card: "#0D2033", raised: "#0A1A2C", cyan: "#2DD4BF",
-  ink: "#EAF7F8", muted: "#7E96A8", gold: "#F2C14E", coral: "#F87171", border: "rgba(255,255,255,0.08)",
+  canvas: D.bgDeep, card: D.panel, raised: "#0A1A2C", cyan: D.accent,
+  ink: D.ink, muted: D.muted, gold: D.gold, coral: "#F87171", border: "rgba(255,255,255,0.08)",
 };
 
 type Kind = "bug" | "suggestion";

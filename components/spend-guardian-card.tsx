@@ -6,8 +6,9 @@ import { OmniText as Text } from "@/components/omni-text";
 import { getGeminiKey, setGeminiKey, testGeminiKey } from "@/lib/gemini";
 import { arabicDigits } from "@/lib/prayer-times";
 import { DEFAULT_SPEND_GUARDIAN, loadSpendGuardian, saveSpendGuardian, type SpendGuardianSettings } from "@/lib/spend-guardian";
+import { D } from "@/lib/design-tokens";
 
-const palette = { canvas: "#08182B", card: "#0A1D32", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56", amber: "#F2C14E", coral: "#EF5350" };
+const palette = { canvas: D.bg, card: D.panelAlt, cyan: D.accent, emerald: D.accentSoft, ink: D.ink, muted: D.muted, border: D.border, amber: D.gold, coral: D.danger };
 
 /**
  * "حارس الصرف": lets the user hold their own Gemini key on the device and set the thresholds that

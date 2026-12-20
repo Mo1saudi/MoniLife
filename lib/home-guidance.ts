@@ -24,8 +24,9 @@ export const HOME_GUIDANCE_TIPS: HomeGuidanceTip[] = [
   { id: "day-7-alerts", day: 7, icon: "notifications-active", title: { ar: "اضبط تذكيراتك", en: "Set your reminders" }, body: { ar: "راجع التنبيهات كي تصل في الوقت الذي يساعدك، لا في وقت يزعجك.", en: "Review alerts so they arrive when they help, not when they interrupt." }, action: { ar: "فتح التنبيهات", en: "Open alerts" }, target: "notifications" },
 ];
 
-function startOfDayMillis(value: Date) {
-  return new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
+/** رقم اليوم في التقويم المحلي. العدّاد ده مبيتأثرش بالتوقيت الصيفي زي قسمة المللي ثانية. */
+function localDayNumber(value: Date) {
+  return Math.floor(Date.UTC(value.getFullYear(), value.getMonth(), value.getDate()) / 86_400_000);
 }
 
 export function createHomeGuidanceProgress(now = new Date()): HomeGuidanceProgress {
@@ -35,7 +36,7 @@ export function createHomeGuidanceProgress(now = new Date()): HomeGuidanceProgre
 export function getHomeGuidanceDay(progress: HomeGuidanceProgress, now = new Date()) {
   const startedAt = new Date(progress.startedAt);
   if (Number.isNaN(startedAt.getTime())) return 1;
-  return Math.max(1, Math.floor((startOfDayMillis(now) - startOfDayMillis(startedAt)) / 86_400_000) + 1);
+  return Math.max(1, localDayNumber(now) - localDayNumber(startedAt) + 1);
 }
 
 export function getActiveHomeGuidanceTip(progress: HomeGuidanceProgress, now = new Date()) {

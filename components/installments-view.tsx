@@ -19,6 +19,7 @@ import {
   type InstallmentState,
 } from "@/lib/installments";
 import { syncInstallmentReminders } from "@/lib/installment-reminder-scheduler";
+import { D } from "@/lib/design-tokens";
 
 /**
  * «الأقساط»: كل جهة عليها قسط، المتبقي، والاستحقاق القادم — كله على الجهاز.
@@ -123,14 +124,14 @@ export function InstallmentsView({ visible, isArabic, onClose, onRecordExpense }
         return (
           <View key={plan.id} style={S.card}>
             <View style={{ flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center" }}>
-              <Text style={{ color: "#EAF7F8", fontSize: 15, fontWeight: "900", textAlign: "right" }}>{plan.name}</Text>
-              <Text style={{ color: "#F2C14E", fontSize: 13, fontWeight: "900" }}>{money(remainingAmount(plan))}</Text>
+              <Text style={{ color: D.ink, fontSize: 15, fontWeight: "900", textAlign: "right" }}>{plan.name}</Text>
+              <Text style={{ color: D.gold, fontSize: 13, fontWeight: "900" }}>{money(remainingAmount(plan))}</Text>
             </View>
             <Text style={S.hint}>
               {t(`قسط شهري ${money(monthlyAmount(plan))} · يوم ${plan.dueDay}`, `${money(monthlyAmount(plan))} monthly · day ${plan.dueDay}`)}
             </Text>
             <View style={{ height: 7, borderRadius: 99, backgroundColor: "rgba(255,255,255,0.08)", overflow: "hidden" }}>
-              <View style={{ width: `${progress}%`, height: "100%", backgroundColor: "#2DD4BF" }} />
+              <View style={{ width: `${progress}%`, height: "100%", backgroundColor: D.accent }} />
             </View>
             <Text style={S.hint}>{t(`اتسدد ${plan.paidCount} من ${plan.count}${due && left > 0 ? ` · الجاي ${monthName(due)}` : ""}`, `${plan.paidCount} of ${plan.count} paid${due && left > 0 ? ` · next ${monthName(due)}` : ""}`)}</Text>
             <View style={{ flexDirection: "row-reverse", gap: 8 }}>
@@ -152,11 +153,11 @@ export function InstallmentsView({ visible, isArabic, onClose, onRecordExpense }
       {adding ? (
         <View style={S.card}>
           <Text style={S.label}>{t("جهة جديدة", "New plan")}</Text>
-          <TextInput value={name} onChangeText={setName} placeholder={t("اسم الجهة (Mylo، Halan…)", "Name (Mylo, Halan…)")} placeholderTextColor="#5C7387" style={[S.input, { textAlign: isArabic ? "right" : "left" }]} />
-          <TextInput value={total} onChangeText={setTotal} keyboardType="decimal-pad" placeholder={t("المبلغ الكلي", "Total amount")} placeholderTextColor="#5C7387" style={[S.input, { textAlign: isArabic ? "right" : "left" }]} />
-          <TextInput value={count} onChangeText={setCount} keyboardType="number-pad" placeholder={t("عدد الأقساط", "Number of payments")} placeholderTextColor="#5C7387" style={[S.input, { textAlign: isArabic ? "right" : "left" }]} />
-          <TextInput value={dueDay} onChangeText={setDueDay} keyboardType="number-pad" placeholder={t("يوم الخصم في الشهر", "Charge day of month")} placeholderTextColor="#5C7387" style={[S.input, { textAlign: isArabic ? "right" : "left" }]} />
-          <TextInput value={paid} onChangeText={setPaid} keyboardType="number-pad" placeholder={t("اتسدد كام قسط؟ (اختياري)", "Already paid? (optional)")} placeholderTextColor="#5C7387" style={[S.input, { textAlign: isArabic ? "right" : "left" }]} />
+          <TextInput value={name} onChangeText={setName} placeholder={t("اسم الجهة (Mylo، Halan…)", "Name (Mylo, Halan…)")} placeholderTextColor={D.mutedDeep} style={[S.input, { textAlign: isArabic ? "right" : "left" }]} />
+          <TextInput value={total} onChangeText={setTotal} keyboardType="decimal-pad" placeholder={t("المبلغ الكلي", "Total amount")} placeholderTextColor={D.mutedDeep} style={[S.input, { textAlign: isArabic ? "right" : "left" }]} />
+          <TextInput value={count} onChangeText={setCount} keyboardType="number-pad" placeholder={t("عدد الأقساط", "Number of payments")} placeholderTextColor={D.mutedDeep} style={[S.input, { textAlign: isArabic ? "right" : "left" }]} />
+          <TextInput value={dueDay} onChangeText={setDueDay} keyboardType="number-pad" placeholder={t("يوم الخصم في الشهر", "Charge day of month")} placeholderTextColor={D.mutedDeep} style={[S.input, { textAlign: isArabic ? "right" : "left" }]} />
+          <TextInput value={paid} onChangeText={setPaid} keyboardType="number-pad" placeholder={t("اتسدد كام قسط؟ (اختياري)", "Already paid? (optional)")} placeholderTextColor={D.mutedDeep} style={[S.input, { textAlign: isArabic ? "right" : "left" }]} />
           <Pressable style={S.primary} onPress={submit}><Text style={S.primaryText}>{t("أضف الجهة", "Add plan")}</Text></Pressable>
         </View>
       ) : (

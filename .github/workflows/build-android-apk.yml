@@ -28,6 +28,14 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # بوابة: البناء ميكملش لو فيه خطأ أنواع أو اختبار فاشل.
+      - name: Type check
+        run: pnpm exec tsc --noEmit
+
+      # بنشغّل الاختبارات بتوقيت القاهرة مش UTC، عشان أي افتراض إن اليوم UTC يتكشف هنا.
+      - name: Unit tests (Cairo clock)
+        run: TZ=Africa/Cairo npx vitest run
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:

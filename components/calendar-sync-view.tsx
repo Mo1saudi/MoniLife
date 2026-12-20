@@ -4,6 +4,7 @@ import { OmniText as Text } from "@/components/omni-text";
 import { ToolScreen, toolStyles as S } from "@/components/tool-screen";
 import { OMNI_LIFE_CALENDAR_NAME, buildCalendarSyncItems, type CalendarSyncItem, type SyncSourcePlan, type SyncSourceTask } from "@/lib/calendar-sync";
 import { checkCalendarAccess, syncItemsToOmniLifeCalendar, type CalendarAccess } from "@/lib/device-calendar";
+import { D } from "@/lib/design-tokens";
 
 /**
  * «مزامنة الكالندر»: الشاشة بتحضّر البنود وتوضّح إن الكالندر اسمه OMNI LIFE.
@@ -48,18 +49,18 @@ export function CalendarSyncView({ visible, isArabic, onClose, tasks, plans }: P
   return (
     <ToolScreen visible={visible} isArabic={isArabic} title={t("مزامنة الكالندر", "Calendar sync")} subtitle={t(`كالندر خاص اسمه ${OMNI_LIFE_CALENDAR_NAME}`, `A dedicated calendar called ${OMNI_LIFE_CALENDAR_NAME}`)} onClose={onClose}>
       <View style={S.card}>
-        <Text style={{ color: "#EAF7F8", fontSize: 13, fontWeight: "900", textAlign: "right" }}>{t("إيه اللي هيتزامن", "What syncs")}</Text>
+        <Text style={{ color: D.ink, fontSize: 13, fontWeight: "900", textAlign: "right" }}>{t("إيه اللي هيتزامن", "What syncs")}</Text>
         <Text style={S.hint}>{t("المهام اللي ليها موعد، ومواعيد الأقساط — جوّه كالندر OMNI LIFE بس، مش في كالندر تاني.", "Tasks with a date and installment due dates, only inside the OMNI LIFE calendar, never another calendar.")}</Text>
       </View>
 
       <View style={S.card}>
         <View style={{ flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center" }}>
           <Text style={S.hint}>{t("جاهز للمزامنة", "Ready to sync")}</Text>
-          <Text style={{ color: "#2DD4BF", fontSize: 18, fontWeight: "900" }}>{items.length.toLocaleString("en-US")}</Text>
+          <Text style={{ color: D.accent, fontSize: 18, fontWeight: "900" }}>{items.length.toLocaleString("en-US")}</Text>
         </View>
         {items.slice(0, 6).map((item) => (
           <View key={item.key} style={{ flexDirection: "row-reverse", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.06)", paddingTop: 8, marginTop: 8 }}>
-            <Text style={{ color: "#EAF7F8", fontSize: 12, fontWeight: "800", textAlign: "right", flex: 1 }} numberOfLines={1}>{item.title}</Text>
+            <Text style={{ color: D.ink, fontSize: 12, fontWeight: "800", textAlign: "right", flex: 1 }} numberOfLines={1}>{item.title}</Text>
             <Text style={S.hint}>{item.startsAt.toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "short" })}</Text>
           </View>
         ))}
@@ -68,11 +69,11 @@ export function CalendarSyncView({ visible, isArabic, onClose, tasks, plans }: P
 
       {access === "granted" ? (
         <View style={[S.card, { borderColor: "rgba(45,212,191,0.35)" }]}>
-          <Text style={{ color: "#2DD4BF", fontSize: 12, fontWeight: "900", textAlign: "right" }}>{t("إذن الكالندر متاح على الجهاز.", "Calendar permission is available on this device.")}</Text>
+          <Text style={{ color: D.accent, fontSize: 12, fontWeight: "900", textAlign: "right" }}>{t("إذن الكالندر متاح على الجهاز.", "Calendar permission is available on this device.")}</Text>
         </View>
       ) : (
         <View style={[S.card, { borderColor: "rgba(242,193,78,0.35)" }]}>
-          <Text style={{ color: "#F2C14E", fontSize: 12, fontWeight: "900", textAlign: "right" }}>{t("الشاشة جاهزة، والإذن لسه مستني موافقتك.", "The screen is ready; the permission is waiting for your approval.")}</Text>
+          <Text style={{ color: D.gold, fontSize: 12, fontWeight: "900", textAlign: "right" }}>{t("الشاشة جاهزة، والإذن لسه مستني موافقتك.", "The screen is ready; the permission is waiting for your approval.")}</Text>
           <Text style={S.hint}>{t("مفيش أي طلب إذن من الشاشة دي، ومفيش حاجة بتتكتب في الكالندر قبل الموافقة.", "This screen never asks for permission, and nothing is written to the calendar before you agree.")}</Text>
         </View>
       )}

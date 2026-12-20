@@ -5,8 +5,9 @@ import { OmniText as Text } from "@/components/omni-text";
 
 import { loadMutedSections, toggleMutedSection } from "@/lib/notification-sections";
 import { NOTIFICATION_SECTIONS, type NotificationSection } from "../shared/notification-sections";
+import { D } from "@/lib/design-tokens";
 
-const colors = { cyan: "#2DD4BF", muted: "#7E96A8", card: "#0A1D32", ink: "#EAF7F8", coral: "#EF5350" };
+const colors = { cyan: D.accent, muted: D.muted, card: D.panelAlt, ink: D.ink, coral: D.danger };
 
 type Props = {
   t: (ar: string, en: string) => string;

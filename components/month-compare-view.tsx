@@ -2,6 +2,7 @@ import { View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
 import { ToolScreen, toolStyles as S } from "@/components/tool-screen";
 import { compareMonths, type MonthEntry } from "@/lib/month-compare";
+import { D } from "@/lib/design-tokens";
 
 /**
  * «مقارنة الشهور»: الشهر الحالي مقابل اللي فاته، بند بند، وجملة واحدة فوق.
@@ -31,7 +32,7 @@ export function MonthCompareView({ visible, isArabic, onClose, current, previous
   return (
     <ToolScreen visible={visible} isArabic={isArabic} title={t("مقارنة الشهور", "Month comparison")} subtitle={t(`${thisMonth} مقابل ${lastMonth}`, `${thisMonth} vs ${lastMonth}`)} onClose={onClose}>
       <View style={S.card}>
-        <Text style={{ color: "#2DD4BF", fontSize: 13, fontWeight: "900", textAlign: "right", lineHeight: 23 }}>{result.sentence}</Text>
+        <Text style={{ color: D.accent, fontSize: 13, fontWeight: "900", textAlign: "right", lineHeight: 23 }}>{result.sentence}</Text>
         <Text style={S.hint}>{t(`${amount(result.currentTotal)} ج.م مقابل ${amount(result.previousTotal)} ج.م`, `${amount(result.currentTotal)} EGP vs ${amount(result.previousTotal)} EGP`)}</Text>
       </View>
 
@@ -45,10 +46,10 @@ export function MonthCompareView({ visible, isArabic, onClose, current, previous
         {result.rows.length === 0 ? <Text style={S.hint}>{t("مفيش مصروفات مسجلة في الشهرين.", "No expenses recorded in either month.")}</Text> : null}
         {result.rows.map((row) => (
           <View key={row.category} style={{ flexDirection: "row-reverse", justifyContent: "space-between", gap: 6, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.06)", paddingTop: 9, marginTop: 9 }}>
-            <Text style={{ flex: 1.5, color: "#EAF7F8", fontSize: 12, fontWeight: "800", textAlign: "right" }} numberOfLines={1}>{row.category}</Text>
-            <Text style={{ flex: 1, color: "#EAF7F8", fontSize: 12, textAlign: "center" }}>{amount(row.current)}</Text>
-            <Text style={{ flex: 1, color: "#7E96A8", fontSize: 12, textAlign: "center" }}>{amount(row.previous)}</Text>
-            <Text style={{ flex: 1, fontSize: 12, fontWeight: "900", textAlign: "left", color: row.direction === "up" ? "#F2C14E" : row.direction === "down" ? "#2DD4BF" : "#7E96A8" }}>
+            <Text style={{ flex: 1.5, color: D.ink, fontSize: 12, fontWeight: "800", textAlign: "right" }} numberOfLines={1}>{row.category}</Text>
+            <Text style={{ flex: 1, color: D.ink, fontSize: 12, textAlign: "center" }}>{amount(row.current)}</Text>
+            <Text style={{ flex: 1, color: D.muted, fontSize: 12, textAlign: "center" }}>{amount(row.previous)}</Text>
+            <Text style={{ flex: 1, fontSize: 12, fontWeight: "900", textAlign: "left", color: row.direction === "up" ? D.gold : row.direction === "down" ? D.accent : D.muted }}>
               {row.changePercent === null ? "—" : `${row.changePercent > 0 ? "+" : ""}${row.changePercent}%`}
             </Text>
           </View>
@@ -58,7 +59,7 @@ export function MonthCompareView({ visible, isArabic, onClose, current, previous
       {result.topRiser ? (
         <View style={[S.card, { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center" }]}>
           <Text style={S.hint}>{t("أعلى بند زاد", "Biggest riser")}</Text>
-          <Text style={{ color: "#F2C14E", fontSize: 13, fontWeight: "900" }}>{result.topRiser.category} +{amount(result.topRiser.delta)}</Text>
+          <Text style={{ color: D.gold, fontSize: 13, fontWeight: "900" }}>{result.topRiser.category} +{amount(result.topRiser.delta)}</Text>
         </View>
       ) : null}
     </ToolScreen>

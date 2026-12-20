@@ -4,8 +4,9 @@ import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "re
 import { OmniText as Text } from "@/components/omni-text";
 import { trpc } from "@/lib/trpc";
 import { currentVersionCode, currentVersionName } from "@/lib/app-updater";
+import { D } from "@/lib/design-tokens";
 
-const colors = { canvas: "#08182B", card: "#0A1D32", cyan: "#2DD4BF", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56", emerald: "#34D399", coral: "#EF5350" };
+const colors = { canvas: D.bg, card: D.panelAlt, cyan: D.accent, ink: D.ink, muted: D.muted, border: D.border, emerald: "#34D399", coral: D.danger };
 
 type MessageKind = "bug" | "suggestion" | "question";
 
@@ -111,7 +112,7 @@ export function ContactUsView({ isArabic, userName, accountEmail, onBack, onToas
             placeholderTextColor={colors.muted}
             style={[styles.textArea, { textAlign: isArabic ? "right" : "left", writingDirection: isArabic ? "rtl" : "ltr" }]}
           />
-          <Text style={styles.hint}>{ready ? t("جاهزة للإرسال.", "Ready to send.") : t("١٠ حروف على الأقل.", "At least 10 characters.")}</Text>
+          <Text style={styles.hint}>{ready ? t("جاهزة للإرسال.", "Ready to send.") : t("10 حروف على الأقل.", "At least 10 characters.")}</Text>
 
           <Text style={styles.label}>{t("إيميلك للتواصل (اختياري)", "Your email (optional)")}</Text>
           <TextInput

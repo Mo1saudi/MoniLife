@@ -1,5 +1,6 @@
 import { type ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { D } from "@/lib/design-tokens";
 
 /**
  * The approved depth language: cards lifted off the background, light from the top, one clear
@@ -13,14 +14,14 @@ export const depthColors = {
   cardTop: "#123048",
   cardMid: "#0B2036",
   cardLow: "#08192B",
-  teal: "#2DD4BF",
-  tealBright: "#5EEAD4",
+  teal: D.accent,
+  tealBright: D.accentSoft,
   tealDeep: "#16A394",
-  gold: "#F2C14E",
-  violet: "#B59CFF",
-  ink: "#EAF7F8",
+  gold: D.gold,
+  violet: D.purple,
+  ink: D.ink,
   muted: "#86A0B1",
-  coral: "#EF5350",
+  coral: D.danger,
 };
 
 /**
@@ -28,8 +29,8 @@ export const depthColors = {
  * ACTIVE_PALETTE; nothing else in the screens names a colour directly.
  */
 export const PALETTES = {
-  light: { bg: "#F4F0E8", card: "#FBF8F2", cardHero: "#FFFDF8", ink: "#2C3238", muted: "#7C817F", line: "#E3DDD1", chip: "#EFEAE0", chipInk: "#5C625F", accent: "#6E8B7E", accentSoft: "#E3EBE5", accentInk: "#FFFFFF", bar: "#F7F3EC" },
-  sand: { bg: "#EDE4D6", card: "#F4EDE1", cardHero: "#F8F2E7", ink: "#3B322A", muted: "#8A7C6C", line: "#DCCFBB", chip: "#E6DAC7", chipInk: "#6B5C4B", accent: "#7C8B6B", accentSoft: "#DFE4D3", accentInk: "#FFFFFF", bar: "#F0E8DA" },
+  light: { bg: "#F4F0E8", card: "#FBF8F2", cardHero: "#FFFDF8", ink: "#2C3238", muted: "#7C817F", line: "#E3DDD1", chip: "#EFEAE0", chipInk: "#5C625F", accent: "#6E8B7E", accentSoft: "#E3EBE5", accentInk: D.white, bar: "#F7F3EC" },
+  sand: { bg: "#EDE4D6", card: "#F4EDE1", cardHero: "#F8F2E7", ink: "#3B322A", muted: "#8A7C6C", line: "#DCCFBB", chip: "#E6DAC7", chipInk: "#6B5C4B", accent: "#7C8B6B", accentSoft: "#DFE4D3", accentInk: D.white, bar: "#F0E8DA" },
   dusk: { bg: "#2B3540", card: "#333E4A", cardHero: "#38434F", ink: "#E7EAEC", muted: "#9BA7B2", line: "#414C58", chip: "#3B4652", chipInk: "#C6CED6", accent: "#A8BFCB", accentSoft: "#414F5C", accentInk: "#22303A", bar: "#2F3944" },
 } as const;
 

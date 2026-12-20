@@ -13,6 +13,7 @@ import { loadPrayerSettings } from "@/lib/prayer-settings";
 import { cityOffsetMinutes, computePrayerTimes, gregorianDate, hijriDate, PRAYER_LABELS, type PrayerKey } from "@/lib/prayer-times";
 import { widgetWeatherText } from "@/lib/weather";
 import { buildPrayerWidgetContent, DEFAULT_PRAYER_ORDER, orderPrayerRows, WIDGET_DISPLAY_KEYS, WIDGET_PRAYER_KEYS, type ContentInput } from "@/lib/prayer-widget-content";
+import { D } from "@/lib/design-tokens";
 
 export { buildPrayerWidgetContent, DEFAULT_PRAYER_ORDER, WIDGET_DISPLAY_KEYS, WIDGET_PRAYER_KEYS };
 
@@ -74,7 +75,7 @@ export const WIDGET_OPTION_DEFS: ReadonlyArray<{ id: string; ar: string; fallbac
 ];
 
 /** Roofa's eight colours, in Roofa's order: برتقالي، بنفسجي، أزرق، أخضر، أصفر، أحمر، أسود، أبيض. */
-export const WIDGET_PALETTE = ["#F5B400", "#7C3AED", "#3B82F6", "#22C55E", "#FDE047", "#EF4444", "#111114", "#FFFFFF"];
+export const WIDGET_PALETTE = ["#F5B400", "#7C3AED", "#3B82F6", "#22C55E", "#FDE047", "#EF4444", "#111114", D.white];
 
 export const WIDGET_PALETTE_NAMES = ["برتقالي", "بنفسجي", "أزرق", "أخضر", "أصفر", "أحمر", "أسود", "أبيض"];
 
@@ -94,16 +95,16 @@ const omniElements: Record<string, PrayerWidgetElement> = {
 };
 
 const roofaElements: Record<string, PrayerWidgetElement> = {
-  countdown: { color: "#F2C14E", size: 40, font: "cairo", bold: true },
-  name: { color: "#FFFFFF", size: 50, font: "cairo", bold: true },
-  text: { color: "#FFFFFF", size: 11, font: "cairo", bold: true },
-  next: { color: "#F2C14E", size: 11, font: "cairo", bold: true },
+  countdown: { color: D.gold, size: 40, font: "cairo", bold: true },
+  name: { color: D.white, size: 50, font: "cairo", bold: true },
+  text: { color: D.white, size: 11, font: "cairo", bold: true },
+  next: { color: D.gold, size: 11, font: "cairo", bold: true },
   date: { color: "#9FB0C4", size: 10.5, font: "cairo", bold: true },
   city: { color: "#C6D3E2", size: 11, font: "cairo", bold: true },
   weather: { color: "#9FB0C4", size: 11, font: "cairo", bold: true },
   label: { color: "#9FB0C4", size: 9.5, font: "cairo", bold: true },
-  prayers: { color: "#FFFFFF", size: 9, font: "cairo", bold: true },
-  times: { color: "#FFFFFF", size: 11.5, font: "cairo", bold: true },
+  prayers: { color: D.white, size: 9, font: "cairo", bold: true },
+  times: { color: D.white, size: 11.5, font: "cairo", bold: true },
 };
 
 export const DEFAULT_WIDGET_LAYOUT: PrayerWidgetJson["layout"] = { backdrop: "cloud", dayName: "plain", prayerRow: "single", topLine: "weather+hijri+city", prayerOrder: [...DEFAULT_PRAYER_ORDER] };
@@ -175,7 +176,7 @@ export function normalizePrayerWidget(raw: unknown): PrayerWidgetJson {
   Object.keys(incoming).forEach((key) => {
     const item = incoming[key];
     if (!item) return;
-    const current = elements[key] ?? { color: "#FFFFFF", size: 12, font: "cairo" as PrayerWidgetFont, bold: true };
+    const current = elements[key] ?? { color: D.white, size: 12, font: "cairo" as PrayerWidgetFont, bold: true };
     elements[key] = {
       color: typeof item.color === "string" && /^#[0-9a-fA-F]{6}$/.test(item.color) ? item.color : current.color,
       size: Number.isFinite(Number(item.size)) ? Math.min(160, Math.max(5, Math.round(Number(item.size)))) : current.size,

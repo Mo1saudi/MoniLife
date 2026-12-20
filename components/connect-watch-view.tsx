@@ -3,8 +3,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
 import { connectHealthConnect, healthConnectInfo, openHealthConnectPermissions, type HealthConnectInfo } from "@/lib/health-connect";
+import { D } from "@/lib/design-tokens";
 
-const palette = { canvas: "#08182B", card: "#0A1D32", raised: "#0D2033", cyan: "#2DD4BF", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56", amber: "#F2C14E", emerald: "#5EEAD4" };
+const palette = { canvas: D.bg, card: D.panelAlt, raised: D.panel, cyan: D.accent, ink: D.ink, muted: D.muted, border: D.border, amber: D.gold, emerald: D.accentSoft };
 
 type Props = { isArabic: boolean; onBack: () => void };
 

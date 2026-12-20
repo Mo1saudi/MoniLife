@@ -4,8 +4,9 @@ import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from "react
 import { OmniText as Text } from "@/components/omni-text";
 
 import { grantStatus, grantStatusLabels, grantTierLabels, validateGrantInput, type GrantStatus, type GrantTier } from "@/shared/promo-codes";
+import { D } from "@/lib/design-tokens";
 
-const colors = { card: "#0A1D32", canvas: "#08182B", cyan: "#2DD4BF", emerald: "#5EEAD4", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56", coral: "#EF5350", amber: "#F2C14E", purple: "#B59CFF" };
+const colors = { card: D.panelAlt, canvas: D.bg, cyan: D.accent, emerald: D.accentSoft, ink: D.ink, muted: D.muted, border: D.border, coral: D.danger, amber: D.gold, purple: D.purple };
 
 export type GrantListItem = { id: number; email: string; tier: GrantTier; durationDays: number | null; expiresAt: string | Date | null; revokedAt: string | Date | null; reason: string | null; createdAt: string | Date };
 export type MemberCandidate = { email: string; name: string };

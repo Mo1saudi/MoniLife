@@ -14,6 +14,7 @@ import { normalizeAndroidNotificationColor } from "@/lib/notification-color";
 import { notificationRotationIndex } from "@/lib/notification-rotation";
 import type { DailyNotificationSummary } from "@/lib/personalized-notification-copy";
 import { buildEveningSummaryCopy } from "@/lib/personalized-notification-copy";
+import { D } from "@/lib/design-tokens";
 
 export { OMNI_HIGH_PRIORITY_CHANNEL } from "@/lib/notification-sound-service";
 
@@ -92,7 +93,7 @@ function notificationContent({ title, body, target, section, badge = 1 }: OmniNo
   const resolvedSection = notificationSection({ target, section });
   const presentation = formatPhoneNotification(resolvedSection, { title, body });
   const soundVariant = notificationSoundVariant({ title, target, section }, at ?? new Date());
-  const safeColor = normalizeAndroidNotificationColor(presentation.color, "#2DD4BF");
+  const safeColor = normalizeAndroidNotificationColor(presentation.color, D.accent);
   return {
     title: hideContent ? "OMNI LIFE" : presentation.title,
     body: hideContent ? "لديك تنبيه خاص داخل التطبيق." : presentation.body,

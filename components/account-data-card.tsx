@@ -2,8 +2,9 @@ import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useState } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
+import { D } from "@/lib/design-tokens";
 
-const colors = { card: "#0A1D32", raised: "#0D2033", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56", cyan: "#2DD4BF", coral: "#EF5350", canvas: "#08182B" };
+const colors = { card: D.panelAlt, raised: D.panel, ink: D.ink, muted: D.muted, border: D.border, cyan: D.accent, coral: D.danger, canvas: D.bg };
 
 type Props = {
   isArabic: boolean;

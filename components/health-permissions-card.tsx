@@ -5,8 +5,9 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
 import { connectHealthConnect, healthConnectInfo, openHealthConnectPermissions, type HealthConnectInfo } from "@/lib/health-connect";
 import { METRIC_LABELS, METRIC_ORDER, type MetricKey } from "@/lib/health-metrics";
+import { D } from "@/lib/design-tokens";
 
-const colors = { card: "#0A1D32", ink: "#EAF7F8", muted: "#7E96A8", border: "#1C3B56", cyan: "#2DD4BF", canvas: "#08182B", coral: "#EF5350", gold: "#F2C14E" };
+const colors = { card: D.panelAlt, ink: D.ink, muted: D.muted, border: D.border, cyan: D.accent, canvas: D.bg, coral: D.danger, gold: D.gold };
 
 type Props = { isArabic: boolean };
 

@@ -4,6 +4,7 @@ import { View } from "react-native";
 
 import { MushafPagesView } from "@/components/mushaf-pages-view";
 import { pageForSurah, type MushafTheme } from "@/components/mushaf-text-page";
+import { D } from "@/lib/design-tokens";
 
 const THEME_KEY = "omni-life:mushaf:theme";
 const LEGACY_STATE_KEY = "omni-life:mushaf:state";
@@ -54,7 +55,7 @@ export function MushafView({ isArabic = true, initialSurah = 1, openReader = fal
     });
   }, []);
 
-  if (!ready) return <View style={{ flex: 1, backgroundColor: "#08182B" }} />;
+  if (!ready) return <View style={{ flex: 1, backgroundColor: D.bg }} />;
 
   const initialPage = openReader && initialSurah > 1 ? pageForSurah(initialSurah) : undefined;
 

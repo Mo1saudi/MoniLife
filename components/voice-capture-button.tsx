@@ -3,6 +3,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Animated, Platform, Pressable, StyleSheet, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
+import { D } from "@/lib/design-tokens";
 
 type VoiceCaptureButtonProps = {
   isArabic: boolean;
@@ -61,14 +62,14 @@ export function VoiceCaptureButton({ isArabic, onCapture }: VoiceCaptureButtonPr
 
 const styles = StyleSheet.create({
   wrap: { position: "absolute", left: 18, bottom: 104, alignItems: "flex-start", gap: 9, zIndex: 10 },
-  button: { width: 58, height: 58, borderRadius: 29, justifyContent: "center", backgroundColor: "#0D3B54", borderWidth: 1, borderColor: "#2DD4BF", shadowColor: "#2DD4BF", shadowOpacity: 0.42, shadowRadius: 16, elevation: 8, flexDirection: "row", alignItems: "center", gap: 7 },
-  buttonActive: { backgroundColor: "#15526C", borderColor: "#5EEAD4" },
+  button: { width: 58, height: 58, borderRadius: 29, justifyContent: "center", backgroundColor: "#0D3B54", borderWidth: 1, borderColor: D.accent, shadowColor: D.accent, shadowOpacity: 0.42, shadowRadius: 16, elevation: 8, flexDirection: "row", alignItems: "center", gap: 7 },
+  buttonActive: { backgroundColor: "#15526C", borderColor: D.accentSoft },
   buttonBusy: { opacity: 0.76 },
   pressed: { transform: [{ scale: 0.97 }], opacity: 0.9 },
-  icon: { color: "#EAF7F8", fontSize: 18, fontWeight: "900" },
-  label: { color: "#EAF7F8", fontSize: 11, fontWeight: "900" },
-  listeningCard: { backgroundColor: "#0A1D32", borderWidth: 1, borderColor: "rgba(94,234,212,0.55)", borderRadius: 14, paddingHorizontal: 12, paddingVertical: 9, gap: 5, minWidth: 160 },
+  icon: { color: D.ink, fontSize: 18, fontWeight: "900" },
+  label: { color: D.ink, fontSize: 11, fontWeight: "900" },
+  listeningCard: { backgroundColor: D.panelAlt, borderWidth: 1, borderColor: "rgba(94,234,212,0.55)", borderRadius: 14, paddingHorizontal: 12, paddingVertical: 9, gap: 5, minWidth: 160 },
   waveRow: { height: 24, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 },
-  wave: { width: 4, borderRadius: 4, backgroundColor: "#5EEAD4" },
+  wave: { width: 4, borderRadius: 4, backgroundColor: D.accentSoft },
   listeningText: { color: "#C9D9E8", fontSize: 10, textAlign: "center", fontWeight: "700" },
 });

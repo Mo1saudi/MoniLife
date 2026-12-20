@@ -1,12 +1,13 @@
 import type { NotificationSoundSection } from "./notification-sound-service";
 import { normalizeAndroidNotificationColor } from "./notification-color";
+import { D } from "@/lib/design-tokens";
 
 type PhoneNotificationCopy = { title: string; body: string };
 
 const SECTION_PRESENTATION: Record<NotificationSoundSection, { label: string; color: string }> = {
-  tasks: { label: "المهام والتركيز", color: "#2DD4BF" },
-  habits: { label: "العادات اليومية", color: "#5EEAD4" },
-  finance: { label: "الماليات", color: "#F2C14E" },
+  tasks: { label: "المهام والتركيز", color: D.accent },
+  habits: { label: "العادات اليومية", color: D.accentSoft },
+  finance: { label: "الماليات", color: D.gold },
   persona: { label: "مساعدك اليومي", color: "#3F9C93" },
   evening: { label: "إغلاق اليوم", color: "#7DD3FC" },
   admin: { label: "تحديث من OMNI LIFE", color: "#ff8dc7" },
@@ -26,7 +27,7 @@ export function formatPhoneNotification(section: NotificationSoundSection, copy:
   return {
     title: isAdministrator ? "OMNI LIFE" : `OMNI LIFE · ${presentation.label}`,
     body: heading && message ? `${heading}\n${message}` : heading || message || (isAdministrator ? "لديك تحديث جديد." : "لديك تنبيه جديد داخل التطبيق."),
-    color: normalizeAndroidNotificationColor(presentation.color, "#2DD4BF") ?? "#2DD4BF",
+    color: normalizeAndroidNotificationColor(presentation.color, D.accent) ?? D.accent,
   };
 }
 

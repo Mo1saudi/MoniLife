@@ -14,18 +14,19 @@ describe("daily expense rules", () => {
   });
 
   it("keeps daily totals limited to entries recorded on the selected day", () => {
-    const day = new Date("2026-08-19T12:00:00.000Z");
-    expect(isRecordedOnDate("2026-08-19T08:00:00.000Z", day)).toBe(true);
-    expect(isRecordedOnDate("2026-08-18T23:59:00.000Z", day)).toBe(false);
+    // اليوم محلي زي ما التطبيق بيحسبه، مش UTC
+    const day = new Date(2026, 7, 19, 12, 0, 0);
+    expect(isRecordedOnDate(new Date(2026, 7, 19, 8, 0, 0).toISOString(), day)).toBe(true);
+    expect(isRecordedOnDate(new Date(2026, 7, 18, 23, 59, 0).toISOString(), day)).toBe(false);
   });
 
   it("allows three manual daily transactions on Free and leaves SMS imports outside the user entry cap", () => {
-    const today = new Date("2026-08-21T12:00:00.000Z");
+    const today = new Date(2026, 7, 21, 12, 0, 0);
     const entries = [
-      { kind: "daily_expense", recordedAt: "2026-08-21T08:00:00.000Z", source: "manual" as const },
-      { kind: "daily_expense", recordedAt: "2026-08-21T09:00:00.000Z", source: "manual" as const },
-      { kind: "daily_expense", recordedAt: "2026-08-21T10:00:00.000Z", source: "manual" as const },
-      { kind: "daily_expense", recordedAt: "2026-08-21T11:00:00.000Z", source: "sms" as const },
+      { kind: "daily_expense", recordedAt: new Date(2026, 7, 21, 8, 0, 0).toISOString(), source: "manual" as const },
+      { kind: "daily_expense", recordedAt: new Date(2026, 7, 21, 9, 0, 0).toISOString(), source: "manual" as const },
+      { kind: "daily_expense", recordedAt: new Date(2026, 7, 21, 10, 0, 0).toISOString(), source: "manual" as const },
+      { kind: "daily_expense", recordedAt: new Date(2026, 7, 21, 11, 0, 0).toISOString(), source: "sms" as const },
     ];
     expect(FREE_DAILY_TRANSACTION_LIMIT).toBe(3);
     expect(countDailyManualTransactions(entries, today)).toBe(3);
