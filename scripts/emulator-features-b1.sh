@@ -621,8 +621,26 @@ wait_for "أنا" 10 || echo "MISSING: me tab"
 tap_text "أنا" || true
 sleep 3
 recover_app
-if tap_label "المهام" 6; then
-  sleep 3
+open_me_tile() {
+  local label="$1"
+  local i=0
+  while [ "$i" -lt 4 ]; do
+    tap_label "$label" 4 || true
+    sleep 3
+    refresh_dump
+    if [ -s /tmp/ui.xml ] && ! grep -q "كل اللي مش محتاج تاب لوحده" /tmp/ui.xml; then
+      echo "left the me hub via $label"
+      return 0
+    fi
+    recover_app
+    i=$((i + 1))
+  done
+  echo "STILL ON ME HUB after tapping $label"
+  return 1
+}
+
+if open_me_tile "المهام"; then
+  sleep 2
   recover_app
   if tap_label "أضف مهمة" 6 || tap_label "إضافة مهمة" 4; then
     sleep 2
@@ -663,8 +681,8 @@ recover_app
 tap_text "أنا" || true
 sleep 3
 recover_app
-if tap_label "العادات" 6; then
-  sleep 3
+if open_me_tile "العادات"; then
+  sleep 2
   recover_app
   if tap_label "إضافة عادة" 6 || tap_label "أضف عادة" 4; then
     sleep 2
