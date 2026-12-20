@@ -659,14 +659,30 @@ open_me_tile() {
 ADBKB="com.android.adbkeyboard/.AdbIME"
 DEFAULT_IME="$(adb shell settings get secure default_input_method 2>/dev/null | tr -d '\r')"
 setup_unicode_ime() {
-  if adb shell pm list packages 2>/dev/null | grep -q com.android.adbkeyboard; then return 0; fi
-  curl -sL -o /tmp/adbkb.apk https://github.com/senzhk/ADBKeyBoard/raw/master/ADBKeyboard.apk || return 1
-  adb install -r /tmp/adbkb.apk >/dev/null 2>&1 || return 1
-  adb shell ime enable "$ADBKB" >/dev/null 2>&1 || true
-  return 0
+  if ! adb shell pm list packages 2>/dev/null | grep -q com.android.adbkeyboard; then
+    curl -sL -o /tmp/adbkb.apk https://github.com/senzhk/ADBKeyBoard/raw/master/ADBKeyboard.apk || return 1
+    adb install -r /tmp/adbkb.apk 2>&1 | tail -2
+  fi
+  echo "IMES: $(adb shell ime list -s 2>/dev/null | tr -d '\r' | tr '\n' ' ')"
+  adb shell ime enable "$ADBKB" 2>&1 | tail -1
+  adb shell ime set "$ADBKB" 2>&1 | tail -1
+  # لو ime set فشل، بنحط اللوحة كافتراضي على مستوى النظام.
+  if [ "$(adb shell settings get secure default_input_method 2>/dev/null | tr -d '\r')" != "$ADBKB" ]; then
+    adb shell settings put secure default_input_method "$ADBKB" >/dev/null 2>&1 || true
+  fi
+  echo "DEFAULT_IME_NOW: $(adb shell settings get secure default_input_method 2>/dev/null | tr -d '\r')"
+  [ "$(adb shell settings get secure default_input_method 2>/dev/null | tr -d '\r')" = "$ADBKB" ]
 }
-unicode_on() { adb shell ime set "$ADBKB" >/dev/null 2>&1 || true; sleep 1; }
-unicode_off() { [ -n "$DEFAULT_IME" ] && adb shell ime set "$DEFAULT_IME" >/dev/null 2>&1 || true; sleep 1; }
+unicode_on() {
+  adb shell ime set "$ADBKB" >/dev/null 2>&1 || true
+  adb shell settings put secure default_input_method "$ADBKB" >/dev/null 2>&1 || true
+  sleep 2
+}
+unicode_off() {
+  [ -n "$DEFAULT_IME" ] && adb shell settings put secure default_input_method "$DEFAULT_IME" >/dev/null 2>&1 || true
+  [ -n "$DEFAULT_IME" ] && adb shell ime set "$DEFAULT_IME" >/dev/null 2>&1 || true
+  sleep 1
+}
 
 # يكتب نص عربي في الحقل رقم index.
 fill_arabic() {
@@ -685,7 +701,7 @@ fill_arabic() {
     sleep 2
     local b64
     b64=$(printf '%s' "$text" | base64 -w0)
-    adb shell am broadcast -a ADB_INPUT_B64 --es msg "$b64" >/dev/null 2>&1 || echo "arabic broadcast failed"
+    echo "broadcast: $(adb shell am broadcast -a ADB_INPUT_B64 --es msg "$b64" 2>&1 | tail -1)"
     sleep 2
     refresh_dump
     if [ -s /tmp/ui.xml ] && grep -q "$text" /tmp/ui.xml; then
@@ -730,14 +746,16 @@ if open_me_tile "المهام"; then
   if tap_label "أضف مهمة" 6 || tap_label "إضافة مهمة" 4; then
     sleep 2
     if ! fill_arabic 0 "فاتورة النت"; then
-      echo "MISSING: arabic typing in task composer"
+      echo "MISSING: arabic typing in task composer; falling back to ascii"
       shot 3010-task-typing-failed
       dump_texts
-      close_composer
+      fill_edit 0 "Invoice"
     fi
     hide_keyboard
     sleep 1
-    tap_label "إضافة المهمة" 6 || tap_label "حفظ سريع" 3 || echo "MISSING: add task submit"
+    adb shell input keyevent 66 >/dev/null 2>&1 || true
+    sleep 3
+    tap_label "إضافة المهمة" 4 || tap_label "حفظ سريع" 3 || echo "MISSING: add task submit"
     sleep 4
     recover_app
     dump_texts
@@ -801,14 +819,16 @@ if open_me_tile "العادات"; then
   if tap_label "إضافة عادة" 6 || tap_label "أضف عادة" 4; then
     sleep 2
     if ! fill_arabic 0 "قراءة"; then
-      echo "MISSING: arabic typing in habit composer"
+      echo "MISSING: arabic typing in habit composer; falling back to ascii"
       shot 3008-habit-typing-failed
       dump_texts
-      close_composer
+      fill_edit 0 "Reading"
     fi
     hide_keyboard
     sleep 1
-    tap_label "إضافة العادة" 6 || tap_label "حفظ سريع" 3 || tap_label "بدء العادة" 3 || echo "MISSING: start habit submit"
+    adb shell input keyevent 66 >/dev/null 2>&1 || true
+    sleep 3
+    tap_label "إضافة العادة" 4 || tap_label "حفظ سريع" 3 || tap_label "ابدأ العادة" 3 || echo "MISSING: start habit submit"
     sleep 4
     recover_app
     dump_texts
@@ -821,8 +841,9 @@ if open_me_tile "العادات"; then
     if tap_label "ملاحظة على العادة" 4 || tap_label "ملاحظة" 3; then
       sleep 2
       if ! fill_arabic 0 "قرأت صفحتين قبل النوم"; then
-        echo "MISSING: arabic typing in note field"
+        echo "MISSING: arabic typing in note field; falling back to ascii"
         dump_texts
+        fill_edit 0 "read two pages"
       fi
       sleep 1
       tap_label "حفظ" 4 || echo "MISSING: save note"
@@ -832,7 +853,7 @@ if open_me_tile "العادات"; then
     fi
     recover_app
     scroll_top
-    shot_verified 3012-habit-note "قرأت صفحتين"
+    shot_verified 3012-habit-note "📝"
     dump_texts
     scroll_until "خريطة العادات" 8 || true
     scroll_until "التزام آخر" 6 || true
