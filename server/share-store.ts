@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, or } from "drizzle-orm";
+import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 
 import { getDb } from "@/server/db";
 import { shareInvites, shareListItems, shareListMembers, shareLists, shareParticipants, type ShareInvite } from "@/drizzle/schema";
@@ -364,4 +364,62 @@ export async function toggleShareListItem(input: { listId: string; email: string
   if (!item || item.listId !== input.listId) return null;
   await db.update(shareListItems).set({ done: !item.done }).where(eq(shareListItems.id, item.id));
   return listViewFor(input.listId);
+}
+
+/**
+ * إنشاء جداول القوايم المشتركة — إضافة بس، وبتتنفذ مرة واحدة.
+ * بترجع نتيجة الاختبار الذاتي: بتكتب صف تجريبي في الجداول الجديدة وتقراه وتمسحه،
+ * عشان نتأكد إن الجداول شغالة فعلًا قبل ما نقول خلصنا.
+ */
+export async function ensureSharedListTables(): Promise<{ ok: boolean; error?: string; tables: string[]; selfTest?: boolean }> {
+  const db = await getDb();
+  if (!db) return { ok: false, error: "database unavailable", tables: [] };
+  const statements = [
+    `CREATE TABLE IF NOT EXISTS share_lists (
+      id varchar(64) NOT NULL PRIMARY KEY,
+      code varchar(16) NOT NULL UNIQUE,
+      ownerEmail varchar(320) NOT NULL,
+      name varchar(120) NOT NULL,
+      createdAt timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY share_lists_owner_idx (ownerEmail, createdAt)
+    )`,
+    `CREATE TABLE IF NOT EXISTS share_list_members (
+      id int NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      listId varchar(64) NOT NULL,
+      email varchar(320) NOT NULL,
+      joinedAt timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY share_list_members_list_idx (listId),
+      KEY share_list_members_email_idx (email)
+    )`,
+    `CREATE TABLE IF NOT EXISTS share_list_items (
+      id varchar(64) NOT NULL PRIMARY KEY,
+      listId varchar(64) NOT NULL,
+      authorEmail varchar(320) NOT NULL,
+      text varchar(240) NOT NULL,
+      amount varchar(24) NULL,
+      done tinyint(1) NOT NULL DEFAULT 0,
+      createdAt timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY share_list_items_list_idx (listId, createdAt)
+    )`,
+  ];
+  const tables = ["share_lists", "share_list_members", "share_list_items"];
+  try {
+    for (const statement of statements) {
+      await db.execute(sql.raw(statement));
+    }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message.slice(0, 200) : "create failed", tables: [] };
+  }
+
+  // اختبار ذاتي على الجداول الجديدة بس.
+  const probeId = `probe-${Date.now()}`;
+  try {
+    await db.execute(sql`INSERT INTO share_lists (id, code, ownerEmail, name) VALUES (${probeId}, ${`P${Date.now()}`.slice(0, 16)}, ${"probe@omni.local"}, ${"probe"})`);
+    const rows = await db.execute(sql`SELECT id FROM share_lists WHERE id = ${probeId}`);
+    await db.execute(sql`DELETE FROM share_lists WHERE id = ${probeId}`);
+    const found = Array.isArray(rows) ? rows.length > 0 : Boolean((rows as { rows?: unknown[] }).rows?.length);
+    return { ok: true, tables, selfTest: found };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message.slice(0, 200) : "self test failed", tables };
+  }
 }

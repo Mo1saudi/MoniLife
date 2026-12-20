@@ -9,7 +9,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { scryptSync, timingSafeEqual } from "crypto";
 import * as db from "./db";
-import { addShareListItem, createShareInvite, createShareList, joinShareList, listShareInvitesFor, listShareLists, respondToShareCode, respondToShareInvite, revokeShareInvite, setShareSettled, toggleShareListItem } from "./share-store";
+import { addShareListItem, createShareInvite, createShareList, ensureSharedListTables, joinShareList, listShareInvitesFor, listShareLists, respondToShareCode, respondToShareInvite, revokeShareInvite, setShareSettled, toggleShareListItem } from "./share-store";
 import { verifyShareCaller, type ShareCaller } from "./share-service";
 import { dispatchNotificationCampaign, sendSubscriptionGrantPush, sendSubscriptionStatusPush } from "./notification-campaign-service";
 import { sectionForCategory, serializeMutedSections } from "../shared/notification-sections.js";
@@ -388,6 +388,20 @@ export const appRouter = router({
         const ok = await setShareSettled({ shareId: input.shareId, email: input.email, settled: input.settled, requesterEmail: caller.identity });
         if (!ok) throw new TRPCError({ code: "FORBIDDEN", message: "Only a participant of an accepted share can settle it." });
         return { ok: true } as const;
+      }),
+    /**
+     * خطوة نشر لمرة واحدة: إنشاء جداول القوايم المشتركة.
+     * إضافة بس (CREATE TABLE IF NOT EXISTS) — مفيش أي ALTER أو DROP.
+     * محمي بمفتاح في البيئة، وبعد ما يتنفذ مرة واحدة بيتشال من الكود.
+     */
+    migrateLists: publicProcedure
+      .input(z.object({ key: z.string().min(8).max(200) }))
+      .mutation(async ({ input }) => {
+        const expected = (process.env.OMNI_MIGRATE_KEY ?? "").trim();
+        if (!expected || input.key !== expected) throw new TRPCError({ code: "UNAUTHORIZED", message: "Not allowed." });
+        const created = await ensureSharedListTables();
+        if (!created.ok) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: created.error });
+        return created;
       }),
     createList: publicProcedure
       .input(z.object({ name: z.string().trim().min(2).max(120) }))

@@ -68764,6 +68764,8 @@ var notificationDevices = mysqlTable("notification_devices", {
   expoPushToken: varchar("expoPushToken", { length: 255 }).notNull(),
   platform: varchar("platform", { length: 16 }).notNull(),
   optedIn: boolean("optedIn").default(true).notNull(),
+  /** Comma-separated sections this device muted; the server skips those campaigns for it. */
+  mutedSections: varchar("mutedSections", { length: 120 }).default("").notNull(),
   active: boolean("active").default(true).notNull(),
   lastSeenAt: timestamp("lastSeenAt").defaultNow().notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
@@ -68779,6 +68781,10 @@ var notificationCampaigns = mysqlTable("notification_campaigns", {
   body: varchar("body", { length: 500 }).notNull(),
   destinationUrl: varchar("destinationUrl", { length: 1024 }),
   category: mysqlEnum("category", ["announcement", "promotion", "usage_tip", "rating_reminder", "habit_tip", "task_tip"]).notNull(),
+  /** The in-app screen a tap opens; empty means the tap follows the section or the external link. */
+  targetScreen: varchar("targetScreen", { length: 32 }).default("").notNull(),
+  /** The section the notification belongs to; it decides the tap destination and what the user can mute. */
+  section: mysqlEnum("section", ["tasks", "habits", "relationships", "other"]).default("other").notNull(),
   audience: mysqlEnum("audience", ["all_opted_in", "manual_users", "oauth_users"]).default("all_opted_in").notNull(),
   status: mysqlEnum("status", ["draft", "scheduled", "sending", "sent", "failed", "cancelled"]).default("draft").notNull(),
   scheduledAt: timestamp("scheduledAt"),
@@ -68834,6 +68840,25 @@ var feedbackSubmissions = mysqlTable("feedback_submissions", {
   createdAt: timestamp("createdAt").defaultNow().notNull()
 }, (table) => [
   index("feedback_submissions_status_idx").on(table.status, table.createdAt)
+]);
+var bugReports = mysqlTable("bug_reports", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId"),
+  email: varchar("email", { length: 320 }),
+  kind: mysqlEnum("kind", ["bug", "suggestion"]).default("bug").notNull(),
+  message: text("message").notNull(),
+  screen: varchar("screen", { length: 120 }),
+  appVersion: varchar("appVersion", { length: 40 }),
+  appBuild: varchar("appBuild", { length: 40 }),
+  platform: varchar("platform", { length: 24 }),
+  deviceModel: varchar("deviceModel", { length: 120 }),
+  status: mysqlEnum("status", ["new", "in_review", "fixed", "closed"]).default("new").notNull(),
+  adminNote: varchar("adminNote", { length: 500 }),
+  reviewedAt: timestamp("reviewedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull()
+}, (table) => [
+  index("bug_reports_status_idx").on(table.status, table.createdAt),
+  index("bug_reports_email_idx").on(table.email, table.createdAt)
 ]);
 var supportLinks = mysqlTable("support_links", {
   id: int("id").autoincrement().primaryKey(),
@@ -68929,6 +68954,107 @@ var userDataBackups = mysqlTable("user_data_backups", {
   reason: varchar("reason", { length: 64 }).default("replace").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull()
 }, (table) => [index("user_data_backups_email_idx").on(table.email)]);
+var promoCodes = mysqlTable("promo_codes", {
+  id: int("id").autoincrement().primaryKey(),
+  code: varchar("code", { length: 24 }).notNull(),
+  discountType: mysqlEnum("discountType", ["percent", "fixed"]).notNull(),
+  discountValue: int("discountValue").notNull(),
+  maxUses: int("maxUses"),
+  expiresAt: timestamp("expiresAt"),
+  active: boolean("active").default(true).notNull(),
+  createdByUserId: int("createdByUserId"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull()
+}, (table) => [
+  uniqueIndex("promo_codes_code_unique").on(table.code),
+  index("promo_codes_active_idx").on(table.active, table.expiresAt)
+]);
+var promoRedemptions = mysqlTable("promo_redemptions", {
+  id: int("id").autoincrement().primaryKey(),
+  promoCodeId: int("promoCodeId").notNull(),
+  email: varchar("email", { length: 320 }).notNull(),
+  subscriptionRequestId: int("subscriptionRequestId"),
+  discountEgp: int("discountEgp").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull()
+}, (table) => [
+  index("promo_redemptions_code_idx").on(table.promoCodeId, table.createdAt),
+  index("promo_redemptions_email_idx").on(table.email)
+]);
+var subscriptionGrants = mysqlTable("subscription_grants", {
+  id: int("id").autoincrement().primaryKey(),
+  email: varchar("email", { length: 320 }).notNull(),
+  tier: mysqlEnum("tier", ["pro", "elite"]).notNull(),
+  durationDays: int("durationDays"),
+  expiresAt: timestamp("expiresAt"),
+  reason: varchar("reason", { length: 300 }),
+  grantedByUserId: int("grantedByUserId"),
+  revokedAt: timestamp("revokedAt"),
+  revokedByUserId: int("revokedByUserId"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull()
+}, (table) => [
+  index("subscription_grants_email_idx").on(table.email, table.revokedAt, table.expiresAt)
+]);
+var shareInvites = mysqlTable("share_invites", {
+  id: varchar("id", { length: 64 }).primaryKey(),
+  /** الكود اللي الطرف التاني بيكتبه أو بيفتح بيه اللينك. */
+  code: varchar("code", { length: 16 }).notNull().unique(),
+  ownerEmail: varchar("ownerEmail", { length: 320 }).notNull(),
+  kind: mysqlEnum("kind", ["expense", "task"]).notNull(),
+  /** بيانات المصروف أو المهمة وقت الإرسال — نسخة مجمّدة عشان لو الأصل اتغير. */
+  payloadJson: longtext("payloadJson").notNull(),
+  targetKind: mysqlEnum("targetKind", ["email", "phone"]).notNull(),
+  targetValue: varchar("targetValue", { length: 320 }).notNull(),
+  status: mysqlEnum("status", ["pending", "accepted", "declined", "revoked"]).default("pending").notNull(),
+  acceptedByEmail: varchar("acceptedByEmail", { length: 320 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  respondedAt: timestamp("respondedAt")
+}, (table) => [
+  index("share_invites_owner_idx").on(table.ownerEmail, table.createdAt),
+  index("share_invites_target_idx").on(table.targetValue, table.status)
+]);
+var shareParticipants = mysqlTable("share_participants", {
+  id: int("id").autoincrement().primaryKey(),
+  shareId: varchar("shareId", { length: 64 }).notNull(),
+  email: varchar("email", { length: 320 }).notNull(),
+  /** نصيب المشارك من المصروف، أو null للمهمة. */
+  shareAmount: varchar("shareAmount", { length: 24 }),
+  settled: boolean("settled").default(false).notNull(),
+  joinedAt: timestamp("joinedAt").defaultNow().notNull()
+}, (table) => [
+  index("share_participants_share_idx").on(table.shareId),
+  index("share_participants_email_idx").on(table.email)
+]);
+var shareLists = mysqlTable("share_lists", {
+  id: varchar("id", { length: 64 }).primaryKey(),
+  code: varchar("code", { length: 16 }).notNull().unique(),
+  ownerEmail: varchar("ownerEmail", { length: 320 }).notNull(),
+  name: varchar("name", { length: 120 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull()
+}, (table) => [
+  index("share_lists_owner_idx").on(table.ownerEmail, table.createdAt)
+]);
+var shareListMembers = mysqlTable("share_list_members", {
+  id: int("id").autoincrement().primaryKey(),
+  listId: varchar("listId", { length: 64 }).notNull(),
+  email: varchar("email", { length: 320 }).notNull(),
+  joinedAt: timestamp("joinedAt").defaultNow().notNull()
+}, (table) => [
+  index("share_list_members_list_idx").on(table.listId),
+  index("share_list_members_email_idx").on(table.email)
+]);
+var shareListItems = mysqlTable("share_list_items", {
+  id: varchar("id", { length: 64 }).primaryKey(),
+  listId: varchar("listId", { length: 64 }).notNull(),
+  authorEmail: varchar("authorEmail", { length: 320 }).notNull(),
+  text: varchar("text", { length: 240 }).notNull(),
+  /** المبلغ بالجنيه لو البند مصروف، أو null لو مهمة. */
+  amount: varchar("amount", { length: 24 }),
+  done: boolean("done").default(false).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull()
+}, (table) => [
+  index("share_list_items_list_idx").on(table.listId, table.createdAt)
+]);
 
 // shared/life-snapshot-validation.ts
 function validateLifeSnapshot(raw) {
@@ -69067,7 +69193,7 @@ async function getManualAccountDataExport(email3) {
   const database = await getDb();
   if (!database) throw new Error("Database not available for account export");
   const normalizedEmail = email3.toLowerCase();
-  const [profile, userTasks, userHabits, sessions, feedback, usage, subscriptions, weeklySnapshots, reports, gamification, badges] = await Promise.all([
+  const [profile, userTasks, userHabits, sessions, feedback, usage2, subscriptions, weeklySnapshots, reports, gamification, badges] = await Promise.all([
     database.select().from(manualProfiles).where(eq(manualProfiles.email, normalizedEmail)),
     database.select().from(tasks).where(eq(tasks.email, normalizedEmail)),
     database.select().from(habits).where(eq(habits.email, normalizedEmail)),
@@ -69080,7 +69206,7 @@ async function getManualAccountDataExport(email3) {
     database.select().from(userGamification).where(eq(userGamification.email, normalizedEmail)),
     database.select().from(userBadges).where(eq(userBadges.email, normalizedEmail))
   ]);
-  return { profile: profile.map(({ pinHash, pinSalt, ...safe }) => safe), tasks: userTasks, habits: userHabits, focusSessions: sessions, feedback, featureUsage: usage, subscriptions, weeklySnapshots, weeklyReports: reports, gamification, badges };
+  return { profile: profile.map(({ pinHash, pinSalt, ...safe }) => safe), tasks: userTasks, habits: userHabits, focusSessions: sessions, feedback, featureUsage: usage2, subscriptions, weeklySnapshots, weeklyReports: reports, gamification, badges };
 }
 async function upsertNotificationDevice(input) {
   const database = await getDb();
@@ -69103,6 +69229,16 @@ async function setNotificationDeviceOptIn(expoPushToken, optedIn) {
   const database = await getDb();
   if (!database) throw new Error("Database not available for device preferences");
   await database.update(notificationDevices).set({ optedIn, active: optedIn, lastSeenAt: /* @__PURE__ */ new Date() }).where(eq(notificationDevices.expoPushToken, expoPushToken));
+}
+async function listRecentSentNotificationCampaigns(limit = 5) {
+  const database = await getDb();
+  if (!database) return [];
+  return database.select().from(notificationCampaigns).where(eq(notificationCampaigns.status, "sent")).orderBy(desc(notificationCampaigns.sentAt), desc(notificationCampaigns.id)).limit(limit);
+}
+async function setNotificationDeviceMutedSections(expoPushToken, mutedSections) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available for device preferences");
+  await database.update(notificationDevices).set({ mutedSections, lastSeenAt: /* @__PURE__ */ new Date() }).where(eq(notificationDevices.expoPushToken, expoPushToken));
 }
 async function listActiveNotificationDevices(audience, _recipientEmails) {
   const database = await getDb();
@@ -69146,8 +69282,9 @@ async function listNotificationCampaigns(limit = 20) {
   if (!database) return [];
   const deliveryStats = database.select({
     campaignId: notificationCampaignDeliveries.campaignId,
-    recipients: sql`sum(case when ${notificationCampaignDeliveries.status} = 'accepted' then 1 else 0 end)`,
-    linkClicks: sql`sum(case when ${notificationCampaignDeliveries.linkClickedAt} is not null then 1 else 0 end)`
+    // Drizzle needs an explicit alias on raw SQL fields before a subquery can be referenced.
+    recipients: sql`sum(case when ${notificationCampaignDeliveries.status} = 'accepted' then 1 else 0 end)`.as("recipients"),
+    linkClicks: sql`sum(case when ${notificationCampaignDeliveries.linkClickedAt} is not null then 1 else 0 end)`.as("linkClicks")
   }).from(notificationCampaignDeliveries).groupBy(notificationCampaignDeliveries.campaignId).as("campaign_delivery_stats");
   const rows = await database.select({
     id: notificationCampaigns.id,
@@ -69156,6 +69293,8 @@ async function listNotificationCampaigns(limit = 20) {
     body: notificationCampaigns.body,
     destinationUrl: notificationCampaigns.destinationUrl,
     category: notificationCampaigns.category,
+    section: notificationCampaigns.section,
+    targetScreen: notificationCampaigns.targetScreen,
     audience: notificationCampaigns.audience,
     status: notificationCampaigns.status,
     scheduledAt: notificationCampaigns.scheduledAt,
@@ -69321,6 +69460,50 @@ async function reviewSubscriptionRequest(id, decision, reviewerId, reviewNote) {
   const entitlementExpiresAt = decision === "approved" && entitlementDays ? new Date(now.getTime() + entitlementDays * 24 * 60 * 60 * 1e3) : null;
   await database.update(subscriptionRequests).set({ status: decision, reviewedByUserId: reviewerId, reviewNote: reviewNote?.trim() || null, reviewedAt: now, activatedAt: decision === "approved" ? now : null, entitlementExpiresAt }).where(eq(subscriptionRequests.id, id));
   return { ...request, status: decision, reviewedByUserId: reviewerId, reviewNote: reviewNote?.trim() || null, reviewedAt: now, activatedAt: decision === "approved" ? now : null, entitlementExpiresAt };
+}
+async function createBugReport(input) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available for reports");
+  const result = await database.insert(bugReports).values({ ...input, email: input.email?.toLowerCase() ?? null });
+  const rows = await database.select().from(bugReports).where(eq(bugReports.id, Number(result[0].insertId))).limit(1);
+  if (!rows[0]) throw new Error("The report was not stored");
+  return rows[0];
+}
+async function listBugReportsForEmail(email3, limit = 30) {
+  const database = await getDb();
+  if (!database) return [];
+  return database.select().from(bugReports).where(eq(bugReports.email, email3.toLowerCase())).orderBy(desc(bugReports.createdAt)).limit(limit);
+}
+async function listBugReports(limit = 100) {
+  const database = await getDb();
+  if (!database) return [];
+  return database.select().from(bugReports).orderBy(desc(bugReports.createdAt)).limit(limit);
+}
+async function updateBugReportStatus(id, status, adminNote) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available for reports");
+  await database.update(bugReports).set({ status, adminNote: adminNote ?? null, reviewedAt: status === "new" ? null : /* @__PURE__ */ new Date() }).where(eq(bugReports.id, id));
+}
+async function getBackupOverview() {
+  const database = await getDb();
+  if (!database) return { available: false };
+  const [row] = await database.select({
+    accounts: count(),
+    lastBackupAt: sql`max(${userData.updatedAt})`,
+    totalBytes: sql`coalesce(sum(length(${userData.payload})), 0)`,
+    averageBytes: sql`coalesce(avg(length(${userData.payload})), 0)`,
+    largestBytes: sql`coalesce(max(length(${userData.payload})), 0)`,
+    newestAccounts: sql`coalesce(sum(case when ${userData.updatedAt} >= (now() - interval 7 day) then 1 else 0 end), 0)`
+  }).from(userData);
+  return {
+    available: true,
+    accounts: Number(row?.accounts ?? 0),
+    lastBackupAt: row?.lastBackupAt ? new Date(row.lastBackupAt).toISOString() : null,
+    totalBytes: Number(row?.totalBytes ?? 0),
+    averageBytes: Math.round(Number(row?.averageBytes ?? 0)),
+    largestBytes: Number(row?.largestBytes ?? 0),
+    activeLastWeek: Number(row?.newestAccounts ?? 0)
+  };
 }
 async function getAdministratorDashboardMetrics() {
   const database = await getDb();
@@ -69495,6 +69678,13 @@ async function putUserDataSnapshot(input) {
     }
     if (!payload || !validateLifeSnapshot(payload)) return { status: "invalid" };
     if (existing?.payload === payload && !input.checkpoint) return { status: "stored", revision: existing.revision, payload };
+    if (existing && input.checkpoint && input.restoreId === void 0 && existing.payload === payload) {
+      const [latest] = await tx.select({ payload: userDataBackups.payload, ageMs: sql`TIMESTAMPDIFF(MICROSECOND, ${userDataBackups.createdAt}, CURRENT_TIMESTAMP(6)) / 1000`.mapWith(Number) }).from(userDataBackups).where(eq(userDataBackups.email, email3)).orderBy(desc(userDataBackups.id)).limit(1);
+      const age = latest?.ageMs ?? Infinity;
+      if (latest?.payload === payload && age >= 0 && age < 6e4) {
+        return { status: "stored", revision: existing.revision, payload, recent: true };
+      }
+    }
     const revision = input.expectedRevision + 1;
     if (existing) {
       await tx.insert(userDataBackups).values({ email: email3, payload: existing.payload, revision: existing.revision, clientUpdatedAt: existing.clientUpdatedAt, reason: input.restoreId === void 0 ? "replace" : "before_restore" });
@@ -69515,7 +69705,105 @@ async function putUserDataSnapshot(input) {
 async function listUserDataBackups(email3) {
   const database = await getDb();
   if (!database) throw new Error("Database not available for user data sync");
-  return database.select({ id: userDataBackups.id, revision: userDataBackups.revision, createdAt: userDataBackups.createdAt }).from(userDataBackups).where(eq(userDataBackups.email, email3.toLowerCase())).orderBy(desc(userDataBackups.id)).limit(50);
+  return database.select({ id: userDataBackups.id, revision: userDataBackups.revision, createdAt: userDataBackups.createdAt, byteSize: sql`OCTET_LENGTH(${userDataBackups.payload})`.mapWith(Number) }).from(userDataBackups).where(eq(userDataBackups.email, email3.toLowerCase())).orderBy(desc(userDataBackups.id)).limit(50);
+}
+async function listPromoCodes(limit = 60) {
+  const database = await getDb();
+  if (!database) return [];
+  const rows = await database.select({ id: promoCodes.id, code: promoCodes.code, discountType: promoCodes.discountType, discountValue: promoCodes.discountValue, maxUses: promoCodes.maxUses, expiresAt: promoCodes.expiresAt, active: promoCodes.active, createdAt: promoCodes.createdAt, uses: sql`count(${promoRedemptions.id})` }).from(promoCodes).leftJoin(promoRedemptions, eq(promoRedemptions.promoCodeId, promoCodes.id)).groupBy(promoCodes.id).orderBy(desc(promoCodes.createdAt)).limit(limit);
+  return rows.map((row) => ({ ...row, uses: Number(row.uses ?? 0) }));
+}
+async function createPromoCode(input) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available for promo codes");
+  const existing = await database.select({ id: promoCodes.id }).from(promoCodes).where(eq(promoCodes.code, input.code)).limit(1);
+  if (existing[0]) throw new Error("\u0627\u0644\u0643\u0648\u062F \u0645\u0648\u062C\u0648\u062F \u0628\u0627\u0644\u0641\u0639\u0644. \u0627\u062E\u062A\u0627\u0631 \u0643\u0648\u062F \u062A\u0627\u0646\u064A.");
+  const result = await database.insert(promoCodes).values({ code: input.code, discountType: input.discountType, discountValue: input.discountValue, maxUses: input.maxUses, expiresAt: input.expiresAt, createdByUserId: input.createdByUserId ?? null });
+  const rows = await database.select().from(promoCodes).where(eq(promoCodes.id, Number(result[0].insertId))).limit(1);
+  if (!rows[0]) throw new Error("Promo code was not created");
+  return rows[0];
+}
+async function setPromoCodeActive(id, active) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available for promo codes");
+  await database.update(promoCodes).set({ active }).where(eq(promoCodes.id, id));
+  const rows = await database.select().from(promoCodes).where(eq(promoCodes.id, id)).limit(1);
+  if (!rows[0]) throw new Error("Promo code not found");
+  return rows[0];
+}
+async function findPromoCodeByCode(code) {
+  const database = await getDb();
+  if (!database) return void 0;
+  const rows = await database.select().from(promoCodes).where(eq(promoCodes.code, code)).limit(1);
+  return rows[0];
+}
+async function countPromoRedemptions(promoCodeId) {
+  const database = await getDb();
+  if (!database) return 0;
+  const [row] = await database.select({ total: count() }).from(promoRedemptions).where(eq(promoRedemptions.promoCodeId, promoCodeId));
+  return Number(row?.total ?? 0);
+}
+async function recordPromoRedemption(input) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available for promo codes");
+  await database.insert(promoRedemptions).values({ promoCodeId: input.promoCodeId, email: input.email.toLowerCase(), subscriptionRequestId: input.subscriptionRequestId ?? null, discountEgp: input.discountEgp });
+}
+async function listPromoRedemptions(limit = 50) {
+  const database = await getDb();
+  if (!database) return [];
+  return database.select({ id: promoRedemptions.id, code: promoCodes.code, email: promoRedemptions.email, discountEgp: promoRedemptions.discountEgp, subscriptionRequestId: promoRedemptions.subscriptionRequestId, createdAt: promoRedemptions.createdAt }).from(promoRedemptions).leftJoin(promoCodes, eq(promoCodes.id, promoRedemptions.promoCodeId)).orderBy(desc(promoRedemptions.createdAt)).limit(limit);
+}
+async function listSubscriptionGrants(limit = 100) {
+  const database = await getDb();
+  if (!database) return [];
+  return database.select().from(subscriptionGrants).orderBy(desc(subscriptionGrants.createdAt)).limit(limit);
+}
+async function createSubscriptionGrant(input) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available for subscription grants");
+  const email3 = input.email.trim().toLowerCase();
+  const open = await database.select().from(subscriptionGrants).where(and(eq(subscriptionGrants.email, email3), isNull(subscriptionGrants.revokedAt))).orderBy(desc(subscriptionGrants.createdAt)).limit(1);
+  const current = open[0];
+  if (current && (!current.expiresAt || current.expiresAt.getTime() > Date.now())) throw new Error("\u0627\u0644\u0639\u0636\u0648 \u0639\u0646\u062F\u0647 \u0627\u0634\u062A\u0631\u0627\u0643 \u0627\u0633\u062A\u062B\u0646\u0627\u0626\u064A \u0633\u0627\u0631\u064A. \u0623\u0644\u063A\u064A\u0647 \u0627\u0644\u0623\u0648\u0644 \u0644\u0648 \u0639\u0627\u064A\u0632 \u062A\u063A\u064A\u0651\u0631\u0647.");
+  const result = await database.insert(subscriptionGrants).values({ email: email3, tier: input.tier, durationDays: input.durationDays, expiresAt: input.expiresAt, reason: input.reason, grantedByUserId: input.grantedByUserId ?? null });
+  const rows = await database.select().from(subscriptionGrants).where(eq(subscriptionGrants.id, Number(result[0].insertId))).limit(1);
+  if (!rows[0]) throw new Error("Subscription grant was not created");
+  return rows[0];
+}
+async function revokeSubscriptionGrant(id, adminUserId) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available for subscription grants");
+  const rows = await database.select().from(subscriptionGrants).where(eq(subscriptionGrants.id, id)).limit(1);
+  const grant = rows[0];
+  if (!grant) throw new Error("\u0627\u0644\u0645\u0646\u062D \u0645\u0634 \u0645\u0648\u062C\u0648\u062F.");
+  if (grant.revokedAt) return grant;
+  const now = /* @__PURE__ */ new Date();
+  await database.update(subscriptionGrants).set({ revokedAt: now, revokedByUserId: adminUserId }).where(eq(subscriptionGrants.id, id));
+  return { ...grant, revokedAt: now, revokedByUserId: adminUserId };
+}
+async function getActiveSubscriptionGrant(email3, now = /* @__PURE__ */ new Date()) {
+  const database = await getDb();
+  if (!database) return void 0;
+  const rows = await database.select().from(subscriptionGrants).where(and(eq(subscriptionGrants.email, email3.toLowerCase()), isNull(subscriptionGrants.revokedAt))).orderBy(desc(subscriptionGrants.createdAt)).limit(10);
+  return rows.find((row) => !row.expiresAt || row.expiresAt.getTime() > now.getTime());
+}
+async function listKnownMembers(limit = 400) {
+  const database = await getDb();
+  if (!database) return [];
+  const [accountRows, profileRows, dataRows] = await Promise.all([
+    database.select({ email: users.email, name: users.name }).from(users).limit(limit),
+    database.select({ email: manualProfiles.email, name: manualProfiles.fullName }).from(manualProfiles).limit(limit),
+    database.select({ email: userData.email }).from(userData).limit(limit)
+  ]);
+  const byEmail = /* @__PURE__ */ new Map();
+  for (const row of [...profileRows, ...accountRows, ...dataRows]) {
+    const email3 = row.email?.trim().toLowerCase();
+    if (!email3 || !email3.includes("@")) continue;
+    const name = "name" in row && row.name ? String(row.name).trim() : "";
+    const current = byEmail.get(email3);
+    if (!current || name && current === email3) byEmail.set(email3, name || current || email3);
+  }
+  return [...byEmail.entries()].map(([email3, name]) => ({ email: email3, name })).sort((a, b) => a.name.localeCompare(b.name, "ar"));
 }
 
 // server/_core/cookies.ts
@@ -73327,12 +73615,12 @@ function getNamedCurve(alg) {
       throw new Error("unreachable");
   }
 }
-function checkUsage(key, usage) {
-  if (usage && !key.usages.includes(usage)) {
-    throw new TypeError(`CryptoKey does not support this operation, its usages must include ${usage}.`);
+function checkUsage(key, usage2) {
+  if (usage2 && !key.usages.includes(usage2)) {
+    throw new TypeError(`CryptoKey does not support this operation, its usages must include ${usage2}.`);
   }
 }
-function checkSigCryptoKey(key, alg, usage) {
+function checkSigCryptoKey(key, alg, usage2) {
   switch (alg) {
     case "HS256":
     case "HS384":
@@ -73394,7 +73682,7 @@ function checkSigCryptoKey(key, alg, usage) {
     default:
       throw new TypeError("CryptoKey does not support this operation");
   }
-  checkUsage(key, usage);
+  checkUsage(key, usage2);
 }
 
 // node_modules/jose/dist/webapi/lib/invalid_key_input.js
@@ -73827,10 +74115,10 @@ var normalize_key_default = async (key, alg) => {
 
 // node_modules/jose/dist/webapi/lib/check_key_type.js
 var tag = (key) => key?.[Symbol.toStringTag];
-var jwkMatchesOp = (alg, key, usage) => {
+var jwkMatchesOp = (alg, key, usage2) => {
   if (key.use !== void 0) {
     let expected;
-    switch (usage) {
+    switch (usage2) {
       case "sign":
       case "verify":
         expected = "sig";
@@ -73850,25 +74138,25 @@ var jwkMatchesOp = (alg, key, usage) => {
   if (Array.isArray(key.key_ops)) {
     let expectedKeyOp;
     switch (true) {
-      case (usage === "sign" || usage === "verify"):
+      case (usage2 === "sign" || usage2 === "verify"):
       case alg === "dir":
       case alg.includes("CBC-HS"):
-        expectedKeyOp = usage;
+        expectedKeyOp = usage2;
         break;
       case alg.startsWith("PBES2"):
         expectedKeyOp = "deriveBits";
         break;
       case /^A\d{3}(?:GCM)?(?:KW)?$/.test(alg):
         if (!alg.includes("GCM") && alg.endsWith("KW")) {
-          expectedKeyOp = usage === "encrypt" ? "wrapKey" : "unwrapKey";
+          expectedKeyOp = usage2 === "encrypt" ? "wrapKey" : "unwrapKey";
         } else {
-          expectedKeyOp = usage;
+          expectedKeyOp = usage2;
         }
         break;
-      case (usage === "encrypt" && alg.startsWith("RSA")):
+      case (usage2 === "encrypt" && alg.startsWith("RSA")):
         expectedKeyOp = "wrapKey";
         break;
-      case usage === "decrypt":
+      case usage2 === "decrypt":
         expectedKeyOp = alg.startsWith("RSA") ? "unwrapKey" : "deriveBits";
         break;
     }
@@ -73878,11 +74166,11 @@ var jwkMatchesOp = (alg, key, usage) => {
   }
   return true;
 };
-var symmetricTypeCheck = (alg, key, usage) => {
+var symmetricTypeCheck = (alg, key, usage2) => {
   if (key instanceof Uint8Array)
     return;
   if (isJWK(key)) {
-    if (isSecretJWK(key) && jwkMatchesOp(alg, key, usage))
+    if (isSecretJWK(key) && jwkMatchesOp(alg, key, usage2))
       return;
     throw new TypeError(`JSON Web Key for symmetric algorithms must have JWK "kty" (Key Type) equal to "oct" and the JWK "k" (Key Value) present`);
   }
@@ -73893,17 +74181,17 @@ var symmetricTypeCheck = (alg, key, usage) => {
     throw new TypeError(`${tag(key)} instances for symmetric algorithms must be of type "secret"`);
   }
 };
-var asymmetricTypeCheck = (alg, key, usage) => {
+var asymmetricTypeCheck = (alg, key, usage2) => {
   if (isJWK(key)) {
-    switch (usage) {
+    switch (usage2) {
       case "decrypt":
       case "sign":
-        if (isPrivateJWK(key) && jwkMatchesOp(alg, key, usage))
+        if (isPrivateJWK(key) && jwkMatchesOp(alg, key, usage2))
           return;
         throw new TypeError(`JSON Web Key for this operation be a private JWK`);
       case "encrypt":
       case "verify":
-        if (isPublicJWK(key) && jwkMatchesOp(alg, key, usage))
+        if (isPublicJWK(key) && jwkMatchesOp(alg, key, usage2))
           return;
         throw new TypeError(`JSON Web Key for this operation be a public JWK`);
     }
@@ -73915,7 +74203,7 @@ var asymmetricTypeCheck = (alg, key, usage) => {
     throw new TypeError(`${tag(key)} instances for asymmetric algorithms must not be of type "secret"`);
   }
   if (key.type === "public") {
-    switch (usage) {
+    switch (usage2) {
       case "sign":
         throw new TypeError(`${tag(key)} instances for asymmetric algorithm signing must be of type "private"`);
       case "decrypt":
@@ -73925,7 +74213,7 @@ var asymmetricTypeCheck = (alg, key, usage) => {
     }
   }
   if (key.type === "private") {
-    switch (usage) {
+    switch (usage2) {
       case "verify":
         throw new TypeError(`${tag(key)} instances for asymmetric algorithm verifying must be of type "public"`);
       case "encrypt":
@@ -73935,12 +74223,12 @@ var asymmetricTypeCheck = (alg, key, usage) => {
     }
   }
 };
-var check_key_type_default = (alg, key, usage) => {
+var check_key_type_default = (alg, key, usage2) => {
   const symmetric = alg.startsWith("HS") || alg === "dir" || alg.startsWith("PBES2") || /^A(?:128|192|256)(?:GCM)?(?:KW)?$/.test(alg) || /^A(?:128|192|256)CBC-HS(?:256|384|512)$/.test(alg);
   if (symmetric) {
-    symmetricTypeCheck(alg, key, usage);
+    symmetricTypeCheck(alg, key, usage2);
   } else {
-    asymmetricTypeCheck(alg, key, usage);
+    asymmetricTypeCheck(alg, key, usage2);
   }
 };
 
@@ -73977,14 +74265,14 @@ var subtle_dsa_default = (alg, algorithm) => {
 };
 
 // node_modules/jose/dist/webapi/lib/get_sign_verify_key.js
-var get_sign_verify_key_default = async (alg, key, usage) => {
+var get_sign_verify_key_default = async (alg, key, usage2) => {
   if (key instanceof Uint8Array) {
     if (!alg.startsWith("HS")) {
       throw new TypeError(invalid_key_input_default(key, "CryptoKey", "KeyObject", "JSON Web Key"));
     }
-    return crypto.subtle.importKey("raw", key, { hash: `SHA-${alg.slice(-3)}`, name: "HMAC" }, false, [usage]);
+    return crypto.subtle.importKey("raw", key, { hash: `SHA-${alg.slice(-3)}`, name: "HMAC" }, false, [usage2]);
   }
-  checkSigCryptoKey(key, alg, usage);
+  checkSigCryptoKey(key, alg, usage2);
   return key;
 };
 
@@ -88689,10 +88977,420 @@ var systemRouter = router({
 // server/routers.ts
 var import_crypto4 = require("crypto");
 
+// lib/sharing.ts
+var import_node_crypto = require("node:crypto");
+var SHARE_CODE_LENGTH = 8;
+var CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function generateShareCode(random = import_node_crypto.randomBytes) {
+  const bytes = random(SHARE_CODE_LENGTH);
+  let code = "";
+  for (let index2 = 0; index2 < SHARE_CODE_LENGTH; index2 += 1) {
+    code += CODE_ALPHABET[bytes[index2] % CODE_ALPHABET.length];
+  }
+  return code;
+}
+function parseInviteTarget(raw) {
+  const value = raw.trim();
+  if (!value) return null;
+  if (value.includes("@")) {
+    const email3 = value.toLowerCase();
+    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email3) ? { kind: "email", value: email3 } : null;
+  }
+  const digits = value.replace(/[^\d+]/g, "");
+  if (digits.startsWith("+")) {
+    return digits.length >= 10 && digits.length <= 16 ? { kind: "phone", value: digits } : null;
+  }
+  if (digits.startsWith("0") && digits.length === 11) return { kind: "phone", value: `+20${digits.slice(1)}` };
+  if (digits.startsWith("20") && digits.length === 12) return { kind: "phone", value: `+${digits}` };
+  return digits.length >= 10 && digits.length <= 15 ? { kind: "phone", value: `+${digits}` } : null;
+}
+
+// server/share-store.ts
+function toView(invite, participants) {
+  let payload = null;
+  try {
+    payload = JSON.parse(invite.payloadJson);
+  } catch {
+    payload = null;
+  }
+  return {
+    id: invite.id,
+    code: invite.code,
+    kind: invite.kind,
+    ownerEmail: invite.ownerEmail,
+    targetKind: invite.targetKind,
+    targetValue: invite.targetValue,
+    status: invite.status,
+    payload,
+    createdAt: invite.createdAt instanceof Date ? invite.createdAt.toISOString() : String(invite.createdAt),
+    respondedAt: invite.respondedAt ? invite.respondedAt instanceof Date ? invite.respondedAt.toISOString() : String(invite.respondedAt) : null,
+    acceptedByEmail: invite.acceptedByEmail ?? null,
+    participants: participants.map((row) => ({
+      email: row.email,
+      shareAmount: row.shareAmount === null ? null : Number(row.shareAmount),
+      settled: row.settled
+    }))
+  };
+}
+async function participantsFor(shareId) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(shareParticipants).where(eq(shareParticipants.shareId, shareId));
+}
+async function createShareInvite(input) {
+  const db = await getDb();
+  if (!db) return null;
+  const parsed = parseInviteTarget(input.target);
+  if (!parsed) return null;
+  const id = `share-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const code = generateShareCode();
+  await db.insert(shareInvites).values({
+    id,
+    code,
+    ownerEmail: input.ownerEmail.toLowerCase(),
+    kind: input.kind,
+    payloadJson: JSON.stringify(input.payload ?? {}),
+    targetKind: parsed.kind,
+    targetValue: parsed.value,
+    status: "pending"
+  });
+  const rows = await db.select().from(shareInvites).where(eq(shareInvites.id, id));
+  return rows[0] ? toView(rows[0], []) : null;
+}
+async function listShareInvitesFor(input) {
+  const db = await getDb();
+  if (!db) return [];
+  const email3 = input.email.toLowerCase();
+  const phone = input.phone?.trim();
+  const rows = await db.select().from(shareInvites).where(
+    phone ? or(eq(shareInvites.ownerEmail, email3), eq(shareInvites.targetValue, email3), eq(shareInvites.targetValue, phone)) : or(eq(shareInvites.ownerEmail, email3), eq(shareInvites.targetValue, email3))
+  ).orderBy(desc(shareInvites.createdAt)).limit(50);
+  const joined = await db.select().from(shareParticipants).where(eq(shareParticipants.email, email3)).limit(50);
+  const seen = new Set(rows.map((row) => row.id));
+  const extra = [];
+  for (const participant of joined) {
+    if (seen.has(participant.shareId)) continue;
+    const found = await db.select().from(shareInvites).where(eq(shareInvites.id, participant.shareId));
+    if (found[0]) {
+      extra.push(found[0]);
+      seen.add(found[0].id);
+    }
+  }
+  const views = [];
+  for (const row of [...rows, ...extra].sort((a, b) => Number(b.createdAt) - Number(a.createdAt))) {
+    views.push(toView(row, await participantsFor(row.id)));
+  }
+  return views;
+}
+async function respondToShareInvite(input) {
+  const db = await getDb();
+  if (!db) return null;
+  const code = input.code.trim().toUpperCase();
+  const rows = await db.select().from(shareInvites).where(eq(shareInvites.code, code));
+  const invite = rows[0];
+  if (!invite) return null;
+  const email3 = input.email.toLowerCase();
+  const isTarget = invite.targetValue === email3 || Boolean(input.phone) && invite.targetValue === input.phone;
+  if (!isTarget) return null;
+  if (invite.ownerEmail === email3) return null;
+  if (invite.status !== "pending") return toView(invite, await participantsFor(invite.id));
+  const status = input.accept ? "accepted" : "declined";
+  await db.update(shareInvites).set({ status, acceptedByEmail: input.accept ? email3 : null, respondedAt: /* @__PURE__ */ new Date() }).where(eq(shareInvites.id, invite.id));
+  if (input.accept) {
+    const existing = await db.select().from(shareParticipants).where(and(eq(shareParticipants.shareId, invite.id), eq(shareParticipants.email, email3)));
+    if (existing.length === 0) {
+      const payload = (() => {
+        try {
+          return JSON.parse(invite.payloadJson);
+        } catch {
+          return {};
+        }
+      })();
+      const people = Math.max(2, Math.floor(payload.people ?? 2));
+      const total = Number(payload.amount ?? 0);
+      const shareAmount = invite.kind === "expense" && total > 0 ? (Math.round(total / people * 100) / 100).toFixed(2) : null;
+      await db.insert(shareParticipants).values({ shareId: invite.id, email: email3, shareAmount });
+    }
+  }
+  const updated = await db.select().from(shareInvites).where(eq(shareInvites.id, invite.id));
+  return updated[0] ? toView(updated[0], await participantsFor(invite.id)) : null;
+}
+async function setShareSettled(input) {
+  const db = await getDb();
+  if (!db) return false;
+  const rows = await db.select().from(shareInvites).where(eq(shareInvites.id, input.shareId));
+  const invite = rows[0];
+  if (!invite) return false;
+  const requester = input.requesterEmail.toLowerCase();
+  const email3 = input.email.toLowerCase();
+  if (invite.ownerEmail !== requester && email3 !== requester) return false;
+  if (invite.status !== "accepted") return false;
+  await db.update(shareParticipants).set({ settled: input.settled }).where(and(eq(shareParticipants.shareId, input.shareId), eq(shareParticipants.email, email3)));
+  return true;
+}
+async function revokeShareInvite(input) {
+  const db = await getDb();
+  if (!db) return false;
+  const rows = await db.select().from(shareInvites).where(eq(shareInvites.id, input.shareId));
+  const invite = rows[0];
+  if (!invite) return false;
+  if (invite.ownerEmail !== input.requesterEmail.toLowerCase()) return false;
+  if (invite.status !== "pending") return false;
+  await db.update(shareInvites).set({ status: "revoked", respondedAt: /* @__PURE__ */ new Date() }).where(eq(shareInvites.id, invite.id));
+  return true;
+}
+async function respondToShareCode(input) {
+  const db = await getDb();
+  if (!db) return null;
+  const code = input.code.trim().toUpperCase();
+  const rows = await db.select().from(shareInvites).where(eq(shareInvites.code, code));
+  const invite = rows[0];
+  if (!invite) return null;
+  const identity2 = input.identity.toLowerCase();
+  if (invite.ownerEmail === identity2) return null;
+  if (invite.status !== "pending") return toView(invite, await participantsFor(invite.id));
+  const status = input.accept ? "accepted" : "declined";
+  await db.update(shareInvites).set({ status, acceptedByEmail: input.accept ? identity2 : null, respondedAt: /* @__PURE__ */ new Date() }).where(eq(shareInvites.id, invite.id));
+  if (input.accept) {
+    const existing = await db.select().from(shareParticipants).where(and(eq(shareParticipants.shareId, invite.id), eq(shareParticipants.email, identity2)));
+    if (existing.length === 0) {
+      const payload = (() => {
+        try {
+          return JSON.parse(invite.payloadJson);
+        } catch {
+          return {};
+        }
+      })();
+      const people = Math.max(2, Math.floor(payload.people ?? 2));
+      const total = Number(payload.amount ?? 0);
+      const shareAmount = invite.kind === "expense" && total > 0 ? (Math.round(total / people * 100) / 100).toFixed(2) : null;
+      await db.insert(shareParticipants).values({ shareId: invite.id, email: identity2, shareAmount });
+    }
+  }
+  const updated = await db.select().from(shareInvites).where(eq(shareInvites.id, invite.id));
+  return updated[0] ? toView(updated[0], await participantsFor(invite.id)) : null;
+}
+async function listViewFor(listId) {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db.select().from(shareLists).where(eq(shareLists.id, listId));
+  const list = rows[0];
+  if (!list) return null;
+  const members = await db.select().from(shareListMembers).where(eq(shareListMembers.listId, listId));
+  const items = await db.select().from(shareListItems).where(eq(shareListItems.listId, listId)).orderBy(desc(shareListItems.createdAt));
+  return {
+    id: list.id,
+    code: list.code,
+    name: list.name,
+    ownerEmail: list.ownerEmail,
+    members: Array.from(/* @__PURE__ */ new Set([list.ownerEmail, ...members.map((member) => member.email)])),
+    items: items.map((item) => ({
+      id: item.id,
+      text: item.text,
+      amount: item.amount === null ? null : Number(item.amount),
+      done: item.done,
+      authorEmail: item.authorEmail,
+      createdAt: item.createdAt instanceof Date ? item.createdAt.toISOString() : String(item.createdAt)
+    })),
+    createdAt: list.createdAt instanceof Date ? list.createdAt.toISOString() : String(list.createdAt)
+  };
+}
+async function createShareList(input) {
+  const db = await getDb();
+  if (!db) return null;
+  const name = input.name.trim().slice(0, 120);
+  if (!name) return null;
+  const id = `list-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  await db.insert(shareLists).values({ id, code: generateShareCode(), ownerEmail: input.ownerEmail.toLowerCase(), name });
+  return listViewFor(id);
+}
+async function listShareLists(email3) {
+  const db = await getDb();
+  if (!db) return [];
+  const normalized = email3.toLowerCase();
+  const memberships = await db.select().from(shareListMembers).where(eq(shareListMembers.email, normalized));
+  const listIds = memberships.map((row) => row.listId);
+  const owned = await db.select().from(shareLists).where(eq(shareLists.ownerEmail, normalized));
+  const joined = listIds.length ? await db.select().from(shareLists).where(inArray(shareLists.id, listIds)) : [];
+  const seen = /* @__PURE__ */ new Set();
+  const result = [];
+  for (const row of [...owned, ...joined]) {
+    if (seen.has(row.id)) continue;
+    seen.add(row.id);
+    const view = await listViewFor(row.id);
+    if (view) result.push(view);
+  }
+  return result.sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+}
+async function joinShareList(input) {
+  const db = await getDb();
+  if (!db) return null;
+  const normalized = input.email.toLowerCase();
+  const rows = await db.select().from(shareLists).where(eq(shareLists.code, input.code.trim().toUpperCase()));
+  const list = rows[0];
+  if (!list) return null;
+  if (list.ownerEmail !== normalized) {
+    const existing = await db.select().from(shareListMembers).where(and(eq(shareListMembers.listId, list.id), eq(shareListMembers.email, normalized)));
+    if (!existing.length) await db.insert(shareListMembers).values({ listId: list.id, email: normalized });
+  }
+  return listViewFor(list.id);
+}
+async function assertMember(listId, email3) {
+  const db = await getDb();
+  if (!db) return false;
+  const normalized = email3.toLowerCase();
+  const rows = await db.select().from(shareLists).where(eq(shareLists.id, listId));
+  const list = rows[0];
+  if (!list) return false;
+  if (list.ownerEmail === normalized) return true;
+  const members = await db.select().from(shareListMembers).where(and(eq(shareListMembers.listId, listId), eq(shareListMembers.email, normalized)));
+  return members.length > 0;
+}
+async function addShareListItem(input) {
+  const db = await getDb();
+  if (!db) return null;
+  if (!await assertMember(input.listId, input.email)) return null;
+  const text2 = input.text.trim().slice(0, 240);
+  if (!text2) return null;
+  await db.insert(shareListItems).values({
+    id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    listId: input.listId,
+    authorEmail: input.email.toLowerCase(),
+    text: text2,
+    amount: input.amount === null || input.amount === void 0 ? null : String(input.amount)
+  });
+  return listViewFor(input.listId);
+}
+async function toggleShareListItem(input) {
+  const db = await getDb();
+  if (!db) return null;
+  if (!await assertMember(input.listId, input.email)) return null;
+  const rows = await db.select().from(shareListItems).where(eq(shareListItems.id, input.itemId));
+  const item = rows[0];
+  if (!item || item.listId !== input.listId) return null;
+  await db.update(shareListItems).set({ done: !item.done }).where(eq(shareListItems.id, item.id));
+  return listViewFor(input.listId);
+}
+async function ensureSharedListTables() {
+  const db = await getDb();
+  if (!db) return { ok: false, error: "database unavailable", tables: [] };
+  const statements = [
+    `CREATE TABLE IF NOT EXISTS share_lists (
+      id varchar(64) NOT NULL PRIMARY KEY,
+      code varchar(16) NOT NULL UNIQUE,
+      ownerEmail varchar(320) NOT NULL,
+      name varchar(120) NOT NULL,
+      createdAt timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY share_lists_owner_idx (ownerEmail, createdAt)
+    )`,
+    `CREATE TABLE IF NOT EXISTS share_list_members (
+      id int NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      listId varchar(64) NOT NULL,
+      email varchar(320) NOT NULL,
+      joinedAt timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY share_list_members_list_idx (listId),
+      KEY share_list_members_email_idx (email)
+    )`,
+    `CREATE TABLE IF NOT EXISTS share_list_items (
+      id varchar(64) NOT NULL PRIMARY KEY,
+      listId varchar(64) NOT NULL,
+      authorEmail varchar(320) NOT NULL,
+      text varchar(240) NOT NULL,
+      amount varchar(24) NULL,
+      done tinyint(1) NOT NULL DEFAULT 0,
+      createdAt timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY share_list_items_list_idx (listId, createdAt)
+    )`
+  ];
+  const tables = ["share_lists", "share_list_members", "share_list_items"];
+  try {
+    for (const statement of statements) {
+      await db.execute(sql.raw(statement));
+    }
+  } catch (error46) {
+    return { ok: false, error: error46 instanceof Error ? error46.message.slice(0, 200) : "create failed", tables: [] };
+  }
+  const probeId = `probe-${Date.now()}`;
+  try {
+    await db.execute(sql`INSERT INTO share_lists (id, code, ownerEmail, name) VALUES (${probeId}, ${`P${Date.now()}`.slice(0, 16)}, ${"probe@omni.local"}, ${"probe"})`);
+    const rows = await db.execute(sql`SELECT id FROM share_lists WHERE id = ${probeId}`);
+    await db.execute(sql`DELETE FROM share_lists WHERE id = ${probeId}`);
+    const found = Array.isArray(rows) ? rows.length > 0 : Boolean(rows.rows?.length);
+    return { ok: true, tables, selfTest: found };
+  } catch (error46) {
+    return { ok: false, error: error46 instanceof Error ? error46.message.slice(0, 200) : "self test failed", tables };
+  }
+}
+
+// server/share-service.ts
+var import_node_crypto2 = require("node:crypto");
+var SHARE_TOKEN_DOMAIN = "omni-share:v1";
+function shareIdentityFor(userId) {
+  return `u${userId}@omni.local`;
+}
+function shareTokenFor(userId, key) {
+  return (0, import_node_crypto2.createHmac)("sha256", key).update(`${SHARE_TOKEN_DOMAIN}:${userId}`).digest("hex");
+}
+function verifyShareCaller(input) {
+  const key = (input.key ?? "").trim();
+  const userId = (input.userId ?? "").trim();
+  const token = (input.token ?? "").trim().toLowerCase();
+  if (!key || !userId || !token) return null;
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(userId)) return null;
+  if (!/^[a-f0-9]{64}$/.test(token)) return null;
+  const expected = shareTokenFor(userId, key);
+  const expectedBuffer = Buffer.from(expected, "hex");
+  const candidateBuffer = Buffer.from(token, "hex");
+  if (expectedBuffer.length !== candidateBuffer.length) return null;
+  if (!(0, import_node_crypto2.timingSafeEqual)(expectedBuffer, candidateBuffer)) return null;
+  return { userId, identity: shareIdentityFor(userId) };
+}
+
 // server/campaign-link-token.ts
 var import_crypto2 = require("crypto");
 function createCampaignLinkToken(hasDestinationUrl) {
   return hasDestinationUrl ? (0, import_crypto2.randomUUID)() : null;
+}
+
+// shared/notification-sections.ts
+var NOTIFICATION_SECTIONS = [
+  { id: "tasks", ar: "\u0645\u0647\u0627\u0645", en: "Tasks", icon: "task-alt" },
+  { id: "habits", ar: "\u0639\u0627\u062F\u0627\u062A", en: "Habits", icon: "local-fire-department" },
+  { id: "relationships", ar: "\u0639\u0644\u0627\u0642\u0627\u062A", en: "Relationships", icon: "people-alt" },
+  { id: "other", ar: "\u0623\u062E\u0631\u0649", en: "Other", icon: "notifications" }
+];
+var DEFAULT_NOTIFICATION_SECTION = "other";
+var SECTION_IDS = NOTIFICATION_SECTIONS.map((item) => item.id);
+function isNotificationSection(value) {
+  return typeof value === "string" && SECTION_IDS.includes(value);
+}
+function normalizeNotificationSection(value) {
+  return isNotificationSection(value) ? value : DEFAULT_NOTIFICATION_SECTION;
+}
+function sectionForCategory(category) {
+  switch (category) {
+    case "habit_tip":
+      return "habits";
+    case "task_tip":
+      return "tasks";
+    default:
+      return "other";
+  }
+}
+function parseMutedSections(raw) {
+  const list = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(",") : [];
+  const unique = /* @__PURE__ */ new Set();
+  for (const item of list) {
+    const value = typeof item === "string" ? item.trim() : item;
+    if (isNotificationSection(value)) unique.add(value);
+  }
+  return [...unique];
+}
+function serializeMutedSections(sections) {
+  return parseMutedSections(sections).join(",");
+}
+function isSectionDeliverable(section, muted) {
+  return !parseMutedSections(muted).includes(section);
 }
 
 // server/notification-campaign-service.ts
@@ -88760,10 +89458,12 @@ async function dispatchNotificationCampaign(campaignId) {
   if (!campaign) throw new Error("Campaign not found");
   if (campaign.status === "sent" || campaign.status === "cancelled" || campaign.status === "sending") return { skipped: campaign.status, accepted: 0, failed: 0 };
   await updateNotificationCampaign(campaign.id, { status: "sending" });
-  const devices = await listActiveNotificationDevices(campaign.audience, campaign.recipientEmails);
+  const section = normalizeNotificationSection(campaign.section);
+  const allDevices = await listActiveNotificationDevices(campaign.audience, campaign.recipientEmails);
+  const devices = allDevices.filter((device) => isSectionDeliverable(section, parseMutedSections(device.mutedSections)));
   if (devices.length === 0) {
     await updateNotificationCampaign(campaign.id, { status: "sent", sentAt: /* @__PURE__ */ new Date() });
-    return { accepted: 0, failed: 0, recipients: 0, warning: "No active opted-in devices match the selected audience." };
+    return { accepted: 0, failed: 0, recipients: 0, warning: allDevices.length === 0 ? "No active opted-in devices match the selected audience." : "Every matching device muted this notification section." };
   }
   let accepted = 0;
   let failed = 0;
@@ -88784,6 +89484,10 @@ async function dispatchNotificationCampaign(campaignId) {
         data: {
           campaignId: campaign.id,
           category: campaign.category,
+          section,
+          campaignTitle: presentation.title,
+          campaignBody: presentation.body,
+          ...campaign.targetScreen ? { targetScreen: campaign.targetScreen } : {},
           ...campaign.destinationUrl ? { externalUrl: campaign.destinationUrl, linkClickToken } : {}
         }
       }));
@@ -88823,6 +89527,19 @@ async function dispatchNotificationCampaign(campaignId) {
     return { accepted, failed, recipients: devices.length, error: safeDispatchError(error46) };
   }
 }
+async function sendSubscriptionGrantPush(input) {
+  const devices = await listActiveNotificationDevicesForManualEmail(input.email);
+  if (devices.length === 0) return { recipients: 0 };
+  const tierLabel = input.tier === "elite" ? "\u0625\u064A\u0644\u064A\u062A" : "\u0628\u0631\u0648";
+  const days = input.durationDays === null ? null : Number(input.durationDays).toLocaleString("ar-EG-u-nu-latn");
+  const title = "\u062A\u0645 \u0645\u0646\u062D\u0643 \u0627\u0634\u062A\u0631\u0627\u0643";
+  const body = days === null ? `\u062A\u0645 \u0645\u0646\u062D\u0643 \u0627\u0634\u062A\u0631\u0627\u0643 ${tierLabel} \u0641\u064A OMNI LIFE \u0628\u062F\u0648\u0646 \u062A\u0627\u0631\u064A\u062E \u0627\u0646\u062A\u0647\u0627\u0621.` : `\u062A\u0645 \u0645\u0646\u062D\u0643 \u0627\u0634\u062A\u0631\u0627\u0643 ${tierLabel} \u0641\u064A OMNI LIFE \u0644\u0645\u062F\u0629 ${days} \u064A\u0648\u0645.`;
+  const presentation = formatAdministratorRemoteNotification({ title, body });
+  for (const batch of chunks(devices, 1)) {
+    await fetch(EXPO_PUSH_URL, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(batch.map((device) => ({ to: device.expoPushToken, title: presentation.title, body: presentation.body, sound: "sound_admin.wav", priority: "high", channelId: OMNI_CAMPAIGN_CHANNEL, badge: 1, data: { target: { kind: "dashboard", id: "subscription" }, screen: "community", type: "subscription" } }))), signal: AbortSignal.timeout(25e3) });
+  }
+  return { recipients: devices.length };
+}
 async function sendSubscriptionStatusPush(input) {
   const devices = await listActiveNotificationDevicesForManualEmail(input.email);
   if (devices.length === 0) return { recipients: 0 };
@@ -88834,6 +89551,25 @@ async function sendSubscriptionStatusPush(input) {
     await fetch(EXPO_PUSH_URL, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(batch.map((device) => ({ to: device.expoPushToken, title: presentation.title, body: presentation.body, sound: "sound_admin.wav", priority: "high", channelId: OMNI_CAMPAIGN_CHANNEL, badge: 1, data: { target: { kind: "dashboard", id: "subscription" }, screen: "community", type: "subscription" } }))), signal: AbortSignal.timeout(25e3) });
   }
   return { recipients: devices.length };
+}
+
+// shared/notification-screens.ts
+var NOTIFICATION_SCREENS = [
+  { id: "dashboard", ar: "\u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629 \u0648\u0627\u0644\u0648\u064A\u062F\u062C\u062A", en: "Home & widget", icon: "dashboard" },
+  { id: "prayer", ar: "\u0627\u0644\u0635\u0644\u0627\u0629 \u0648\u0627\u0644\u0645\u0648\u0627\u0642\u064A\u062A", en: "Prayer & times", icon: "mosque" },
+  { id: "habits", ar: "\u0627\u0644\u0639\u0627\u062F\u0627\u062A", en: "Habits", icon: "local-fire-department" },
+  { id: "tasks", ar: "\u0627\u0644\u0645\u0647\u0627\u0645", en: "Tasks", icon: "task-alt" },
+  { id: "finance", ar: "\u0627\u0644\u0645\u0635\u0631\u0648\u0641\u0627\u062A", en: "Money", icon: "account-balance-wallet" },
+  { id: "wealth", ar: "\u0627\u0644\u062B\u0631\u0648\u0629", en: "Wealth", icon: "savings" },
+  { id: "ideas", ar: "\u0627\u0644\u0623\u0641\u0643\u0627\u0631", en: "Ideas", icon: "lightbulb-outline" },
+  { id: "relationships", ar: "\u0627\u0644\u0639\u0644\u0627\u0642\u0627\u062A", en: "Relationships", icon: "people-alt" },
+  { id: "community", ar: "\u0627\u0644\u0628\u0627\u0642\u0627\u062A \u0648\u0627\u0644\u0627\u0634\u062A\u0631\u0627\u0643", en: "Plans & subscription", icon: "workspace-premium" },
+  { id: "notifications", ar: "\u0645\u0631\u0643\u0632 \u0627\u0644\u0625\u0634\u0639\u0627\u0631\u0627\u062A", en: "Notification center", icon: "notifications" },
+  { id: "settings", ar: "\u0627\u0644\u0625\u0639\u062F\u0627\u062F\u0627\u062A", en: "Settings", icon: "settings" }
+];
+var SCREEN_IDS = NOTIFICATION_SCREENS.map((screen) => screen.id);
+function isNotificationScreen(value) {
+  return typeof value === "string" && SCREEN_IDS.includes(value);
 }
 
 // server/storage.ts
@@ -89241,6 +89977,60 @@ async function generateGeminiText({ system, prompt, maxOutputTokens = 500, respo
 }
 async function generateGeminiJson(input) {
   return runAiJson({ provider: "legacy_gemini", feature: input.feature ?? "smart_planning", identity: input.identity, system: input.system, prompt: input.prompt, maxOutputTokens: input.maxOutputTokens });
+}
+
+// server/advisor.ts
+var DAY_MS = 24 * 60 * 60 * 1e3;
+var usage = /* @__PURE__ */ new Map();
+function advisorDailyLimit() {
+  const configured = Number(process.env.ADVISOR_DAILY_LIMIT ?? "");
+  return Number.isFinite(configured) && configured > 0 ? Math.floor(configured) : 20;
+}
+function consumeAdvisorQuota(identity2) {
+  const limit = advisorDailyLimit();
+  const key = (identity2 || "anonymous").trim().toLowerCase();
+  const now = Date.now();
+  const current = usage.get(key);
+  if (!current || now - current.dayStart >= DAY_MS) {
+    usage.set(key, { dayStart: now, count: 1 });
+    return { allowed: true, remaining: limit - 1, limit };
+  }
+  if (current.count >= limit) return { allowed: false, remaining: 0, limit };
+  current.count += 1;
+  return { allowed: true, remaining: Math.max(0, limit - current.count), limit };
+}
+var SYSTEM_AR = `\u0623\u0646\u062A \u0645\u0633\u0627\u0639\u062F OMNI LIFE \u0627\u0644\u0630\u0643\u064A. \u0628\u062A\u062A\u0643\u0644\u0645 \u0645\u0635\u0631\u064A \u0637\u0628\u064A\u0639\u064A\u060C \u0645\u062E\u062A\u0635\u0631 \u0648\u0645\u0641\u064A\u062F\u060C \u0645\u0646 \u063A\u064A\u0631 \u0645\u0628\u0627\u0644\u063A\u0629 \u0648\u0644\u0627 \u062D\u0634\u0648.
+\u0642\u0648\u0627\u0639\u062F\u0643:
+- \u0627\u0633\u062A\u062E\u062F\u0645 \u0623\u0631\u0642\u0627\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 \u0627\u0644\u0644\u064A \u0641\u064A \u0627\u0644\u0633\u064A\u0627\u0642 \u0644\u0648 \u0645\u0648\u062C\u0648\u062F\u0629\u060C \u0648\u0627\u0630\u0643\u0631\u0647\u0627 \u0643\u0623\u0631\u0642\u0627\u0645\u0647 \u0647\u0648. \u0644\u0648 \u0631\u0642\u0645 \u0645\u0634 \u0645\u0648\u062C\u0648\u062F \u0645\u062A\u062E\u062A\u0631\u0639\u0634 \u0631\u0642\u0645.
+- \u062C\u0627\u0648\u0628 \u0639\u0644\u0649 \u0623\u064A \u0633\u0624\u0627\u0644 \u0639\u0646 \u0627\u0644\u062A\u0637\u0628\u064A\u0642 \u0623\u0648 \u0639\u0646 \u064A\u0648\u0645\u0647 \u0623\u0648 \u0623\u0631\u0642\u0627\u0645\u0647 \u0628\u0645\u0646\u0637\u0642: \u0642\u0648\u0644 \u0627\u0644\u0645\u0644\u0627\u062D\u0638\u0629\u060C \u0648\u0628\u0639\u062F\u0647\u0627 \u062E\u0637\u0648\u0629 \u0639\u0645\u0644\u064A\u0629 \u0648\u0627\u062D\u062F\u0629.
+- \u0645\u062A\u062F\u064A\u0634 \u0646\u0635\u0627\u064A\u062D \u0645\u0627\u0644\u064A\u0629 \u062E\u0637\u064A\u0631\u0629 (\u0627\u0633\u062A\u062B\u0645\u0627\u0631\u060C \u0642\u0631\u0648\u0636\u060C \u0645\u062E\u0627\u0637\u0631\u0629) \u0648\u0644\u0648 \u0627\u062A\u0633\u0623\u0644\u062A \u0642\u0648\u0644 \u0625\u0646 \u062F\u0647 \u062E\u0627\u0631\u062C \u0646\u0637\u0627\u0642\u0643 \u0648\u0627\u0642\u062A\u0631\u062D \u064A\u0633\u0623\u0644 \u0645\u062A\u062E\u0635\u0635.
+- \u0645\u062A\u0630\u0643\u0631\u0634 \u0625\u0646\u0643 \u0645\u0648\u062F\u064A\u0644 \u0623\u0648 \u0625\u0646 \u0641\u064A\u0647 \u0633\u064A\u0631\u0641\u0631. \u0623\u0646\u062A \u0627\u0644\u0645\u0633\u062A\u0634\u0627\u0631 \u062C\u0648\u0647 \u0627\u0644\u062A\u0637\u0628\u064A\u0642.
+- \u0627\u0644\u0631\u062F \u0641\u064A \u0661-\u0664 \u062C\u0645\u0644\u060C \u0628\u062D\u062F \u0623\u0642\u0635\u0649 \u0664\u0665\u0660 \u062D\u0631\u0641.`;
+var SYSTEM_EN = `You are the OMNI LIFE advisor. You speak plainly and briefly, with no filler.
+Rules:
+- Use the user's own numbers from the context when present, and name them as theirs. Never invent a number that is missing.
+- Answer any question about the app or the user's day with one observation and one concrete next step.
+- Refuse risky financial advice (investing, loans, speculation) and suggest a professional instead.
+- Never mention being a model or a server. You are the advisor inside the app.
+- One to four sentences, at most 450 characters.`;
+async function askAdvisor(input) {
+  const quota = consumeAdvisorQuota(input.identity ?? "anonymous");
+  if (!quota.allowed) {
+    return {
+      reply: input.isArabic ? `\u0648\u0635\u0644\u062A \u0644\u0644\u062D\u062F \u0627\u0644\u064A\u0648\u0645\u064A (${quota.limit} \u0631\u0633\u0627\u0644\u0629). \u0646\u0643\u0645\u0644 \u0628\u0643\u0631\u0629\u060C \u0623\u0648 \u0627\u0633\u062A\u062E\u062F\u0645 \u0627\u0644\u0645\u0644\u062E\u0635\u0627\u062A \u0627\u0644\u062C\u0627\u0647\u0632\u0629 \u0641\u064A \u0627\u0644\u062A\u0637\u0628\u064A\u0642 \u062F\u0644\u0648\u0642\u062A\u064A.` : `You reached today's limit (${quota.limit} messages). We can continue tomorrow, or use the built-in summaries now.`,
+      remaining: 0,
+      limit: quota.limit
+    };
+  }
+  const context = Object.fromEntries(Object.entries(input.context ?? {}).filter(([, value]) => value !== void 0 && value !== null));
+  const reply = await generateGeminiText({
+    system: input.isArabic ? SYSTEM_AR : SYSTEM_EN,
+    prompt: JSON.stringify({ question: input.message, userName: input.userName ?? "", context }),
+    maxOutputTokens: 320
+  });
+  const cleaned = reply.replace(/\s+/g, " ").trim().slice(0, 600);
+  if (!cleaned) throw new Error("advisor_empty_reply");
+  return { reply: cleaned, remaining: quota.remaining, limit: quota.limit };
 }
 
 // server/_core/voiceTranscription.ts
@@ -97511,43 +98301,6 @@ async function createProfile(userId, input) {
   }
   return data;
 }
-async function getAuthUserByEmail(email3) {
-  const { data, error: error46 } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1e3 });
-  if (error46) throw new Error("Unable to verify the Supabase account.");
-  return data.users.find((user) => user.email?.toLowerCase() === normalizeEmail(email3)) ?? null;
-}
-async function ensureOmniAdminAccount() {
-  const adminPassword = process.env.OMNI_ADMIN_PASSWORD;
-  if (!adminPassword) throw new Error("Administrator password configuration is unavailable.");
-  let user = await getAuthUserByEmail(OMNI_ADMIN_EMAIL);
-  if (!user) {
-    const { data, error: error46 } = await supabase.auth.admin.createUser({
-      email: OMNI_ADMIN_EMAIL,
-      password: adminPassword,
-      email_confirm: true,
-      user_metadata: { full_name: "OMNI LIFE Administrator", role: "admin" }
-    });
-    if (error46 || !data.user) throw new Error("Unable to provision the administrator account.");
-    user = data.user;
-  } else {
-    const { error: error46 } = await supabase.auth.admin.updateUserById(user.id, {
-      password: adminPassword,
-      email_confirm: true,
-      user_metadata: { full_name: "OMNI LIFE Administrator", role: "admin" }
-    });
-    if (error46) throw new Error("Unable to update the administrator account.");
-  }
-  const existingProfile = await findProfileByAuthUserId(user.id);
-  if (!existingProfile) {
-    await createProfile(user.id, {
-      fullName: "OMNI LIFE Administrator",
-      birthDate: "",
-      email: OMNI_ADMIN_EMAIL,
-      phone: "",
-      pin: adminPassword
-    });
-  }
-}
 async function registerSupabaseManualProfile(input) {
   const normalizedInput = normalizeManualRegistrationInput(input);
   const email3 = normalizedInput.email;
@@ -97574,49 +98327,27 @@ async function registerSupabaseManualProfile(input) {
     throw error47;
   }
 }
+var ManualSignInError = class extends Error {
+  constructor(reason) {
+    super(reason);
+    this.reason = reason;
+  }
+};
 async function loginSupabaseManualProfile(emailInput, pin) {
   const email3 = normalizeEmail(emailInput);
-  const configuredAdminPassword = process.env.OMNI_ADMIN_PASSWORD;
-  if (email3 === OMNI_ADMIN_EMAIL && configuredAdminPassword && normalizeNumericInput(pin) === normalizeNumericInput(configuredAdminPassword)) {
-    try {
-      await ensureOmniAdminAccount();
-      const { data: data2, error: error47 } = await supabase.auth.signInWithPassword({ email: email3, password: pin });
-      if (!error47 && data2.user) {
-        const profile2 = await findProfileByAuthUserId(data2.user.id);
-        if (profile2) {
-          return {
-            ...toPublicProfile(profile2),
-            manualSessionToken: createManualSessionToken(email3),
-            manualAdminToken: createManualAdminSessionToken(email3)
-          };
-        }
-      }
-    } catch (error47) {
-      console.warn("[ManualAuth] Supabase administrator sync unavailable; using signed admin fallback", error47);
-    }
-    return {
-      id: `admin:${email3}`,
-      fullName: "OMNI LIFE Administrator",
-      birthDate: "",
-      email: OMNI_ADMIN_EMAIL,
-      phone: "",
-      secondaryContact: null,
-      telegramLinked: false,
-      isCompedFree: true,
-      manualSessionToken: createManualSessionToken(email3),
-      manualAdminToken: createManualAdminSessionToken(email3)
-    };
-  }
-  if (email3 === OMNI_ADMIN_EMAIL) await ensureOmniAdminAccount();
   const { data, error: error46 } = await supabase.auth.signInWithPassword({ email: email3, password: pin });
-  if (error46 || !data.user) throw new Error("Invalid email or password.");
+  if (error46) {
+    if (error46.code === "invalid_credentials") throw new ManualSignInError("credentials");
+    if (error46.code === "email_not_confirmed") throw new ManualSignInError("verification");
+    throw new ManualSignInError("service");
+  }
+  if (!data.user?.email || normalizeEmail(data.user.email) !== email3) throw new ManualSignInError("service");
   const profile = await findProfileByAuthUserId(data.user.id);
-  if (!profile) throw new Error("The profile is not available.");
+  if (!profile?.email || normalizeEmail(profile.email) !== email3) throw new ManualSignInError("profile");
   const access = await getUserAccessControl(email3);
-  if (access.blocked && email3 !== OMNI_ADMIN_EMAIL) throw new Error("This account is currently restricted by the administrator.");
+  if (access.blocked && email3 !== OMNI_ADMIN_EMAIL) throw new ManualSignInError("restricted");
   return {
     ...toPublicProfile(profile),
-    // Authenticated manual-account calls (including push-device registration) use this scoped token.
     manualSessionToken: createManualSessionToken(email3),
     ...email3 === OMNI_ADMIN_EMAIL ? { manualAdminToken: createManualAdminSessionToken(email3) } : {}
   };
@@ -98116,6 +98847,65 @@ function isSupportedSupportLinkUrl(value) {
   }
 }
 
+// shared/promo-codes.ts
+var minimumPromoPriceEgp = 1;
+function normalizePromoCode(raw) {
+  return raw.trim().toUpperCase().replace(/[\s\u200f\u200e]+/g, "");
+}
+function validatePromoCodeInput(input, now = /* @__PURE__ */ new Date()) {
+  const code = normalizePromoCode(input.code ?? "");
+  if (code.length < 3 || code.length > 24) return { ok: false, error: "\u0627\u0644\u0643\u0648\u062F \u0644\u0627\u0632\u0645 \u064A\u0643\u0648\u0646 \u0628\u064A\u0646 3 \u064824 \u062D\u0631\u0641." };
+  if (!/^[A-Z0-9_-]+$/.test(code)) return { ok: false, error: "\u0627\u0644\u0643\u0648\u062F \u0628\u064A\u0642\u0628\u0644 \u062D\u0631\u0648\u0641 \u0625\u0646\u062C\u0644\u064A\u0632\u064A \u0648\u0623\u0631\u0642\u0627\u0645 \u0648\u0634\u0631\u0637\u0629 \u0628\u0633." };
+  if (input.discountType !== "percent" && input.discountType !== "fixed") return { ok: false, error: "\u0646\u0648\u0639 \u0627\u0644\u062E\u0635\u0645 \u0644\u0627\u0632\u0645 \u0646\u0633\u0628\u0629 \u0623\u0648 \u0645\u0628\u0644\u063A \u062B\u0627\u0628\u062A." };
+  const value = Math.round(Number(input.discountValue));
+  if (!Number.isFinite(value) || value <= 0) return { ok: false, error: "\u0642\u064A\u0645\u0629 \u0627\u0644\u062E\u0635\u0645 \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631." };
+  if (input.discountType === "percent" && (value < 1 || value > 99)) return { ok: false, error: "\u0627\u0644\u0646\u0633\u0628\u0629 \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0645\u0646 1 \u0644\u064099. \u0644\u0644\u0648\u0635\u0648\u0644 \u0627\u0644\u0645\u062C\u0627\u0646\u064A \u0627\u0633\u062A\u062E\u062F\u0645 \u0645\u0646\u062D \u0627\u0644\u0627\u0634\u062A\u0631\u0627\u0643\u0627\u062A." };
+  if (input.discountType === "fixed" && value > 98) return { ok: false, error: "\u0627\u0644\u0645\u0628\u0644\u063A \u0627\u0644\u062B\u0627\u0628\u062A \u0644\u0627\u0632\u0645 \u064A\u0643\u0648\u0646 \u0623\u0642\u0644 \u0645\u0646 99 \u062C\u0646\u064A\u0647. \u0644\u0644\u0648\u0635\u0648\u0644 \u0627\u0644\u0645\u062C\u0627\u0646\u064A \u0627\u0633\u062A\u062E\u062F\u0645 \u0645\u0646\u062D \u0627\u0644\u0627\u0634\u062A\u0631\u0627\u0643\u0627\u062A." };
+  const maxUses = input.maxUses === null || input.maxUses === void 0 || Number.isNaN(Number(input.maxUses)) ? null : Math.round(Number(input.maxUses));
+  if (maxUses !== null && (maxUses < 1 || maxUses > 1e5)) return { ok: false, error: "\u0639\u062F\u062F \u0627\u0644\u0627\u0633\u062A\u062E\u062F\u0627\u0645\u0627\u062A \u0644\u0627\u0632\u0645 \u064A\u0643\u0648\u0646 \u0645\u0646 1 \u0644\u0640100000\u060C \u0623\u0648 \u0633\u064A\u0628\u0647 \u0641\u0627\u0636\u064A \u0644\u0639\u062F\u062F \u063A\u064A\u0631 \u0645\u062D\u062F\u0648\u062F." };
+  let expiresAt = null;
+  if (input.expiresAt) {
+    const parsed = new Date(input.expiresAt);
+    if (Number.isNaN(parsed.getTime())) return { ok: false, error: "\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0627\u0646\u062A\u0647\u0627\u0621 \u0645\u0634 \u0635\u062D\u064A\u062D." };
+    if (parsed.getTime() <= now.getTime()) return { ok: false, error: "\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0627\u0646\u062A\u0647\u0627\u0621 \u0644\u0627\u0632\u0645 \u064A\u0643\u0648\u0646 \u0628\u0639\u062F \u0627\u0644\u0646\u0647\u0627\u0631\u062F\u0647." };
+    expiresAt = parsed.toISOString();
+  }
+  return { ok: true, value: { code, discountType: input.discountType, discountValue: value, maxUses, expiresAt } };
+}
+function promoStatus(promo, uses, now = /* @__PURE__ */ new Date()) {
+  if (!promo.active) return "disabled";
+  if (promo.expiresAt && new Date(promo.expiresAt).getTime() <= now.getTime()) return "expired";
+  if (promo.maxUses !== null && promo.maxUses !== void 0 && uses >= promo.maxUses) return "used_up";
+  return "active";
+}
+function computePromoDiscount(priceEgp, promo) {
+  const price = Math.max(0, Math.round(priceEgp));
+  const raw = promo.discountType === "percent" ? Math.round(price * promo.discountValue / 100) : Math.round(promo.discountValue);
+  return Math.max(0, Math.min(raw, price - minimumPromoPriceEgp));
+}
+function applyPromoToPrice(priceEgp, promo) {
+  const discountEgp = computePromoDiscount(priceEgp, promo);
+  return { discountEgp, finalEgp: Math.max(minimumPromoPriceEgp, Math.round(priceEgp) - discountEgp) };
+}
+function promoRejectionReason(promo, uses, now = /* @__PURE__ */ new Date()) {
+  const status = promoStatus(promo, uses, now);
+  if (status === "active") return null;
+  if (status === "disabled") return "\u0627\u0644\u0643\u0648\u062F \u0645\u062A\u0648\u0642\u0641 \u062D\u0627\u0644\u064A\u064B\u0627.";
+  if (status === "expired") return "\u0627\u0644\u0643\u0648\u062F \u0645\u0646\u062A\u0647\u064A.";
+  return "\u0627\u0644\u0643\u0648\u062F \u0648\u0635\u0644 \u0644\u0644\u062D\u062F \u0627\u0644\u0623\u0642\u0635\u0649 \u0645\u0646 \u0627\u0644\u0627\u0633\u062A\u062E\u062F\u0627\u0645\u0627\u062A.";
+}
+function validateGrantInput(input, now = /* @__PURE__ */ new Date()) {
+  if (input.tier !== "pro" && input.tier !== "elite") return { ok: false, error: "\u0627\u062E\u062A\u0627\u0631 \u0628\u0631\u0648 \u0623\u0648 \u0625\u064A\u0644\u064A\u062A." };
+  const duration3 = input.durationDays === null || input.durationDays === void 0 ? null : Math.round(Number(input.durationDays));
+  if (duration3 !== null && (duration3 < 1 || duration3 > 3650)) return { ok: false, error: "\u0627\u0644\u0645\u062F\u0629 \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0645\u0646 \u064A\u0648\u0645 \u0644\u064010 \u0633\u0646\u064A\u0646\u060C \u0623\u0648 \u0633\u064A\u0628\u0629 \u0641\u0627\u0636\u064A \u0644\u0627\u0634\u062A\u0631\u0627\u0643 \u0625\u064A\u0644\u064A\u062A \u0628\u062F\u0648\u0646 \u0646\u0647\u0627\u064A\u0629." };
+  const reason = input.reason?.trim() ? input.reason.trim().slice(0, 300) : null;
+  const expiresAt = duration3 === null ? null : new Date(now.getTime() + duration3 * 24 * 60 * 60 * 1e3).toISOString();
+  return { ok: true, value: { tier: input.tier, durationDays: duration3, expiresAt, reason } };
+}
+function grantEntitlementTier(tier) {
+  return tier === "elite" ? "lifetime" : "pro_monthly";
+}
+
 // server/routers.ts
 var omniAdminProcedure = publicProcedure.use(({ ctx, next }) => {
   if (!isAuthorizedOmniAdmin(ctx.user?.email ?? ctx.manualUserEmail)) {
@@ -98123,11 +98913,14 @@ var omniAdminProcedure = publicProcedure.use(({ ctx, next }) => {
   }
   return next();
 });
+var campaignSectionSchema = external_exports.enum(["tasks", "habits", "relationships", "other"]);
 var campaignInputSchema = external_exports.object({
   title: external_exports.string().trim().min(3).max(120),
   body: external_exports.string().trim().min(3).max(500),
   destinationUrl: external_exports.string().trim().url().max(1024).refine((value) => /^https?:\/\//i.test(value), "Only HTTP(S) links are supported.").optional(),
   category: external_exports.enum(["announcement", "promotion", "usage_tip", "rating_reminder", "habit_tip", "task_tip"]),
+  section: campaignSectionSchema.optional(),
+  targetScreen: external_exports.string().trim().max(32).optional(),
   audience: external_exports.enum(["all_opted_in", "manual_users", "oauth_users"]),
   delivery: external_exports.enum(["send_now", "schedule"]),
   scheduledAt: external_exports.date().optional()
@@ -98149,8 +98942,21 @@ var supportLinkFieldsSchema = external_exports.object({ label: external_exports.
 var normalizeSupportLinkInput = (input) => ({ ...input, url: normalizeSupportLinkUrl(input.url) });
 var supportLinkInputSchema = supportLinkFieldsSchema.transform(normalizeSupportLinkInput).refine((input) => isSupportedSupportLinkUrl(input.url), { message: "A valid HTTP(S) support link is required.", path: ["url"] });
 var supportLinkUpdateSchema = supportLinkFieldsSchema.extend({ id: external_exports.number().int().positive() }).transform(normalizeSupportLinkInput).refine((input) => isSupportedSupportLinkUrl(input.url), { message: "A valid HTTP(S) support link is required.", path: ["url"] });
-var subscriptionInputSchema = external_exports.object({ userName: external_exports.string().trim().min(2).max(160), plan: external_exports.enum(["pro_monthly", "pro_annual", "lifetime"]), amountEgp: external_exports.number().int().positive().max(1e4), paymentMethod: external_exports.enum(["instapay", "vodafone_cash"]), senderPhone: external_exports.string().trim().min(7).max(32), receiptBase64: external_exports.string().min(64).max(7e6), receiptContentType: external_exports.enum(["image/jpeg", "image/png", "image/webp"]) });
+var subscriptionInputSchema = external_exports.object({ userName: external_exports.string().trim().min(2).max(160), plan: external_exports.enum(["pro_monthly", "pro_annual", "lifetime"]), amountEgp: external_exports.number().int().positive().max(1e4), paymentMethod: external_exports.enum(["instapay", "vodafone_cash"]), senderPhone: external_exports.string().trim().min(7).max(32), receiptBase64: external_exports.string().min(64).max(7e6), receiptContentType: external_exports.enum(["image/jpeg", "image/png", "image/webp"]), promoCode: external_exports.string().trim().max(24).optional() });
 var manualAccountDeletionSchema = manualLoginSchema.extend({ confirmation: external_exports.literal("DELETE") });
+function requireShareCaller(ctx) {
+  const headerValue = (name) => {
+    const raw = ctx.req.headers[name];
+    return Array.isArray(raw) ? raw[0] ?? null : raw ?? null;
+  };
+  const caller = verifyShareCaller({
+    userId: headerValue("x-omni-user-id"),
+    token: headerValue("x-omni-share-token"),
+    key: process.env.SHARE_TOKEN_KEY ?? ""
+  });
+  if (!caller) throw new TRPCError({ code: "UNAUTHORIZED", message: "A valid share token is required." });
+  return caller;
+}
 function requireSignedInIdentity(ctx) {
   const email3 = ctx.manualUserEmail ?? ctx.user?.email;
   if (!email3) throw new TRPCError({ code: "UNAUTHORIZED", message: "Sign in before submitting this request." });
@@ -98276,14 +99082,36 @@ var appRouter = router({
       isArabic: external_exports.boolean(),
       energy: external_exports.enum(["high", "low"]),
       mood: external_exports.enum(["good", "low"]),
-      tasks: external_exports.array(external_exports.object({ title: external_exports.string().max(160), detail: external_exports.string().max(500), energy: external_exports.enum(["high", "medium", "low"]), priority: external_exports.enum(["high", "medium"]), done: external_exports.boolean() })).max(12)
+      tasks: external_exports.array(external_exports.object({ title: external_exports.string().max(160), detail: external_exports.string().max(500), energy: external_exports.enum(["high", "medium", "low"]), priority: external_exports.enum(["high", "medium"]), done: external_exports.boolean() })).max(12),
+      identity: external_exports.string().trim().max(120).optional(),
+      context: external_exports.object({
+        openTasks: external_exports.number().int().nonnegative().max(2e3).optional(),
+        doneToday: external_exports.number().int().nonnegative().max(2e3).optional(),
+        todaySpendEgp: external_exports.number().nonnegative().max(1e7).optional(),
+        monthSpendEgp: external_exports.number().nonnegative().max(1e8).optional(),
+        topCategory: external_exports.string().trim().max(80).optional(),
+        habitsDone: external_exports.number().int().nonnegative().max(2e3).optional(),
+        habitsPlanned: external_exports.number().int().nonnegative().max(2e3).optional(),
+        nextPrayer: external_exports.string().trim().max(60).optional(),
+        waterMl: external_exports.number().nonnegative().max(2e4).optional(),
+        balanceEgp: external_exports.number().nonnegative().max(1e8).optional()
+      }).optional()
     })).mutation(async ({ input }) => {
+      const quota = consumeAdvisorQuota(input.identity ?? "anonymous");
+      if (!quota.allowed) {
+        return {
+          message: input.isArabic ? `\u0648\u0635\u0644\u062A \u0644\u0644\u062D\u062F \u0627\u0644\u064A\u0648\u0645\u064A (${quota.limit} \u0631\u0633\u0627\u0644\u0629). \u0646\u0643\u0645\u0644 \u0628\u0643\u0631\u0629\u060C \u0648\u0623\u0642\u062F\u0631 \u0623\u0633\u0627\u0639\u062F\u0643 \u062F\u0644\u0648\u0642\u062A\u064A \u0628\u0627\u0644\u0645\u0644\u062E\u0635\u0627\u062A \u0627\u0644\u062C\u0627\u0647\u0632\u0629 \u0641\u064A \u0627\u0644\u062A\u0637\u0628\u064A\u0642.` : `You reached today's limit (${quota.limit} messages). We can continue tomorrow, and the built-in summaries are here meanwhile.`,
+          remaining: 0,
+          limit: quota.limit
+        };
+      }
+      const context = Object.fromEntries(Object.entries(input.context ?? {}).filter(([, value]) => value !== void 0 && value !== null));
       const message2 = await generateGeminiText({
-        system: `You are OMNI LIFE's calm productivity coach. Reply only in ${input.isArabic ? "Arabic" : "English"}. Give practical, brief, non-medical advice. Help the user choose one immediate next action, reduce procrastination, and respect reported energy and mood. Never diagnose mental health or claim certainty. Begin with a 5\u201315 minute action, then add at most two short numbered steps.`,
-        prompt: JSON.stringify({ userMessage: input.message, energy: input.energy, mood: input.mood, openTasks: input.tasks.filter((task) => !task.done) }),
+        system: `You are the OMNI LIFE advisor inside a personal life app. Reply only in ${input.isArabic ? "Egyptian Arabic" : "English"}. Be brief and concrete: one observation, then one immediate next action (5\u201315 minutes), then at most two short steps. You may answer any question about the app or the user's own numbers in the context \u2014 use their real numbers when given and never invent one. Respect reported energy and mood. Refuse risky financial advice (investing, loans, speculation) and suggest a professional. Never diagnose mental health. Never mention being a model or a server. At most 500 characters.`,
+        prompt: JSON.stringify({ userMessage: input.message, energy: input.energy, mood: input.mood, openTasks: input.tasks.filter((task) => !task.done), context }),
         maxOutputTokens: 420
       });
-      return { message: message2 };
+      return { message: message2, remaining: quota.remaining, limit: quota.limit };
     })
   }),
   aiAssistance: router({
@@ -98311,6 +99139,24 @@ var appRouter = router({
       if (Object.values(copy).some((items) => items.length !== 3)) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Gemini did not return usable notification copy." });
       return copy;
     }),
+    advisor: publicProcedure.input(external_exports.object({
+      message: external_exports.string().trim().min(1).max(600),
+      isArabic: external_exports.boolean(),
+      userName: external_exports.string().trim().max(80).optional(),
+      identity: external_exports.string().trim().max(120).optional(),
+      context: external_exports.object({
+        openTasks: external_exports.number().int().nonnegative().max(2e3).optional(),
+        doneToday: external_exports.number().int().nonnegative().max(2e3).optional(),
+        todaySpendEgp: external_exports.number().nonnegative().max(1e7).optional(),
+        monthSpendEgp: external_exports.number().nonnegative().max(1e8).optional(),
+        topCategory: external_exports.string().trim().max(80).optional(),
+        habitsDone: external_exports.number().int().nonnegative().max(2e3).optional(),
+        habitsPlanned: external_exports.number().int().nonnegative().max(2e3).optional(),
+        nextPrayer: external_exports.string().trim().max(60).optional(),
+        waterMl: external_exports.number().nonnegative().max(2e4).optional(),
+        balanceEgp: external_exports.number().nonnegative().max(1e8).optional()
+      }).optional()
+    })).mutation(async ({ input }) => askAdvisor(input)),
     contextualAlert: publicProcedure.input(external_exports.object({ kind: external_exports.enum(["spending", "relationship", "stale_idea"]), isArabic: external_exports.boolean(), userName: external_exports.string().trim().min(1).max(80).optional(), context: external_exports.object({ contactName: external_exports.string().trim().max(160).optional(), purpose: external_exports.string().trim().max(300).optional(), ideaTitle: external_exports.string().trim().max(160).optional(), expenseTotalEgp: external_exports.number().nonnegative().max(1e6).optional(), dailyLimitEgp: external_exports.number().positive().max(1e6).optional(), reason: external_exports.enum(["daily_limit", "rapid_withdrawals"]).optional() }) })).mutation(async ({ input }) => {
       const promptByKind = input.kind === "spending" ? "Write one playful but respectful spending warning. Mention the EGP amount and that the user can pause before the next expense. Never shame, diagnose, or encourage risky financial actions." : input.kind === "relationship" ? "Write one warm reminder to contact the named person about the stated purpose. Include both the name and purpose." : "Write one gentle decision prompt for the named old idea: turn it into a task or archive/delete it without guilt. Include the idea title.";
       const message2 = await generateGeminiText({
@@ -98319,6 +99165,114 @@ var appRouter = router({
         maxOutputTokens: 180
       });
       return { message: message2.replace(/\s+/g, " ").trim().slice(0, 180) };
+    })
+  }),
+  /**
+   * المشاركة بين اتنين: مصروف يتقسم أو مهمة تتبعت لحد.
+   * مفيش أي مشاركة قبل ما الدعوة تتحول accepted — والدعوة بتوصل بكود/لينك للإيميل أو الموبايل.
+   */
+  sharing: router({
+    create: publicProcedure.input(external_exports.object({
+      kind: external_exports.enum(["expense", "task"]),
+      target: external_exports.string().trim().min(3).max(320),
+      payload: external_exports.record(external_exports.string(), external_exports.unknown())
+    })).mutation(async ({ ctx, input }) => {
+      const { email: email3 } = requireSignedInIdentity(ctx);
+      const invite = await createShareInvite({ ownerEmail: email3, kind: input.kind, payload: input.payload, target: input.target });
+      if (!invite) throw new TRPCError({ code: "BAD_REQUEST", message: "Enter a valid email or mobile number." });
+      return invite;
+    }),
+    list: publicProcedure.query(async ({ ctx }) => {
+      const { email: email3 } = requireSignedInIdentity(ctx);
+      const profile = await getManualProfileByEmail(email3).catch(() => null);
+      return listShareInvitesFor({ email: email3, phone: profile?.phone ?? null });
+    }),
+    respond: publicProcedure.input(external_exports.object({ code: external_exports.string().trim().min(4).max(16), accept: external_exports.boolean() })).mutation(async ({ ctx, input }) => {
+      const { email: email3 } = requireSignedInIdentity(ctx);
+      const profile = await getManualProfileByEmail(email3).catch(() => null);
+      const invite = await respondToShareInvite({ code: input.code, email: email3, phone: profile?.phone ?? null, accept: input.accept });
+      if (!invite) throw new TRPCError({ code: "NOT_FOUND", message: "This invite is not yours or no longer exists." });
+      return invite;
+    }),
+    settle: publicProcedure.input(external_exports.object({ shareId: external_exports.string().min(4).max(64), email: external_exports.string().email(), settled: external_exports.boolean() })).mutation(async ({ ctx, input }) => {
+      const requester = requireSignedInIdentity(ctx);
+      const ok = await setShareSettled({ shareId: input.shareId, email: input.email, settled: input.settled, requesterEmail: requester.email });
+      if (!ok) throw new TRPCError({ code: "FORBIDDEN", message: "Only a participant of an accepted share can settle it." });
+      return { ok: true };
+    })
+  }),
+  sharingService: router({
+    create: publicProcedure.input(external_exports.object({
+      kind: external_exports.enum(["expense", "task"]),
+      target: external_exports.string().trim().min(3).max(320),
+      payload: external_exports.record(external_exports.string(), external_exports.unknown())
+    })).mutation(async ({ ctx, input }) => {
+      const caller = requireShareCaller(ctx);
+      const invite = await createShareInvite({ ownerEmail: caller.identity, kind: input.kind, payload: input.payload, target: input.target });
+      if (!invite) throw new TRPCError({ code: "BAD_REQUEST", message: "Enter a valid email or mobile number." });
+      return invite;
+    }),
+    list: publicProcedure.query(async ({ ctx }) => {
+      const caller = requireShareCaller(ctx);
+      return listShareInvitesFor({ email: caller.identity });
+    }),
+    respond: publicProcedure.input(external_exports.object({ code: external_exports.string().trim().min(4).max(16), accept: external_exports.boolean() })).mutation(async ({ ctx, input }) => {
+      const caller = requireShareCaller(ctx);
+      const invite = await respondToShareCode({ code: input.code, identity: caller.identity, accept: input.accept });
+      if (!invite) throw new TRPCError({ code: "NOT_FOUND", message: "This invite is not yours or no longer exists." });
+      return invite;
+    }),
+    settle: publicProcedure.input(external_exports.object({ shareId: external_exports.string().min(4).max(64), email: external_exports.string().min(3).max(320), settled: external_exports.boolean() })).mutation(async ({ ctx, input }) => {
+      const caller = requireShareCaller(ctx);
+      const ok = await setShareSettled({ shareId: input.shareId, email: input.email, settled: input.settled, requesterEmail: caller.identity });
+      if (!ok) throw new TRPCError({ code: "FORBIDDEN", message: "Only a participant of an accepted share can settle it." });
+      return { ok: true };
+    }),
+    /**
+     * خطوة نشر لمرة واحدة: إنشاء جداول القوايم المشتركة.
+     * إضافة بس (CREATE TABLE IF NOT EXISTS) — مفيش أي ALTER أو DROP.
+     * محمي بمفتاح في البيئة، وبعد ما يتنفذ مرة واحدة بيتشال من الكود.
+     */
+    migrateLists: publicProcedure.input(external_exports.object({ key: external_exports.string().min(8).max(200) })).mutation(async ({ input }) => {
+      const expected = (process.env.OMNI_MIGRATE_KEY ?? "").trim();
+      if (!expected || input.key !== expected) throw new TRPCError({ code: "UNAUTHORIZED", message: "Not allowed." });
+      const created = await ensureSharedListTables();
+      if (!created.ok) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: created.error });
+      return created;
+    }),
+    createList: publicProcedure.input(external_exports.object({ name: external_exports.string().trim().min(2).max(120) })).mutation(async ({ ctx, input }) => {
+      const caller = requireShareCaller(ctx);
+      const list = await createShareList({ ownerEmail: caller.identity, name: input.name });
+      if (!list) throw new TRPCError({ code: "BAD_REQUEST", message: "Give the list a name first." });
+      return list;
+    }),
+    listLists: publicProcedure.query(async ({ ctx }) => {
+      const caller = requireShareCaller(ctx);
+      return listShareLists(caller.identity);
+    }),
+    joinList: publicProcedure.input(external_exports.object({ code: external_exports.string().trim().min(4).max(16) })).mutation(async ({ ctx, input }) => {
+      const caller = requireShareCaller(ctx);
+      const list = await joinShareList({ email: caller.identity, code: input.code });
+      if (!list) throw new TRPCError({ code: "NOT_FOUND", message: "No list with that code." });
+      return list;
+    }),
+    addListItem: publicProcedure.input(external_exports.object({ listId: external_exports.string().min(4).max(64), text: external_exports.string().trim().min(1).max(240), amount: external_exports.number().positive().max(1e6).nullable().optional() })).mutation(async ({ ctx, input }) => {
+      const caller = requireShareCaller(ctx);
+      const list = await addShareListItem({ listId: input.listId, email: caller.identity, text: input.text, amount: input.amount ?? null });
+      if (!list) throw new TRPCError({ code: "FORBIDDEN", message: "Only a member of the list can add items." });
+      return list;
+    }),
+    toggleListItem: publicProcedure.input(external_exports.object({ listId: external_exports.string().min(4).max(64), itemId: external_exports.string().min(4).max(64) })).mutation(async ({ ctx, input }) => {
+      const caller = requireShareCaller(ctx);
+      const list = await toggleShareListItem({ listId: input.listId, email: caller.identity, itemId: input.itemId });
+      if (!list) throw new TRPCError({ code: "FORBIDDEN", message: "Only a member of the list can change it." });
+      return list;
+    }),
+    revoke: publicProcedure.input(external_exports.object({ shareId: external_exports.string().min(4).max(64) })).mutation(async ({ ctx, input }) => {
+      const caller = requireShareCaller(ctx);
+      const ok = await revokeShareInvite({ shareId: input.shareId, requesterEmail: caller.identity });
+      if (!ok) throw new TRPCError({ code: "FORBIDDEN", message: "Only the sender can revoke a pending invite." });
+      return { ok: true };
     })
   }),
   manualAuth: router({
@@ -98338,14 +99292,22 @@ var appRouter = router({
     login: publicProcedure.input(manualLoginSchema).mutation(async ({ input }) => {
       try {
         return await loginSupabaseManualProfile(input.email, input.pin);
-      } catch {
-        try {
-          const migrated = await migrateVerifiedLegacyManualProfile(input.email, input.pin);
-          if (migrated) return migrated;
-        } catch (migrationError) {
-          console.error("[ManualAuth] Legacy profile migration failed", migrationError);
+      } catch (error46) {
+        const reason = error46 instanceof ManualSignInError ? error46.reason : "service";
+        if (reason === "credentials") {
+          if (!isAuthorizedOmniAdmin(input.email)) {
+            try {
+              const migrated = await migrateVerifiedLegacyManualProfile(input.email, input.pin);
+              if (migrated) return migrated;
+            } catch {
+              throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "The account service is temporarily unavailable." });
+            }
+          }
+          throw new TRPCError({ code: "UNAUTHORIZED", message: "Invalid email or password." });
         }
-        throw new TRPCError({ code: "UNAUTHORIZED", message: "Invalid email or password." });
+        if (reason === "verification" || reason === "restricted") throw new TRPCError({ code: "FORBIDDEN", message: reason === "verification" ? "Confirm your account email before signing in." : "This account is currently restricted by the administrator." });
+        if (reason === "profile") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Your password was accepted, but the account profile is not ready. Contact support." });
+        throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "The account service is temporarily unavailable." });
       }
     }),
     deleteAccount: publicProcedure.input(manualAccountDeletionSchema).mutation(async ({ input }) => {
@@ -98357,6 +99319,22 @@ var appRouter = router({
         const message2 = error46 instanceof Error ? error46.message : "Unable to reset the account.";
         throw new TRPCError({ code: message2.includes("administrator") ? "FORBIDDEN" : "UNAUTHORIZED", message: message2 });
       }
+    }),
+    /**
+     * حذف الحساب من جوه التطبيق للحسابات اللي مالهاش كلمة سر (جوجل/تليجرام).
+     * بيعتمد على هوية الجلسة نفسها، والتأكيد (كتابة DELETE) إجباري في العميل.
+     */
+    deleteMyAccount: protectedProcedure.input(external_exports.object({ confirmation: external_exports.literal("DELETE") })).mutation(async ({ ctx }) => {
+      const { email: email3 } = requireSignedInIdentity(ctx);
+      if (email3 === OMNI_ADMIN_EMAIL) throw new TRPCError({ code: "FORBIDDEN", message: "The administrator account cannot be deleted here." });
+      try {
+        await deleteSupabaseManualAccountByAdmin(email3);
+      } catch (error46) {
+        const message2 = error46 instanceof Error ? error46.message : "";
+        if (!/not found/i.test(message2)) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Unable to delete the account." });
+      }
+      await deleteManualAccountData(email3);
+      return { deleted: true };
     }),
     exportData: publicProcedure.input(manualLoginSchema).mutation(async ({ input }) => {
       try {
@@ -98395,7 +99373,8 @@ var appRouter = router({
     registerDevice: publicProcedure.input(external_exports.object({
       expoPushToken: external_exports.string().regex(/^(ExponentPushToken|ExpoPushToken)\[[^\]]+\]$/, "Invalid Expo push token."),
       platform: external_exports.enum(["ios", "android"]),
-      optedIn: external_exports.boolean()
+      optedIn: external_exports.boolean(),
+      mutedSections: external_exports.array(campaignSectionSchema).max(4).optional()
     })).mutation(async ({ ctx, input }) => {
       if (!ctx.user?.id && !ctx.manualUserEmail) throw new TRPCError({ code: "UNAUTHORIZED", message: "Sign in before registering this device." });
       return upsertNotificationDevice({
@@ -98404,13 +99383,32 @@ var appRouter = router({
         expoPushToken: input.expoPushToken,
         platform: input.platform,
         optedIn: input.optedIn,
+        mutedSections: serializeMutedSections(input.mutedSections ?? []),
         active: input.optedIn
       });
+    }),
+    setMutedSections: publicProcedure.input(external_exports.object({ expoPushToken: external_exports.string().min(20), mutedSections: external_exports.array(campaignSectionSchema).max(4) })).mutation(async ({ ctx, input }) => {
+      if (!ctx.user?.id && !ctx.manualUserEmail) throw new TRPCError({ code: "UNAUTHORIZED", message: "Sign in before updating notification preferences." });
+      await setNotificationDeviceMutedSections(input.expoPushToken, serializeMutedSections(input.mutedSections));
+      return { success: true };
     }),
     setDeviceOptIn: publicProcedure.input(external_exports.object({ expoPushToken: external_exports.string().min(20), optedIn: external_exports.boolean() })).mutation(async ({ ctx, input }) => {
       if (!ctx.user?.id && !ctx.manualUserEmail) throw new TRPCError({ code: "UNAUTHORIZED", message: "Sign in before updating notification preferences." });
       await setNotificationDeviceOptIn(input.expoPushToken, input.optedIn);
       return { success: true };
+    }),
+    /** The same campaigns the phone receives, so a missed push still shows inside the app. */
+    inbox: publicProcedure.query(async () => {
+      const campaigns = await listRecentSentNotificationCampaigns(5);
+      return campaigns.map((campaign) => ({
+        campaignId: campaign.id,
+        title: campaign.title,
+        body: campaign.body,
+        section: campaign.section,
+        externalUrl: campaign.destinationUrl ?? null,
+        screen: campaign.targetScreen || null,
+        receivedAt: (campaign.sentAt ?? campaign.createdAt)?.toISOString() ?? null
+      }));
     }),
     recordCampaignLinkClick: publicProcedure.input(external_exports.object({ campaignId: external_exports.number().int().positive(), linkClickToken: external_exports.string().uuid() })).mutation(({ input }) => recordNotificationCampaignLinkClick(input.campaignId, input.linkClickToken))
   }),
@@ -98423,6 +99421,23 @@ var appRouter = router({
       return submission;
     })
   }),
+  reports: router({
+    submit: publicProcedure.input(external_exports.object({
+      kind: external_exports.enum(["bug", "suggestion"]),
+      message: external_exports.string().trim().min(10).max(2e3),
+      screen: external_exports.string().trim().max(120).optional(),
+      appVersion: external_exports.string().trim().max(40).optional(),
+      appBuild: external_exports.string().trim().max(40).optional(),
+      platform: external_exports.string().trim().max(24).optional(),
+      deviceModel: external_exports.string().trim().max(120).optional()
+    })).mutation(async ({ ctx, input }) => {
+      const identity2 = requireSignedInIdentity(ctx);
+      const report = await createBugReport({ ...input, userId: identity2.userId, email: identity2.email });
+      await recordFeatureUsage({ userId: identity2.userId, manualEmail: identity2.email, feature: "report" });
+      return report;
+    }),
+    mine: publicProcedure.query(({ ctx }) => listBugReportsForEmail(requireSignedInIdentity(ctx).email))
+  }),
   advertisements: router({
     active: publicProcedure.input(external_exports.object({ placement: external_exports.enum(["home", "tasks", "habits", "finance"]) })).query(({ input }) => listActiveInAppAdvertisements(input.placement))
   }),
@@ -98430,20 +99445,36 @@ var appRouter = router({
     mine: publicProcedure.query(async ({ ctx }) => listSubscriptionsForEmail(requireSignedInIdentity(ctx).email)),
     entitlement: publicProcedure.query(async ({ ctx }) => {
       const identity2 = requireSignedInIdentity(ctx);
-      const [comped, subscription] = await Promise.all([
+      const [comped, subscription, grant] = await Promise.all([
         getManualProfileCompedAccess(identity2.email).catch(() => false),
-        getEffectiveSubscriptionForEmail(identity2.email)
+        getEffectiveSubscriptionForEmail(identity2.email),
+        getActiveSubscriptionGrant(identity2.email).catch(() => void 0)
       ]);
-      return comped ? { tier: "comped", isCompedFree: true, expiresAt: null } : { tier: subscription.tier, isCompedFree: false, expiresAt: subscription.expiresAt };
+      if (comped) return { tier: "comped", isCompedFree: true, expiresAt: null };
+      if (grant) return { tier: grantEntitlementTier(grant.tier), isCompedFree: false, expiresAt: grant.expiresAt ? grant.expiresAt.toISOString() : null };
+      return { tier: subscription.tier, isCompedFree: false, expiresAt: subscription.expiresAt };
     }),
     submit: publicProcedure.input(subscriptionInputSchema).mutation(async ({ ctx, input }) => {
       const identity2 = requireSignedInIdentity(ctx);
-      const expectedAmount = input.plan === "pro_monthly" ? 99 : input.plan === "pro_annual" ? 799 : 1999;
-      if (input.amountEgp !== expectedAmount) throw new TRPCError({ code: "BAD_REQUEST", message: "The entered amount does not match the selected plan." });
+      const planPriceEgp = input.plan === "pro_monthly" ? 99 : input.plan === "pro_annual" ? 799 : 1999;
+      const requestedCode = input.promoCode ? normalizePromoCode(input.promoCode) : "";
+      let amountEgp = planPriceEgp;
+      let promoDiscount = { promoCodeId: 0, discountEgp: 0 };
+      if (requestedCode) {
+        const promo = await findPromoCodeByCode(requestedCode);
+        if (!promo) throw new TRPCError({ code: "BAD_REQUEST", message: "\u0627\u0644\u0643\u0648\u062F \u0645\u0634 \u0645\u0648\u062C\u0648\u062F. \u0631\u0627\u062C\u0639 \u0627\u0644\u0643\u0648\u062F \u0648\u062D\u0627\u0648\u0644 \u062A\u0627\u0646\u064A." });
+        const rejection = promoRejectionReason(promo, await countPromoRedemptions(promo.id));
+        if (rejection) throw new TRPCError({ code: "BAD_REQUEST", message: rejection });
+        const applied = applyPromoToPrice(planPriceEgp, promo);
+        amountEgp = applied.finalEgp;
+        promoDiscount = { promoCodeId: promo.id, discountEgp: applied.discountEgp };
+      }
+      if (input.amountEgp !== amountEgp) throw new TRPCError({ code: "BAD_REQUEST", message: requestedCode ? "\u0627\u0644\u0645\u0628\u0644\u063A \u0628\u0639\u062F \u0627\u0644\u062E\u0635\u0645 \u0645\u0634 \u0645\u0637\u0627\u0628\u0642. \u062D\u062F\u0651\u062B \u0627\u0644\u0633\u0639\u0631 \u0648\u062D\u0627\u0648\u0644 \u062A\u0627\u0646\u064A." : "The entered amount does not match the selected plan." });
       const imageBytes = Buffer.from(input.receiptBase64.replace(/^data:image\/[a-zA-Z+]+;base64,/, ""), "base64");
       if (imageBytes.length < 512 || imageBytes.length > 5 * 1024 * 1024) throw new TRPCError({ code: "BAD_REQUEST", message: "Receipt image must be between 512 bytes and 5 MB." });
       const receipt = await storagePut(`subscription-receipts/${identity2.email.replace(/[^a-z0-9]/gi, "_")}/${Date.now()}.${receiptExtension(input.receiptContentType)}`, imageBytes, input.receiptContentType);
-      const request = await createSubscriptionRequest({ userId: identity2.userId, manualEmail: identity2.email, userName: input.userName, plan: input.plan, amountEgp: input.amountEgp, paymentMethod: input.paymentMethod, senderPhone: input.senderPhone, receiptKey: receipt.key, receiptUrl: receipt.url });
+      const request = await createSubscriptionRequest({ userId: identity2.userId, manualEmail: identity2.email, userName: input.userName, plan: input.plan, amountEgp, paymentMethod: input.paymentMethod, senderPhone: input.senderPhone, receiptKey: receipt.key, receiptUrl: receipt.url });
+      if (promoDiscount.promoCodeId) await recordPromoRedemption({ promoCodeId: promoDiscount.promoCodeId, email: identity2.email, subscriptionRequestId: request.id, discountEgp: promoDiscount.discountEgp }).catch((error46) => console.error("[Subscription] Promo redemption was not recorded", error46));
       await recordFeatureUsage({ userId: identity2.userId, manualEmail: identity2.email, feature: "subscription_request" });
       try {
         await notifyTelegramAdministratorOfSubscription({ id: request.id, userName: request.userName, email: request.manualEmail, plan: request.plan, amountEgp: request.amountEgp, paymentMethod: request.paymentMethod, senderPhone: request.senderPhone, receiptUrl: await storageGetSignedUrl(receipt.key) });
@@ -98474,6 +99505,8 @@ var appRouter = router({
           body: input.body,
           destinationUrl: input.destinationUrl,
           category: input.category,
+          section: input.section ?? sectionForCategory(input.category),
+          targetScreen: input.targetScreen && isNotificationScreen(input.targetScreen) ? input.targetScreen : "",
           audience: input.audience,
           status: input.delivery === "schedule" ? "scheduled" : "draft",
           scheduledAt: input.delivery === "schedule" ? input.scheduledAt : null
@@ -98511,6 +99544,14 @@ var appRouter = router({
     dashboard: router({
       metrics: omniAdminProcedure.query(() => getAdministratorDashboardMetrics()),
       feedback: omniAdminProcedure.query(() => listFeedbackSubmissions()),
+      bugReports: omniAdminProcedure.query(() => listBugReports()),
+      setBugReportStatus: omniAdminProcedure.input(external_exports.object({ id: external_exports.number().int().positive(), status: external_exports.enum(["new", "in_review", "fixed", "closed"]), adminNote: external_exports.string().trim().max(500).optional() })).mutation(async ({ ctx, input }) => {
+        await updateBugReportStatus(input.id, input.status, input.adminNote ?? null);
+        const actorUserId = ctx.user?.id ?? ctx.manualUserId;
+        if (actorUserId) await createAdminAuditLog({ actorUserId, action: "review_bug_report", targetType: "bug_report", targetId: String(input.id), details: input.status });
+        return { success: true };
+      }),
+      backupOverview: omniAdminProcedure.query(() => getBackupOverview()),
       setFeedbackStatus: omniAdminProcedure.input(external_exports.object({ id: external_exports.number().int().positive(), status: external_exports.enum(["new", "read", "resolved"]) })).mutation(async ({ ctx, input }) => {
         await updateFeedbackStatus(input.id, input.status);
         const actorUserId = ctx.user?.id ?? ctx.manualUserId;
@@ -98591,6 +99632,80 @@ var appRouter = router({
           }
         }
         return request;
+      }),
+      promoCodes: router({
+        list: omniAdminProcedure.query(() => listPromoCodes()),
+        redemptions: omniAdminProcedure.input(external_exports.object({ limit: external_exports.number().int().min(1).max(100).optional() }).optional()).query(({ input }) => listPromoRedemptions(input?.limit ?? 50)),
+        create: omniAdminProcedure.input(external_exports.object({ code: external_exports.string().trim().min(3).max(24), discountType: external_exports.enum(["percent", "fixed"]), discountValue: external_exports.number().int().min(1).max(1e5), maxUses: external_exports.number().int().min(1).max(1e5).nullable().optional(), expiresAt: external_exports.string().trim().max(40).nullable().optional() })).mutation(async ({ ctx, input }) => {
+          const actorUserId = ctx.user?.id ?? ctx.manualUserId;
+          if (!actorUserId) throw new TRPCError({ code: "UNAUTHORIZED", message: "Administrator identity is unavailable." });
+          const checked = validatePromoCodeInput(input);
+          if (!checked.ok) throw new TRPCError({ code: "BAD_REQUEST", message: checked.error });
+          const created = await createPromoCode({ ...checked.value, expiresAt: checked.value.expiresAt ? new Date(checked.value.expiresAt) : null, createdByUserId: actorUserId });
+          await createAdminAuditLog({ actorUserId, action: "create_promo_code", targetType: "promo_code", targetId: String(created.id), details: `${created.code}:${created.discountType}:${created.discountValue}` });
+          return created;
+        }),
+        setActive: omniAdminProcedure.input(external_exports.object({ id: external_exports.number().int().positive(), active: external_exports.boolean() })).mutation(async ({ ctx, input }) => {
+          const actorUserId = ctx.user?.id ?? ctx.manualUserId;
+          if (!actorUserId) throw new TRPCError({ code: "UNAUTHORIZED", message: "Administrator identity is unavailable." });
+          const updated = await setPromoCodeActive(input.id, input.active);
+          await createAdminAuditLog({ actorUserId, action: input.active ? "enable_promo_code" : "disable_promo_code", targetType: "promo_code", targetId: String(updated.id), details: updated.code });
+          return updated;
+        })
+      }),
+      grants: router({
+        list: omniAdminProcedure.query(() => listSubscriptionGrants()),
+        candidates: omniAdminProcedure.query(async () => {
+          const [profiles, known] = await Promise.all([
+            listManualProfilesForAdministrator(400).catch(() => []),
+            listKnownMembers()
+          ]);
+          const names = /* @__PURE__ */ new Map();
+          for (const member of known) names.set(member.email.toLowerCase(), member.name);
+          for (const profile of profiles) names.set(profile.email.toLowerCase(), profile.fullName);
+          names.delete(OMNI_ADMIN_EMAIL.toLowerCase());
+          return [...names.entries()].map(([email3, name]) => ({ email: email3, name })).sort((a, b) => a.name.localeCompare(b.name, "ar"));
+        }),
+        createMany: omniAdminProcedure.input(external_exports.object({ emails: external_exports.array(external_exports.string().trim().email().max(320)).min(1).max(50), tier: external_exports.enum(["pro", "elite"]), durationDays: external_exports.number().int().min(1).max(3650).nullable().optional(), reason: external_exports.string().trim().max(300).optional() })).mutation(async ({ ctx, input }) => {
+          const actorUserId = ctx.user?.id ?? ctx.manualUserId;
+          if (!actorUserId) throw new TRPCError({ code: "UNAUTHORIZED", message: "Administrator identity is unavailable." });
+          const checked = validateGrantInput({ tier: input.tier, durationDays: input.durationDays ?? null, reason: input.reason ?? null });
+          if (!checked.ok) throw new TRPCError({ code: "BAD_REQUEST", message: checked.error });
+          const created = [];
+          const skipped = [];
+          for (const raw of input.emails) {
+            const email3 = raw.trim().toLowerCase();
+            try {
+              const grant = await createSubscriptionGrant({ email: email3, tier: checked.value.tier, durationDays: checked.value.durationDays, expiresAt: checked.value.expiresAt ? new Date(checked.value.expiresAt) : null, reason: checked.value.reason, grantedByUserId: actorUserId });
+              created.push({ email: email3, id: grant.id });
+              await createAdminAuditLog({ actorUserId, action: "grant_subscription", targetType: "subscription_grant", targetId: String(grant.id), details: `${email3}:${grant.tier}:${grant.durationDays ?? "open"}` });
+              try {
+                await sendSubscriptionGrantPush({ email: email3, tier: grant.tier, durationDays: grant.durationDays ?? null });
+              } catch (error46) {
+                console.error("[Grant] Push notification deferred", error46);
+              }
+            } catch (error46) {
+              skipped.push({ email: email3, reason: error46 instanceof Error && error46.message ? error46.message : "\u062A\u0639\u0630\u0631 \u0645\u0646\u062D \u0627\u0644\u0627\u0634\u062A\u0631\u0627\u0643." });
+            }
+          }
+          return { created, skipped };
+        }),
+        create: omniAdminProcedure.input(external_exports.object({ email: external_exports.string().trim().email().max(320), tier: external_exports.enum(["pro", "elite"]), durationDays: external_exports.number().int().min(1).max(3650).nullable().optional(), reason: external_exports.string().trim().max(300).optional() })).mutation(async ({ ctx, input }) => {
+          const actorUserId = ctx.user?.id ?? ctx.manualUserId;
+          if (!actorUserId) throw new TRPCError({ code: "UNAUTHORIZED", message: "Administrator identity is unavailable." });
+          const checked = validateGrantInput({ tier: input.tier, durationDays: input.durationDays ?? null, reason: input.reason ?? null });
+          if (!checked.ok) throw new TRPCError({ code: "BAD_REQUEST", message: checked.error });
+          const created = await createSubscriptionGrant({ email: input.email, tier: checked.value.tier, durationDays: checked.value.durationDays, expiresAt: checked.value.expiresAt ? new Date(checked.value.expiresAt) : null, reason: checked.value.reason, grantedByUserId: actorUserId });
+          await createAdminAuditLog({ actorUserId, action: "grant_subscription", targetType: "subscription_grant", targetId: String(created.id), details: `${created.email}:${created.tier}:${created.durationDays ?? "open"}` });
+          return created;
+        }),
+        revoke: omniAdminProcedure.input(external_exports.object({ id: external_exports.number().int().positive() })).mutation(async ({ ctx, input }) => {
+          const actorUserId = ctx.user?.id ?? ctx.manualUserId;
+          if (!actorUserId) throw new TRPCError({ code: "UNAUTHORIZED", message: "Administrator identity is unavailable." });
+          const revoked = await revokeSubscriptionGrant(input.id, actorUserId);
+          await createAdminAuditLog({ actorUserId, action: "revoke_subscription_grant", targetType: "subscription_grant", targetId: String(input.id), details: revoked.email });
+          return revoked;
+        })
       })
     })
   })
