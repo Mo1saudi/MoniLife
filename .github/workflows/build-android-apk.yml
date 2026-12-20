@@ -68,7 +68,9 @@ jobs:
 
       - name: Build release APK
         env:
-          ANDROID_SIGNING_PASSWORD: ${{ secrets.ANDROID_SIGNING_PASSWORD }}
+          OMNI_KEYSTORE_PASSWORD: ${{ secrets.OMNI_KEYSTORE_PASSWORD }}
+          OMNI_KEY_ALIAS: ${{ secrets.OMNI_KEY_ALIAS }}
+          OMNI_KEY_PASSWORD: ${{ secrets.OMNI_KEY_PASSWORD }}
         run: |
           cd android
           ./gradlew assembleRelease --no-daemon --max-workers=2
