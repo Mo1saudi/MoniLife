@@ -673,19 +673,43 @@ fill_arabic() {
   local index="$1"
   local text="$2"
   local point=""
-  timeout 25 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
-  point=$(python3 /tmp/tap_edit.py "$index" 2>/dev/null)
-  if [ -z "$point" ]; then echo "field $index not found"; return 1; fi
-  adb shell input tap $point
-  sleep 1
+  local tries=0
+  # لوحة الـUnicode لازم تبقى شغالة *قبل* ما الحقل يتحدد، وإلا الاتصال بالحقل بيروح مع تبديل اللوحة.
   unicode_on
-  adb shell am broadcast -a ADB_INPUT_TEXT --es msg "$text" >/dev/null 2>&1 || echo "arabic broadcast failed"
-  sleep 1
+  while [ "$tries" -lt 2 ]; do
+    timeout 25 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+    point=$(python3 /tmp/tap_edit.py "$index" 2>/dev/null)
+    if [ -z "$point" ]; then echo "field $index not found"; unicode_off; return 1; fi
+    adb shell input tap $point
+    sleep 2
+    adb shell am broadcast -a ADB_INPUT_TEXT --es msg "$text" >/dev/null 2>&1 || echo "arabic broadcast failed"
+    sleep 2
+    refresh_dump
+    if [ -s /tmp/ui.xml ] && grep -q "$text" /tmp/ui.xml; then
+      echo "typed arabic ok: $text"
+      unicode_off
+      hide_keyboard
+      sleep 1
+      return 0
+    fi
+    echo "arabic text did not land (try $((tries + 1)))"
+    tries=$((tries + 1))
+  done
   unicode_off
   hide_keyboard
   sleep 1
-  return 0
+  return 1
+}
+
+# أي مودال مفتوح بيمنع أي تنقل بعده، فبنقفله قبل ما نكمل.
+close_composer() {
+  refresh_dump
+  if [ -s /tmp/ui.xml ] && grep -q "أضف مهمة بسرعة\|عادة جديدة\|حفظ سريع" /tmp/ui.xml; then
+    echo "composer still open; closing"
+    tap_label "إلغاء" 3 || adb shell input keyevent 4 >/dev/null 2>&1 || true
+    sleep 2
+  fi
 }
 
 setup_unicode_ime || echo "WARN: unicode keyboard not installed; Arabic input may fail"
@@ -701,10 +725,15 @@ if open_me_tile "المهام"; then
   recover_app
   if tap_label "أضف مهمة" 6 || tap_label "إضافة مهمة" 4; then
     sleep 2
-    fill_arabic 0 "فاتورة النت"
+    if ! fill_arabic 0 "فاتورة النت"; then
+      echo "MISSING: arabic typing in task composer"
+      shot 3010-task-typing-failed
+      dump_texts
+      close_composer
+    fi
     hide_keyboard
     sleep 1
-    tap_label "إضافة المهمة" 6 || echo "MISSING: add task submit"
+    tap_label "حفظ سريع" 6 || tap_label "إضافة المهمة" 3 || echo "MISSING: add task submit"
     sleep 4
     recover_app
     dump_texts
@@ -736,6 +765,7 @@ else
   echo "MISSING: tasks entry from me"
 fi
 
+close_composer
 echo "== سلة المحذوفات =="
 recover_app
 tap_text "أنا" || true
@@ -754,6 +784,7 @@ else
   dump_texts
 fi
 
+close_composer
 echo "== عادة عربية + يوم متسجل + ملاحظة =="
 recover_app
 tap_text "أنا" || true
@@ -765,10 +796,15 @@ if open_me_tile "العادات"; then
   recover_app
   if tap_label "إضافة عادة" 6 || tap_label "أضف عادة" 4; then
     sleep 2
-    fill_arabic 0 "قراءة"
+    if ! fill_arabic 0 "قراءة"; then
+      echo "MISSING: arabic typing in habit composer"
+      shot 3008-habit-typing-failed
+      dump_texts
+      close_composer
+    fi
     hide_keyboard
     sleep 1
-    tap_label "بدء العادة" 6 || echo "MISSING: start habit submit"
+    tap_label "حفظ سريع" 6 || tap_label "بدء العادة" 3 || echo "MISSING: start habit submit"
     sleep 4
     recover_app
     dump_texts
@@ -780,7 +816,10 @@ if open_me_tile "العادات"; then
     recover_app
     if tap_label "ملاحظة على العادة" 4 || tap_label "ملاحظة" 3; then
       sleep 2
-      fill_arabic 0 "قرأت صفحتين قبل النوم"
+      if ! fill_arabic 0 "قرأت صفحتين قبل النوم"; then
+        echo "MISSING: arabic typing in note field"
+        dump_texts
+      fi
       sleep 1
       tap_label "حفظ" 4 || echo "MISSING: save note"
       sleep 3
