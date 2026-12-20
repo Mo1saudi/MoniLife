@@ -3127,6 +3127,11 @@ export function OmniLifeCenter() {
             onCreate={async (input) => (await shareService.create(shareUserId, input)) as never}
             onList={async () => (await shareService.list(shareUserId)) as never}
             onRespond={async (input) => (await shareService.respond(shareUserId, input)) as never}
+            onCreateList={async (input) => (await shareService.createList(shareUserId, input)) as never}
+            onListLists={async () => (await shareService.listLists(shareUserId)) as never}
+            onJoinList={async (input) => (await shareService.joinList(shareUserId, input)) as never}
+            onAddListItem={async (input) => (await shareService.addListItem(shareUserId, input)) as never}
+            onToggleListItem={async (input) => (await shareService.toggleListItem(shareUserId, input)) as never}
           />
           <InstallmentsView
             visible={installmentsOpen}

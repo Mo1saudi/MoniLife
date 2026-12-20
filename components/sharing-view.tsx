@@ -33,6 +33,20 @@ type Props = {
   onCreate: (input: { kind: "expense" | "task"; target: string; payload: Record<string, unknown> }) => Promise<ShareInviteView | null>;
   onList: () => Promise<ShareInviteView[]>;
   onRespond: (input: { code: string; accept: boolean }) => Promise<ShareInviteView | null>;
+  onCreateList?: (input: { name: string }) => Promise<ShareListView | null>;
+  onListLists?: () => Promise<ShareListView[]>;
+  onJoinList?: (input: { code: string }) => Promise<ShareListView | null>;
+  onAddListItem?: (input: { listId: string; text: string; amount?: number | null }) => Promise<ShareListView | null>;
+  onToggleListItem?: (input: { listId: string; itemId: string }) => Promise<ShareListView | null>;
+};
+
+type ShareListView = {
+  id: string;
+  code: string;
+  name: string;
+  ownerEmail: string;
+  members: string[];
+  items: Array<{ id: string; text: string; amount: number | null; done: boolean; authorEmail: string; createdAt: string }>;
 };
 
 const STATUS_AR: Record<ShareInviteView["status"], string> = {
@@ -42,7 +56,7 @@ const STATUS_AR: Record<ShareInviteView["status"], string> = {
   revoked: "اتلغت",
 };
 
-export function SharingView({ visible, isArabic, myEmail, myIdentity, onClose, onCreate, onList, onRespond }: Props) {
+export function SharingView({ visible, isArabic, myEmail, myIdentity, onClose, onCreate, onList, onRespond, onCreateList, onListLists, onJoinList, onAddListItem, onToggleListItem }: Props) {
   const t = (ar: string, en: string) => (isArabic ? ar : en);
   const [kind, setKind] = useState<"expense" | "task">("expense");
   const [title, setTitle] = useState("");
@@ -52,11 +66,16 @@ export function SharingView({ visible, isArabic, myEmail, myIdentity, onClose, o
   const [invites, setInvites] = useState<ShareInviteView[]>([]);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [lists, setLists] = useState<ShareListView[]>([]);
+  const [listName, setListName] = useState("");
+  const [listCode, setListCode] = useState("");
+  const [itemDrafts, setItemDrafts] = useState<Record<string, string>>({});
 
   const refresh = async () => {
     setBusy(true);
     try {
       setInvites(await onList());
+      if (onListLists) setLists(await onListLists());
       setNote("");
     } catch {
       setNote(t("مش قادر أوصل للسيرفر دلوقتي. جرّب تاني بعد شوية.", "Cannot reach the server right now. Try again shortly."));
@@ -146,6 +165,100 @@ export function SharingView({ visible, isArabic, myEmail, myIdentity, onClose, o
       </View>
 
       {note ? <Text style={[S.hint, { color: "#F2C14E" }]}>{note}</Text> : null}
+
+      {onCreateList && onListLists ? (
+        <View style={S.card}>
+          <Text style={S.label}>{t("قوايم مشتركة", "Shared lists")}</Text>
+          <Text style={S.hint}>{t("قائمة واحدة بينك وبين حد — أي طرف يضيف فيها، وتفضل موجودة.", "One list between you and someone else; either of you can add to it.")}</Text>
+          <View style={{ flexDirection: "row-reverse", gap: 8 }}>
+            <TextInput value={listName} onChangeText={setListName} placeholder={t("اسم القائمة", "List name")} placeholderTextColor="#5C7387" style={[S.input, { flex: 1, textAlign: isArabic ? "right" : "left" }]} />
+            <Pressable
+              onPress={async () => {
+                if (!listName.trim()) return;
+                setBusy(true);
+                try {
+                  const list = await onCreateList({ name: listName.trim() });
+                  if (list) { setLists((current) => [list, ...current]); setListName(""); setNote(t(`القائمة اتكريت. الكود: ${list.code}`, `List created. Code: ${list.code}`)); }
+                } catch { setNote(t("مش قادر أكريت القائمة دلوقتي.", "Could not create the list right now.")); }
+                finally { setBusy(false); }
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={t("أنشئ قائمة", "Create list")}
+              style={({ pressed }) => [S.primary, { paddingHorizontal: 14 }, pressed && { opacity: 0.8 }]}
+            >
+              <Text style={S.primaryText}>{t("أنشئ", "Create")}</Text>
+            </Pressable>
+          </View>
+          <View style={{ flexDirection: "row-reverse", gap: 8 }}>
+            <TextInput value={listCode} onChangeText={setListCode} placeholder={t("كود قائمة عندك؟", "Got a list code?")} placeholderTextColor="#5C7387" autoCapitalize="characters" style={[S.input, { flex: 1, textAlign: "center", letterSpacing: 2 }]} />
+            <Pressable
+              onPress={async () => {
+                if (!listCode.trim() || !onJoinList) return;
+                setBusy(true);
+                try {
+                  const list = await onJoinList({ code: listCode.trim().toUpperCase() });
+                  if (list) { setLists((current) => current.some((entry) => entry.id === list.id) ? current : [list, ...current]); setListCode(""); setNote(t("انضميت للقائمة.", "You joined the list.")); }
+                  else setNote(t("مفيش قائمة بالكود ده.", "No list with that code."));
+                } catch { setNote(t("الكود مش مظبوط أو القائمة مش موجودة.", "That code is not right or the list is gone.")); }
+                finally { setBusy(false); }
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={t("انضم بكود", "Join with a code")}
+              style={({ pressed }) => [S.ghost, { paddingHorizontal: 14 }, pressed && { opacity: 0.8 }]}
+            >
+              <Text style={S.ghostText}>{t("انضم", "Join")}</Text>
+            </Pressable>
+          </View>
+
+          {lists.map((list) => (
+            <View key={list.id} style={{ borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)", paddingTop: 10, marginTop: 6, gap: 6 }}>
+              <View style={{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between" }}>
+                <Text style={{ color: "#EAF7F8", fontSize: 13, fontWeight: "900", textAlign: "right", flex: 1 }} numberOfLines={1}>{list.name}</Text>
+                <Text style={S.hint}>{t("كود", "code")} {list.code}</Text>
+              </View>
+              <Text style={S.hint}>{t(`${list.members.length} أعضاء · ${list.items.length} بند`, `${list.members.length} members · ${list.items.length} items`)}</Text>
+              {list.items.map((item) => (
+                <Pressable
+                  key={item.id}
+                  onPress={async () => { if (!onToggleListItem) return; try { const next = await onToggleListItem({ listId: list.id, itemId: item.id }); if (next) setLists((current) => current.map((entry) => entry.id === next.id ? next : entry)); } catch { setNote(t("مش قادر أعدّل البند دلوقتي.", "Could not change the item right now.")); } }}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: item.done }}
+                  accessibilityLabel={item.text}
+                  style={({ pressed }) => [{ flexDirection: "row-reverse", alignItems: "center", gap: 7 }, pressed && { opacity: 0.8 }]}
+                >
+                  <Text style={{ color: item.done ? "#5EEAD4" : "#7E96A8", fontSize: 13, fontWeight: "900" }}>{item.done ? "✓" : "○"}</Text>
+                  <Text style={{ flex: 1, color: item.done ? "#7E96A8" : "#EAF7F8", fontSize: 12, fontWeight: "700", textAlign: "right", textDecorationLine: item.done ? "line-through" : "none" }} numberOfLines={1}>{item.text}</Text>
+                  {item.amount !== null ? <Text style={{ color: "#F2C14E", fontSize: 11, fontWeight: "900" }}>{item.amount} ج.م</Text> : null}
+                </Pressable>
+              ))}
+              <View style={{ flexDirection: "row-reverse", gap: 8 }}>
+                <TextInput
+                  value={itemDrafts[list.id] ?? ""}
+                  onChangeText={(value) => setItemDrafts((current) => ({ ...current, [list.id]: value }))}
+                  placeholder={t("أضف بند للقائمة", "Add an item")}
+                  placeholderTextColor="#5C7387"
+                  style={[S.input, { flex: 1, textAlign: isArabic ? "right" : "left" }]}
+                />
+                <Pressable
+                  onPress={async () => {
+                    const text = (itemDrafts[list.id] ?? "").trim();
+                    if (!text || !onAddListItem) return;
+                    try {
+                      const next = await onAddListItem({ listId: list.id, text });
+                      if (next) { setLists((current) => current.map((entry) => entry.id === next.id ? next : entry)); setItemDrafts((current) => ({ ...current, [list.id]: "" })); }
+                    } catch { setNote(t("مش قادر أضيف البند دلوقتي.", "Could not add the item right now.")); }
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("إضافة البند", "Add the item")}
+                  style={({ pressed }) => [S.primary, { paddingHorizontal: 14 }, pressed && { opacity: 0.8 }]}
+                >
+                  <Text style={S.primaryText}>{t("إضافة", "Add")}</Text>
+                </Pressable>
+              </View>
+            </View>
+          ))}
+        </View>
+      ) : null}
 
       <View style={S.card}>
         <View style={[S.row, { justifyContent: "space-between" }]}>

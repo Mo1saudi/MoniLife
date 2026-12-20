@@ -24,6 +24,16 @@ export type ShareInvite = {
   participants: Array<{ email: string; shareAmount: number | null; settled: boolean }>;
 };
 
+export type ShareList = {
+  id: string;
+  code: string;
+  name: string;
+  ownerEmail: string;
+  members: string[];
+  items: Array<{ id: string; text: string; amount: number | null; done: boolean; authorEmail: string; createdAt: string }>;
+  createdAt: string;
+};
+
 export function shareServiceReady(): boolean {
   return SHARE_SERVICE_KEY.length > 0;
 }
@@ -79,4 +89,9 @@ export const shareService = {
   settle: (userId: string, input: { shareId: string; email: string; settled: boolean }) =>
     mutate<{ ok: boolean }>("settle", userId, input),
   revoke: (userId: string, input: { shareId: string }) => mutate<{ ok: boolean }>("revoke", userId, input),
+  createList: (userId: string, input: { name: string }) => mutate<ShareList>("createList", userId, input),
+  listLists: (userId: string) => query<ShareList[]>("listLists", userId),
+  joinList: (userId: string, input: { code: string }) => mutate<ShareList>("joinList", userId, input),
+  addListItem: (userId: string, input: { listId: string; text: string; amount?: number | null }) => mutate<ShareList>("addListItem", userId, input),
+  toggleListItem: (userId: string, input: { listId: string; itemId: string }) => mutate<ShareList>("toggleListItem", userId, input),
 };
