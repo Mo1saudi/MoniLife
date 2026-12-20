@@ -625,7 +625,8 @@ open_me_tile() {
   local label="$1"
   local i=0
   while [ "$i" -lt 4 ]; do
-    tap_label "$label" 4 || true
+    # مطابقة النص بالظبط: كارت «تصدير المهام والعادات» فيه كلمة «المهام» وبيتلخبط مع التاب.
+    tap_exact "$label" || true
     sleep 3
     refresh_dump
     if [ -s /tmp/ui.xml ] && ! grep -q "كل اللي مش محتاج تاب لوحده" /tmp/ui.xml; then
@@ -639,6 +640,7 @@ open_me_tile() {
   return 1
 }
 
+scroll_top
 if open_me_tile "المهام"; then
   sleep 2
   recover_app
@@ -681,6 +683,7 @@ recover_app
 tap_text "أنا" || true
 sleep 3
 recover_app
+scroll_top
 if open_me_tile "العادات"; then
   sleep 2
   recover_app
