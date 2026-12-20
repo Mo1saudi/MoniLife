@@ -42,7 +42,7 @@ export function buildDailySummaryRows(input: {
   const t = (ar: string, en: string) => (isArabic ? ar : en);
   const digits = (value: number) => value.toLocaleString(isArabic ? "ar-EG-u-nu-latn" : "en-US");
   const rows: DailySummaryRow[] = [];
-  if (input.nextPrayer) rows.push({ label: t("الصلاة الجاية", "Next prayer"), value: input.nextPrayer });
+  if (input.nextPrayer) rows.push({ label: t("أقرب موعد", "Next up"), value: input.nextPrayer });
   rows.push({
     label: t("مهام مفتوحة", "Open tasks"),
     value: input.tasksLeft > 0
