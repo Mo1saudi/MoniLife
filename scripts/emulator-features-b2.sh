@@ -833,11 +833,12 @@ if open_me_tile "العادات"; then
     recover_app
     dump_texts
     # نسجّل اليوم مرتين عشان خلية النهاردة تاخد لون في الشبكة.
-    tap_label "تسجيل مرة" 4 || echo "MISSING: log habit"
-    sleep 2
-    tap_label "تسجيل مرة" 4 || true
-    sleep 2
+    tap_label "خلصتها" 6 || echo "MISSING: log habit"
+    sleep 3
+    tap_label "سجّلها كمان مرة" 4 || tap_label "خلصتها" 4 || true
+    sleep 3
     recover_app
+    scroll_until "ملاحظة" 8 || true
     if tap_label "ملاحظة على العادة" 4 || tap_label "ملاحظة" 3; then
       sleep 2
       if ! fill_arabic 0 "قرأت صفحتين قبل النوم"; then
