@@ -52,30 +52,19 @@ jobs:
           trap 'rm -f google-services.json' EXIT
           pnpm exec expo prebuild --platform android --clean --no-install
 
-      - name: Configure release signing
+      # نفس مسار التوقيع اللي بيستخدمه بناء الإيموليتور بالظبط: نفس الـkeystore ونفس الـalias.
+      # غير كده الـAPK بيطلع بشهادة مختلفة وأندرويد بيرفض التحديث فوق النسخة المنشورة.
+      - name: Wire the release keystore into Gradle
+        run: node scripts/patch-android-signing.mjs
+
+      - name: Decode the release keystore
         env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_SIGNING_PASSWORD: ${{ secrets.ANDROID_SIGNING_PASSWORD }}
+          KEYSTORE_BASE64: ${{ secrets.OMNI_KEYSTORE_BASE64 }}
         run: |
           set -euo pipefail
-          test -n "$ANDROID_KEYSTORE_BASE64"
-          test -n "$ANDROID_SIGNING_PASSWORD"
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/release.keystore
-          python3 - <<'PY'
-          from pathlib import Path
-          path = Path('android/app/build.gradle')
-          text = path.read_text()
-          marker = "    signingConfigs {\n"
-          signing = "    signingConfigs {\n        release {\n            storeFile file('release.keystore')\n            storePassword System.getenv('ANDROID_SIGNING_PASSWORD')\n            keyAlias 'omnilife-release'\n            keyPassword System.getenv('ANDROID_SIGNING_PASSWORD')\n        }\n"
-          if marker not in text:
-              raise SystemExit('signingConfigs marker not found')
-          text = text.replace(marker, signing, 1)
-          old = "            signingConfig signingConfigs.debug\n            def enableShrinkResources"
-          new = "            signingConfig signingConfigs.release\n            def enableShrinkResources"
-          if old not in text:
-              raise SystemExit('release signing line not found')
-          path.write_text(text.replace(old, new, 1))
-          PY
+          test -n "$KEYSTORE_BASE64"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/omni-release.jks"
+          echo "OMNI_KEYSTORE_PATH=$RUNNER_TEMP/omni-release.jks" >> "$GITHUB_ENV"
 
       - name: Build release APK
         env:
