@@ -624,7 +624,7 @@ recover_app
 if tap_label "المهام" 6; then
   sleep 3
   recover_app
-  if tap_label "إضافة مهمة" 6 || tap_label "أضف مهمة" 4; then
+  if tap_label "أضف مهمة" 6 || tap_label "إضافة مهمة" 4; then
     sleep 2
     fill_edit 0 "Invoice"
     hide_keyboard
@@ -678,6 +678,8 @@ if tap_label "العادات" 6; then
     echo "MISSING: add habit button"
   fi
   scroll_until "خريطة العادات" 8 || true
+  # ننزل شوية كمان عشان الكارت كله (الشبكة والأرقام) يبان في اللقطة.
+  scroll_until "التزام آخر" 6 || true
   shot_verified 3008-habit-heatmap "خريطة العادات"
   dump_texts
 else
