@@ -721,6 +721,25 @@ fill_arabic() {
 }
 
 # أي مودال مفتوح بيمنع أي تنقل بعده، فبنقفله قبل ما نكمل.
+
+# تمرير بخطوات صغيرة: بنقف عند أول لحظة العنصر يبان، فاللقطة بتاخد أقل قدر من القطع.
+scroll_until_fine() {
+  local label="$1"
+  local tries="${2:-12}"
+  local i=0
+  while [ "$i" -lt "$tries" ]; do
+    refresh_dump
+    if [ -s /tmp/ui.xml ] && grep -q "$label" /tmp/ui.xml; then
+      echo "visible fine: $label"
+      return 0
+    fi
+    adb shell input swipe 540 1300 540 1140 250 >/dev/null 2>&1 || true
+    sleep 1
+    i=$((i + 1))
+  done
+  return 1
+}
+
 close_composer() {
   refresh_dump
   if [ -s /tmp/ui.xml ] && grep -q "أضف مهمة بسرعة\|عادة جديدة\|حفظ سريع" /tmp/ui.xml; then
@@ -854,11 +873,12 @@ if open_me_tile "العادات"; then
     fi
     recover_app
     scroll_top
-    shot_verified 3012-habit-note "📝"
-    dump_texts
-    scroll_until "خريطة العادات" 8 || true
-    scroll_until "التزام آخر" 6 || true
+    scroll_until_fine "خريطة العادات" 12 || true
+    scroll_until_fine "التزام آخر" 8 || true
     shot_verified 3008-habit-heatmap "خريطة العادات"
+    dump_texts
+    scroll_until_fine "📝" 10 || scroll_until "📝" 6 || true
+    shot_verified 3012-habit-note "📝"
     dump_texts
   else
     echo "MISSING: add habit button"
