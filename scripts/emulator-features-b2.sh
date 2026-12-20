@@ -873,11 +873,30 @@ if open_me_tile "العادات"; then
     fi
     recover_app
     scroll_top
-    scroll_until_fine "خريطة العادات" 12 || true
-    scroll_until_fine "التزام آخر" 8 || true
+    scroll_until "التزام آخر" 10 || true
+    # نرجع لفوق شوية لحد ما أول حاجة في الشاشة تبقى بداية كارت مش نصه.
+    adj=0
+    while [ "$adj" -lt 3 ]; do
+      adb shell input swipe 540 700 540 830 220 >/dev/null 2>&1 || true
+      sleep 1
+      refresh_dump
+      if [ -s /tmp/ui.xml ] && ! grep -q "التزام آخر" /tmp/ui.xml; then
+        adb shell input swipe 540 900 540 770 220 >/dev/null 2>&1 || true
+        sleep 1
+        break
+      fi
+      adj=$((adj + 1))
+    done
     shot_verified 3008-habit-heatmap "خريطة العادات"
     dump_texts
-    scroll_until_fine "📝" 10 || scroll_until "📝" 6 || true
+    scroll_until_fine "📝" 12 || scroll_until "📝" 6 || true
+    adb shell input swipe 540 700 540 820 220 >/dev/null 2>&1 || true
+    sleep 2
+    refresh_dump
+    if [ -s /tmp/ui.xml ] && ! grep -q "📝" /tmp/ui.xml; then
+      adb shell input swipe 540 900 540 760 220 >/dev/null 2>&1 || true
+      sleep 2
+    fi
     shot_verified 3012-habit-note "📝"
     dump_texts
   else
