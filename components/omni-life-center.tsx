@@ -3248,7 +3248,8 @@ function TaskCard({ task, t, isGenerating, onToggle, onBreak, onApplyFallback, o
   const energyColor = task.energy === "high" ? palette.coral : task.energy === "low" ? palette.cyan : palette.amber;
   const energyLabel = task.energy === "high" ? t("طاقة عالية", "High energy") : task.energy === "low" ? t("طاقة خفيفة", "Low energy") : t("طاقة متوسطة", "Medium energy");
   const priorityMeta = TASK_PRIORITY_META[normalizeTaskPriority(task.priority)];
-  const priorityLabel = t(priorityMeta.labelAr, priorityMeta.labelEn);
+  // «متوسط» لوحدها كانت جنب شريحة الطاقة «طاقة متوسطة» فتبان تكرار؛ بنوضّح إن دي أولوية.
+  const priorityLabel = t(`أولوية ${priorityMeta.labelAr}`, `${priorityMeta.labelEn} priority`);
   const repeatLabel = describeTaskRepeat(task.repeat, true);
   const scheduledLabel = task.scheduledAt ? new Date(task.scheduledAt).toLocaleString("ar-EG-u-nu-latn", { dateStyle: "medium", timeStyle: "short" }) : null;
   const reminderLabel = task.reminderOffsets?.length ? task.reminderOffsets.map((offset) => TASK_REMINDER_OPTIONS.find((option) => option.id === offset)?.labelAr).filter(Boolean).join(" · ") : null;
