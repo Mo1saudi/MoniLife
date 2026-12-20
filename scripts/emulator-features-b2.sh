@@ -740,6 +740,60 @@ scroll_until_fine() {
   return 1
 }
 
+
+# بيرجّع إحداثي Y لأول عنصر فيه النص المطلوب — عشان نوقف التمرير على مكان محدد بالظبط.
+cat > /tmp/find_y.py <<'PYEOF'
+import re, sys
+label = sys.argv[1]
+try:
+    xml = open("/tmp/ui.xml", encoding="utf-8").read()
+except Exception:
+    sys.exit(1)
+for node in re.findall(r"<node[^>]*>", xml):
+    text = re.search(r'text="([^"]*)"', node)
+    desc = re.search(r'content-desc="([^"]*)"', node)
+    value = (text.group(1) if text else "") + "|" + (desc.group(1) if desc else "")
+    if label not in value:
+        continue
+    bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not bounds:
+        continue
+    print(int(bounds.group(2)))
+    sys.exit(0)
+sys.exit(1)
+PYEOF
+
+# يمرّر لحد ما العنصر يبقى عند ارتفاع معيّن في الشاشة (target) — مش مجرد «يبان».
+scroll_to_y() {
+  local label="$1"
+  local target="$2"
+  local i=0
+  local y=""
+  while [ "$i" -lt 16 ]; do
+    refresh_dump
+    y=$(python3 /tmp/find_y.py "$label" 2>/dev/null)
+    if [ -z "$y" ]; then
+      adb shell input swipe 540 1400 540 1180 200 >/dev/null 2>&1 || true
+      sleep 1
+      i=$((i + 1))
+      continue
+    fi
+    if [ "$y" -ge "$target" ] && [ "$y" -le $((target + 140)) ]; then
+      echo "settled '$label' at y=$y"
+      return 0
+    fi
+    if [ "$y" -gt "$target" ]; then
+      adb shell input swipe 540 1400 540 1220 220 >/dev/null 2>&1 || true
+    else
+      adb shell input swipe 540 1150 540 1330 220 >/dev/null 2>&1 || true
+    fi
+    sleep 1
+    i=$((i + 1))
+  done
+  echo "could not settle '$label' (last y=$y)"
+  return 1
+}
+
 close_composer() {
   refresh_dump
   if [ -s /tmp/ui.xml ] && grep -q "أضف مهمة بسرعة\|عادة جديدة\|حفظ سريع" /tmp/ui.xml; then
@@ -873,30 +927,13 @@ if open_me_tile "العادات"; then
     fi
     recover_app
     scroll_top
-    scroll_until "التزام آخر" 10 || true
-    # نرجع لفوق شوية لحد ما أول حاجة في الشاشة تبقى بداية كارت مش نصه.
-    adj=0
-    while [ "$adj" -lt 3 ]; do
-      adb shell input swipe 540 700 540 830 220 >/dev/null 2>&1 || true
-      sleep 1
-      refresh_dump
-      if [ -s /tmp/ui.xml ] && ! grep -q "التزام آخر" /tmp/ui.xml; then
-        adb shell input swipe 540 900 540 770 220 >/dev/null 2>&1 || true
-        sleep 1
-        break
-      fi
-      adj=$((adj + 1))
-    done
+    # كارت الخريطة كامل: عنوانه عند أعلى المحتوى، فيبقى الشبكة والمفتاح كله في الشاشة.
+    scroll_top
+    scroll_to_y "خريطة العادات" 250 || true
     shot_verified 3008-habit-heatmap "خريطة العادات"
     dump_texts
-    scroll_until_fine "📝" 12 || scroll_until "📝" 6 || true
-    adb shell input swipe 540 700 540 820 220 >/dev/null 2>&1 || true
-    sleep 2
-    refresh_dump
-    if [ -s /tmp/ui.xml ] && ! grep -q "📝" /tmp/ui.xml; then
-      adb shell input swipe 540 900 540 760 220 >/dev/null 2>&1 || true
-      sleep 2
-    fi
+    # كارت العادة اللي فيه الملاحظة: نخليه في نص الشاشة عشان يبان كامل.
+    scroll_to_y "📝" 620 || scroll_until_fine "📝" 12 || true
     shot_verified 3012-habit-note "📝"
     dump_texts
   else
