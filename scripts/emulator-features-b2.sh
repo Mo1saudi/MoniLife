@@ -683,7 +683,9 @@ fill_arabic() {
     if [ -z "$point" ]; then echo "field $index not found"; unicode_off; return 1; fi
     adb shell input tap $point
     sleep 2
-    adb shell am broadcast -a ADB_INPUT_TEXT --es msg "$text" >/dev/null 2>&1 || echo "arabic broadcast failed"
+    local b64
+    b64=$(printf '%s' "$text" | base64 -w0)
+    adb shell am broadcast -a ADB_INPUT_B64 --es msg "$b64" >/dev/null 2>&1 || echo "arabic broadcast failed"
     sleep 2
     refresh_dump
     if [ -s /tmp/ui.xml ] && grep -q "$text" /tmp/ui.xml; then
@@ -707,7 +709,9 @@ close_composer() {
   refresh_dump
   if [ -s /tmp/ui.xml ] && grep -q "أضف مهمة بسرعة\|عادة جديدة\|حفظ سريع" /tmp/ui.xml; then
     echo "composer still open; closing"
-    tap_label "إلغاء" 3 || adb shell input keyevent 4 >/dev/null 2>&1 || true
+    adb shell input keyevent 4 >/dev/null 2>&1 || true
+    sleep 1
+    tap_label "إغلاق" 2 || tap_label "إلغاء" 2 || true
     sleep 2
   fi
 }
@@ -733,7 +737,7 @@ if open_me_tile "المهام"; then
     fi
     hide_keyboard
     sleep 1
-    tap_label "حفظ سريع" 6 || tap_label "إضافة المهمة" 3 || echo "MISSING: add task submit"
+    tap_label "إضافة المهمة" 6 || tap_label "حفظ سريع" 3 || echo "MISSING: add task submit"
     sleep 4
     recover_app
     dump_texts
@@ -804,7 +808,7 @@ if open_me_tile "العادات"; then
     fi
     hide_keyboard
     sleep 1
-    tap_label "حفظ سريع" 6 || tap_label "بدء العادة" 3 || echo "MISSING: start habit submit"
+    tap_label "إضافة العادة" 6 || tap_label "حفظ سريع" 3 || tap_label "بدء العادة" 3 || echo "MISSING: start habit submit"
     sleep 4
     recover_app
     dump_texts
