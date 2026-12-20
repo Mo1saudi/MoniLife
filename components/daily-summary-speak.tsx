@@ -1,5 +1,7 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import * as Speech from "expo-speech";
+
+import { pickArabicVoice, speechOptions } from "@/lib/speech-voice";
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 
@@ -25,15 +27,14 @@ export function DailySummarySpeak({ isArabic, summary }: { isArabic: boolean; su
     setNote("");
     try {
       const voices = await Speech.getAvailableVoicesAsync().catch(() => []);
-      const arabicVoice = voices.find((voice) => (voice.language ?? "").toLowerCase().startsWith("ar"));
+      const arabicVoice = pickArabicVoice(voices);
       if (!arabicVoice && isArabic) {
         setNote(t("مفيش صوت عربي متسجل على الجهاز — التطبيق هيقرا بالإنجليزي أو مايتكلمش. نزّل صوت عربي من إعدادات الموبايل.", "No Arabic voice is installed on this phone, so the summary may read in another language. Add an Arabic voice in the phone settings."));
       }
       setSpeaking(true);
       Speech.speak(summary, {
+        ...speechOptions(arabicVoice),
         language: arabicVoice?.language ?? (isArabic ? "ar-EG" : "en-US"),
-        voice: arabicVoice?.identifier,
-        rate: 0.95,
         onDone: () => setSpeaking(false),
         onStopped: () => setSpeaking(false),
         onError: () => {

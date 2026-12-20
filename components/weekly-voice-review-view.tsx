@@ -5,6 +5,7 @@ import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { OmniText as Text } from "@/components/omni-text";
 import { ToolScreen, toolStyles as S } from "@/components/tool-screen";
 import { buildWeeklyReviewScript, type WeeklyVoiceInput } from "@/lib/weekly-voice-review";
+import { pickArabicVoice, speechOptions } from "@/lib/speech-voice";
 
 /**
  * «مراجعة الأسبوع بالصوت»: نفس صوت «ملخص اليوم» على محرك صوت الموبايل، والنص مكتوب تحت.
@@ -34,15 +35,14 @@ export function WeeklyVoiceReviewView({ visible, isArabic, onClose, input }: Pro
     setNote("");
     try {
       const voices = await Speech.getAvailableVoicesAsync().catch(() => []);
-      const arabicVoice = voices.find((voice) => (voice.language ?? "").toLowerCase().startsWith("ar"));
+      const arabicVoice = pickArabicVoice(voices);
       if (!arabicVoice && isArabic) {
         setNote(t("مفيش صوت عربي متسجل على الجهاز — نزّل صوت عربي من إعدادات الموبايل.", "No Arabic voice is installed on this phone. Add one in the phone settings."));
       }
       setSpeaking(true);
-      Speech.speak(review.text, {
+      Speech.speak(review.speech, {
+        ...speechOptions(arabicVoice),
         language: arabicVoice?.language ?? (isArabic ? "ar-EG" : "en-US"),
-        voice: arabicVoice?.identifier,
-        rate: 0.95,
         onDone: () => setSpeaking(false),
         onStopped: () => setSpeaking(false),
         onError: () => { setSpeaking(false); setNote(t("الصوت مش متاح على الجهاز ده.", "Speech is not available on this device.")); },

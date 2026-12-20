@@ -28,6 +28,14 @@ describe("weekly voice review", () => {
     expect(review.text).toContain("6 ساعات");
   });
 
+  it("speaks numbers as words so the engine does not spell them out", () => {
+    const review = buildWeeklyReviewScript({ expensesEgp: 1250, topCategory: "الأكل", tasksDone: 3, tasksTotal: 7, habitsDone: 2, habitsPlanned: 7 });
+    expect(review.speech).toContain("ألف وميتين وخمسين");
+    expect(review.speech).toContain("تلاتة مهام");
+    expect(review.speech).toContain("يومين");
+    expect(review.speech).not.toMatch(/[0-9]/);
+  });
+
   it("says so when nothing is recorded", () => {
     const review = buildWeeklyReviewScript({ expensesEgp: 0, topCategory: null, tasksDone: 0, tasksTotal: 0, habitsDone: 0, habitsPlanned: 0 });
     expect(review.text).toContain("مفيش مصروفات");
