@@ -3,7 +3,6 @@
   <shortcut
     android:shortcutId="omni_today"
     android:enabled="true"
-    android:icon="@mipmap/ic_launcher"
     android:shortcutShortLabel="@string/omni_shortcut_today_short"
     android:shortcutLongLabel="@string/omni_shortcut_today_long">
     <intent
@@ -17,7 +16,6 @@
   <shortcut
     android:shortcutId="omni_add_task"
     android:enabled="true"
-    android:icon="@mipmap/ic_launcher"
     android:shortcutShortLabel="@string/omni_shortcut_add_short"
     android:shortcutLongLabel="@string/omni_shortcut_add_long">
     <intent
