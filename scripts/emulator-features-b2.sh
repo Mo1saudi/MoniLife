@@ -929,13 +929,19 @@ if open_me_tile "العادات"; then
     scroll_top
     # كارت الخريطة كامل: عنوانه عند أعلى المحتوى، فيبقى الشبكة والمفتاح كله في الشاشة.
     scroll_top
-    scroll_to_y "خريطة العادات" 250 || true
+    # 340 مش 250: عند 250 عنوان الكارت بيتقطع من فوق، وعند 340 العنوان كامل وتحته كارت
+    # العادة اللي فيه الملاحظة — يعني الصورة الواحدة بتغطي الاتنين.
+    scroll_to_y "خريطة العادات" 340 || true
     shot_verified 3008-habit-heatmap "خريطة العادات"
     dump_texts
-    # كارت العادة اللي فيه الملاحظة: نخليه في نص الشاشة عشان يبان كامل.
-    scroll_to_y "📝" 620 || scroll_until_fine "📝" 12 || true
-    shot_verified 3012-habit-note "📝"
-    dump_texts
+    if grep -q "📝" /tmp/ui.xml 2>/dev/null; then
+      shot_verified 3012-habit-note "📝"
+      dump_texts
+    else
+      scroll_to_y "📝" 620 || scroll_until_fine "📝" 12 || true
+      shot_verified 3012-habit-note "📝"
+      dump_texts
+    fi
   else
     echo "MISSING: add habit button"
     shot 3008-habits-missing
