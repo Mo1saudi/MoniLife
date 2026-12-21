@@ -21,6 +21,10 @@ export async function getSessionToken(): Promise<string | null> {
 
     // Use SecureStore for native
     console.log("[Auth] Getting session token...");
+    // تشخيص مؤقت: بيشتغل بس لما EXPO_PUBLIC_AUTH_TRACE=1 وقت البناء، عشان نعرف مين بينده في حلقة.
+    if (process.env.EXPO_PUBLIC_AUTH_TRACE === "1") {
+      console.log("[AuthTrace]", (new Error().stack ?? "").split("\n").slice(1, 7).join(" | "));
+    }
     const token = await SecureStore.getItemAsync(SESSION_TOKEN_KEY);
     console.log(
       "[Auth] Session token retrieved from SecureStore:",

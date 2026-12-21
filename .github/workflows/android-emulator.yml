@@ -182,6 +182,7 @@ jobs:
           OMNI_KEY_PASSWORD: ${{ secrets.OMNI_KEY_PASSWORD }}
           EXPO_PUBLIC_SHARE_TOKEN_KEY: ${{ secrets.EXPO_PUBLIC_SHARE_TOKEN_KEY }}
           EXPO_PUBLIC_SHARE_SERVICE_URL: https://omni-life-server.vercel.app
+          EXPO_PUBLIC_AUTH_TRACE: "1"
         run: |
           cd android
           ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 -x lintVitalRelease --no-daemon
