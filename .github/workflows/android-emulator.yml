@@ -21,12 +21,108 @@ on:
         description: System image target (google_apis, or default for an AOSP image with no Google services)
         required: false
         default: google_apis
+      mode:
+        description: "features = build and drive the app; arm64-crash = install the published APK on an arm64 device image and read the crash log"
+        required: false
+        default: features
+      apk_url:
+        description: Published APK to install in arm64-crash mode
+        required: false
+        default: "https://github.com/Mo1saudi/omni-life-updates/releases/download/v1.0.124/OMNI-LIFE.apk"
+      previous_url:
+        description: Previous APK to install first in arm64-crash mode (upgrade path)
+        required: false
+        default: "https://github.com/Mo1saudi/omni-life-updates/releases/download/v1.0.123/OMNI-LIFE.apk"
   push:
     branches:
       - ci/android-build
 
 jobs:
+  arm64-crash:
+    if: inputs.mode == 'arm64-crash'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm || true
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install the arm64 emulator image
+        run: |
+          set -euo pipefail
+          sdkmanager "emulator" "system-images;android-34;google_apis;arm64-v8a" > /dev/null
+          echo no | avdmanager create avd -n arm -k "system-images;android-34;google_apis;arm64-v8a" -d pixel_6 --force
+
+      - name: Boot the emulator
+        run: |
+          set -euo pipefail
+          nohup emulator -avd arm -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on > /tmp/emulator.log 2>&1 &
+          adb start-server
+          adb wait-for-device
+          for i in $(seq 1 100); do
+            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then echo "booted"; break; fi
+            sleep 5
+          done
+          adb shell input keyevent 82 || true
+          adb shell settings put global window_animation_scale 0.0 || true
+
+      - name: Fresh install of the published APK
+        run: |
+          set -uo pipefail
+          curl -sL -o /tmp/new.apk "${{ inputs.apk_url }}"
+          adb install -r /tmp/new.apk || adb install /tmp/new.apk
+          adb logcat -c
+          adb shell monkey -p com.app.omnilifecenter -c android.intent.category.LAUNCHER 1 > /tmp/monkey1.txt 2>&1 || true
+          sleep 30
+          adb shell pidof com.app.omnilifecenter || echo "PROCESS_GONE_FRESH"
+          adb logcat -d > /tmp/fresh-logcat.txt || true
+          adb exec-out screencap -p > /tmp/fresh.png || true
+          echo "== fresh: fatal =="
+          grep -a -A45 "FATAL EXCEPTION" /tmp/fresh-logcat.txt | head -80 || echo "no fatal on fresh install"
+
+      - name: Upgrade path from the previous APK
+        run: |
+          set -uo pipefail
+          adb uninstall com.app.omnilifecenter || true
+          curl -sL -o /tmp/prev.apk "${{ inputs.previous_url }}"
+          adb install /tmp/prev.apk
+          adb shell monkey -p com.app.omnilifecenter -c android.intent.category.LAUNCHER 1 > /tmp/monkey2.txt 2>&1 || true
+          sleep 25
+          adb shell pidof com.app.omnilifecenter || echo "PROCESS_GONE_PREV"
+          adb install -r /tmp/new.apk
+          adb logcat -c
+          adb shell monkey -p com.app.omnilifecenter -c android.intent.category.LAUNCHER 1 > /tmp/monkey3.txt 2>&1 || true
+          sleep 30
+          adb shell pidof com.app.omnilifecenter || echo "PROCESS_GONE_AFTER_UPGRADE"
+          adb logcat -d > /tmp/upgrade-logcat.txt || true
+          adb exec-out screencap -p > /tmp/upgrade.png || true
+          echo "== upgrade: fatal =="
+          grep -a -A45 "FATAL EXCEPTION" /tmp/upgrade-logcat.txt | head -80 || echo "no fatal after upgrade"
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crash-check
+          path: |
+            /tmp/fresh-logcat.txt
+            /tmp/upgrade-logcat.txt
+            /tmp/fresh.png
+            /tmp/upgrade.png
+            /tmp/emulator.log
+          if-no-files-found: warn
+          retention-days: 7
+
   emulator:
+    if: inputs.mode != 'arm64-crash'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
