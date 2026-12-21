@@ -15,6 +15,7 @@ import {
   type ProjectStatus,
 } from "@/lib/projects-store";
 import { D } from "@/lib/design-tokens";
+import { ScreenHead } from "@/components/organized-layout";
 
 const palette = { canvas: D.bg, card: D.panelAlt, raised: D.panel, cyan: D.accent, emerald: D.accentSoft, ink: D.ink, muted: D.muted, border: D.border, amber: D.gold, coral: D.danger, purple: "#B7A6FF" };
 
@@ -52,14 +53,11 @@ export function ProjectsView({ t, projects, onChange, tasks = [], onOpenTasks, o
 
   return (
     <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-      <View style={styles.head}>
-        <Text style={styles.title}>{t("المشاريع", "Projects")}</Text>
-        <Text style={styles.muted}>
-          {activeCount === 0
-            ? t("مفيش مشروع شغال دلوقتي.", "No project running right now.")
-            : t(`${activeCount} مشروع شغال`, `${activeCount} active`)}
-        </Text>
-      </View>
+      <ScreenHead
+        title={t("المشاريع", "Projects")}
+        subtitle={activeCount === 0 ? t("مفيش مشروع شغال دلوقتي.", "No project running right now.") : t(`${activeCount} مشروع شغال`, `${activeCount} active projects`)}
+        isArabic={t("ar", "en") === "ar"}
+      />
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>{t("مشروع جديد", "New project")}</Text>

@@ -100,6 +100,7 @@ import { PrayerView } from "@/components/prayer-view";
 import { AdhkarView } from "@/components/adhkar-view";
 import { AutoCapturedView } from "@/components/auto-captured-view";
 import { BankTrackingSettingsView } from "@/components/bank-tracking-settings-view";
+import { TileGrid } from "@/components/organized-layout";
 import { learnCategoryCorrection } from "@/lib/bank-category-learning";
 import { notifyCapturedTransaction, parseBankTransactionResponse } from "@/lib/bank-transaction-notification";
 import { sourceSummaryLine, summarizeSources } from "@/lib/finance-source-summary";
@@ -3398,7 +3399,7 @@ function FinanceSectionNav({ t, onOpenWealth, onOpenAsk, onOpenReport, onOpenIns
     { key: "installments", icon: "credit-card" as const, label: t("الأقساط", "Installments"), onPress: onOpenInstallments },
     { key: "compare", icon: "compare-arrows" as const, label: t("مقارنة الشهور", "Compare months"), onPress: onOpenMonthCompare },
   ].filter((item) => Boolean(item.onPress));
-  return <View style={styles.financeNav}>{items.map((item) => <Pressable key={item.key} onPress={item.onPress} style={({ pressed }) => [styles.financeNavItem, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={item.label}><Icon name={item.icon} size={18} color={palette.cyan} /><Text style={styles.financeNavText} numberOfLines={2}>{item.label}</Text></Pressable>)}</View>;
+  return <View style={{ paddingHorizontal: 16, paddingTop: 12 }}><TileGrid items={items.map((item, index) => ({ id: item.key, label: item.label, icon: item.icon, color: [palette.cyan, palette.amber, palette.purple, palette.emerald][index % 4], onPress: item.onPress ?? (() => undefined) }))} /></View>;
 }
 
 function CalendarTodayCard({ calendar, t }: { calendar: { status: CalendarAccess | "idle"; events: DeviceCalendarEvent[]; loading: boolean; onConnect: () => void }; t: (ar: string, en: string) => string }) {

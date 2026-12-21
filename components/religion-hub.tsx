@@ -19,6 +19,7 @@ import { cityOffsetMinutes, computePrayerTimes, formatClock, formatCountdown, hi
 import { loadPrayerSettings, type PrayerSettings } from "@/lib/prayer-settings";
 import type { AdhanStatus } from "@/modules/prayer-widget";
 import { D } from "@/lib/design-tokens";
+import { CompactRow, RowGroup, ScreenHead, SectionRow, TileGrid } from "@/components/organized-layout";
 
 const C = {
   canvas: D.bgDeep, card: D.panel, raised: "#0A1A2C", cyan: D.accent, emerald: "#34D399",
@@ -150,68 +151,67 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
   const goldRule = { height: 1, backgroundColor: "rgba(242,193,78,0.35)", width: 46, marginTop: 8 };
 
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: 120 }}>
-      {/* الرأس: عنوان بخط الرقّاص، خط دهبي رفيع، وتاريخ هجري في شيب دهبي هادي */}
-      <View style={{ alignItems: "flex-end", gap: 4 }}>
-        <Text style={{ color: C.ink, fontSize: 34, fontFamily: "Rakkas", lineHeight: 44 }}>{t("العبادة", "Worship")}</Text>
-        <Text style={{ color: C.muted, fontSize: 11.5 }}>{t("صلاتك، مصحفك، أذانك، وقبلتك — كلهم في مكان واحد", "Your prayer, Mushaf, adhan and Qibla in one place")}</Text>
-        <View style={goldRule} />
-      </View>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: 120, gap: 13 }}>
+      <ScreenHead
+        title={t("العبادة", "Worship")}
+        subtitle={t("صلاتك ومصحفك وأذانك وقبلتك في مكان واحد", "Your prayer, Mushaf, adhan and Qibla in one place")}
+        isArabic={isArabic}
+        rakkas
+        onSettings={onOpenDetails}
+        settingsLabel={t("المواقيت والإعدادات", "Times & settings")}
+      />
 
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 10, marginTop: 14 }}>
-        <Pressable onPress={onOpenDetails} hitSlop={8}>
-          <Text style={{ color: C.muted, fontSize: 11 }}>{place ? (isArabic ? place.labelAr : place.labelEn) : t("اختار المدينة", "Pick a city")}</Text>
-        </Pressable>
-        <View style={{ borderWidth: 1, borderColor: "rgba(242,193,78,0.35)", backgroundColor: "rgba(242,193,78,0.08)", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 }}>
-          <Text style={{ color: C.gold, fontSize: 11, fontWeight: "700" }}>{hijriLabel}</Text>
+      {/* كارت واحد: الصلاة القادمة + مواقيت اليوم + تسجيل صلواتك */}
+      <View style={{ borderRadius: 22, paddingVertical: 16, paddingHorizontal: 14, backgroundColor: C.card, borderWidth: 1, borderColor: "rgba(242,193,78,0.22)", gap: 12 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <Text style={{ color: C.gold, fontSize: 11, fontWeight: "800" }}>{t("الصلاة القادمة", "Next prayer")}</Text>
+          <Pressable onPress={onOpenDetails} hitSlop={8} style={{ borderWidth: 1, borderColor: "rgba(242,193,78,0.35)", backgroundColor: "rgba(242,193,78,0.08)", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
+            <Text style={{ color: C.gold, fontSize: 10 }}>{`${place ? (isArabic ? place.labelAr : place.labelEn) : t("اختار المدينة", "Pick a city")} · ${hijriLabel}`}</Text>
+          </Pressable>
         </View>
         {upcoming ? (
-          <Text style={{ color: C.muted, fontSize: 11 }}>
-            {t(`باقي على ${isArabic ? PRAYER_LABELS[upcoming.key].ar : PRAYER_LABELS[upcoming.key].en}`, `Left to ${PRAYER_LABELS[upcoming.key].en}`)}
-          </Text>
-        ) : null}
-      </View>
-
-      {/* كارت الصلاة: هو بطل الشاشة، الساعة الكبيرة دهبي */}
-      <View style={{ marginTop: 12, borderRadius: 26, paddingVertical: 22, paddingHorizontal: 18, backgroundColor: C.card, borderWidth: 1, borderColor: "rgba(242,193,78,0.22)" }}>
-        {upcoming ? (
-          <>
-            <Text style={{ color: C.gold, fontSize: 46, fontWeight: "800", textAlign: "center", letterSpacing: 1 }}>
-              {formatCountdown(upcoming.at, now, isArabic).text}
-            </Text>
-            <Text style={{ color: C.ink, fontSize: 16, fontWeight: "700", textAlign: "center", marginTop: 6 }}>
+          <View style={{ alignItems: "center" }}>
+            <Text style={{ color: C.gold, fontSize: 42, fontWeight: "800", letterSpacing: 1, textAlign: "center" }}>{formatCountdown(upcoming.at, now, isArabic).text}</Text>
+            <Text style={{ color: C.ink, fontSize: 14, fontWeight: "700", marginTop: 2, textAlign: "center" }}>
               {isArabic ? PRAYER_LABELS[upcoming.key].ar : PRAYER_LABELS[upcoming.key].en}
-              <Text style={{ color: C.muted, fontSize: 13 }}>{`  ·  ${formatClock(upcoming.at, isArabic)}`}</Text>
+              <Text style={{ color: C.muted, fontSize: 12 }}>{`  ·  ${formatClock(upcoming.at, isArabic)}`}</Text>
             </Text>
-            {upcoming.tomorrow ? (
-              <Text style={{ color: C.muted, fontSize: 10.5, textAlign: "center", marginTop: 2 }}>{t("فجر بكرة", "Tomorrow's Fajr")}</Text>
-            ) : null}
-          </>
+            {upcoming.tomorrow ? <Text style={{ color: C.muted, fontSize: 10, marginTop: 2 }}>{t("فجر بكرة", "Tomorrow's Fajr")}</Text> : null}
+          </View>
         ) : (
-          <Text style={{ color: C.muted, fontSize: 12.5, textAlign: "center", lineHeight: 21 }}>
-            {t("بنجهّز المواقيت…", "Preparing the times…")}
-          </Text>
+          <Text style={{ color: C.muted, fontSize: 12.5, textAlign: "center", lineHeight: 21 }}>{t("بنجهّز المواقيت…", "Preparing the times…")}</Text>
         )}
         {times ? (
-          <View style={{ flexDirection: "row", marginTop: 18, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.07)", paddingTop: 12 }}>
-            {ORDER.map((key, index) => {
+          <View style={{ flexDirection: "row", borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.07)", paddingTop: 11 }}>
+            {ORDER.map((key) => {
               const active = upcoming?.key === key;
               return (
-                <View key={key} style={{ flex: 1, alignItems: "center", borderRightWidth: index === ORDER.length - 1 ? 0 : 1, borderRightColor: "rgba(255,255,255,0.05)" }}>
+                <View key={key} style={{ flex: 1, alignItems: "center" }}>
                   <Text style={{ color: active ? C.gold : C.muted, fontSize: 9.5, fontWeight: active ? "800" : "600" }}>{isArabic ? PRAYER_LABELS[key].ar : PRAYER_LABELS[key].en}</Text>
-                  <Text style={{ color: active ? C.gold : C.ink, fontSize: 12.5, fontWeight: "700", marginTop: 4 }}>{formatClock(times.times[key], isArabic)}</Text>
+                  <Text style={{ color: active ? C.gold : C.ink, fontSize: 12, fontWeight: "700", marginTop: 3 }}>{formatClock(times.times[key], isArabic)}</Text>
                 </View>
               );
             })}
           </View>
         ) : null}
-        {adhanCanSound(settings) ? (
-          <Text style={{ color: C.muted, fontSize: 10, marginTop: 12, textAlign: "center", writingDirection: isArabic ? "rtl" : "ltr" }}>{adhanStatusLine(adhanStatus, isArabic)}</Text>
-        ) : null}
+        <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 8, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.07)", paddingTop: 11 }}>
+          <Text style={{ color: C.muted, fontSize: 10.5 }}>{t(`صلواتك ${doneCount}/5`, `${doneCount}/5 prayed`)}</Text>
+          <View style={{ flex: 1, flexDirection: "row-reverse", gap: 5 }}>
+            {ORDER.map((key) => {
+              const done = logged.includes(key);
+              const canLog = prayerLoggable().includes(key);
+              return (
+                <Pressable key={key} disabled={!canLog} onPress={() => toggleLogged(key)} accessibilityRole="button" accessibilityState={{ selected: done }} style={{ flex: 1, alignItems: "center", paddingVertical: 6, borderRadius: 9, backgroundColor: done ? "rgba(52,211,153,0.14)" : "rgba(255,255,255,0.035)", borderWidth: 1, borderColor: done ? "rgba(52,211,153,0.38)" : "rgba(255,255,255,0.05)", opacity: canLog ? 1 : 0.4 }}>
+                  <Text style={{ color: done ? "#34D399" : C.ink, fontSize: 10.5, fontWeight: "700" }}>{isArabic ? PRAYER_LABELS[key].ar : PRAYER_LABELS[key].en}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
       </View>
 
       {adhanCanSound(settings) && Platform.OS === "android" && (reliability?.exactAlarmAllowed === false || notificationsDenied) ? (
-        <View style={{ marginTop: 12, backgroundColor: "rgba(242,193,78,0.08)", borderWidth: 1, borderColor: "rgba(242,193,78,0.35)", borderRadius: 20, padding: 14, gap: 10 }}>
+        <View style={{ backgroundColor: "rgba(242,193,78,0.08)", borderWidth: 1, borderColor: "rgba(242,193,78,0.35)", borderRadius: 20, padding: 14, gap: 10 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <MaterialIcons name="warning-amber" size={18} color={C.gold} />
             <Text style={{ color: C.gold, fontSize: 12.5, fontWeight: "800", flex: 1 }}>{t("الأذان الصوتي مش هيشتغل والتطبيق مقفول", "Adhan audio will not fire with the app closed")}</Text>
@@ -236,72 +236,18 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
         </View>
       ) : null}
 
-      {/* الأقسام: صفوف واسعة بمسافات مريحة بدل شبكة كروت متلزقة */}
-      <Text style={{ color: C.gold, fontSize: 12, fontWeight: "800", marginTop: 26, marginBottom: 10, textAlign: "right", letterSpacing: 0.5 }}>{t("أدواتك", "Your tools")}</Text>
-      <View style={{ borderRadius: 22, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, overflow: "hidden" }}>
-        {cards.map((card, index) => (
-          <Pressable
-            key={card.id}
-            onPress={card.onPress}
-            style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 16, paddingHorizontal: 16, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: "rgba(255,255,255,0.055)" }, pressed && { backgroundColor: "rgba(255,255,255,0.03)" }]}
-          >
-            <View style={{ width: 40, height: 40, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: `${card.color}18`, borderWidth: 1, borderColor: `${card.color}33` }}>
-              <MaterialIcons name={card.icon as never} size={19} color={card.color} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: C.ink, fontSize: 14.5, fontWeight: "700" }}>{card.title}</Text>
-              <Text style={{ color: C.muted, fontSize: 11, marginTop: 3 }}>{card.note}</Text>
-            </View>
-            <MaterialIcons name="chevron-left" size={18} color="rgba(242,193,78,0.65)" />
-          </Pressable>
-        ))}
-      </View>
+      <SectionRow title={t("أدواتك", "Your tools")} actionLabel={t(`${cards.length} أدوات`, `${cards.length} tools`)} />
+      <TileGrid items={cards.map((card) => ({ id: card.id, label: card.title, icon: card.icon, color: card.color ?? C.gold, onPress: card.onPress }))} />
 
-      <Text style={{ color: C.gold, fontSize: 12, fontWeight: "800", marginTop: 26, marginBottom: 10, textAlign: "right", letterSpacing: 0.5 }}>{t("متابعة", "Follow-up")}</Text>
-
-      <View style={{ backgroundColor: C.card, borderWidth: 1, borderColor: C.border, borderRadius: 22, padding: 16 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <View style={{ width: 40, height: 40, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(52,211,153,0.12)", borderWidth: 1, borderColor: "rgba(52,211,153,0.28)" }}>
-            <MaterialIcons name="mosque" size={19} color={C.emerald} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: C.ink, fontSize: 14, fontWeight: "700" }}>{t("تسجيل صلوات النهاردة", "Log today's prayers")}</Text>
-            <Text style={{ color: C.muted, fontSize: 10.5, marginTop: 3 }}>{t(`${doneCount} من 5 — دوس على الصلاة اللي صليتها`, `${doneCount} of 5 — tap a prayer you prayed`)}</Text>
-          </View>
-        </View>
-        <View style={{ flexDirection: "row", gap: 7, marginTop: 14 }}>
-          {loggedToday.map((key) => {
-            const done = logged.includes(key);
-            const canLog = prayerLoggable().includes(key);
-            return (
-              <Pressable key={key} disabled={!canLog} onPress={() => toggleLogged(key)} style={{ flex: 1, alignItems: "center", paddingVertical: 10, borderRadius: 13, backgroundColor: done ? "rgba(52,211,153,0.14)" : "rgba(255,255,255,0.035)", borderWidth: 1, borderColor: done ? "rgba(52,211,153,0.38)" : "rgba(255,255,255,0.05)", opacity: canLog ? 1 : 0.4 }}>
-                <Text style={{ color: done ? C.emerald : C.ink, fontSize: 11.5, fontWeight: "700" }}>{isArabic ? PRAYER_LABELS[key].ar : PRAYER_LABELS[key].en}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
-
-      <Pressable onPress={onOpenDetails} style={({ pressed }) => [{ marginTop: 12, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, borderRadius: 22, padding: 16, flexDirection: "row", alignItems: "center", gap: 12 }, pressed && { opacity: 0.8 }]}>
-        <View style={{ width: 40, height: 40, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.12)", borderWidth: 1, borderColor: "rgba(45,212,191,0.28)" }}>
-          <MaterialIcons name="schedule" size={19} color={C.cyan} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: C.ink, fontSize: 14, fontWeight: "700" }}>{t("المواقيت والإعدادات", "Times & settings")}</Text>
-          <Text style={{ color: C.muted, fontSize: 10.5, marginTop: 3 }}>{t("طريقة الحساب · المكان · تنبيه قبل الأذان · صوت الأذان", "Method · place · reminder · adhan sound")}</Text>
-        </View>
-        <MaterialIcons name="chevron-left" size={18} color="rgba(242,193,78,0.65)" />
-      </Pressable>
+      <RowGroup>
+        <CompactRow icon="schedule" color={C.cyan} title={t("المواقيت والإعدادات", "Times & settings")} note={t("طريقة الحساب · المكان · تنبيه قبل الأذان", "Method · place · reminder before adhan")} onPress={onOpenDetails} />
+      </RowGroup>
 
       {/* آية اليوم بخط المصحف، في إطار دهبي هادي */}
-      <Pressable onPress={() => setTafsirOpen(true)} style={({ pressed }) => [{ marginTop: 16, backgroundColor: C.raised, borderWidth: 1, borderColor: "rgba(242,193,78,0.28)", borderRadius: 22, padding: 18, alignItems: "center", gap: 8 }, pressed && { opacity: 0.85 }]}>
+      <Pressable onPress={() => setTafsirOpen(true)} style={({ pressed }) => [{ backgroundColor: C.raised, borderWidth: 1, borderColor: "rgba(242,193,78,0.28)", borderRadius: 20, padding: 14, alignItems: "center", gap: 6 }, pressed && { opacity: 0.85 }]}>
         <Text style={{ color: C.gold, fontSize: 11, fontWeight: "800", letterSpacing: 1 }}>{t("آية اليوم", "Ayah of the day")}</Text>
-        <Text style={{ color: C.ink, fontSize: 20, lineHeight: 38, textAlign: "center", fontFamily: "KFGQPC_Hafs" }}>{ayah.text}</Text>
-        <Text style={{ color: C.muted, fontSize: 11 }}>{ayah.ref}</Text>
-        <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 4, marginTop: 2 }}>
-          <MaterialIcons name="menu-book" size={13} color={C.gold} />
-          <Text style={{ color: C.gold, fontSize: 10.5, fontWeight: "700" }}>{t("اضغط للتفسير", "Tap for tafsir")}</Text>
-        </View>
+        <Text style={{ color: C.ink, fontSize: 19, lineHeight: 34, textAlign: "center", fontFamily: "KFGQPC_Hafs" }}>{ayah.text}</Text>
+        <Text style={{ color: C.muted, fontSize: 10.5 }}>{t(`${ayah.ref} — اضغط للتفسير`, `${ayah.ref} — tap for tafsir`)}</Text>
       </Pressable>
 
       <Modal transparent visible={tafsirOpen} animationType="fade" onRequestClose={() => setTafsirOpen(false)}>

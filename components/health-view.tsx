@@ -8,6 +8,7 @@ import { HealthMetricsPanel } from "@/components/health-metrics-panel";
 import type { FitnessState } from "@/lib/fitness";
 import { appointmentLabel, courseDaysLeft, minutesToClock, nextAppointment, nextDose, todaysDoses, upcomingAppointments, type HealthAppointment, type HealthState, type Medication } from "@/lib/health-store";
 import { D } from "@/lib/design-tokens";
+import { ScreenHead } from "@/components/organized-layout";
 
 const palette = { canvas: D.bg, card: D.panelAlt, raised: D.panel, cyan: D.accent, emerald: D.accentSoft, ink: D.ink, muted: D.muted, border: D.border, amber: D.gold, coral: D.danger, purple: "#B7A6FF" };
 
@@ -96,6 +97,7 @@ export function HealthView({ t, scope, health, onHealthChange, fitness, onFitnes
 
   return (
     <ScrollView style={styles.wrap} contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <ScreenHead title={t("الصحة", "Health")} subtitle={t("نومك ومياهك ودواك في مكان واحد", "Your sleep, water and medication in one place")} isArabic={t("ar", "en") === "ar"} />
       {/* القرايات أول التاب، وبعدها الأقسام التلاتة — كله في تمرير واحد. */}
       <View style={styles.panelWrap}>
         <HealthMetricsPanel t={t} scope={scope} onOpenWatchGuide={onOpenWatchGuide} />
