@@ -55,7 +55,7 @@ export function AutoCapturedView({
   const [editing, setEditing] = useState<string | null>(null);
 
   const rows = useMemo(
-    () => entries.filter((entry) => entry.source === "sms" || entry.source === "notification"),
+    () => (Array.isArray(entries) ? entries : []).filter((entry) => entry && (entry.source === "sms" || entry.source === "notification")),
     [entries],
   );
 
@@ -89,14 +89,14 @@ export function AutoCapturedView({
 
             {rows.map((entry) => {
               const income = entry.transactionDirection === "income";
-              const flow = entry.flow && entry.flow !== "purchase" ? FLOW_LABEL[entry.flow] : null;
+              const flow = entry.flow && entry.flow !== "purchase" ? FLOW_LABEL[entry.flow] ?? null : null;
               const open = editing === entry.id;
               return (
                 <View key={entry.id} style={styles.row}>
                   <View style={styles.rowHead}>
                     <View style={[styles.amountPill, income && styles.amountPillIncome]}>
                       <Text style={[styles.amount, income && styles.amountIncome]}>
-                        {income ? "+" : "−"}{Math.round(entry.amount).toLocaleString("ar-EG-u-nu-latn")}
+                        {income ? "+" : "−"}{Math.round(Number.isFinite(entry.amount) ? entry.amount : 0).toLocaleString("ar-EG-u-nu-latn")}
                       </Text>
                     </View>
                     <View style={{ flex: 1 }}>

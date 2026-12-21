@@ -94,7 +94,7 @@ export function AdminSubscriptionGrantsPanel({ isArabic, grants, candidates, isL
       return <View key={item.id} style={[styles.row, { flexDirection: rowDir }]}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={[styles.rowTitle, { textAlign: side }]}>{item.email}</Text>
-          <Text style={[styles.meta, { textAlign: side }]}>{isArabic ? grantTierLabels[item.tier].ar : grantTierLabels[item.tier].en} · {end}{item.reason ? ` · ${item.reason}` : ""}</Text>
+          <Text style={[styles.meta, { textAlign: side }]}>{isArabic ? grantTierLabels[item.tier]?.ar ?? item.tier : grantTierLabels[item.tier]?.en ?? item.tier} · {end}{item.reason ? ` · ${item.reason}` : ""}</Text>
         </View>
         <Text style={[styles.status, { color: tone }]}>{isArabic ? grantStatusLabels[status].ar : grantStatusLabels[status].en}</Text>
         {status === "active" ? (confirmingId === item.id

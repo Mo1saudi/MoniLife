@@ -62,9 +62,16 @@ export function classifyBankSmsTransaction(merchant: string, body: string, direc
   return CATEGORY_KEYWORDS.find(([, matcher]) => matcher.test(searchable))?.[0] ?? "other";
 }
 
-export function getBankSmsCategoryLabel(category: BankSmsCategory, isArabic: boolean) {
-  const labels: Record<BankSmsCategory, [string, string]> = { food: ["طعام ومشروبات", "Food & drinks"], transport: ["مواصلات", "Transport"], utilities: ["فواتير وخدمات", "Bills & utilities"], shopping: ["تسوق", "Shopping"], health: ["صحة", "Health"], education: ["تعليم", "Education"], entertainment: ["ترفيه", "Entertainment"], cash: ["سحب نقدي", "Cash withdrawal"], transfer: ["تحويلات", "Transfers"], income: ["دخل", "Income"], other: ["أخرى", "Other"] };
-  return labels[category][isArabic ? 0 : 1];
+const BANK_CATEGORY_LABELS: Record<BankSmsCategory, [string, string]> = { food: ["طعام ومشروبات", "Food & drinks"], transport: ["مواصلات", "Transport"], utilities: ["فواتير وخدمات", "Bills & utilities"], shopping: ["تسوق", "Shopping"], health: ["صحة", "Health"], education: ["تعليم", "Education"], entertainment: ["ترفيه", "Entertainment"], cash: ["سحب نقدي", "Cash withdrawal"], transfer: ["تحويلات", "Transfers"], income: ["دخل", "Income"], other: ["أخرى", "Other"] };
+
+/**
+ * اسم التصنيف المعروض. أي تصنيف مش موجود في الخريطة (سجل قديم، تصنيف فاضي، قيمة غريبة)
+ * بيرجع «غير مصنّف» بدل ما يرجع undefined ويكسر الشاشة اللي بتعرضه.
+ */
+export function getBankSmsCategoryLabel(category: BankSmsCategory | string | null | undefined, isArabic: boolean): string {
+  const entry = category ? BANK_CATEGORY_LABELS[category as BankSmsCategory] : undefined;
+  if (!entry) return isArabic ? "غير مصنّف" : "Uncategorised";
+  return entry[isArabic ? 0 : 1];
 }
 
 /** Parses one message in memory. It returns structured financial fields only and never retains the original body. */
