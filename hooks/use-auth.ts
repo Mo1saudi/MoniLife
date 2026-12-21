@@ -49,6 +49,7 @@ export function useAuth(options?: UseAuthOptions) {
       // Native platform: use token-based auth
       console.log("[useAuth] Native platform: checking for session token...");
       const sessionToken = await Auth.getSessionToken();
+    if (process.env.EXPO_PUBLIC_AUTH_TRACE === "1") console.log("[AuthCaller]", "hooks_use-auth");
       console.log(
         "[useAuth] Session token:",
         sessionToken ? `present (${sessionToken.substring(0, 20)}...)` : "missing",

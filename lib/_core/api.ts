@@ -19,6 +19,7 @@ export async function apiCall<T>(endpoint: string, options: RequestInit = {}): P
   //   Cookie is set on backend domain via POST /api/auth/session after receiving token via postMessage
   if (Platform.OS !== "web") {
     const sessionToken = await Auth.getSessionToken();
+    if (process.env.EXPO_PUBLIC_AUTH_TRACE === "1") console.log("[AuthCaller]", "lib__core_api");
     console.log("[API] apiCall:", {
       endpoint,
       hasToken: !!sessionToken,

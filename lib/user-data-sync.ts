@@ -15,6 +15,7 @@ async function call<T>(scope: string, method: string, input?: unknown, signal?: 
   if (profile && profile.email.trim().toLowerCase() !== scope) throw new CloudSyncError("session");
   if (profile && !manualToken) throw new CloudSyncError("session");
   const token = manualToken ? null : await getSessionToken();
+    if (process.env.EXPO_PUBLIC_AUTH_TRACE === "1") console.log("[AuthCaller]", "lib_user-data-sync");
   const controller = new AbortController();
   const abort = () => controller.abort();
   signal?.addEventListener("abort", abort, { once: true });

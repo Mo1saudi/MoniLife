@@ -28,6 +28,7 @@ export function createTRPCClient() {
         transformer: superjson,
         async headers() {
           const token = await Auth.getSessionToken();
+    if (process.env.EXPO_PUBLIC_AUTH_TRACE === "1") console.log("[AuthCaller]", "lib_trpc");
           const manualProfile = await loadManualProfile();
           return {
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
