@@ -165,12 +165,6 @@ export function FocusedDashboard({ focusMode = false, isArabic, prayer, isSyncin
           <Pressable accessibilityRole="button" accessibilityLabel={t("تسجيل مصروف", "Log an expense")} onPress={onOpenFinance} style={({ pressed }) => [styles.quickChip, pressed && styles.pressed]}><MaterialIcons name="payments" size={15} color={colors.cyan} /><Text style={styles.quickChipText}>{t("مصروف", "Expense")}</Text></Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={t("إضافة فكرة", "Add an idea")} onPress={onOpenIdeas} style={({ pressed }) => [styles.quickChip, pressed && styles.pressed]}><MaterialIcons name="lightbulb-outline" size={15} color={colors.cyan} /><Text style={styles.quickChipText}>{t("فكرة", "Idea")}</Text></Pressable>
         </View>
-        <View style={[styles.linkRow, isArabic && { flexDirection: "row-reverse" }]}>
-          <Pressable accessibilityRole="button" accessibilityLabel={t("العلاقات", "Relationships")} onPress={onOpenRelationships} style={({ pressed }) => [styles.linkBtn, pressed && styles.pressed]}><Text style={styles.linkBtnText}>{t("العلاقات", "Relationships")}</Text></Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={t("المستشار", "Advisor")} onPress={onOpenAdvisor} style={({ pressed }) => [styles.linkBtn, pressed && styles.pressed]}><Text style={styles.linkBtnText}>{t("المستشار", "Advisor")}</Text></Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={t("المجتمع", "Community")} onPress={onOpenCommunity} style={({ pressed }) => [styles.linkBtn, pressed && styles.pressed]}><Text style={styles.linkBtnText}>{t("المجتمع", "Community")}</Text></Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={t("التنبيهات", "Alerts")} onPress={onOpenNotifications} style={({ pressed }) => [styles.linkBtn, pressed && styles.pressed]}><Text style={styles.linkBtnText}>{t("التنبيهات", "Alerts")}</Text></Pressable>
-        </View>
       </View>
 
       {!tasks.length && !habits.length && <View style={styles.todayCard}>

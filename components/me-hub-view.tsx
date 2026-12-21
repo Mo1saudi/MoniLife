@@ -5,7 +5,7 @@ import { D } from "@/lib/design-tokens";
 
 const palette = { canvas: D.bg, card: D.panelAlt, raised: D.panel, cyan: D.accent, emerald: D.accentSoft, ink: D.ink, muted: D.muted, border: D.border, amber: D.gold, coral: D.danger, purple: "#B7A6FF" };
 
-export type MeHubTarget = "tasks" | "habits" | "community" | "settings" | "reports";
+export type MeHubTarget = "tasks" | "habits" | "community" | "settings" | "reports" | "relationships" | "advisor";
 
 /**
  * «أنا»: everything that does not need its own tab. The bottom bar keeps five places, and the
@@ -34,6 +34,8 @@ export function MeHubView({ t, name, counts, onOpen, onOpenSharing, onOpenCalend
     { key: "tasks", icon: "task-alt", title: t("المهام", "Tasks"), meta: t(`${counts.tasks} مفتوحة`, `${counts.tasks} open`), tone: palette.cyan },
     { key: "habits", icon: "local-fire-department", title: t("العادات", "Habits"), meta: t(`${counts.habits} عادات`, `${counts.habits} habits`), tone: palette.amber },
     { key: "community", icon: "forum", title: t("المجتمع", "Community"), meta: t("الأصدقاء والتحديات", "Friends and challenges"), tone: palette.cyan },
+    { key: "relationships", icon: "groups", title: t("العلاقات", "Relationships"), meta: t("جهاتك المهمة", "Your key contacts"), tone: palette.purple },
+    { key: "advisor", icon: "psychology", title: t("المستشار", "Advisor"), meta: t("خطوة عملية", "Next practical step"), tone: palette.cyan },
     { key: "reports", icon: "insights", title: t("التقارير", "Reports"), meta: t("أسبوعي وشهري", "Weekly and monthly"), tone: palette.purple },
     { key: "settings", icon: "settings", title: t("الإعدادات", "Settings"), meta: t("اللغة والصوت والنسخ", "Language, sound, backup"), tone: palette.cyan },
   ];

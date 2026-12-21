@@ -79,9 +79,39 @@ export function ProjectsView({ t, projects, onChange, tasks = [], onOpenTasks, o
       </View>
 
       {ordered.length === 0 ? (
-        <View style={styles.empty}>
-          <MaterialIcons name="workspaces" size={26} color={palette.muted} />
-          <Text style={styles.emptyText}>{t("ابدأ بأول مشروع: اكتب اسمه فوق، وبعدها ضيف خطواته.", "Start with one: type its name above, then add its steps.")}</Text>
+        <View style={styles.startCard}>
+          <View style={styles.startHead}>
+            <View style={styles.startIcon}><MaterialIcons name="workspaces" size={24} color={palette.cyan} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.startTitle}>{t("ابدأ بأول مشروع", "Start your first project")}</Text>
+              <Text style={styles.startHint}>{t("المشروع = هدف كبير متقسم خطوات صغيرة، وكل خطوة بتتقفل بضغطة.", "A project is one goal split into small steps, and each step closes with a tap.")}</Text>
+            </View>
+          </View>
+          <Text style={styles.startLabel}>{t("ابدأ من قالب جاهز", "Start from a template")}</Text>
+          <View style={styles.templateGrid}>
+            {[
+              { key: "goal", icon: "flag" as const, title: t("هدف بمدة محددة", "Goal with a deadline"), steps: [t("اكتب النتيجة النهائية", "Write the end result"), t("قسّمها لخطوات أسبوعية", "Split it into weekly steps"), t("ابدأ أول خطوة النهاردة", "Start the first step today")] },
+              { key: "learn", icon: "school" as const, title: t("مشروع تعلّم", "Learning project"), steps: [t("اختار المصدر الأساسي", "Pick the main source"), t("خطة أسبوعية ثابتة", "Set a weekly plan"), t("مراجعة كل أسبوع", "Review every week")] },
+              { key: "work", icon: "work" as const, title: t("مشروع شغل", "Work project"), steps: [t("حدد التسليم والموعد", "Define the deliverable and date"), t("قسّم المهام على أيام", "Spread tasks across days"), t("مراجعة قبل التسليم", "Review before delivery")] },
+            ].map((template) => (
+              <Pressable
+                key={template.key}
+                accessibilityRole="button"
+                accessibilityLabel={template.title}
+                onPress={() => {
+                  const created = makeProject(template.title);
+                  if (!created) return;
+                  const filled = template.steps.reduce((project, step) => addStep(project, step), created);
+                  onChange([filled, ...projects]);
+                }}
+                style={({ pressed }) => [styles.templateTile, pressed && styles.pressed]}
+              >
+                <View style={styles.templateIcon}><MaterialIcons name={template.icon} size={18} color={palette.cyan} /></View>
+                <Text style={styles.templateTitle}>{template.title}</Text>
+                <Text style={styles.templateMeta}>{t(`${template.steps.length} خطوات جاهزة`, `${template.steps.length} ready steps`)}</Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
       ) : null}
 
@@ -225,6 +255,17 @@ const styles = StyleSheet.create({
   primary: { flexDirection: "row-reverse", alignItems: "center", gap: 5, backgroundColor: palette.cyan, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 11 },
   primaryText: { color: palette.canvas, fontSize: 12.5, fontWeight: "800" },
   pressed: { opacity: 0.85 },
+  startCard: { backgroundColor: palette.card, borderRadius: 20, borderWidth: 1, borderColor: "rgba(45,212,191,0.24)", padding: 15, gap: 11 },
+  startHead: { flexDirection: "row-reverse", alignItems: "center", gap: 10 },
+  startIcon: { width: 42, height: 42, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.12)" },
+  startTitle: { color: palette.ink, fontSize: 15, fontWeight: "900", textAlign: "right" },
+  startHint: { color: palette.muted, fontSize: 10.5, lineHeight: 16, marginTop: 3, textAlign: "right" },
+  startLabel: { color: palette.muted, fontSize: 9.5, fontWeight: "900", textAlign: "right" },
+  templateGrid: { flexDirection: "row-reverse", flexWrap: "wrap", gap: 8 },
+  templateTile: { flexBasis: "31%", flexGrow: 1, minHeight: 104, borderRadius: 15, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)", backgroundColor: "rgba(255,255,255,0.03)", padding: 10, gap: 6, alignItems: "center", justifyContent: "center" },
+  templateIcon: { width: 32, height: 32, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.12)" },
+  templateTitle: { color: palette.ink, fontSize: 10.5, fontWeight: "900", textAlign: "center", lineHeight: 15 },
+  templateMeta: { color: palette.muted, fontSize: 8.5, textAlign: "center" },
   empty: { alignItems: "center", gap: 8, paddingVertical: 24 },
   emptyText: { color: palette.muted, fontSize: 11.5, textAlign: "center", lineHeight: 18 },
   projectHead: { flexDirection: "row-reverse", alignItems: "flex-start", gap: 8 },
