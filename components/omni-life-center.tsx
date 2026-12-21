@@ -97,6 +97,7 @@ import { clearManualProfile, loadManualProfile, loadWelcomeCompletedAt, loadWelc
 import { dismissReligionStep, isReligionStepDismissed, loadReligionChoice, religionLabel, saveReligionChoice, showsReligiousFeatures, type ReligionChoice } from "@/lib/religion-preference";
 import { ReligionStep } from "@/components/religion-step";
 import { PrayerView } from "@/components/prayer-view";
+import { AdhkarView } from "@/components/adhkar-view";
 import { ReligionHub } from "@/components/religion-hub";
 import { ScreenBoundary } from "@/components/screen-boundary";
 import { PrayerWidgetSettings } from "@/components/prayer-widget-settings";
@@ -333,6 +334,7 @@ export function OmniLifeCenter() {
   const [religionChoice, setReligionChoice] = useState<ReligionChoice | null>(null);
   const [religionReady, setReligionReady] = useState(false);
   const [religionStepOpen, setReligionStepOpen] = useState(false);
+  const [adhkarOpen, setAdhkarOpen] = useState(false);
   const [religionSaving, setReligionSaving] = useState(false);
   const [welcomeCompletedAt, setWelcomeCompletedAt] = useState<string | null>(null);
   const [homeGuidanceProgress, setHomeGuidanceProgress] = useState<HomeGuidanceProgress | null>(null);
@@ -2853,7 +2855,7 @@ export function OmniLifeCenter() {
   let content = screen === "dashboard" ? dashboard
     : screen === "tasks" ? <TasksView calendar={{ status: calendarAccess, events: calendarEvents, loading: calendarLoading, onConnect: () => { void connectCalendar(); } }} onAddToCalendar={(id) => { void sendTaskToCalendar(id); }} t={t} tasks={tasks} filter={taskFilter} setFilter={setTaskFilter} generatingTaskId={isGeneratingFrictionTaskId} onToggle={toggleTask} onBreak={breakFriction} onApplyFallback={applyTaskFallback} onToggleStep={toggleStep} onReschedule={openTaskSchedule} onDelete={deleteTask} onAdd={() => setPlannerMode("task")} onOpenTunnel={() => { setSelectedFocusTaskId(null); setScreen("tunnel"); }} onStartFocus={startTaskPomodoro} onOpenCalendar={() => setTaskCalendarOpen(true)} trackingTaskId={tracking?.taskId ?? null} liveSeconds={tracking ? elapsedSeconds(tracking.startedAt) : 0} onToggleTaskTimer={toggleTaskTimer} />
     : screen === "tunnel" ? <TunnelVisionScreen key={tunnelTask?.id ?? "focus-empty"} isArabic={isArabic} task={tunnelTask} durations={pomodoroDurations} focusDndEnabled={focusDndEnabled} onFocusDndChange={handleFocusDndChange} remaining={tasks.filter((task) => !task.done).length} onComplete={toggleTask} onPomodoroComplete={completePomodoroSession} onExtend={extendPomodoroTask} onDefer={deferTunnelTask} onExit={() => { setSelectedFocusTaskId(null); setScreen("tasks"); }} />
-    : screen === "prayer" ? <ReligionHub isArabic={isArabic} scope={religionScope || "local"} onOpenMushaf={() => setScreen("mushaf")} onOpenAdhan={() => setScreen("adhanLibrary")} onOpenQibla={() => setScreen("prayerDetail")} onOpenWidget={() => setScreen("widgetSettings")} onOpenDetails={() => setScreen("prayerDetail")} openTafsir={ayahTafsirRequest} />
+    : screen === "prayer" ? <ReligionHub isArabic={isArabic} scope={religionScope || "local"} onOpenAdhkar={() => setAdhkarOpen(true)} onOpenMushaf={() => setScreen("mushaf")} onOpenAdhan={() => setScreen("adhanLibrary")} onOpenQibla={() => setScreen("prayerDetail")} onOpenWidget={() => setScreen("widgetSettings")} onOpenDetails={() => setScreen("prayerDetail")} openTafsir={ayahTafsirRequest} />
     : screen === "prayerDetail" ? (
       <View style={{ flex: 1 }}>
         <Pressable onPress={() => setScreen("prayer")} style={({ pressed }) => [{ flexDirection: "row-reverse", alignItems: "center", gap: 6, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 6 }, pressed && styles.pressed]}>
@@ -3171,6 +3173,7 @@ export function OmniLifeCenter() {
             }}
           />
           <MonthCompareView visible={monthCompareOpen} isArabic={isArabic} onClose={() => setMonthCompareOpen(false)} current={monthEntries(subs, new Date(), 0)} previous={monthEntries(subs, new Date(), -1)} />
+          <AdhkarView visible={adhkarOpen} isArabic={isArabic} onClose={() => setAdhkarOpen(false)} />
           <WeeklyReviewTextView visible={weeklyVoiceOpen} isArabic={isArabic} onClose={() => setWeeklyVoiceOpen(false)} input={weeklyVoiceInput} />
           <Modal visible={Boolean(noteHabitId)} transparent animationType="fade" onRequestClose={() => setNoteHabitId(null)}>
             <Pressable style={{ flex: 1, backgroundColor: "rgba(3,10,18,0.75)", justifyContent: "center", padding: 22 }} onPress={() => setNoteHabitId(null)}>
