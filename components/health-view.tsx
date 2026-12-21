@@ -97,7 +97,9 @@ export function HealthView({ t, scope, health, onHealthChange, fitness, onFitnes
 
   return (
     <ScrollView style={styles.wrap} contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-      <ScreenHead title={t("الصحة", "Health")} subtitle={t("نومك ومياهك ودواك في مكان واحد", "Your sleep, water and medication in one place")} isArabic={t("ar", "en") === "ar"} />
+      <View style={styles.headWrap}>
+        <ScreenHead title={t("الصحة", "Health")} subtitle={t("نومك ومياهك ودواك في مكان واحد", "Your sleep, water and medication in one place")} isArabic={t("ar", "en") === "ar"} />
+      </View>
       {/* القرايات أول التاب، وبعدها الأقسام التلاتة — كله في تمرير واحد. */}
       <View style={styles.panelWrap}>
         <HealthMetricsPanel t={t} scope={scope} onOpenWatchGuide={onOpenWatchGuide} />
@@ -273,6 +275,7 @@ export function HealthView({ t, scope, health, onHealthChange, fitness, onFitnes
 const styles = StyleSheet.create({
   wrap: { flex: 1 },
   page: { paddingBottom: 28 },
+  headWrap: { paddingHorizontal: 16, paddingTop: 6 },
   panelWrap: { paddingHorizontal: 16, paddingTop: 12 },
   segments: { flexDirection: "row-reverse", gap: 8, paddingHorizontal: 16, paddingTop: 12 },
   segment: { flex: 1, minHeight: 40, borderRadius: 12, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card, alignItems: "center", justifyContent: "center", flexDirection: "row-reverse", gap: 6 },
