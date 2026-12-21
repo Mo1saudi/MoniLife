@@ -156,7 +156,6 @@ import { habitDayKey, habitDayStamp } from "@/lib/task-habit-rules";
 import { scheduleAdhanFromSettings } from "@/lib/adhan-alarms";
 import { DirectionProvider, setDirectionLanguage, TextScaleProvider } from "@/components/omni-text";
 import { loadTextScale, saveTextScale, type TextScale } from "@/lib/text-scale";
-import { AppLockGate } from "@/components/app-lock-gate";
 import { SharingView } from "@/components/sharing-view";
 import { shareService } from "@/lib/share-service-client";
 import * as ImagePicker from "expo-image-picker";
@@ -2996,7 +2995,6 @@ export function OmniLifeCenter() {
   return (
     <DirectionProvider isArabic={isArabic}>
       <TextScaleProvider scale={textScale}>
-        <AppLockGate isArabic={isArabic}>
     <ScreenContainer edges={["top", "left", "right"]} containerClassName="bg-background" safeAreaClassName="bg-background">
       <OmniNotificationRoutingBridge onTarget={routeFromNotification} onAction={(action) => {
         if (action.kind === "habit") { completeHabit(action.id); setToast(t("اتسجلت العادة من الإشعار.", "Habit logged from the notification.")); }
@@ -3285,7 +3283,6 @@ export function OmniLifeCenter() {
           <TrashView visible={trashOpen} isArabic={isArabic} onClose={() => setTrashOpen(false)} items={trash} onRestore={restoreFromTrash} />
           <TaskCalendarView visible={taskCalendarOpen} isArabic={isArabic} onClose={() => setTaskCalendarOpen(false)} tasks={tasks.map((task) => ({ id: task.id, title: task.title, done: task.done, scheduledAt: task.scheduledAt ?? null }))} />
           <CalendarSyncView visible={calendarSyncOpen} isArabic={isArabic} onClose={() => setCalendarSyncOpen(false)} tasks={tasks.map((task) => ({ id: task.id, title: task.title, done: task.done, scheduledAt: task.scheduledAt ?? null }))} plans={installmentSyncPlans} />
-        </AppLockGate>
       </TextScaleProvider>
     </DirectionProvider>
   );

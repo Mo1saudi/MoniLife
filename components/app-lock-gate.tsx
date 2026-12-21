@@ -32,8 +32,10 @@ export function AppLockGate({ isArabic, children }: { isArabic: boolean; childre
     try {
       const hasHardware = await LocalAuthentication.hasHardwareAsync().catch(() => false);
       const enrolled = hasHardware ? await LocalAuthentication.isEnrolledAsync().catch(() => false) : false;
+      // من غير بصمة مسجّلة القفل بيتشال خالص: التطبيق بيفتح عادي بدل ما يقف على شاشة مقفولة.
       if (!hasHardware || !enrolled) {
-        setMessage(t("مفيش بصمة مسجلة على الجهاز. سجّل بصمة أو رقم من إعدادات الموبايل.", "No fingerprint is set up on this phone. Add one in the phone settings."));
+        setLocked(false);
+        setMessage("");
         return;
       }
       const result = await LocalAuthentication.authenticateAsync({
@@ -45,8 +47,13 @@ export function AppLockGate({ isArabic, children }: { isArabic: boolean; childre
         setLocked(false);
         setMessage("");
       } else {
-        setMessage(t("مفتحش. جرّب تاني.", "Not unlocked. Try again."));
+        // إلغاء المستخدم مش خطأ: بيفضل مقفول ويقدر يجرب تاني، بس من غير أي شاشة مسدودة.
+        setMessage(t("مفتحش. جرّب تاني أو اقفل القفل من الإعدادات.", "Not unlocked. Try again, or turn the lock off in settings."));
       }
+    } catch {
+      // أي خطأ من نظام البصمة (زي كود 1010106052 على هواوي) مش هيمنع فتح التطبيق.
+      setLocked(false);
+      setMessage("");
     } finally {
       setBusy(false);
     }
