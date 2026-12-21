@@ -4,7 +4,7 @@ import { Modal, Pressable, ScrollView, TextInput, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
 import { buildWeeklyReviewScript, type WeeklyVoiceInput } from "@/lib/weekly-voice-review";
 import { D } from "@/lib/design-tokens";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { loadWeeklyReflection, saveWeeklyReflection, WEEKLY_REFLECTION_QUESTIONS } from "@/lib/weekly-reflection";
 
 const colors = { card: D.panelAlt, border: "rgba(255,255,255,0.10)", ink: D.ink, muted: D.muted, cyan: D.accent, canvas: D.bgDeep };
@@ -15,6 +15,17 @@ const colors = { card: D.panelAlt, border: "rgba(255,255,255,0.10)", ink: D.ink,
 export function WeeklyReviewTextView({ visible, isArabic, onClose, input }: { visible: boolean; isArabic: boolean; onClose: () => void; input: WeeklyVoiceInput }) {
   const t = (ar: string, en: string) => (isArabic ? ar : en);
   const review = buildWeeklyReviewScript(input);
+  const canDismiss = useRef(false);
+  useEffect(() => {
+    if (!visible) {
+      canDismiss.current = false;
+      return;
+    }
+    const timer = setTimeout(() => {
+      canDismiss.current = true;
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [visible]);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [savedNote, setSavedNote] = useState("");
 
@@ -39,7 +50,7 @@ export function WeeklyReviewTextView({ visible, isArabic, onClose, input }: { vi
     });
   };
   return <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-    <Pressable style={{ flex: 1, backgroundColor: "rgba(3,10,18,0.78)", justifyContent: "center", padding: 20 }} onPress={onClose}>
+    <Pressable style={{ flex: 1, backgroundColor: "rgba(3,10,18,0.78)", justifyContent: "center", padding: 20 }} onPress={() => { if (canDismiss.current) onClose(); }}>
       <Pressable style={{ backgroundColor: colors.card, borderRadius: 22, borderWidth: 1, borderColor: colors.border, padding: 18, gap: 12 }} onPress={() => undefined}>
         <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 8 }}>
           <MaterialIcons name="description" size={20} color={colors.cyan} />
