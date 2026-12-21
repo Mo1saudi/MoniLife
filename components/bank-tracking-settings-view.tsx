@@ -69,7 +69,7 @@ export function BankTrackingSettingsView({
             </Pressable>
           </View>
 
-          <ScrollView style={{ maxHeight: 520 }} contentContainerStyle={{ gap: 12 }} showsVerticalScrollIndicator={false}>
+          <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 12, paddingBottom: 4 }} showsVerticalScrollIndicator>
             <View style={styles.card}>
               <View style={styles.row}>
                 <View style={{ flex: 1 }}>
@@ -154,7 +154,7 @@ export function BankTrackingSettingsView({
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: "rgba(3,10,18,0.80)", justifyContent: "flex-end" },
-  sheet: { backgroundColor: palette.card, borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1, borderColor: palette.border, padding: 18, paddingBottom: 26, gap: 12 },
+  sheet: { backgroundColor: palette.card, borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1, borderColor: palette.border, padding: 18, paddingBottom: 26, gap: 12, maxHeight: "88%" },
   head: { flexDirection: "row-reverse", alignItems: "center", gap: 10 },
   icon: { width: 36, height: 36, borderRadius: 12, backgroundColor: "rgba(45,212,191,0.14)", alignItems: "center", justifyContent: "center" },
   title: { color: palette.ink, fontSize: 16, fontWeight: "900", textAlign: "right" },
