@@ -156,18 +156,6 @@ export function FocusedDashboard({ focusMode = false, isArabic, prayer, isSyncin
           <Text style={styles.summaryQuickText}>{t(`أطول سلسلة ${ltrNumber(format(Math.max(0, ...habits.map((habit) => habit.streak))))} يوم`, `Longest streak ${format(Math.max(0, ...habits.map((habit) => habit.streak)))} days`)}</Text>
           <Text style={styles.summaryQuickText}>{t(`خلصت ${ltrNumber(format(tasks.filter((task) => task.done).length))} مهمة`, `${format(tasks.filter((task) => task.done).length)} tasks done`)}</Text>
         </View>
-        <DailySummaryText
-          isArabic={isArabic}
-          rows={buildDailySummaryRows({
-            isArabic,
-            tasksLeft: pending,
-            firstTask: tasks.find((task) => !task.done)?.title ?? null,
-            habitsDone,
-            habitsTotal: habits.length,
-            spent: todaySpend,
-            nextPrayer: prayer?.nextReminder?.title ?? null,
-          })}
-        />
         <ShareAchievementCard
           isArabic={isArabic}
           title={t("إنجاز النهاردة", "Today’s progress")}
@@ -248,7 +236,7 @@ const styles = StyleSheet.create({
   weeklyItem: { flex: 1, alignItems: "center", gap: 5 },
   weeklyValue: { color: colors.cyan, fontSize: 24, fontWeight: "900" },
   weeklyLabel: { color: colors.muted, fontSize: 9.5, fontWeight: "700" },
-  content: { padding: 16, paddingBottom: 24, gap: 14 }, contentCompact: { paddingHorizontal: 11, paddingTop: 12, paddingBottom: 19, gap: 11 },
+  content: { padding: 16, paddingBottom: 108, gap: 14 }, contentCompact: { paddingHorizontal: 11, paddingTop: 12, paddingBottom: 104, gap: 11 },
   greetingRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   greeting: { color: colors.ink, fontSize: 23, lineHeight: 29, fontWeight: "900", marginTop: 4 }, greetingCompact: { fontSize: 20, lineHeight: 25 },
   avatar: { width: 42, height: 42, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: "#0E2740", borderWidth: 1, borderColor: "rgba(45,212,191,0.28)" }, avatarCompact: { width: 37, height: 37, borderRadius: 13 },

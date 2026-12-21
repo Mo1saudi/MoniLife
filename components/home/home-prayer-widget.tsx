@@ -90,21 +90,6 @@ export function HomePrayerWidget({ isArabic, scope, tasks, onToggleTask, onOpenP
           <Text style={styles.dotsCount}>{t(`${arabicDigits(loggedCount)} من ${arabicDigits(SHOWN.length)}`, `${loggedCount}/${SHOWN.length}`)}</Text>
         </View>
       </View>
-
-      <View style={styles.divider} />
-
-      <View style={styles.taskHead}>
-        <Text style={styles.taskTitle}>{t("مهامك", "Your tasks")}</Text>
-        <Text style={styles.metaText}>{open.length ? t(`${arabicDigits(open.length)} مستنية`, `${open.length} open`) : t("خلصت كل حاجة", "All clear")}</Text>
-      </View>
-      {open.length === 0 ? <Text style={styles.empty}>{t("مفيش مهام مفتوحة — دوس على «مهام» تضيف واحدة.", "No open tasks — add one from Tasks.")}</Text> : null}
-      {open.map((task) => (
-        <Pressable key={task.id} onPress={() => onToggleTask(task.id)} style={({ pressed }) => [styles.taskRow, pressed && styles.pressed]}>
-          <View style={styles.check} />
-          <Text style={styles.taskText} numberOfLines={1}>{task.title}</Text>
-        </Pressable>
-      ))}
-      <Text style={styles.hint}>{t("دوس على أي مهمة تعلّمها من هنا على طول", "Tap a task to finish it right here")}</Text>
     </View>
   );
 }
