@@ -2,6 +2,7 @@ import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 
 import { HomeHabitsWidget } from "@/components/home/home-habits-widget";
+import { HomeHealthCard } from "@/components/home/home-health-card";
 import { HomeMedicationCard, HomeProjectsCard, HomeWorkoutCard } from "@/components/home/home-today-cards";
 import { HomePrayerWidget } from "@/components/home/home-prayer-widget";
 import { HomeTasksWidget } from "@/components/home/home-tasks-widget";
@@ -80,13 +81,14 @@ type Props = {
   workoutActive?: boolean;
   projects?: Project[];
   onOpenHealth?: () => void;
+  healthSummary?: { steps: number | null; sleepMinutes: number | null; waterLiters: number | null } | null;
   onOpenWorkout?: () => void;
   onOpenProjects?: () => void;
 };
 
 const colors = { obsidian: "#070C1B", glass: "#0F172A", cyan: D.accent, emerald: D.accentSoft, amber: D.gold, purple: "#3F9C93", ink: D.ink, muted: D.muted };
 
-export function FocusedDashboard({ focusMode = false, isArabic, prayer, isSyncing, tasks, habits, completedHabitIds, onSync, onQuickAddTask, onToggleTask, onBreakFriction, onCompleteHabit, onOpenTasks, onOpenHabits, onOpenFinance, onOpenWealth, netWorth, onOpenIdeas, onOpenRelationships, onOpenAdvisor, onOpenCommunity, onOpenNotifications, onOpenSettings, isAdmin, onOpenAppControl, dailyEnergy, dailyMood, onDailyEnergyChange, onDailyMoodChange, gamification, focusTimeSummary, monthlySpend = 0, todaySpend, todayTasks, onFirstTask, onFirstHabit, onImportBackup, homeGuidanceTip, onHomeGuidanceAction, onDismissHomeGuidance, medicationDoses = [], workoutSessionsToday = 0, workoutActive = false, projects = [], onOpenHealth, onOpenWorkout, onOpenProjects, onSuggestTaskTime}: Props) {
+export function FocusedDashboard({ focusMode = false, isArabic, prayer, isSyncing, tasks, habits, completedHabitIds, onSync, onQuickAddTask, onToggleTask, onBreakFriction, onCompleteHabit, onOpenTasks, onOpenHabits, onOpenFinance, onOpenWealth, netWorth, onOpenIdeas, onOpenRelationships, onOpenAdvisor, onOpenCommunity, onOpenNotifications, onOpenSettings, isAdmin, onOpenAppControl, dailyEnergy, dailyMood, onDailyEnergyChange, onDailyMoodChange, gamification, focusTimeSummary, monthlySpend = 0, todaySpend, todayTasks, onFirstTask, onFirstHabit, onImportBackup, homeGuidanceTip, onHomeGuidanceAction, onDismissHomeGuidance, medicationDoses = [], workoutSessionsToday = 0, workoutActive = false, projects = [], onOpenHealth, onOpenWorkout, onOpenProjects, onSuggestTaskTime, healthSummary}: Props) {
   const t = (ar: string, en: string) => (isArabic ? ar : en);
   const { width } = useWindowDimensions();
   const isCompact = isSmallPhoneViewport(width);
@@ -106,28 +108,59 @@ export function FocusedDashboard({ focusMode = false, isArabic, prayer, isSyncin
       </View>
 
       {prayer?.visible ? <HomePrayerWidget isArabic={isArabic} scope={prayer.scope} tasks={tasks} onToggleTask={onToggleTask} onOpenPrayer={prayer.onOpenPrayer} nextReminder={prayer.nextReminder ?? null} /> : null}
+
+      <View style={styles.dailyQuoteCard}>
+        <View style={styles.dailyQuoteHead}><View style={styles.dailyQuoteIcon}><MaterialIcons name="auto-awesome" size={20} color={colors.amber} /></View><Text style={styles.dailyQuoteLabel}>{t("حكمة اليوم", "Today’s encouragement")}</Text><View style={{ flex: 1 }} /></View>
+        <Text style={[styles.dailyQuoteText, isCompact && styles.dailyQuoteTextCompact]}>{encouragement}</Text>
+        <Text style={styles.dailyQuoteFooter}>{t("خذ منها خطوة صغيرة الآن.", "Turn it into one small action now.")}</Text>
+      </View>
+
+      <View style={styles.checkInCard}>
+        <View style={styles.checkInHead}>
+          <View style={styles.energyIcon}><MaterialIcons name="self-improvement" size={18} color={colors.purple} /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.checkInTitle}>{t("كيف تشعر اليوم؟", "How are you today?")}</Text>
+            <Text style={styles.checkInHint}>{dailyEnergy === "high" ? t("طاقتك عالية: ابدأ بالأولوية الأصعب.", "High energy: start with the toughest priority.") : t("طاقتك منخفضة: ابدأ بمهمة خفيفة وواضحة.", "Low energy: start with a clear, lighter task.")}</Text>
+          </View>
+          <Pressable accessibilityLabel={t("تحديث لوحة اليوم", "Refresh daily dashboard")} onPress={onSync} style={({ pressed }) => [styles.syncButton, isCompact && styles.syncButtonCompact, pressed && styles.pressed]}>
+            <MaterialIcons name={isSyncing ? "sync" : "refresh"} size={16} color={colors.emerald} />
+            {!isCompact ? <Text style={styles.syncText}>{isSyncing ? t("مزامنة", "Syncing") : t("تحديث", "Refresh")}</Text> : null}
+          </Pressable>
+        </View>
+        <View style={[styles.choiceRow, isArabic && { flexDirection: "row-reverse" }]}><Choice label={t("عالية", "High")} icon="bolt" selected={dailyEnergy === "high"} color={colors.cyan} onPress={() => onDailyEnergyChange("high")} /><Choice label={t("منخفضة", "Low")} icon="battery-alert" selected={dailyEnergy === "low"} color={colors.amber} onPress={() => onDailyEnergyChange("low")} /></View>
+        <View style={[styles.choiceRow, isArabic && { flexDirection: "row-reverse" }]}><Choice label={t("جيد", "Good")} icon="sentiment-satisfied-alt" selected={dailyMood === "good"} color={colors.emerald} onPress={() => onDailyMoodChange("good")} /><Choice label={t("سيء", "Low")} icon="sentiment-dissatisfied" selected={dailyMood === "low"} color={colors.amber} onPress={() => onDailyMoodChange("low")} /></View>
+      </View>
+
       <HomeTasksWidget tasks={tasks} isArabic={isArabic} onAddTask={onQuickAddTask} onToggleTask={onToggleTask} onBreakFriction={onBreakFriction} onOpenTasks={onOpenTasks} onSuggestTime={onSuggestTaskTime} />
       <HomeHabitsWidget habits={habits} completedIds={completedHabitIds} isArabic={isArabic} onCompleteHabit={onCompleteHabit} onOpenHabits={onOpenHabits} />
 
-      <View style={styles.todayCard}>
-        <Text style={styles.weeklyTitle}>{t("خطة اليوم", "Today’s plan")}</Text>
-        {todayTasks.length ? todayTasks.map((task, index) => <View key={task.id} style={[styles.todayLine, isArabic && { flexDirection: "row-reverse" }]}><Text style={styles.todayNumber}>{format(index + 1)}</Text><Text style={[styles.todayText, { textAlign: isArabic ? "right" : "left" }]} numberOfLines={2}>{task.title}</Text></View>) : <Text style={styles.todayEmpty}>{t("مفيش مهام لليوم. ابدأ بمهمة واحدة صغيرة.", "No tasks for today. Start with one small task.")}</Text>}
-        <Text style={styles.todayStats}>{isArabic ? `عادات اكتملت ${ltrNumber(format(habitsDone))} من ${ltrNumber(format(habits.length))} · مصروف اليوم ${ltrNumber(format(todaySpend))} ج.م` : `${format(habitsDone)} of ${format(habits.length)} habits done · ${format(todaySpend)} EGP spent today`}</Text>
-        <ShareAchievementCard
-          isArabic={isArabic}
-          title={t("إنجاز النهاردة", "Today’s progress")}
-          lines={[
-            isArabic ? `مهام مفتوحة: ${ltrNumber(format(tasks.filter((task) => !task.done).length))}` : `Open tasks: ${format(tasks.filter((task) => !task.done).length)}`,
-            isArabic ? `عادات: ${ltrNumber(format(habitsDone))} من ${ltrNumber(format(habits.length))}` : `Habits: ${format(habitsDone)} of ${format(habits.length)}`,
-            isArabic ? `مصروف اليوم: ${ltrNumber(format(todaySpend))} ج.م` : `Spent today: ${format(todaySpend)} EGP`,
-          ]}
-          caption={isArabic ? "من OMNI LIFE" : "From OMNI LIFE"}
-        />
+      <View style={styles.summaryCard}>
+        <Text style={styles.weeklyTitle}>{t("خلاصة اليوم", "Today’s summary")}</Text>
+        <View style={[styles.weeklyGrid, isArabic && { flexDirection: "row-reverse" }]}>
+          <View style={styles.weeklyItem}>
+            <Text style={styles.weeklyValue}>{format(pending)}</Text>
+            <Text style={styles.weeklyLabel}>{t("مهام مفتوحة", "open tasks")}</Text>
+          </View>
+          <View style={styles.weeklyItem}>
+            <Text style={styles.weeklyValue}>{`${format(habitsDone)}/${format(habits.length)}`}</Text>
+            <Text style={styles.weeklyLabel}>{t("عادات", "habits")}</Text>
+          </View>
+          <View style={styles.weeklyItem}>
+            <Text style={styles.weeklyValue}>{format(todaySpend)}</Text>
+            <Text style={styles.weeklyLabel}>{t("مصروف اليوم", "spent today")}</Text>
+          </View>
+        </View>
+        <View style={styles.summaryDivider} />
+        <View style={[styles.summaryQuickRow, isArabic && { flexDirection: "row-reverse" }]}>
+          <Text style={styles.summaryQuickText}>{t(`مصروف الشهر ${ltrNumber(format(Math.round(monthlySpend)))} ج.م`, `Month spend ${format(Math.round(monthlySpend))} EGP`)}</Text>
+          <Text style={styles.summaryQuickText}>{t(`أطول سلسلة ${ltrNumber(format(Math.max(0, ...habits.map((habit) => habit.streak))))} يوم`, `Longest streak ${format(Math.max(0, ...habits.map((habit) => habit.streak)))} days`)}</Text>
+          <Text style={styles.summaryQuickText}>{t(`خلصت ${ltrNumber(format(tasks.filter((task) => task.done).length))} مهمة`, `${format(tasks.filter((task) => task.done).length)} tasks done`)}</Text>
+        </View>
         <DailySummaryText
           isArabic={isArabic}
           rows={buildDailySummaryRows({
             isArabic,
-            tasksLeft: tasks.filter((task) => !task.done).length,
+            tasksLeft: pending,
             firstTask: tasks.find((task) => !task.done)?.title ?? null,
             habitsDone,
             habitsTotal: habits.length,
@@ -135,7 +168,34 @@ export function FocusedDashboard({ focusMode = false, isArabic, prayer, isSyncin
             nextPrayer: prayer?.nextReminder?.title ?? null,
           })}
         />
+        <ShareAchievementCard
+          isArabic={isArabic}
+          title={t("إنجاز النهاردة", "Today’s progress")}
+          lines={[
+            isArabic ? `مهام مفتوحة: ${ltrNumber(format(pending))}` : `Open tasks: ${format(pending)}`,
+            isArabic ? `عادات: ${ltrNumber(format(habitsDone))} من ${ltrNumber(format(habits.length))}` : `Habits: ${format(habitsDone)} of ${format(habits.length)}`,
+            isArabic ? `مصروف اليوم: ${ltrNumber(format(todaySpend))} ج.م` : `Spent today: ${format(todaySpend)} EGP`,
+          ]}
+          caption={isArabic ? "من OMNI LIFE" : "From OMNI LIFE"}
+        />
       </View>
+
+      <View style={styles.quickCard}>
+        <Text style={styles.quickTitle}>{t("إضافة سريعة", "Quick add")}</Text>
+        <View style={[styles.quickActions, isArabic && { flexDirection: "row-reverse" }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("إضافة مهمة", "Add a task")} onPress={onFirstTask} style={({ pressed }) => [styles.quickChip, pressed && styles.pressed]}><MaterialIcons name="add-task" size={15} color={colors.cyan} /><Text style={styles.quickChipText}>{t("مهمة", "Task")}</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("إضافة عادة", "Add a habit")} onPress={onFirstHabit} style={({ pressed }) => [styles.quickChip, pressed && styles.pressed]}><MaterialIcons name="local-fire-department" size={15} color={colors.cyan} /><Text style={styles.quickChipText}>{t("عادة", "Habit")}</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("تسجيل مصروف", "Log an expense")} onPress={onOpenFinance} style={({ pressed }) => [styles.quickChip, pressed && styles.pressed]}><MaterialIcons name="payments" size={15} color={colors.cyan} /><Text style={styles.quickChipText}>{t("مصروف", "Expense")}</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("إضافة فكرة", "Add an idea")} onPress={onOpenIdeas} style={({ pressed }) => [styles.quickChip, pressed && styles.pressed]}><MaterialIcons name="lightbulb-outline" size={15} color={colors.cyan} /><Text style={styles.quickChipText}>{t("فكرة", "Idea")}</Text></Pressable>
+        </View>
+        <View style={[styles.linkRow, isArabic && { flexDirection: "row-reverse" }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("العلاقات", "Relationships")} onPress={onOpenRelationships} style={({ pressed }) => [styles.linkBtn, pressed && styles.pressed]}><Text style={styles.linkBtnText}>{t("العلاقات", "Relationships")}</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("المستشار", "Advisor")} onPress={onOpenAdvisor} style={({ pressed }) => [styles.linkBtn, pressed && styles.pressed]}><Text style={styles.linkBtnText}>{t("المستشار", "Advisor")}</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("المجتمع", "Community")} onPress={onOpenCommunity} style={({ pressed }) => [styles.linkBtn, pressed && styles.pressed]}><Text style={styles.linkBtnText}>{t("المجتمع", "Community")}</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("التنبيهات", "Alerts")} onPress={onOpenNotifications} style={({ pressed }) => [styles.linkBtn, pressed && styles.pressed]}><Text style={styles.linkBtnText}>{t("التنبيهات", "Alerts")}</Text></Pressable>
+        </View>
+      </View>
+
       {!tasks.length && !habits.length && <View style={styles.todayCard}>
         <Text style={styles.weeklyTitle}>{t("ابدأ بخطوة واحدة", "Start with one step")}</Text>
         <View style={[styles.startChoices, isArabic && { flexDirection: "row-reverse" }]}>
@@ -145,55 +205,6 @@ export function FocusedDashboard({ focusMode = false, isArabic, prayer, isSyncin
         </View>
       </View>}
 
-      {onOpenHealth && !isCardHiddenByFocusMode(focusMode, "medication") ? <HomeMedicationCard isArabic={isArabic} doses={medicationDoses} onOpen={onOpenHealth} /> : null}
-      {onOpenWorkout && !isCardHiddenByFocusMode(focusMode, "workout") ? <HomeWorkoutCard isArabic={isArabic} sessionsToday={workoutSessionsToday} active={workoutActive} onOpen={onOpenWorkout} /> : null}
-      {onOpenProjects && !isCardHiddenByFocusMode(focusMode, "projects") ? <HomeProjectsCard isArabic={isArabic} projects={projects} onOpen={onOpenProjects} /> : null}
-
-      <View style={styles.weeklyCard}>
-        <Text style={styles.weeklyTitle}>{t("نظرة سريعة", "Quick summary")}</Text>
-        <View style={[styles.weeklyGrid, isArabic && { flexDirection: "row-reverse" }]}>
-          <View style={styles.weeklyItem}>
-            <Text style={styles.weeklyValue}>{format(Math.round(monthlySpend))}</Text>
-            <Text style={styles.weeklyLabel}>{t("مصروف الشهر", "month spend")}</Text>
-          </View>
-          <View style={styles.weeklyItem}>
-            <Text style={styles.weeklyValue}>{Math.max(0, ...habits.map((habit) => habit.streak))}</Text>
-            <Text style={styles.weeklyLabel}>{t("يوم متواصل", "day streak")}</Text>
-          </View>
-          <View style={styles.weeklyItem}>
-            <Text style={styles.weeklyValue}>{tasks.filter((task) => task.done).length}</Text>
-            <Text style={styles.weeklyLabel}>{t("مهمة خلصت", "tasks done")}</Text>
-          </View>
-        </View>
-      </View>
-
-      <View style={styles.energyCard}>
-        <View style={styles.energyTop}>
-          <View style={styles.energyIcon}><MaterialIcons name="bolt" size={20} color={colors.emerald} /></View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.energyTitle}>{t("مؤشر طاقة اليوم", "Today’s energy")}</Text>
-            <Text style={styles.energyHint}>{dailyEnergy === "high" ? t("طاقتك عالية: ابدأ بالأولوية الأصعب.", "High energy: start with the toughest priority.") : t("طاقتك منخفضة: ابدأ بمهمة خفيفة وواضحة.", "Low energy: start with a clear, lighter task.")}</Text>
-          </View>
-          <Pressable accessibilityLabel={t("تحديث لوحة اليوم", "Refresh daily dashboard")} onPress={onSync} style={({ pressed }) => [styles.syncButton, isCompact && styles.syncButtonCompact, pressed && styles.pressed]}>
-            <MaterialIcons name={isSyncing ? "sync" : "refresh"} size={16} color={colors.emerald} />
-            {!isCompact ? <Text style={styles.syncText}>{isSyncing ? t("مزامنة", "Syncing") : t("تحديث", "Refresh")}</Text> : null}
-          </Pressable>
-        </View>
-        <View style={styles.energyBottom}>
-          <Metric label={t("الطاقة", "Energy")} value={dailyEnergy === "high" ? t("عالية", "High") : t("منخفضة", "Low")} color={colors.cyan} />
-          <Metric label={t("المزاج", "Mood")} value={dailyMood === "good" ? t("جيد", "Good") : t("منخفض", "Low")} color={dailyMood === "good" ? colors.emerald : colors.amber} />
-          <Metric label={t("المهام", "Tasks")} value={`${pending}`} color={colors.amber} />
-        </View>
-      </View>
-
-      <View style={styles.dailyQuoteCard}>
-        <View style={styles.dailyQuoteHead}><View style={styles.dailyQuoteIcon}><MaterialIcons name="auto-awesome" size={20} color={colors.amber} /></View><Text style={styles.dailyQuoteLabel}>{t("حكمة اليوم", "Today’s encouragement")}</Text><View style={{ flex: 1 }} /></View>
-        <Text style={[styles.dailyQuoteText, isCompact && styles.dailyQuoteTextCompact]}>{encouragement}</Text>
-        <Text style={styles.dailyQuoteFooter}>{t("خذ منها خطوة صغيرة الآن.", "Turn it into one small action now.")}</Text>
-      </View>
-
-      {homeGuidanceTip && !isCardHiddenByFocusMode(focusMode, "guidance-tip") ? <HomeGuidanceCard tip={homeGuidanceTip} isArabic={isArabic} onAction={() => onHomeGuidanceAction(homeGuidanceTip.target)} onDismiss={onDismissHomeGuidance} /> : null}
-
       <View style={styles.gamificationCard}>
         <View style={styles.gamificationHead}><View style={styles.gamificationIcon}><MaterialIcons name="military-tech" size={20} color={colors.amber} /></View><View style={{ flex: 1 }}><Text style={styles.gamificationTitle}>{t("رحلة الإنجاز", "Achievement journey")}</Text><Text style={styles.gamificationHint}>{t(`${gamification.badges.length} أوسمة مفتوحة`, `${gamification.badges.length} badges unlocked`)}</Text></View><Text style={styles.levelText}>{t(`المستوى ${gamification.level}`, `Level ${gamification.level}`)}</Text></View>
         <View style={styles.xpProgressTrack}><View style={[styles.xpProgressFill, { width: `${Math.max(2, Math.round(levelProgress * 100))}%` }]} /></View>
@@ -201,32 +212,14 @@ export function FocusedDashboard({ focusMode = false, isArabic, prayer, isSyncin
         {gamification.badges.length ? <View style={styles.badgeRow}>{gamification.badges.map((badge) => <View key={badge} style={styles.badgeChip}><MaterialIcons name="workspace-premium" size={13} color={colors.amber} /><Text style={styles.badgeText}>{badge}</Text></View>)}</View> : null}
       </View>
 
+      {onOpenHealth && healthSummary ? <HomeHealthCard isArabic={isArabic} steps={healthSummary.steps} sleepMinutes={healthSummary.sleepMinutes} waterLiters={healthSummary.waterLiters} onOpen={onOpenHealth} /> : null}
+      {onOpenHealth && !isCardHiddenByFocusMode(focusMode, "medication") ? <HomeMedicationCard isArabic={isArabic} doses={medicationDoses} onOpen={onOpenHealth} /> : null}
+      {onOpenWorkout && !isCardHiddenByFocusMode(focusMode, "workout") ? <HomeWorkoutCard isArabic={isArabic} sessionsToday={workoutSessionsToday} active={workoutActive} onOpen={onOpenWorkout} /> : null}
+      {onOpenProjects && !isCardHiddenByFocusMode(focusMode, "projects") ? <HomeProjectsCard isArabic={isArabic} projects={projects} onOpen={onOpenProjects} /> : null}
+
       {focusTimeSummary?.totalMinutes ? <View style={styles.focusTimeCard}><View style={styles.gamificationHead}><View style={[styles.gamificationIcon, { backgroundColor: "rgba(63,156,147,0.14)" }]}><MaterialIcons name="timer" size={20} color={colors.purple} /></View><View style={{ flex: 1 }}><Text style={styles.gamificationTitle}>{t("وقت التركيز حسب المشاريع", "Focus time by project")}</Text><Text style={styles.gamificationHint}>{t(`${focusTimeSummary.totalMinutes} دقيقة تركيز مسجلة`, `${focusTimeSummary.totalMinutes} focus minutes recorded`)}</Text></View></View>{focusTimeSummary.projects.slice(0, 3).map((project) => <View key={project.name} style={styles.focusTimeRow}><Text style={styles.focusTimeName}>▣ {project.name}</Text><Text style={styles.focusTimeValue}>{t(`${project.minutes} د · ${project.sessions} جلسات`, `${project.minutes}m · ${project.sessions} sessions`)}</Text></View>)}{focusTimeSummary.tags.length ? <View style={styles.focusTagRow}>{focusTimeSummary.tags.slice(0, 5).map((tag) => <Text key={tag.name} style={styles.focusTag}>#{tag.name} · {tag.minutes}{t("د", "m")}</Text>)}</View> : null}</View> : null}
 
-      <View style={styles.checkInCard}>
-        <View style={styles.checkInHead}><MaterialIcons name="self-improvement" size={18} color={colors.purple} /><View style={{ flex: 1 }}><Text style={styles.checkInTitle}>{t("كيف تشعر اليوم؟", "How are you today?")}</Text><Text style={styles.checkInHint}>{t("سيُعاد ترتيب اقتراحات المهام بناءً على اختيارك.", "Task suggestions will be reordered from your choices.")}</Text></View></View>
-        <Text style={styles.choiceLabel}>{t("الطاقة", "Energy")}</Text><View style={styles.choiceRow}><Choice label={t("عالية", "High")} icon="bolt" selected={dailyEnergy === "high"} color={colors.cyan} onPress={() => onDailyEnergyChange("high")} /><Choice label={t("منخفضة", "Low")} icon="battery-alert" selected={dailyEnergy === "low"} color={colors.amber} onPress={() => onDailyEnergyChange("low")} /></View>
-        <Text style={styles.choiceLabel}>{t("المزاج", "Mood")}</Text><View style={styles.choiceRow}><Choice label={t("جيد", "Good")} icon="sentiment-satisfied-alt" selected={dailyMood === "good"} color={colors.emerald} onPress={() => onDailyMoodChange("good")} /><Choice label={t("سيء", "Low")} icon="sentiment-dissatisfied" selected={dailyMood === "low"} color={colors.amber} onPress={() => onDailyMoodChange("low")} /></View>
-      </View>
-
-
-      <View style={styles.sectionCard}>
-        <Text style={styles.quickTitle}>{t("كل أقسام OMNI LIFE", "All OMNI LIFE sections")}</Text>
-        <Text style={styles.quickText}>{t("اختر أي قسم من البطاقات للوصول إليه مباشرة.", "Choose any card to open its section directly.")}</Text>
-        <View style={styles.sectionGrid}>
-          <SectionCard label={t("المهام", "Tasks")} hint={`${pending} ${t("متبقية", "pending")}`} icon="task-alt" color={colors.cyan} onPress={onOpenTasks} />
-          <SectionCard label={t("العادات", "Habits")} hint={`${habits.length} ${t("عادة", "habits")}`} icon="local-fire-department" color={colors.amber} onPress={onOpenHabits} />
-          <SectionCard label={t("المال", "Finance")} hint={t("التزاماتك", "Recurring entries")} icon="account-balance-wallet" color={colors.emerald} onPress={onOpenFinance} />
-          <SectionCard label={t("ثروتك", "Net worth")} hint={netWorth === null || netWorth === undefined ? t("ابدأ برصيد", "Add a balance") : `${netWorth.toLocaleString(isArabic ? "ar-EG-u-nu-latn" : "en-US")} ${t("ج.م", "EGP")}`} icon="savings" color={colors.cyan} onPress={onOpenWealth ?? onOpenFinance} />
-          <SectionCard label={t("الأفكار", "Ideas")} hint={t("حوّلها لمهام", "Turn into tasks")} icon="lightbulb" color={colors.amber} onPress={onOpenIdeas} />
-          <SectionCard label={t("العلاقات", "Relationships")} hint={t("جهاتك المهمة", "Your key contacts")} icon="groups" color={colors.purple} onPress={onOpenRelationships} />
-          <SectionCard label={t("المستشار", "Advisor")} hint={t("خطوة عملية", "Next practical step")} icon="psychology" color={colors.cyan} onPress={onOpenAdvisor} />
-          <SectionCard label={t("المجتمع", "Community")} hint={t("دعم واشتراكات", "Support & plans")} icon="forum" color={colors.emerald} onPress={onOpenCommunity} />
-          <SectionCard label={t("التنبيهات", "Alerts")} hint={t("تذكيراتك", "Your reminders")} icon="notifications-active" color={colors.cyan} onPress={onOpenNotifications} />
-          <SectionCard label={t("الإعدادات", "Settings")} hint={t("التجربة", "Experience")} icon="settings" color={colors.muted} onPress={onOpenSettings} />
-          {isAdmin ? <SectionCard label={t("تحكم التطبيق", "App control")} hint={t("إدارة المحتوى", "Manage app content")} icon="admin-panel-settings" color={colors.emerald} onPress={onOpenAppControl} /> : null}
-        </View>
-      </View>
+      {homeGuidanceTip && !isCardHiddenByFocusMode(focusMode, "guidance-tip") ? <HomeGuidanceCard tip={homeGuidanceTip} isArabic={isArabic} onAction={() => onHomeGuidanceAction(homeGuidanceTip.target)} onDismiss={onDismissHomeGuidance} /> : null}
     </ScrollView>
   );
 }
@@ -238,12 +231,6 @@ function Metric({ label, value, color }: { label: string; value: string; color: 
 function HomeGuidanceCard({ tip, isArabic, onAction, onDismiss }: { tip: HomeGuidanceTip; isArabic: boolean; onAction: () => void; onDismiss: () => void }) {
   const copy = isArabic ? { title: tip.title.ar, body: tip.body.ar, action: tip.action.ar, day: `تلميح اليوم ${tip.day} من 7`, dismiss: "فهمت، أخفِ التلميح" } : { title: tip.title.en, body: tip.body.en, action: tip.action.en, day: `Day ${tip.day} of 7`, dismiss: "Got it, hide tip" };
   return <View style={styles.guidanceCard} accessibilityLabel={copy.title}><View style={styles.guidanceHead}><View style={styles.guidanceIcon}><MaterialIcons name={tip.icon as keyof typeof MaterialIcons.glyphMap} size={19} color={colors.cyan} /></View><View style={{ flex: 1 }}><Text style={styles.guidanceEyebrow}>{copy.day}</Text><Text style={styles.guidanceTitle}>{copy.title}</Text></View><Pressable onPress={onDismiss} accessibilityLabel={copy.dismiss} style={({ pressed }) => [styles.guidanceDismiss, pressed && styles.pressed]}><MaterialIcons name="close" size={17} color={colors.muted} /></Pressable></View><Text style={styles.guidanceBody}>{copy.body}</Text><Pressable onPress={onAction} style={({ pressed }) => [styles.guidanceAction, pressed && styles.pressed]}><Text style={styles.guidanceActionText}>{copy.action}</Text><MaterialIcons name="arrow-back" size={16} color={colors.obsidian} /></Pressable></View>;
-}
-
-function SectionCard({ label, hint, icon, color, onPress }: { label: string; hint: string; icon: keyof typeof MaterialIcons.glyphMap; color: string; onPress: () => void }) {
-  const { width } = useWindowDimensions();
-  const isCompact = isSmallPhoneViewport(width);
-  return <Pressable onPress={onPress} style={({ pressed }) => [styles.sectionItem, isCompact && styles.sectionItemCompact, { borderColor: `${color}42` }, pressed && styles.pressed]}><View style={styles.sectionItemHead}><View style={[styles.sectionIcon, { backgroundColor: `${color}18` }]}><MaterialIcons name={icon} size={17} color={color} /></View><View style={[styles.sectionArrow, { backgroundColor: `${color}12` }]}><MaterialIcons name="arrow-back" size={13} color={color} /></View></View><Text style={styles.sectionLabel} numberOfLines={1}>{label}</Text><Text style={styles.sectionHint} numberOfLines={1}>{hint}</Text></Pressable>;
 }
 
 function Choice({ label, icon, selected, color, onPress }: { label: string; icon: keyof typeof MaterialIcons.glyphMap; selected: boolean; color: string; onPress: () => void }) {
@@ -316,6 +303,17 @@ const styles = StyleSheet.create({
   choiceText: { color: colors.muted, fontSize: 9, fontWeight: "900" },
   sectionCard: { borderRadius: 20, padding: 13, gap: 6, backgroundColor: colors.glass, borderWidth: 1, borderColor: "rgba(45,212,191,0.20)" },
   quickTitle: { color: colors.ink, fontSize: 14, fontWeight: "900" },
+  quickCard: { backgroundColor: colors.glass, borderRadius: 20, borderWidth: 1, borderColor: "rgba(45,212,191,0.20)", padding: 14, gap: 8 },
+  quickActions: { flexDirection: "row", gap: 7, marginTop: 4 },
+  quickChip: { flex: 1, minHeight: 42, borderRadius: 12, borderWidth: 1, borderColor: "rgba(45,212,191,0.32)", backgroundColor: "rgba(45,212,191,0.08)", alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 5 },
+  quickChipText: { color: colors.cyan, fontSize: 10, fontWeight: "900" },
+  linkRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 },
+  linkBtn: { minHeight: 28, paddingHorizontal: 9, borderRadius: 9, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)", alignItems: "center", justifyContent: "center" },
+  linkBtnText: { color: colors.muted, fontSize: 9.5, fontWeight: "800" },
+  summaryCard: { backgroundColor: colors.glass, borderRadius: 20, borderWidth: 1, borderColor: "rgba(45,212,191,0.16)", padding: 15, gap: 11 },
+  summaryDivider: { height: 1, backgroundColor: "rgba(255,255,255,0.07)" },
+  summaryQuickRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 6 },
+  summaryQuickText: { color: colors.muted, fontSize: 9.5, fontWeight: "700" },
   quickText: { color: colors.muted, fontSize: 10, lineHeight: 15 },
   sectionGrid: { flexDirection: "row", flexWrap: "wrap", columnGap: 8, rowGap: 8, marginTop: 6, justifyContent: "space-between" },
   sectionItem: { width: "48.5%", minHeight: 88, borderRadius: 15, padding: 10, gap: 4, backgroundColor: "rgba(255,255,255,0.035)", borderWidth: 1, shadowColor: "#000", shadowOpacity: 0.10, shadowRadius: 6, elevation: 1 }, sectionItemCompact: { minHeight: 80, padding: 8 },

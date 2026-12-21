@@ -4,14 +4,14 @@ import { shouldRunWeeklyBackup } from "../lib/backup-schedule";
 
 const now = new Date("2026-12-19T08:00:00Z");
 
-describe("weekly backup schedule", () => {
+describe("daily backup schedule", () => {
   it("takes a backup when the account never had one", () => {
     expect(shouldRunWeeklyBackup(null, now)).toBe(true);
   });
 
-  it("waits a full week", () => {
-    expect(shouldRunWeeklyBackup("2026-12-13T08:00:00Z", now)).toBe(false);
-    expect(shouldRunWeeklyBackup("2026-12-12T08:00:00Z", now)).toBe(true);
+  it("waits a full day", () => {
+    expect(shouldRunWeeklyBackup("2026-12-19T00:00:00Z", now)).toBe(false);
+    expect(shouldRunWeeklyBackup("2026-12-18T08:00:00Z", now)).toBe(true);
   });
 
   it("treats a broken timestamp as never backed up", () => {

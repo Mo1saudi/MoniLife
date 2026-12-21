@@ -1,16 +1,16 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 /**
- * النسخة الاحتياطية التلقائية: نسخة كل أسبوع على حساب المستخدم على سيرفر التطبيق.
+ * النسخة الاحتياطية التلقائية: نسخة كل يوم على حساب المستخدم على سيرفر التطبيق.
  *
  * التخزين هو نفسه اللي التطبيق شغال عليه أصلًا (حساب المستخدم على السيرفر) — مفيش خدمة جديدة
  * ولا كارت ولا اشتراك. الملف ده مسؤول عن «إمتى ناخد نسخة» بس، عشان يتختبر من غير شبكة.
  */
-export const BACKUP_INTERVAL_DAYS = 7;
+export const BACKUP_INTERVAL_DAYS = 1;
 
 const LAST_BACKUP_KEY = (scope: string) => `omniLifeLastBackupAt:${scope}`;
 
-/** نسخة جديدة لما يعدّي أسبوع، أو لما ميكونش فيه نسخة أصلًا. */
+/** نسخة جديدة لما يعدّي يوم، أو لما ميكونش فيه نسخة أصلًا. */
 export function shouldRunWeeklyBackup(lastBackupAt: string | null, now = new Date(), intervalDays = BACKUP_INTERVAL_DAYS): boolean {
   if (!lastBackupAt) return true;
   const last = new Date(lastBackupAt).getTime();
