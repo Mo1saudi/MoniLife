@@ -15,6 +15,9 @@ const colors = { card: D.panelAlt, border: "rgba(255,255,255,0.10)", ink: D.ink,
 export function WeeklyReviewTextView({ visible, isArabic, onClose, input }: { visible: boolean; isArabic: boolean; onClose: () => void; input: WeeklyVoiceInput }) {
   const t = (ar: string, en: string) => (isArabic ? ar : en);
   const review = buildWeeklyReviewScript(input);
+  useEffect(() => {
+    if (visible) console.log("[weekly-review] sheet visible");
+  }, [visible]);
   const canDismiss = useRef(false);
   useEffect(() => {
     if (!visible) {
