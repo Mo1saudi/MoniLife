@@ -3234,8 +3234,9 @@ export function OmniLifeCenter() {
             }}
           />
           <MonthCompareView visible={monthCompareOpen} isArabic={isArabic} onClose={() => setMonthCompareOpen(false)} current={monthEntries(subs, new Date(), 0)} previous={monthEntries(subs, new Date(), -1)} />
-          <BankTrackingSettingsView visible={bankSettingsOpen} isArabic={isArabic} trackingEnabled={smsTrackerEnabled} onToggleTracking={(value) => setSmsTrackerEnabled(value)} onClose={() => setBankSettingsOpen(false)} />
-          <AutoCapturedView visible={autoCapturedOpen} isArabic={isArabic} entries={subs} onClose={() => setAutoCapturedOpen(false)} onCorrect={correctCapturedCategory} onOpenSettings={() => setBankSettingsOpen(true)} />
+          {/* الشاشتين دول بيتعملوا بس لما حد يفتحهم، عشان أول فتح للتطبيق يبقى أخف ومفيهوش أي كود بنكي. */}
+          {bankSettingsOpen ? <BankTrackingSettingsView visible isArabic={isArabic} trackingEnabled={smsTrackerEnabled} onToggleTracking={(value) => setSmsTrackerEnabled(value)} onClose={() => setBankSettingsOpen(false)} /> : null}
+          {autoCapturedOpen ? <AutoCapturedView visible isArabic={isArabic} entries={subs} onClose={() => setAutoCapturedOpen(false)} onCorrect={correctCapturedCategory} onOpenSettings={() => setBankSettingsOpen(true)} /> : null}
           <AdhkarView visible={adhkarOpen} isArabic={isArabic} onClose={() => setAdhkarOpen(false)} />
           <WeeklyReviewTextView visible={weeklyVoiceOpen} isArabic={isArabic} onClose={() => setWeeklyVoiceOpen(false)} input={weeklyVoiceInput} />
           <Modal visible={Boolean(noteHabitId)} transparent animationType="fade" onRequestClose={() => setNoteHabitId(null)}>
