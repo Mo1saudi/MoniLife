@@ -7,7 +7,6 @@ import { HomeMedicationCard, HomeProjectsCard, HomeWorkoutCard } from "@/compone
 import { HomePrayerWidget } from "@/components/home/home-prayer-widget";
 import { HomeTasksWidget } from "@/components/home/home-tasks-widget";
 import { buildDailySummaryRows, DailySummaryText } from "@/components/daily-summary-text";
-import { ShareAchievementCard } from "@/components/share-achievement";
 import { isCardHiddenByFocusMode } from "@/lib/focus-mode";
 import { getDailyEncouragement, type DailyEnergyLevel, type DailyMood } from "@/lib/daily-home-guidance";
 import { XP_PER_LEVEL, type GamificationState } from "@/lib/gamification";
@@ -156,16 +155,6 @@ export function FocusedDashboard({ focusMode = false, isArabic, prayer, isSyncin
           <Text style={styles.summaryQuickText}>{t(`أطول سلسلة ${ltrNumber(format(Math.max(0, ...habits.map((habit) => habit.streak))))} يوم`, `Longest streak ${format(Math.max(0, ...habits.map((habit) => habit.streak)))} days`)}</Text>
           <Text style={styles.summaryQuickText}>{t(`خلصت ${ltrNumber(format(tasks.filter((task) => task.done).length))} مهمة`, `${format(tasks.filter((task) => task.done).length)} tasks done`)}</Text>
         </View>
-        <ShareAchievementCard
-          isArabic={isArabic}
-          title={t("إنجاز النهاردة", "Today’s progress")}
-          lines={[
-            isArabic ? `مهام مفتوحة: ${ltrNumber(format(pending))}` : `Open tasks: ${format(pending)}`,
-            isArabic ? `عادات: ${ltrNumber(format(habitsDone))} من ${ltrNumber(format(habits.length))}` : `Habits: ${format(habitsDone)} of ${format(habits.length)}`,
-            isArabic ? `مصروف اليوم: ${ltrNumber(format(todaySpend))} ج.م` : `Spent today: ${format(todaySpend)} EGP`,
-          ]}
-          caption={isArabic ? "من OMNI LIFE" : "From OMNI LIFE"}
-        />
       </View>
 
       <View style={styles.quickCard}>
