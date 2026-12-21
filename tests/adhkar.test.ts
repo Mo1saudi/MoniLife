@@ -14,6 +14,23 @@ describe("adhkar", () => {
     }
   });
 
+
+  it("never cuts a dhikr with an ellipsis", () => {
+    for (const period of ["morning", "evening", "prayer"] as const) {
+      for (const item of buildAdhkarList(period)) {
+        expect(item.text.includes("…")).toBe(false);
+        expect(item.text.includes("...")).toBe(false);
+      }
+    }
+  });
+
+  it("keeps Ayat al-Kursi complete in both the morning and the evening sets", () => {
+    const morning = buildAdhkarList("morning").find((item) => item.id === "ayat-kursi");
+    const evening = buildAdhkarList("evening").find((item) => item.id === "ayat-kursi-pm");
+    expect(morning?.text).toContain("وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ");
+    expect(evening?.text).toContain("وَلَا يَئُودُهُ حِفْظُهُمَا");
+  });
+
   it("keys the counters per day, so a new day starts from zero", () => {
     const today = adhkarStorageKey("morning", new Date(2026, 11, 21, 9, 0, 0));
     const tomorrow = adhkarStorageKey("morning", new Date(2026, 11, 22, 9, 0, 0));
