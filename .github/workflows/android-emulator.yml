@@ -40,39 +40,34 @@ on:
 jobs:
   arm64-crash:
     if: inputs.mode == 'arm64-crash'
-    runs-on: ubuntu-24.04-arm
+    runs-on: macos-14
     timeout-minutes: 60
     steps:
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          ls -l /dev/kvm || true
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-
       - name: Install the arm64 emulator image
         run: |
           set -euo pipefail
-          sdkmanager "emulator" "system-images;android-34;google_apis;arm64-v8a" > /dev/null
-          echo no | avdmanager create avd -n arm -k "system-images;android-34;google_apis;arm64-v8a" -d pixel_6 --force
+          SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+          echo "$SDK/emulator" >> "$GITHUB_PATH"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "emulator" "platform-tools" "system-images;android-34;google_apis;arm64-v8a" > /dev/null
+          echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n arm -k "system-images;android-34;google_apis;arm64-v8a" -d pixel_6 --force
 
       - name: Boot the emulator
         run: |
           set -euo pipefail
-          nohup emulator -avd arm -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on > /tmp/emulator.log 2>&1 &
+          nohup emulator -avd arm -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > /tmp/emulator.log 2>&1 &
           adb start-server
           adb wait-for-device
-          for i in $(seq 1 100); do
+          for i in $(seq 1 120); do
             if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then echo "booted"; break; fi
             sleep 5
           done
           adb shell input keyevent 82 || true
           adb shell settings put global window_animation_scale 0.0 || true
+          adb shell settings put global transition_animation_scale 0.0 || true
+          adb shell settings put global animator_duration_scale 0.0 || true
 
       - name: Fresh install of the published APK
         run: |
