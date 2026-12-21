@@ -11,6 +11,15 @@ export type User = {
   lastSignedIn: Date;
 };
 
+// التوكن بيتقري من التخزين الآمن مرة كل نص دقيقة بدل كل طلب: القراءة المتكررة كانت
+// بتضرب SecureStore عشرات المرات في الدقيقة وتستهلك المعالج والبطارية من غير داعي.
+let tokenCache: { value: string | null; at: number } | null = null;
+const TOKEN_CACHE_MS = 30_000;
+
+export function invalidateSessionTokenCache(): void {
+  tokenCache = null;
+}
+
 export async function getSessionToken(): Promise<string | null> {
   try {
     // Web platform uses cookie-based auth, no manual token management needed
@@ -19,6 +28,7 @@ export async function getSessionToken(): Promise<string | null> {
       return null;
     }
 
+    if (tokenCache && Date.now() - tokenCache.at < TOKEN_CACHE_MS) return tokenCache.value;
     // Use SecureStore for native
     console.log("[Auth] Getting session token...");
     // تشخيص مؤقت: بيشتغل بس لما EXPO_PUBLIC_AUTH_TRACE=1 وقت البناء، عشان نعرف مين بينده في حلقة.
@@ -30,6 +40,7 @@ export async function getSessionToken(): Promise<string | null> {
       "[Auth] Session token retrieved from SecureStore:",
       token ? `present (${token.substring(0, 20)}...)` : "missing",
     );
+    tokenCache = { value: token, at: Date.now() };
     return token;
   } catch (error) {
     console.error("[Auth] Failed to get session token:", error);
@@ -48,6 +59,7 @@ export async function setSessionToken(token: string): Promise<void> {
     // Use SecureStore for native
     console.log("[Auth] Setting session token...", token.substring(0, 20) + "...");
     await SecureStore.setItemAsync(SESSION_TOKEN_KEY, token);
+    tokenCache = { value: token, at: Date.now() };
     console.log("[Auth] Session token stored in SecureStore successfully");
   } catch (error) {
     console.error("[Auth] Failed to set session token:", error);
@@ -66,6 +78,7 @@ export async function removeSessionToken(): Promise<void> {
     // Use SecureStore for native
     console.log("[Auth] Removing session token...");
     await SecureStore.deleteItemAsync(SESSION_TOKEN_KEY);
+    tokenCache = { value: null, at: Date.now() };
     console.log("[Auth] Session token removed from SecureStore successfully");
   } catch (error) {
     console.error("[Auth] Failed to remove session token:", error);
