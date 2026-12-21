@@ -56,7 +56,11 @@ export async function fetchServerSnapshot(scope: string, signal?: AbortSignal) {
 
 type WriteResult = { status: "stored"; revision: number; payload: string; recent?: true } | { status: "conflict" | "invalid" | "missing" };
 export type CloudBackup = { id: number; revision: number; createdAt: Date; byteSize?: number };
-export const uploadCloudSnapshot = (scope: string, snapshot: OmniLifeDataSnapshot, expectedRevision: number, checkpoint = false) => call<WriteResult>(scope, "put", { payload: JSON.stringify(snapshot), expectedRevision, account: scope, checkpoint });
+export const uploadCloudSnapshot = (scope: string, snapshot: OmniLifeDataSnapshot, expectedRevision: number, checkpoint = false) => {
+  // أثر واضح للاختبار: كل رفع بيتسجل مرة واحدة، ومعاه رقم النسخة اللي بيتوقعها.
+  if (process.env.EXPO_PUBLIC_AUTH_TRACE === "1") console.log("[SyncTrace]", "upload", `expectedRevision=${expectedRevision}`, `checkpoint=${checkpoint ? 1 : 0}`);
+  return call<WriteResult>(scope, "put", { payload: JSON.stringify(snapshot), expectedRevision, account: scope, checkpoint });
+};
 export async function listCloudBackups(scope: string, signal?: AbortSignal) {
   const rows = await call<unknown>(scope, "backups", undefined, signal);
   if (!Array.isArray(rows) || rows.some((row) => !row || !Number.isSafeInteger(row.id) || row.id < 1 || !Number.isSafeInteger(row.revision) || row.revision < 1 || !(row.createdAt instanceof Date) || !Number.isFinite(row.createdAt.getTime()))) throw new CloudSyncError("response");

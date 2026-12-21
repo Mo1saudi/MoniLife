@@ -114,6 +114,7 @@ import { AdhanLibraryView } from "@/components/adhan-library-view";
 import { MushafView } from "@/components/mushaf-view";
 import { exportAccountData } from "@/lib/account-data-export";
 import { markBackupTaken, readLastBackupAt, shouldRunWeeklyBackup } from "@/lib/backup-schedule";
+import { buildCloudSnapshotPayload } from "@/lib/life-data-storage";
 import { useOmniConnectivity } from "@/lib/connectivity";
 import { scheduleMorningBriefing } from "@/lib/morning-briefing";
 import { scheduleWeeklyReviewReminder } from "@/lib/weekly-review-reminder";
@@ -699,8 +700,8 @@ export function OmniLifeCenter() {
   useEffect(() => {
     const base = baseline.current;
     if (!snapshotScope || snapshotReadyScope !== snapshotScope || base?.scope !== snapshotScope) return;
-    const payload = { ...base.snapshot, tasks, habits, ideas, subscriptions: subs, contacts, wealthAccounts,
-      wealthSnapshots, savingsGoals, habitCompletionCounts, dailyEnergy, dailyMood };
+    const payload = buildCloudSnapshotPayload(base.snapshot, { tasks, habits, ideas, subscriptions: subs, contacts, wealthAccounts,
+      wealthSnapshots, savingsGoals, habitCompletionCounts, dailyEnergy, dailyMood });
     const serialized = JSON.stringify(payload);
     const changed = serialized !== base.serialized;
     if (changed) baseline.current = { scope: snapshotScope, snapshot: payload, serialized };

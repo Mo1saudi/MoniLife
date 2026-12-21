@@ -130,3 +130,22 @@ export async function readRestoreUndo(scope: string) {
     return previous && restored ? { previous, restored } : null;
   } catch { return null; }
 }
+
+/**
+ * الحمولة اللي بتترفع للسحابة: حقول المستخدم بس.
+ * بيانات الصحة (الأدوية والمواعيد والخطوات والنوم والمياه) بتفضل على الجهاز،
+ * ومش بتخرج في أي نسخة سحابية إلا لو المستخدم طلبها بنفسه.
+ */
+export const DEVICE_ONLY_FIELDS = ["medications", "appointments", "healthMetrics", "steps", "sleepMinutes", "waterLiters", "pulse", "weight"] as const;
+
+export type CloudSnapshotInput = Partial<OmniLifeDataSnapshot> & Record<string, unknown>;
+
+export function buildCloudSnapshotPayload(base: CloudSnapshotInput, next: Partial<OmniLifeDataSnapshot>): OmniLifeDataSnapshot {
+  const merged: CloudSnapshotInput = { ...base, ...next };
+  const payload: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(merged)) {
+    if ((DEVICE_ONLY_FIELDS as readonly string[]).includes(key)) continue;
+    payload[key] = value;
+  }
+  return payload as unknown as OmniLifeDataSnapshot;
+}
