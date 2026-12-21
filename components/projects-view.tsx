@@ -87,6 +87,19 @@ export function ProjectsView({ t, projects, onChange, tasks = [], onOpenTasks, o
               <Text style={styles.startHint}>{t("المشروع = هدف كبير متقسم خطوات صغيرة، وكل خطوة بتتقفل بضغطة.", "A project is one goal split into small steps, and each step closes with a tap.")}</Text>
             </View>
           </View>
+          <Text style={styles.startLabel}>{t("كيف يشتغل المشروع", "How a project works")}</Text>
+          <View style={styles.stepsGuide}>
+            {[
+              { n: 1, text: t("سمّي المشروع من الخانة اللي فوق", "Name the project in the field above") },
+              { n: 2, text: t("ضيف خطواته الصغيرة واحد ورا التاني", "Add its small steps one by one") },
+              { n: 3, text: t("علّم كل خطوة لما تخلص، والنسبة بتتحسب لوحدها", "Tick each step and the percentage updates itself") },
+            ].map((row) => (
+              <View key={row.n} style={styles.guideRow}>
+                <View style={styles.guideBadge}><Text style={styles.guideNumber}>{row.n}</Text></View>
+                <Text style={styles.guideText}>{row.text}</Text>
+              </View>
+            ))}
+          </View>
           <Text style={styles.startLabel}>{t("ابدأ من قالب جاهز", "Start from a template")}</Text>
           <View style={styles.templateGrid}>
             {[
@@ -261,6 +274,11 @@ const styles = StyleSheet.create({
   startTitle: { color: palette.ink, fontSize: 15, fontWeight: "900", textAlign: "right" },
   startHint: { color: palette.muted, fontSize: 10.5, lineHeight: 16, marginTop: 3, textAlign: "right" },
   startLabel: { color: palette.muted, fontSize: 9.5, fontWeight: "900", textAlign: "right" },
+  stepsGuide: { gap: 7, backgroundColor: "rgba(255,255,255,0.03)", borderRadius: 14, borderWidth: 1, borderColor: "rgba(255,255,255,0.06)", padding: 11 },
+  guideRow: { flexDirection: "row-reverse", alignItems: "center", gap: 9 },
+  guideBadge: { width: 22, height: 22, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.14)" },
+  guideNumber: { color: palette.cyan, fontSize: 11, fontWeight: "900" },
+  guideText: { flex: 1, color: palette.ink, fontSize: 10.5, lineHeight: 16, textAlign: "right" },
   templateGrid: { flexDirection: "row-reverse", flexWrap: "wrap", gap: 8 },
   templateTile: { flexBasis: "31%", flexGrow: 1, minHeight: 104, borderRadius: 15, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)", backgroundColor: "rgba(255,255,255,0.03)", padding: 10, gap: 6, alignItems: "center", justifyContent: "center" },
   templateIcon: { width: 32, height: 32, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.12)" },
