@@ -7,6 +7,7 @@ import { D } from "@/lib/design-tokens";
 import { BANK_TEMPLATES } from "@/lib/bank-sms-templates";
 import { hasBankNotificationAccess, openBankNotificationSettings, readAllowlist, writeAllowlist } from "@/lib/bank-notifications";
 import { requestBankSmsPermission, type SmsPermissionStatus } from "@/lib/bank-sms-tracker";
+import { notifyCapturedTransaction } from "@/lib/bank-transaction-notification";
 
 const palette = { card: D.panelAlt, panel: D.panel, border: D.border, ink: D.ink, muted: D.muted, accent: D.accent, gold: D.gold, danger: D.danger };
 
@@ -31,6 +32,7 @@ export function BankTrackingSettingsView({
   const [smsStatus, setSmsStatus] = useState<SmsPermissionStatus | "unknown">("unknown");
   const [notificationsAllowed, setNotificationsAllowed] = useState<boolean | null>(null);
   const [allowlist, setAllowlist] = useState<string[]>([]);
+  const [testSent, setTestSent] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
@@ -119,6 +121,27 @@ export function BankTrackingSettingsView({
                   </Pressable>
                 );
               })}
+            </View>
+
+            <Text style={styles.sectionLabel}>{t("اختبار", "Test")}</Text>
+            <View style={styles.card}>
+              <View style={styles.row}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowTitle}>{t("جرّب إشعار العملية", "Test the transaction notification")}</Text>
+                  <Text style={styles.rowMeta}>{testSent ? t("اتبعت — بص على الإشعارات", "Sent — check your notifications") : t("بيبعت إشعار تجربة زي اللي بييجي بعد أي عملية بنكية", "Sends a sample of the notification you get after a bank transaction")}</Text>
+                </View>
+                <Pressable
+                  onPress={() => {
+                    void notifyCapturedTransaction({ id: "test", merchant: t("عملية تجربة", "Sample transaction"), amount: 145, categoryLabel: t("طعام ومشروبات", "Food & drinks"), isArabic })
+                      .then((ok) => setTestSent(ok))
+                      .catch(() => setTestSent(false));
+                  }}
+                  style={({ pressed }) => [styles.actionBtn, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.actionText}>{t("ابعت", "Send")}</Text>
+                </Pressable>
+              </View>
             </View>
 
             <Text style={styles.footnote}>{t("التحليل كله بيحصل على جهازك، ومفيش نص رسالة بيطلع من الموبايل.", "Everything is analysed on your device; no message text leaves the phone.")}</Text>
