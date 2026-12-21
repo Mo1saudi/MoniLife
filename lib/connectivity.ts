@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 
 import { NATIVE_API_BASE_URL } from "@/lib/api-base-url";
 
@@ -10,6 +10,8 @@ import { NATIVE_API_BASE_URL } from "@/lib/api-base-url";
 export type OmniConnectivity = "online" | "offline" | "unknown";
 
 async function probeServer(timeoutMs = 4500): Promise<boolean> {
+  // على الويب الطلب ممكن يترفض بسبب CORS، وساعتها «أوفلاين» تبقى كذبة — منقيسش هناك.
+  if (Platform.OS === "web") return true;
   if (typeof fetch !== "function" || !NATIVE_API_BASE_URL) return true;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);

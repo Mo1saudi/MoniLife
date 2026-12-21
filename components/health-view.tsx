@@ -9,6 +9,7 @@ import type { FitnessState } from "@/lib/fitness";
 import { appointmentLabel, courseDaysLeft, minutesToClock, nextAppointment, nextDose, todaysDoses, upcomingAppointments, type HealthAppointment, type HealthState, type Medication } from "@/lib/health-store";
 import { D } from "@/lib/design-tokens";
 import { ScreenHead } from "@/components/organized-layout";
+import { EmptyState } from "@/components/ui/empty-state";
 
 const palette = { canvas: D.bg, card: D.panelAlt, raised: D.panel, cyan: D.accent, emerald: D.accentSoft, ink: D.ink, muted: D.muted, border: D.border, amber: D.gold, coral: D.danger, purple: "#B7A6FF" };
 
@@ -135,7 +136,7 @@ export function HealthView({ t, scope, health, onHealthChange, fitness, onFitnes
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{t("جرعات النهاردة", "Today’s doses")}</Text>
             {doses.length === 0 ? (
-              <Text style={styles.muted}>{t("مفيش أدوية مسجلة. ضيف دوا وعدد مراته وهنبّهك.", "No medications yet. Add one with how many times a day and we will remind you.")}</Text>
+              <EmptyState isArabic={t("ar", "en") === "ar"} icon="medication" title={t("مفيش أدوية مسجلة", "No medications yet")} hint={t("ضيف دوا وعدد مراته في اليوم وهنبّهك في وقته.", "Add one with how many times a day and we will remind you.")} />
             ) : (
               doses.map((dose) => (
                 <View key={`${dose.medicationId}-${dose.time}`} style={styles.row}>
@@ -232,7 +233,7 @@ export function HealthView({ t, scope, health, onHealthChange, fitness, onFitnes
                 </Pressable>
               </View>
             ) : (
-              <Text style={styles.muted}>{t("مفيش مواعيد جاية. ضيف موعد أو تحليل وهنبّهك قبلها.", "No upcoming appointments. Add one and we will remind you.")}</Text>
+              <EmptyState isArabic={t("ar", "en") === "ar"} icon="event-available" title={t("مفيش مواعيد جاية", "No upcoming appointments")} hint={t("ضيف موعد أو تحليل وهنبّهك قبلها.", "Add one and we will remind you before it.")} />
             )}
             {upcomingAppointments(health.appointments, now).slice(1).map((appointment) => (
               <View key={appointment.id} style={styles.row}>
