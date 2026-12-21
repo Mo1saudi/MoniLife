@@ -11,7 +11,7 @@ export type MeHubTarget = "tasks" | "habits" | "community" | "settings" | "repor
  * «أنا»: everything that does not need its own tab. The bottom bar keeps five places, and the
  * screens that used to sit on it live here, one tap away.
  */
-export function MeHubView({ t, name, counts, onOpen, onOpenSharing, onOpenCalendarSync, onOpenTrash, trashCount, onExportTasksHabits, exercisesVisible, onInviteFriend, onToggleExercises }: {
+export function MeHubView({ t, name, counts, onOpen, onOpenSharing, onOpenCalendarSync, onOpenTrash, trashCount, onExportTasksHabits, exercisesVisible, onInviteFriend, onOpenWeeklyReview, onToggleExercises }: {
   t: (ar: string, en: string) => string;
   name: string;
   counts: { tasks: number; habits: number };
@@ -24,6 +24,8 @@ export function MeHubView({ t, name, counts, onOpen, onOpenSharing, onOpenCalend
   exercisesVisible?: boolean;
   onToggleExercises?: () => void;
   onInviteFriend?: () => void;
+  /** مراجعة الأسبوع: نفس الشيت اللي بيتفتح من شاشة التقرير، بس من مكان واضح. */
+  onOpenWeeklyReview?: () => void;
 }) {
   const tiles: { key: MeHubTarget; icon: keyof typeof MaterialIcons.glyphMap; title: string; meta: string; tone: string }[] = [
     { key: "tasks", icon: "task-alt", title: t("المهام", "Tasks"), meta: t(`${counts.tasks} مفتوحة`, `${counts.tasks} open`), tone: palette.cyan },
@@ -52,6 +54,19 @@ export function MeHubView({ t, name, counts, onOpen, onOpenSharing, onOpenCalend
       </View>
 
       <Text style={styles.sectionTitle}>{t("أدوات", "Tools")}</Text>
+      {onOpenWeeklyReview ? (
+        <Pressable onPress={onOpenWeeklyReview} style={({ pressed }) => [styles.card, { flexDirection: "row-reverse", alignItems: "center", gap: 12 }, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={t("مراجعة الأسبوع", "Weekly review")}>
+          <View style={[styles.icon, { backgroundColor: `${palette.cyan}22` }]}>
+            <MaterialIcons name="description" size={17} color={palette.cyan} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.tileTitle}>{t("مراجعة الأسبوع", "Weekly review")}</Text>
+            <Text style={styles.muted}>{t("أرقامك + 3 أسئلة تجاوبها بنفسك", "Your numbers plus three questions you answer")}</Text>
+          </View>
+          <MaterialIcons name="chevron-left" size={18} color={palette.muted} />
+        </Pressable>
+      ) : null}
+
       {onInviteFriend ? (
         <Pressable onPress={onInviteFriend} style={({ pressed }) => [styles.card, { flexDirection: "row-reverse", alignItems: "center", gap: 12 }, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={t("ادعُ صاحبك", "Invite a friend")}>
           <View style={[styles.icon, { backgroundColor: `${palette.emerald}22` }]}>
