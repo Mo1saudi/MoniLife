@@ -11,7 +11,7 @@ export type MeHubTarget = "tasks" | "habits" | "community" | "settings" | "repor
  * «أنا»: everything that does not need its own tab. The bottom bar keeps five places, and the
  * screens that used to sit on it live here, one tap away.
  */
-export function MeHubView({ t, name, counts, onOpen, onOpenSharing, onOpenCalendarSync, onOpenTrash, trashCount, onExportTasksHabits, exercisesVisible, onInviteFriend, onOpenWeeklyReview, onToggleExercises }: {
+export function MeHubView({ t, name, counts, onOpen, onOpenSharing, onOpenCalendarSync, onOpenTrash, trashCount, onExportTasksHabits, exercisesVisible, onInviteFriend, onOpenWeeklyReview, onOpenAutoCaptured, autoCapturedCount, onToggleExercises }: {
   t: (ar: string, en: string) => string;
   name: string;
   counts: { tasks: number; habits: number };
@@ -26,6 +26,9 @@ export function MeHubView({ t, name, counts, onOpen, onOpenSharing, onOpenCalend
   onInviteFriend?: () => void;
   /** مراجعة الأسبوع: نفس الشيت اللي بيتفتح من شاشة التقرير، بس من مكان واضح. */
   onOpenWeeklyReview?: () => void;
+  /** العمليات اللي اتسجلت لوحدها من رسايل/إشعارات البنوك. */
+  onOpenAutoCaptured?: () => void;
+  autoCapturedCount?: number;
 }) {
   const tiles: { key: MeHubTarget; icon: keyof typeof MaterialIcons.glyphMap; title: string; meta: string; tone: string }[] = [
     { key: "tasks", icon: "task-alt", title: t("المهام", "Tasks"), meta: t(`${counts.tasks} مفتوحة`, `${counts.tasks} open`), tone: palette.cyan },
@@ -54,6 +57,19 @@ export function MeHubView({ t, name, counts, onOpen, onOpenSharing, onOpenCalend
       </View>
 
       <Text style={styles.sectionTitle}>{t("أدوات", "Tools")}</Text>
+      {onOpenAutoCaptured ? (
+        <Pressable onPress={onOpenAutoCaptured} style={({ pressed }) => [styles.card, { flexDirection: "row-reverse", alignItems: "center", gap: 12 }, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={t("عمليات جت لوحدها", "Captured for you")}>
+          <View style={[styles.icon, { backgroundColor: `${palette.amber}22` }]}>
+            <MaterialIcons name="auto-awesome" size={17} color={palette.amber} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.tileTitle}>{t("عمليات جت لوحدها", "Captured for you")}</Text>
+            <Text style={styles.muted}>{t(`${autoCapturedCount ?? 0} عملية من رسايل وإشعارات البنوك`, `${autoCapturedCount ?? 0} entries from bank messages`)}</Text>
+          </View>
+          <MaterialIcons name="chevron-left" size={18} color={palette.muted} />
+        </Pressable>
+      ) : null}
+
       {onOpenWeeklyReview ? (
         <Pressable onPress={onOpenWeeklyReview} style={({ pressed }) => [styles.card, { flexDirection: "row-reverse", alignItems: "center", gap: 12 }, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={t("مراجعة الأسبوع", "Weekly review")}>
           <View style={[styles.icon, { backgroundColor: `${palette.cyan}22` }]}>
