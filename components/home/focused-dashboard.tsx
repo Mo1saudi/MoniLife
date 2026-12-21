@@ -44,6 +44,7 @@ type Props = {
   onQuickAddTask: (title: string) => void;
   onToggleTask: (id: string) => void;
   onBreakFriction: (id: string) => void;
+  onSuggestTaskTime?: (id: string) => void;
   onCompleteHabit: (id: string) => void;
   onOpenTasks: () => void;
   onOpenHabits: () => void;
@@ -85,7 +86,7 @@ type Props = {
 
 const colors = { obsidian: "#070C1B", glass: "#0F172A", cyan: D.accent, emerald: D.accentSoft, amber: D.gold, purple: "#3F9C93", ink: D.ink, muted: D.muted };
 
-export function FocusedDashboard({ focusMode = false, isArabic, prayer, isSyncing, tasks, habits, completedHabitIds, onSync, onQuickAddTask, onToggleTask, onBreakFriction, onCompleteHabit, onOpenTasks, onOpenHabits, onOpenFinance, onOpenWealth, netWorth, onOpenIdeas, onOpenRelationships, onOpenAdvisor, onOpenCommunity, onOpenNotifications, onOpenSettings, isAdmin, onOpenAppControl, dailyEnergy, dailyMood, onDailyEnergyChange, onDailyMoodChange, gamification, focusTimeSummary, monthlySpend = 0, todaySpend, todayTasks, onFirstTask, onFirstHabit, onImportBackup, homeGuidanceTip, onHomeGuidanceAction, onDismissHomeGuidance, medicationDoses = [], workoutSessionsToday = 0, workoutActive = false, projects = [], onOpenHealth, onOpenWorkout, onOpenProjects }: Props) {
+export function FocusedDashboard({ focusMode = false, isArabic, prayer, isSyncing, tasks, habits, completedHabitIds, onSync, onQuickAddTask, onToggleTask, onBreakFriction, onCompleteHabit, onOpenTasks, onOpenHabits, onOpenFinance, onOpenWealth, netWorth, onOpenIdeas, onOpenRelationships, onOpenAdvisor, onOpenCommunity, onOpenNotifications, onOpenSettings, isAdmin, onOpenAppControl, dailyEnergy, dailyMood, onDailyEnergyChange, onDailyMoodChange, gamification, focusTimeSummary, monthlySpend = 0, todaySpend, todayTasks, onFirstTask, onFirstHabit, onImportBackup, homeGuidanceTip, onHomeGuidanceAction, onDismissHomeGuidance, medicationDoses = [], workoutSessionsToday = 0, workoutActive = false, projects = [], onOpenHealth, onOpenWorkout, onOpenProjects, onSuggestTaskTime}: Props) {
   const t = (ar: string, en: string) => (isArabic ? ar : en);
   const { width } = useWindowDimensions();
   const isCompact = isSmallPhoneViewport(width);
@@ -105,7 +106,7 @@ export function FocusedDashboard({ focusMode = false, isArabic, prayer, isSyncin
       </View>
 
       {prayer?.visible ? <HomePrayerWidget isArabic={isArabic} scope={prayer.scope} tasks={tasks} onToggleTask={onToggleTask} onOpenPrayer={prayer.onOpenPrayer} nextReminder={prayer.nextReminder ?? null} /> : null}
-      <HomeTasksWidget tasks={tasks} isArabic={isArabic} onAddTask={onQuickAddTask} onToggleTask={onToggleTask} onBreakFriction={onBreakFriction} onOpenTasks={onOpenTasks} />
+      <HomeTasksWidget tasks={tasks} isArabic={isArabic} onAddTask={onQuickAddTask} onToggleTask={onToggleTask} onBreakFriction={onBreakFriction} onOpenTasks={onOpenTasks} onSuggestTime={onSuggestTaskTime} />
       <HomeHabitsWidget habits={habits} completedIds={completedHabitIds} isArabic={isArabic} onCompleteHabit={onCompleteHabit} onOpenHabits={onOpenHabits} />
 
       <View style={styles.todayCard}>

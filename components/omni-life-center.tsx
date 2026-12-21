@@ -169,6 +169,7 @@ import { getQueryKey } from "@trpc/react-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { trpc } from "@/lib/trpc";
 import { D } from "@/lib/design-tokens";
+import { suggestTaskTime } from "@/lib/task-time-suggestion";
 import { formatMoney } from "@/lib/money-format";
 
 type Screen = "projects" | "dashboard" | "tasks" | "habits" | "fitness" | "health" | "me" | "prayer" | "prayerDetail" | "finance" | "ideas" | "relationships" | "advisor" | "community" | "settings" | "notifications" | "admin" | "weeklyReport" | "tunnel" | "information" | "search" | "monthlyReport" | "askMoney" | "wealth" | "widgetSettings" | "adhanLibrary" | "mushaf" | "reports" | "contact" | "connectWatch";
@@ -2168,6 +2169,13 @@ export function OmniLifeCenter() {
     setToast(t("تم تحديث حالة المهمة.", "Task status updated."));
   };
 
+  const suggestTaskTimeFor = (taskId: string) => {
+    const busy = tasks.filter((task) => !task.done && task.scheduledAt).map((task) => ({ at: task.scheduledAt as string }));
+    const at = suggestTaskTime(new Date(), busy);
+    setTasks((current) => current.map((task) => task.id === taskId ? { ...task, scheduledAt: at.toISOString() } : task));
+    setToast(t(`اقترحت ${at.toLocaleTimeString("ar-EG-u-nu-latn", { hour: "2-digit", minute: "2-digit" })} — تقدر تغيّرها.`, `Suggested ${at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} — you can change it.`));
+  };
+
   const toggleStep = (taskId: string, stepId: string) => {
     setTasks((current) => current.map((task) => task.id !== taskId ? task : {
       ...task,
@@ -2770,7 +2778,7 @@ export function OmniLifeCenter() {
       completedHabitIds={completedHabitIds}
       onQuickAddTask={addQuickTask}
       onToggleTask={toggleTask}
-      onBreakFriction={breakFriction}
+      onBreakFriction={breakFriction} onSuggestTaskTime={suggestTaskTimeFor}
       onCompleteHabit={completeHabit}
       onOpenTasks={() => setScreen("tasks")}
       onOpenHabits={() => setScreen("habits")}

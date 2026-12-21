@@ -14,6 +14,7 @@ type HomeTask = {
   done: boolean;
   reschedules: number;
   steps?: { id: string; title: string; done: boolean }[];
+  scheduledAt?: string;
 };
 
 type HomeTasksWidgetProps = {
@@ -22,6 +23,8 @@ type HomeTasksWidgetProps = {
   onAddTask: (title: string) => void;
   onToggleTask: (taskId: string) => void;
   onBreakFriction: (taskId: string) => void;
+  /** المهمة اللي من غير موعد: التطبيق يقترح لها ساعة فاضية. */
+  onSuggestTime?: (taskId: string) => void;
   onOpenTasks: () => void;
 };
 
@@ -36,7 +39,7 @@ const colors = {
   muted: D.muted,
 };
 
-export function HomeTasksWidget({ tasks, isArabic, onAddTask, onToggleTask, onBreakFriction, onOpenTasks }: HomeTasksWidgetProps) {
+export function HomeTasksWidget({ tasks, isArabic, onAddTask, onToggleTask, onBreakFriction, onOpenTasks, onSuggestTime }: HomeTasksWidgetProps) {
   const [quickTitle, setQuickTitle] = useState("");
   const t = (ar: string, en: string) => (isArabic ? ar : en);
   const displayedTasks = useMemo(
@@ -86,6 +89,17 @@ export function HomeTasksWidget({ tasks, isArabic, onAddTask, onToggleTask, onBr
                 <MaterialIcons name="auto-awesome" size={14} color={colors.cyan} />
               </Pressable>
             ) : null}
+            {!task.scheduledAt && onSuggestTime ? (
+              <Pressable
+                onPress={() => onSuggestTime(task.id)}
+                style={({ pressed }) => [styles.suggestButton, pressed && styles.pressed]}
+                accessibilityRole="button"
+                accessibilityLabel={t("اقترح وقت للمهمة", "Suggest a time")}
+              >
+                <MaterialIcons name="schedule" size={13} color={colors.amber} />
+                <Text style={styles.suggestText}>{t("وقت", "Time")}</Text>
+              </Pressable>
+            ) : null}
           </View>
         )) : <View style={styles.empty}><MaterialIcons name="task-alt" size={22} color={colors.emerald} /><Text style={styles.emptyText}>{t("كل المهام الحرجة تحت السيطرة.", "Your critical tasks are under control.")}</Text></View>}
       </View>
@@ -130,6 +144,8 @@ const styles = StyleSheet.create({
   pillText: { fontSize: 9, fontWeight: "800" },
   pillTextHigh: { color: colors.amber },
   pillTextNormal: { color: colors.muted },
+  suggestButton: { flexDirection: "row-reverse", alignItems: "center", gap: 3, paddingHorizontal: 7, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: "rgba(242,193,78,0.35)" },
+  suggestText: { color: colors.amber, fontSize: 9.5, fontWeight: "900" },
   frictionButton: { width: 26, height: 26, borderRadius: 8, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(45,212,191,0.30)" },
   empty: { minHeight: 62, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7 },
   emptyText: { color: colors.muted, fontSize: 11, fontWeight: "700" },

@@ -45,7 +45,7 @@ export function buildMorningSummaryCopy(isArabic: boolean, userName: string, sum
 export function buildEveningSummaryCopy(isArabic: boolean, userName: string, summary: DailyNotificationSummary = {}, key = "evening") {
   const title = greetingPrefix(isArabic, userName, "evening");
   const arabicOptions = [
-    `أنجزت اليوم ${summary.completedTasks ?? 0} من ${summary.tasksPlanned ?? 0} مهام و${summary.completedHabits ?? 0} من ${summary.habitsPlanned ?? 0} عادات. اكتب ما تريد تركه للغد ثم ارتح.`,
+    `مراجعة سريعة: إيه أكتر حاجة نجحت النهاردة؟ خلّصت ${summary.completedTasks ?? 0} من ${summary.tasksPlanned ?? 0} مهمة و${summary.completedHabits ?? 0} من ${summary.habitsPlanned ?? 0} عادة. اكتب سطر واحد واقفل اليوم.`,
     `حصيلة اليوم: ${summary.completedTasks ?? 0} مهام مكتملة و${summary.completedHabits ?? 0} عادات مكتملة. رتّب خطوة الغد بهدوء.`,
     `قبل أن ينتهي اليوم: تقدمت في ${summary.completedTasks ?? 0} مهام و${summary.completedHabits ?? 0} عادات. يكفي الآن أن تفرغ ذهنك للغد.`,
   ];
