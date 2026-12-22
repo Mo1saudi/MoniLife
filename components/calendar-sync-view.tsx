@@ -49,14 +49,14 @@ export function CalendarSyncView({ visible, isArabic, onClose, tasks, plans }: P
   return (
     <ToolScreen visible={visible} isArabic={isArabic} title={t("مزامنة الكالندر", "Calendar sync")} subtitle={t(`كالندر خاص اسمه ${OMNI_LIFE_CALENDAR_NAME}`, `A dedicated calendar called ${OMNI_LIFE_CALENDAR_NAME}`)} onClose={onClose}>
       <View style={S.card}>
-        <Text style={{ color: D.ink, fontSize: 13, fontWeight: "900", textAlign: "right" }}>{t("إيه اللي هيتزامن", "What syncs")}</Text>
+        <Text style={{ color: D.ink, fontSize: 14, fontWeight: "900", textAlign: "right" }}>{t("إيه اللي هيتزامن", "What syncs")}</Text>
         <Text style={S.hint}>{t("المهام اللي ليها موعد، ومواعيد الأقساط — جوّه كالندر OMNI LIFE بس، مش في كالندر تاني.", "Tasks with a date and installment due dates, only inside the OMNI LIFE calendar, never another calendar.")}</Text>
       </View>
 
       <View style={S.card}>
         <View style={{ flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center" }}>
           <Text style={S.hint}>{t("جاهز للمزامنة", "Ready to sync")}</Text>
-          <Text style={{ color: D.accent, fontSize: 18, fontWeight: "900" }}>{items.length.toLocaleString("en-US")}</Text>
+          <Text style={{ color: D.accent, fontSize: 20, fontWeight: "900" }}>{items.length.toLocaleString("en-US")}</Text>
         </View>
         {items.slice(0, 6).map((item) => (
           <View key={item.key} style={{ flexDirection: "row-reverse", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.06)", paddingTop: 8, marginTop: 8 }}>

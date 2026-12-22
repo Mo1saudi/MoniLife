@@ -164,14 +164,14 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
       {/* كارت واحد: الصلاة القادمة + مواقيت اليوم + تسجيل صلواتك */}
       <View style={{ borderRadius: 22, paddingVertical: 16, paddingHorizontal: 14, backgroundColor: C.card, borderWidth: 1, borderColor: "rgba(242,193,78,0.22)", gap: 12 }}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <Text style={{ color: C.gold, fontSize: 11, fontWeight: "800" }}>{t("الصلاة القادمة", "Next prayer")}</Text>
+          <Text style={{ color: C.gold, fontSize: 12, fontWeight: "800" }}>{t("الصلاة القادمة", "Next prayer")}</Text>
           <Pressable onPress={onOpenDetails} hitSlop={8} style={{ borderWidth: 1, borderColor: "rgba(242,193,78,0.35)", backgroundColor: "rgba(242,193,78,0.08)", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
             <Text style={{ color: C.gold, fontSize: 10 }}>{`${place ? (isArabic ? place.labelAr : place.labelEn) : t("اختار المدينة", "Pick a city")} · ${hijriLabel}`}</Text>
           </Pressable>
         </View>
         {upcoming ? (
           <View style={{ alignItems: "center" }}>
-            <Text style={{ color: C.gold, fontSize: 42, fontWeight: "800", letterSpacing: 1, textAlign: "center" }}>{formatCountdown(upcoming.at, now, isArabic).text}</Text>
+            <Text style={{ color: C.gold, fontSize: 44, fontWeight: "800", letterSpacing: 1, textAlign: "center" }}>{formatCountdown(upcoming.at, now, isArabic).text}</Text>
             <Text style={{ color: C.ink, fontSize: 14, fontWeight: "700", marginTop: 2, textAlign: "center" }}>
               {isArabic ? PRAYER_LABELS[upcoming.key].ar : PRAYER_LABELS[upcoming.key].en}
               <Text style={{ color: C.muted, fontSize: 12 }}>{`  ·  ${formatClock(upcoming.at, isArabic)}`}</Text>
@@ -179,7 +179,7 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
             {upcoming.tomorrow ? <Text style={{ color: C.muted, fontSize: 10, marginTop: 2 }}>{t("فجر بكرة", "Tomorrow's Fajr")}</Text> : null}
           </View>
         ) : (
-          <Text style={{ color: C.muted, fontSize: 12.5, textAlign: "center", lineHeight: 21 }}>{t("بنجهّز المواقيت…", "Preparing the times…")}</Text>
+          <Text style={{ color: C.muted, fontSize: 12, textAlign: "center", lineHeight: 21 }}>{t("بنجهّز المواقيت…", "Preparing the times…")}</Text>
         )}
         {times ? (
           <View style={{ flexDirection: "row", borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.07)", paddingTop: 11 }}>
@@ -187,7 +187,7 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
               const active = upcoming?.key === key;
               return (
                 <View key={key} style={{ flex: 1, alignItems: "center" }}>
-                  <Text style={{ color: active ? C.gold : C.muted, fontSize: 9.5, fontWeight: active ? "800" : "600" }}>{isArabic ? PRAYER_LABELS[key].ar : PRAYER_LABELS[key].en}</Text>
+                  <Text style={{ color: active ? C.gold : C.muted, fontSize: 10, fontWeight: active ? "800" : "600" }}>{isArabic ? PRAYER_LABELS[key].ar : PRAYER_LABELS[key].en}</Text>
                   <Text style={{ color: active ? C.gold : C.ink, fontSize: 12, fontWeight: "700", marginTop: 3 }}>{formatClock(times.times[key], isArabic)}</Text>
                 </View>
               );
@@ -195,14 +195,14 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
           </View>
         ) : null}
         <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 8, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.07)", paddingTop: 11 }}>
-          <Text style={{ color: C.muted, fontSize: 10.5 }}>{t(`صلواتك ${doneCount}/5`, `${doneCount}/5 prayed`)}</Text>
+          <Text style={{ color: C.muted, fontSize: 10 }}>{t(`صلواتك ${doneCount}/5`, `${doneCount}/5 prayed`)}</Text>
           <View style={{ flex: 1, flexDirection: "row-reverse", gap: 5 }}>
             {ORDER.map((key) => {
               const done = logged.includes(key);
               const canLog = prayerLoggable().includes(key);
               return (
                 <Pressable key={key} disabled={!canLog} onPress={() => toggleLogged(key)} accessibilityRole="button" accessibilityState={{ selected: done }} style={{ flex: 1, alignItems: "center", paddingVertical: 6, borderRadius: 9, backgroundColor: done ? "rgba(52,211,153,0.14)" : "rgba(255,255,255,0.035)", borderWidth: 1, borderColor: done ? "rgba(52,211,153,0.38)" : "rgba(255,255,255,0.05)", opacity: canLog ? 1 : 0.4 }}>
-                  <Text style={{ color: done ? "#34D399" : C.ink, fontSize: 10.5, fontWeight: "700" }}>{isArabic ? PRAYER_LABELS[key].ar : PRAYER_LABELS[key].en}</Text>
+                  <Text style={{ color: done ? "#34D399" : C.ink, fontSize: 10, fontWeight: "700" }}>{isArabic ? PRAYER_LABELS[key].ar : PRAYER_LABELS[key].en}</Text>
                 </Pressable>
               );
             })}
@@ -214,9 +214,9 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
         <View style={{ backgroundColor: "rgba(242,193,78,0.08)", borderWidth: 1, borderColor: "rgba(242,193,78,0.35)", borderRadius: 20, padding: 14, gap: 10 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <MaterialIcons name="warning-amber" size={18} color={C.gold} />
-            <Text style={{ color: C.gold, fontSize: 12.5, fontWeight: "800", flex: 1 }}>{t("الأذان الصوتي مش هيشتغل والتطبيق مقفول", "Adhan audio will not fire with the app closed")}</Text>
+            <Text style={{ color: C.gold, fontSize: 12, fontWeight: "800", flex: 1 }}>{t("الأذان الصوتي مش هيشتغل والتطبيق مقفول", "Adhan audio will not fire with the app closed")}</Text>
           </View>
-          <Text style={{ color: C.ink, fontSize: 11.5, lineHeight: 19 }}>
+          <Text style={{ color: C.ink, fontSize: 12, lineHeight: 19 }}>
             {reliability?.exactAlarmAllowed === false
               ? t("محتاج تفعّل «المنبهات والإشعارات الدقيقة» للتطبيق من إعدادات الموبايل.", "Turn on alarms & reminders for the app in the phone settings.")
               : t("محتاج تسمح بالإشعارات للتطبيق عشان الأذان يظهر.", "Allow notifications for the app so the adhan can show.")}
@@ -245,9 +245,9 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
 
       {/* آية اليوم بخط المصحف، في إطار دهبي هادي */}
       <Pressable onPress={() => setTafsirOpen(true)} style={({ pressed }) => [{ backgroundColor: C.raised, borderWidth: 1, borderColor: "rgba(242,193,78,0.28)", borderRadius: 20, padding: 14, alignItems: "center", gap: 6 }, pressed && { opacity: 0.85 }]}>
-        <Text style={{ color: C.gold, fontSize: 11, fontWeight: "800", letterSpacing: 1 }}>{t("آية اليوم", "Ayah of the day")}</Text>
-        <Text style={{ color: C.ink, fontSize: 19, lineHeight: 34, textAlign: "center", fontFamily: "KFGQPC_Hafs" }}>{ayah.text}</Text>
-        <Text style={{ color: C.muted, fontSize: 10.5 }}>{t(`${ayah.ref} — اضغط للتفسير`, `${ayah.ref} — tap for tafsir`)}</Text>
+        <Text style={{ color: C.gold, fontSize: 12, fontWeight: "800", letterSpacing: 1 }}>{t("آية اليوم", "Ayah of the day")}</Text>
+        <Text style={{ color: C.ink, fontSize: 20, lineHeight: 34, textAlign: "center", fontFamily: "KFGQPC_Hafs" }}>{ayah.text}</Text>
+        <Text style={{ color: C.muted, fontSize: 10 }}>{t(`${ayah.ref} — اضغط للتفسير`, `${ayah.ref} — tap for tafsir`)}</Text>
       </Pressable>
 
       <Modal transparent visible={tafsirOpen} animationType="fade" onRequestClose={() => setTafsirOpen(false)}>
@@ -259,17 +259,17 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
                 <MaterialIcons name="close" size={18} color={C.muted} />
               </Pressable>
             </View>
-            <Text style={{ color: C.ink, fontSize: 19, lineHeight: 34, textAlign: "center", fontFamily: "KFGQPC_Hafs" }}>{ayah.text}</Text>
-            <Text style={{ color: C.muted, fontSize: 11, textAlign: "center" }}>{ayah.ref}</Text>
+            <Text style={{ color: C.ink, fontSize: 20, lineHeight: 34, textAlign: "center", fontFamily: "KFGQPC_Hafs" }}>{ayah.text}</Text>
+            <Text style={{ color: C.muted, fontSize: 12, textAlign: "center" }}>{ayah.ref}</Text>
             <View style={{ height: 1, backgroundColor: "rgba(242,193,78,0.22)" }} />
             <ScrollView style={{ maxHeight: 260 }} showsVerticalScrollIndicator={false}>
               <Text style={{ color: C.ink, fontSize: 14, lineHeight: 26, textAlign: "right" }}>
                 {muyassarFor(ayah.surah, ayah.ayah) || t("مفيش تفسير محفوظ للآية دي.", "No tafsir stored for this ayah.")}
               </Text>
             </ScrollView>
-            <Text style={{ color: C.muted, fontSize: 10.5, textAlign: "right" }}>{t("المصدر: تفسير الميسر — مجمع الملك فهد لطباعة المصحف الشريف", "Source: Muyassar tafsir, King Fahd Quran Printing Complex")}</Text>
+            <Text style={{ color: C.muted, fontSize: 10, textAlign: "right" }}>{t("المصدر: تفسير الميسر — مجمع الملك فهد لطباعة المصحف الشريف", "Source: Muyassar tafsir, King Fahd Quran Printing Complex")}</Text>
             <Pressable onPress={() => { setTafsirOpen(false); onOpenMushaf(); }} style={{ backgroundColor: C.gold, borderRadius: 14, paddingVertical: 11, alignItems: "center" }}>
-              <Text style={{ color: D.bg, fontWeight: "800", fontSize: 13 }}>{t("افتح في المصحف", "Open in the mushaf")}</Text>
+              <Text style={{ color: D.bg, fontWeight: "800", fontSize: 14 }}>{t("افتح في المصحف", "Open in the mushaf")}</Text>
             </Pressable>
           </Pressable>
         </Pressable>

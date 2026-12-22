@@ -52,9 +52,9 @@ export function MetricTrendChart({ history, metric, isArabic, days = 30 }: Props
       </View>
 
       <View style={{ flexDirection: "row-reverse", justifyContent: "space-between" }}>
-        <Text style={{ color: D.mutedDeep, fontSize: 9 }}>{series[0]?.date.slice(5)}</Text>
-        <Text style={{ color: D.mutedDeep, fontSize: 9 }}>{t(`آخر ${days} يوم`, `last ${days} days`)}</Text>
-        <Text style={{ color: D.mutedDeep, fontSize: 9 }}>{series[series.length - 1]?.date.slice(5)}</Text>
+        <Text style={{ color: D.mutedDeep, fontSize: 10 }}>{series[0]?.date.slice(5)}</Text>
+        <Text style={{ color: D.mutedDeep, fontSize: 10 }}>{t(`آخر ${days} يوم`, `last ${days} days`)}</Text>
+        <Text style={{ color: D.mutedDeep, fontSize: 10 }}>{series[series.length - 1]?.date.slice(5)}</Text>
       </View>
     </View>
   );

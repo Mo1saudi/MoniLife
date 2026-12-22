@@ -44,18 +44,18 @@ export function ToolScreen({ visible, isArabic, title, subtitle, onClose, childr
 
 export const toolStyles = StyleSheet.create({
   card: { backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.border, padding: 15, gap: 10 },
-  label: { color: C.muted, fontSize: 11, fontWeight: "700", textAlign: "right" },
+  label: { color: C.muted, fontSize: 12, fontWeight: "700", textAlign: "right" },
   input: { backgroundColor: C.raised, borderRadius: 12, borderWidth: 1, borderColor: C.border, color: C.ink, fontSize: 14, paddingHorizontal: 12, paddingVertical: 11 },
-  value: { color: C.ink, fontSize: 22, fontWeight: "900" },
-  hint: { color: C.muted, fontSize: 11, lineHeight: 18 },
+  value: { color: C.ink, fontSize: 20, fontWeight: "900" },
+  hint: { color: C.muted, fontSize: 12, lineHeight: 18 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   primary: { backgroundColor: C.cyan, borderRadius: 13, paddingVertical: 13, alignItems: "center", justifyContent: "center" },
-  primaryText: { color: "#04212A", fontSize: 13, fontWeight: "900" },
+  primaryText: { color: "#04212A", fontSize: 14, fontWeight: "900" },
   ghost: { borderRadius: 13, borderWidth: 1, borderColor: C.border, paddingVertical: 12, alignItems: "center", justifyContent: "center" },
   ghostText: { color: C.cyan, fontSize: 12, fontWeight: "800" },
   chip: { borderRadius: 999, borderWidth: 1, borderColor: C.border, paddingHorizontal: 12, paddingVertical: 7 },
   chipActive: { borderColor: "rgba(45,212,191,0.55)", backgroundColor: "rgba(45,212,191,0.14)" },
-  chipText: { color: C.muted, fontSize: 11, fontWeight: "800" },
+  chipText: { color: C.muted, fontSize: 12, fontWeight: "800" },
   chipTextActive: { color: C.cyan },
 });
 
@@ -64,8 +64,8 @@ const styles = StyleSheet.create({
   header: { flexDirection: "row-reverse", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingTop: 46, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: C.border },
   closeButton: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: C.card, borderWidth: 1, borderColor: C.border },
   headerCopy: { flex: 1, gap: 3 },
-  title: { color: C.ink, fontSize: 17, fontWeight: "900", textAlign: "right" },
-  subtitle: { color: C.muted, fontSize: 11, textAlign: "right" },
+  title: { color: C.ink, fontSize: 16, fontWeight: "900", textAlign: "right" },
+  subtitle: { color: C.muted, fontSize: 12, textAlign: "right" },
   scroll: { flex: 1 },
   content: { padding: 16, paddingBottom: 40, gap: 12 },
 });

@@ -167,8 +167,8 @@ export function MeHubView({ t, name, counts, onOpen, onOpenSharing, onOpenCalend
       {onToggleExercises ? <View style={[styles.card, { marginTop: 10, paddingVertical: 14, paddingHorizontal: 14, flexDirection: "row-reverse", alignItems: "center", gap: 10 }]}>
         <MaterialIcons name="fitness-center" size={20} color={palette.cyan} />
         <View style={{ flex: 1 }}>
-          <Text style={{ color: palette.ink, fontSize: 13, fontWeight: "900", textAlign: "right" }}>{t("قسم التمارين", "Exercises")}</Text>
-          <Text style={{ color: palette.muted, fontSize: 10.5, textAlign: "right", marginTop: 2 }}>{exercisesVisible ? t("ظاهر في التطبيق — اقفله واختفي من غير ما يتمسح حاجة.", "Shown in the app. Turn it off to hide it; nothing is deleted.") : t("مخفي — فعّله لو حبيت ترجع التمارين.", "Hidden. Turn it on to bring exercises back.")}</Text>
+          <Text style={{ color: palette.ink, fontSize: 14, fontWeight: "900", textAlign: "right" }}>{t("قسم التمارين", "Exercises")}</Text>
+          <Text style={{ color: palette.muted, fontSize: 10, textAlign: "right", marginTop: 2 }}>{exercisesVisible ? t("ظاهر في التطبيق — اقفله واختفي من غير ما يتمسح حاجة.", "Shown in the app. Turn it off to hide it; nothing is deleted.") : t("مخفي — فعّله لو حبيت ترجع التمارين.", "Hidden. Turn it on to bring exercises back.")}</Text>
         </View>
         <Switch value={Boolean(exercisesVisible)} onValueChange={onToggleExercises} accessibilityLabel={t("إظهار قسم التمارين", "Show exercises")} trackColor={{ true: "rgba(45,212,191,0.5)", false: "rgba(255,255,255,0.15)" }} thumbColor={exercisesVisible ? palette.cyan : palette.muted} />
       </View> : null}
@@ -178,19 +178,19 @@ export function MeHubView({ t, name, counts, onOpen, onOpenSharing, onOpenCalend
 
 const styles = StyleSheet.create({
   scroll: { padding: 18, paddingBottom: 120, gap: 14 },
-  title: { color: palette.ink, fontSize: 22, lineHeight: 31, fontWeight: "900" },
-  sectionTitle: { color: palette.muted, fontSize: 11, fontWeight: "900", marginTop: 4, textAlign: "right" },
-  subtitle: { color: palette.muted, fontSize: 11.5, marginTop: 5, lineHeight: 18 },
+  title: { color: palette.ink, fontSize: 20, lineHeight: 31, fontWeight: "900" },
+  sectionTitle: { color: palette.muted, fontSize: 12, fontWeight: "900", marginTop: 4, textAlign: "right" },
+  subtitle: { color: palette.muted, fontSize: 12, marginTop: 5, lineHeight: 18 },
   card: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 18, padding: 14 },
   row: { flexDirection: "row-reverse", alignItems: "center", gap: 11 },
   avatar: { width: 40, height: 40, borderRadius: 13, backgroundColor: "rgba(45,212,191,0.14)", alignItems: "center", justifyContent: "center" },
-  avatarText: { color: palette.emerald, fontSize: 18, fontWeight: "900" },
+  avatarText: { color: palette.emerald, fontSize: 20, fontWeight: "900" },
   name: { color: palette.ink, fontSize: 14, fontWeight: "900" },
   muted: { color: palette.muted, fontSize: 10, lineHeight: 16, marginTop: 2 },
   grid: { flexDirection: "row-reverse", flexWrap: "wrap", gap: 10 },
   tile: { width: "48%", flexGrow: 1, backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 16, padding: 12, gap: 6 },
   icon: { width: 32, height: 32, borderRadius: 10, alignItems: "center", justifyContent: "center" },
-  tileTitle: { color: palette.ink, fontSize: 12.5, fontWeight: "900" },
-  footNote: { color: palette.muted, fontSize: 9.5, textAlign: "center", marginTop: 4 },
+  tileTitle: { color: palette.ink, fontSize: 12, fontWeight: "900" },
+  footNote: { color: palette.muted, fontSize: 10, textAlign: "center", marginTop: 4 },
   pressed: { opacity: 0.75 },
 });

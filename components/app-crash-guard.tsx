@@ -51,26 +51,26 @@ export class AppCrashGuard extends Component<Props, State> {
     const detail = this.state.detail;
     return (
       <View style={{ flex: 1, backgroundColor: D.bgDeep, padding: 24, justifyContent: "center", gap: 12 }}>
-        <Text style={{ color: D.ink, fontSize: 18, fontWeight: "900", textAlign: "right" }}>التطبيق واجه مشكلة</Text>
-        <Text style={{ color: D.muted, fontSize: 12.5, lineHeight: 21, textAlign: "right" }}>
+        <Text style={{ color: D.ink, fontSize: 20, fontWeight: "900", textAlign: "right" }}>التطبيق واجه مشكلة</Text>
+        <Text style={{ color: D.muted, fontSize: 12, lineHeight: 21, textAlign: "right" }}>
           بياناتك زي ما هي. اضغط «جرّب تاني»، ولو رجع نفس الخطأ ابعتلنا التفاصيل من زرار المشاركة.
         </Text>
         <ScrollView style={{ maxHeight: 220, backgroundColor: D.panel, borderWidth: 1, borderColor: D.border, borderRadius: 12, padding: 12 }}>
-          <Text style={{ color: D.gold, fontSize: 11.5, fontWeight: "800", textAlign: "left" }}>{message}</Text>
-          {detail ? <Text style={{ color: D.muted, fontSize: 9.5, marginTop: 8, textAlign: "left" }}>{detail.split("\n").slice(0, 12).join("\n")}</Text> : null}
+          <Text style={{ color: D.gold, fontSize: 12, fontWeight: "800", textAlign: "left" }}>{message}</Text>
+          {detail ? <Text style={{ color: D.muted, fontSize: 10, marginTop: 8, textAlign: "left" }}>{detail.split("\n").slice(0, 12).join("\n")}</Text> : null}
         </ScrollView>
         <View style={{ flexDirection: "row-reverse", gap: 10, marginTop: 4 }}>
           <Pressable
             onPress={() => this.setState({ message: null, detail: "" })}
             style={({ pressed }) => [{ backgroundColor: "rgba(45,212,191,0.16)", borderWidth: 1, borderColor: "rgba(45,212,191,0.45)", borderRadius: 12, paddingHorizontal: 18, paddingVertical: 11 }, pressed && { opacity: 0.75 }]}
           >
-            <Text style={{ color: D.accent, fontSize: 13, fontWeight: "900" }}>جرّب تاني</Text>
+            <Text style={{ color: D.accent, fontSize: 14, fontWeight: "900" }}>جرّب تاني</Text>
           </Pressable>
           <Pressable
             onPress={() => { void Share.share({ message: `OMNI LIFE — خطأ\n\n${message}\n\n${detail.split("\n").slice(0, 20).join("\n")}` }).catch(() => undefined); }}
             style={({ pressed }) => [{ backgroundColor: D.panel, borderWidth: 1, borderColor: D.border, borderRadius: 12, paddingHorizontal: 18, paddingVertical: 11 }, pressed && { opacity: 0.75 }]}
           >
-            <Text style={{ color: D.ink, fontSize: 13, fontWeight: "800" }}>ابعت التفاصيل</Text>
+            <Text style={{ color: D.ink, fontSize: 14, fontWeight: "800" }}>ابعت التفاصيل</Text>
           </Pressable>
         </View>
       </View>

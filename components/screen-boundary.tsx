@@ -29,7 +29,7 @@ export class ScreenBoundary extends Component<Props, State> {
         <Text style={{ color: D.ink, fontSize: 16, fontWeight: "800", textAlign: "center" }}>{t("الشاشة دي مش فتحت على الجهاز ده", "This screen could not open on this device")}</Text>
         <Text style={{ color: D.muted, fontSize: 12, textAlign: "center", lineHeight: 20 }}>{t("حصل خطأ وإحنا بنفتحها. جرّب تاني، ولو اتكرر ابعتلنا المشكلة.", "Something failed while opening it. Try again, and tell us if it repeats.")}</Text>
         <Pressable onPress={() => { this.setState({ failed: false }); this.props.onBack(); }} style={({ pressed }) => [{ marginTop: 8, backgroundColor: "rgba(45,212,191,0.14)", borderWidth: 1, borderColor: "rgba(45,212,191,0.4)", borderRadius: 12, paddingHorizontal: 18, paddingVertical: 10 }, pressed && { opacity: 0.75 }]}>
-          <Text style={{ color: D.accent, fontSize: 13, fontWeight: "800" }}>{t("رجوع", "Back")}</Text>
+          <Text style={{ color: D.accent, fontSize: 14, fontWeight: "800" }}>{t("رجوع", "Back")}</Text>
         </Pressable>
       </View>
     );

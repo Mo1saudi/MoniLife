@@ -83,13 +83,13 @@ export function AppLockGate({ isArabic, children }: { isArabic: boolean; childre
       <View style={{ width: 74, height: 74, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.12)", borderWidth: 1, borderColor: "rgba(45,212,191,0.35)" }}>
         <MaterialIcons name="fingerprint" size={36} color={palette.cyan} />
       </View>
-      <Text style={{ color: palette.ink, fontSize: 18, fontWeight: "900" }}>{t("OMNI LIFE مقفول", "OMNI LIFE is locked")}</Text>
+      <Text style={{ color: palette.ink, fontSize: 20, fontWeight: "900" }}>{t("OMNI LIFE مقفول", "OMNI LIFE is locked")}</Text>
       <Text style={{ color: palette.muted, fontSize: 12, textAlign: "center", lineHeight: 20 }}>
         {t("افتح ببصمتك أو برقم الموبايل. القفل ده على جهازك بس.", "Unlock with your fingerprint or phone PIN. The lock stays on this device.")}
       </Text>
-      {message ? <Text style={{ color: D.gold, fontSize: 11.5, textAlign: "center", lineHeight: 18 }}>{message}</Text> : null}
+      {message ? <Text style={{ color: D.gold, fontSize: 12, textAlign: "center", lineHeight: 18 }}>{message}</Text> : null}
       <Pressable onPress={() => { void unlock(); }} disabled={busy} style={({ pressed }) => [{ backgroundColor: palette.cyan, borderRadius: 14, paddingVertical: 13, paddingHorizontal: 34, opacity: busy ? 0.6 : 1 }, pressed && { opacity: 0.85 }]}>
-        <Text style={{ color: "#04212A", fontSize: 13, fontWeight: "900" }}>{busy ? t("بيتحقق…", "Checking…") : t("افتح", "Unlock")}</Text>
+        <Text style={{ color: "#04212A", fontSize: 14, fontWeight: "900" }}>{busy ? t("بيتحقق…", "Checking…") : t("افتح", "Unlock")}</Text>
       </Pressable>
     </View>
   );

@@ -25,6 +25,6 @@ const styles = StyleSheet.create({
   button: { position: "absolute", zIndex: 30, minHeight: 42, paddingHorizontal: 13, borderRadius: 15, backgroundColor: D.accent, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5, shadowColor: "#000", shadowOpacity: 0.3, shadowRadius: 12, elevation: 8 },
   right: { right: 16 },
   left: { left: 16 },
-  label: { color: D.bg, fontSize: 11, fontWeight: "900" },
+  label: { color: D.bg, fontSize: 12, fontWeight: "900" },
   pressed: { opacity: 0.72, transform: [{ scale: 0.98 }] },
 });

@@ -36,9 +36,9 @@ export function EmptyState({ isArabic, icon = "inbox", title, hint, actionLabel,
 const styles = StyleSheet.create({
   wrap: { alignItems: "center", gap: 7, paddingVertical: 18, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(255,255,255,0.10)", backgroundColor: "rgba(255,255,255,0.02)" },
   icon: { width: 38, height: 38, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.10)" },
-  title: { color: colors.ink, fontSize: 13, fontWeight: "900" },
-  hint: { color: colors.muted, fontSize: 10.5, lineHeight: 16 },
+  title: { color: colors.ink, fontSize: 14, fontWeight: "900" },
+  hint: { color: colors.muted, fontSize: 10, lineHeight: 16 },
   action: { marginTop: 4, minHeight: 34, paddingHorizontal: 14, borderRadius: 11, backgroundColor: colors.cyan, alignItems: "center", justifyContent: "center" },
-  actionText: { color: "#04121F", fontSize: 11, fontWeight: "900" },
+  actionText: { color: "#04121F", fontSize: 12, fontWeight: "900" },
   pressed: { opacity: 0.75 },
 });

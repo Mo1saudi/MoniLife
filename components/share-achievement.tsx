@@ -50,7 +50,7 @@ export function ShareAchievementCard({ isArabic, title, lines, caption }: Props)
         collapsable={false}
         style={{ backgroundColor: D.bg, borderRadius: 18, borderWidth: 1, borderColor: "rgba(45,212,191,0.35)", padding: 16, gap: 8 }}
       >
-        <Text style={{ color: D.accent, fontSize: 11, fontWeight: "800", textAlign: isArabic ? "right" : "left" }}>OMNI LIFE</Text>
+        <Text style={{ color: D.accent, fontSize: 12, fontWeight: "800", textAlign: isArabic ? "right" : "left" }}>OMNI LIFE</Text>
         <Text style={{ color: D.ink, fontSize: 16, fontWeight: "900", textAlign: isArabic ? "right" : "left" }}>{title}</Text>
         {lines.map((line) => (
           <Text key={line} style={{ color: "#B7CBD8", fontSize: 12, lineHeight: 20, textAlign: isArabic ? "right" : "left" }}>{line}</Text>
@@ -64,7 +64,7 @@ export function ShareAchievementCard({ isArabic, title, lines, caption }: Props)
         style={({ pressed }) => [{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 7, borderRadius: 12, borderWidth: 1, borderColor: "rgba(242,193,78,0.45)", backgroundColor: "rgba(242,193,78,0.12)", paddingVertical: 10, opacity: busy ? 0.6 : 1 }, pressed && { opacity: 0.8 }]}
       >
         <MaterialIcons name="ios-share" size={17} color={D.gold} />
-        <Text style={{ color: D.gold, fontSize: 11.5, fontWeight: "800" }}>{busy ? t("بيتصوّر…", "Capturing…") : t("شارك إنجازك كصورة", "Share as an image")}</Text>
+        <Text style={{ color: D.gold, fontSize: 12, fontWeight: "800" }}>{busy ? t("بيتصوّر…", "Capturing…") : t("شارك إنجازك كصورة", "Share as an image")}</Text>
       </Pressable>
       {note ? <Text style={{ color: D.muted, fontSize: 10, textAlign: isArabic ? "right" : "left" }}>{note}</Text> : null}
     </View>

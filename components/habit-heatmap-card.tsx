@@ -34,11 +34,11 @@ export function HabitHeatmapCard({ isArabic, habits, counts, isPremium, today = 
     <View style={{ backgroundColor: D.panel, borderRadius: 18, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)", padding: 15, gap: 12 }}>
       <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 7 }}>
         <View style={{ width: 28, height: 28, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.14)" }}>
-          <Text style={{ color: D.accent, fontSize: 13, fontWeight: "900" }}>▦</Text>
+          <Text style={{ color: D.accent, fontSize: 14, fontWeight: "900" }}>▦</Text>
         </View>
         <View style={{ flex: 1 }}>
           <Text style={{ color: D.ink, fontSize: 14, fontWeight: "900", textAlign: "right" }}>{t("خريطة العادات", "Habit map")}</Text>
-          <Text style={{ color: D.muted, fontSize: 11, marginTop: 3, textAlign: "right" }}>{t("آخر 12 أسبوع لكل عادة", "The last 12 weeks for every habit")}</Text>
+          <Text style={{ color: D.muted, fontSize: 12, marginTop: 3, textAlign: "right" }}>{t("آخر 12 أسبوع لكل عادة", "The last 12 weeks for every habit")}</Text>
         </View>
       </View>
 
@@ -47,7 +47,7 @@ export function HabitHeatmapCard({ isArabic, habits, counts, isPremium, today = 
         return (
           <View key={habit.id} style={{ gap: 7, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.06)", paddingTop: 10 }}>
             <View style={{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-              <Text style={{ flex: 1, color: D.ink, fontSize: 12.5, fontWeight: "800", textAlign: "right" }} numberOfLines={1}>{habit.title}</Text>
+              <Text style={{ flex: 1, color: D.ink, fontSize: 12, fontWeight: "800", textAlign: "right" }} numberOfLines={1}>{habit.title}</Text>
               <Text style={{ color: D.accent, fontSize: 12, fontWeight: "900" }}>{map.consistency30}%</Text>
             </View>
             <View style={{ flexDirection: "row-reverse", gap: 3 }}>
@@ -59,7 +59,7 @@ export function HabitHeatmapCard({ isArabic, habits, counts, isPremium, today = 
                 </View>
               ))}
             </View>
-            <Text style={{ color: D.muted, fontSize: 10.5, textAlign: "right" }}>
+            <Text style={{ color: D.muted, fontSize: 10, textAlign: "right" }}>
               {t(`التزام آخر 30 يوم ${map.consistency30}٪ · أطول سلسلة ${map.longestStreak} يوم`, `${map.consistency30}% of the last 30 days · longest streak ${map.longestStreak} days`)}
             </Text>
           </View>
@@ -67,9 +67,9 @@ export function HabitHeatmapCard({ isArabic, habits, counts, isPremium, today = 
       })}
 
       <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 6 }}>
-        <Text style={{ color: D.muted, fontSize: 9.5 }}>{t("أقل", "Less")}</Text>
+        <Text style={{ color: D.muted, fontSize: 10 }}>{t("أقل", "Less")}</Text>
         {LEVEL_COLORS.map((color) => <View key={color} style={{ width: 10, height: 10, borderRadius: 2.5, backgroundColor: color }} />)}
-        <Text style={{ color: D.muted, fontSize: 9.5 }}>{t("أكتر", "More")}</Text>
+        <Text style={{ color: D.muted, fontSize: 10 }}>{t("أكتر", "More")}</Text>
       </View>
     </View>
   );

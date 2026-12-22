@@ -83,11 +83,11 @@ function Control({ label, icon, onPress, disabled, tone = "cyan" }: { label: str
 const styles = StyleSheet.create({
   card: { backgroundColor: colors.card, borderWidth: 1, borderColor: "rgba(45,212,191,0.28)", borderRadius: 16, padding: 13, gap: 11, marginTop: 4 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 9 },
-  title: { color: colors.ink, fontSize: 13, fontWeight: "900" },
+  title: { color: colors.ink, fontSize: 14, fontWeight: "900" },
   caption: { color: colors.muted, fontSize: 10, lineHeight: 14, marginTop: 2 },
   actions: { flexDirection: "row", gap: 6 },
   scheduleBox: { gap: 10, padding: 10, borderRadius: 12, backgroundColor: "rgba(45,212,191,0.05)", borderWidth: 1, borderColor: "rgba(45,212,191,0.18)" },
-  scheduleTitle: { color: colors.ink, fontSize: 11, fontWeight: "900", textAlign: "right" },
+  scheduleTitle: { color: colors.ink, fontSize: 12, fontWeight: "900", textAlign: "right" },
   repeatRow: { flexDirection: "row", gap: 6 },
   repeatOption: { flex: 1, minHeight: 34, borderRadius: 9, borderWidth: 1, borderColor: "rgba(255,255,255,0.10)", alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.025)" },
   repeatOptionActive: { borderColor: "rgba(45,212,191,0.65)", backgroundColor: "rgba(45,212,191,0.13)" },
@@ -95,6 +95,6 @@ const styles = StyleSheet.create({
   repeatTextActive: { color: colors.cyan },
   scheduleHint: { color: colors.muted, fontSize: 10, lineHeight: 15, textAlign: "right" },
   button: { flex: 1, minHeight: 33, paddingHorizontal: 5, borderRadius: 9, borderWidth: 1, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 3 },
-  buttonText: { fontSize: 9, fontWeight: "900" },
+  buttonText: { fontSize: 10, fontWeight: "900" },
   pressed: { opacity: 0.65, transform: [{ scale: 0.98 }] },
 });

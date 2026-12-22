@@ -78,7 +78,7 @@ const styles = StyleSheet.create({
   button: { height: 52, borderRadius: 16, alignItems: "center", justifyContent: "center", paddingHorizontal: 14 },
   buttonPrimary: { backgroundColor: depthColors.teal, shadowColor: depthColors.teal, shadowOpacity: 0.55, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
   buttonGhost: { backgroundColor: "rgba(45,212,191,0.10)", borderWidth: 1, borderColor: "rgba(45,212,191,0.40)" },
-  buttonText: { color: "#04222B", fontSize: 15, fontWeight: "900" },
+  buttonText: { color: "#04222B", fontSize: 16, fontWeight: "900" },
   buttonTextGhost: { color: "#8FF2E2" },
   pressed: { opacity: 0.86, transform: [{ scale: 0.99 }] },
   orb: { alignItems: "center", justifyContent: "center", backgroundColor: depthColors.teal, shadowColor: depthColors.teal, shadowOpacity: 0.5, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 6 },

@@ -32,7 +32,7 @@ export function MonthCompareView({ visible, isArabic, onClose, current, previous
   return (
     <ToolScreen visible={visible} isArabic={isArabic} title={t("مقارنة الشهور", "Month comparison")} subtitle={t(`${thisMonth} مقابل ${lastMonth}`, `${thisMonth} vs ${lastMonth}`)} onClose={onClose}>
       <View style={S.card}>
-        <Text style={{ color: D.accent, fontSize: 13, fontWeight: "900", textAlign: "right", lineHeight: 23 }}>{result.sentence}</Text>
+        <Text style={{ color: D.accent, fontSize: 14, fontWeight: "900", textAlign: "right", lineHeight: 23 }}>{result.sentence}</Text>
         <Text style={S.hint}>{t(`${amount(result.currentTotal)} ج.م مقابل ${amount(result.previousTotal)} ج.م`, `${amount(result.currentTotal)} EGP vs ${amount(result.previousTotal)} EGP`)}</Text>
       </View>
 
@@ -59,7 +59,7 @@ export function MonthCompareView({ visible, isArabic, onClose, current, previous
       {result.topRiser ? (
         <View style={[S.card, { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center" }]}>
           <Text style={S.hint}>{t("أعلى بند زاد", "Biggest riser")}</Text>
-          <Text style={{ color: D.gold, fontSize: 13, fontWeight: "900" }}>{result.topRiser.category} +{amount(result.topRiser.delta)}</Text>
+          <Text style={{ color: D.gold, fontSize: 14, fontWeight: "900" }}>{result.topRiser.category} +{amount(result.topRiser.delta)}</Text>
         </View>
       ) : null}
     </ToolScreen>

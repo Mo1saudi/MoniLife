@@ -124,8 +124,8 @@ export function InstallmentsView({ visible, isArabic, onClose, onRecordExpense }
         return (
           <View key={plan.id} style={S.card}>
             <View style={{ flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center" }}>
-              <Text style={{ color: D.ink, fontSize: 15, fontWeight: "900", textAlign: "right" }}>{plan.name}</Text>
-              <Text style={{ color: D.gold, fontSize: 13, fontWeight: "900" }}>{money(remainingAmount(plan))}</Text>
+              <Text style={{ color: D.ink, fontSize: 16, fontWeight: "900", textAlign: "right" }}>{plan.name}</Text>
+              <Text style={{ color: D.gold, fontSize: 14, fontWeight: "900" }}>{money(remainingAmount(plan))}</Text>
             </View>
             <Text style={S.hint}>
               {t(`قسط شهري ${money(monthlyAmount(plan))} · يوم ${plan.dueDay}`, `${money(monthlyAmount(plan))} monthly · day ${plan.dueDay}`)}

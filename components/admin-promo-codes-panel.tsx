@@ -78,14 +78,14 @@ export function AdminPromoCodesPanel({ isArabic, codes, redemptions, isLoading, 
 
 const styles = StyleSheet.create({
   panel: { gap: 9, padding: 13, borderRadius: 16, backgroundColor: colors.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.06)" },
-  panelTitle: { color: colors.ink, fontSize: 13, fontWeight: "900", marginTop: 2 },
-  input: { minHeight: 42, paddingHorizontal: 10, color: colors.ink, fontSize: 11, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: "#071522" },
+  panelTitle: { color: colors.ink, fontSize: 14, fontWeight: "900", marginTop: 2 },
+  input: { minHeight: 42, paddingHorizontal: 10, color: colors.ink, fontSize: 12, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: "#071522" },
   typeRow: { gap: 7 }, type: { flex: 1, minHeight: 34, alignItems: "center", justifyContent: "center", borderRadius: 9, borderWidth: 1, borderColor: colors.border }, typeActive: { backgroundColor: "rgba(45,212,191,0.14)", borderColor: "rgba(45,212,191,0.65)" }, typeText: { color: colors.ink, fontSize: 10, fontWeight: "800" },
   error: { color: colors.coral, fontSize: 10, textAlign: "right" },
   save: { minHeight: 40, borderRadius: 10, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6, backgroundColor: colors.cyan }, saveText: { color: colors.canvas, fontSize: 10, fontWeight: "900" },
   row: { minHeight: 50, alignItems: "center", gap: 8, padding: 9, borderRadius: 11, backgroundColor: "rgba(255,255,255,0.035)" },
-  rowTitle: { color: colors.ink, fontSize: 11, fontWeight: "900" }, meta: { color: colors.muted, fontSize: 9, marginTop: 3 },
-  status: { fontSize: 9, fontWeight: "900" }, discount: { color: colors.emerald, fontSize: 10, fontWeight: "900" },
+  rowTitle: { color: colors.ink, fontSize: 12, fontWeight: "900" }, meta: { color: colors.muted, fontSize: 10, marginTop: 3 },
+  status: { fontSize: 10, fontWeight: "900" }, discount: { color: colors.emerald, fontSize: 10, fontWeight: "900" },
   toggle: { width: 32, height: 32, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.10)", borderWidth: 1, borderColor: "rgba(45,212,191,0.24)" },
   empty: { color: colors.muted, fontSize: 10, textAlign: "right" }, pressed: { opacity: 0.7 },
 });

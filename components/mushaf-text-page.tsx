@@ -312,11 +312,11 @@ const styles = StyleSheet.create({
   wrap: { flex: 1, padding: 10, paddingBottom: 6 },
   paper: { flex: 1, borderWidth: 2, borderRadius: 8, paddingHorizontal: 8, paddingTop: 6, paddingBottom: 4 },
   band: { borderWidth: 1, borderRadius: 6, paddingVertical: 4, alignItems: "center" },
-  bandText: { fontSize: 13, fontWeight: "700", textAlign: "center" },
+  bandText: { fontSize: 14, fontWeight: "700", textAlign: "center" },
   bodyWrap: { flex: 1, marginTop: 6 },
   foot: { alignItems: "center", paddingTop: 2 },
   pageCircle: { width: 34, height: 34, borderRadius: 17, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
-  pageCircleText: { fontSize: 12.5, fontWeight: "800" },
+  pageCircleText: { fontSize: 12, fontWeight: "800" },
   savedChip: {
     position: "absolute",
     left: 8,
@@ -326,5 +326,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  savedChipText: { fontSize: 11, fontWeight: "800" },
+  savedChipText: { fontSize: 12, fontWeight: "800" },
 });

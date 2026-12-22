@@ -74,9 +74,9 @@ export function NativeDateTimePicker({ label, value, mode, onChange, minimumDate
 
 const styles = StyleSheet.create({
   field: { gap: 6 },
-  label: { color: colors.ink, fontSize: 11, fontWeight: "800", textAlign: "right" },
+  label: { color: colors.ink, fontSize: 12, fontWeight: "800", textAlign: "right" },
   trigger: { minHeight: 48, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: "#071522", flexDirection: "row", alignItems: "center", gap: 9 },
-  value: { flex: 1, color: colors.ink, fontSize: 13, fontWeight: "700", textAlign: "right" },
+  value: { flex: 1, color: colors.ink, fontSize: 14, fontWeight: "700", textAlign: "right" },
   placeholder: { color: colors.muted, fontWeight: "500" },
   backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.58)" },
   sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 18, paddingBottom: 30, backgroundColor: colors.card },

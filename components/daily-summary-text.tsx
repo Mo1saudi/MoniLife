@@ -21,8 +21,8 @@ export function DailySummaryText({ isArabic, rows }: { isArabic: boolean; rows: 
       </View>
       {rows.map((row) => (
         <View key={row.label} style={{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-          <Text style={{ color: D.muted, fontSize: 11, fontWeight: "700", textAlign: "right" }}>{row.label}</Text>
-          <Text style={{ color: D.ink, fontSize: 11.5, fontWeight: "900", textAlign: isArabic ? "right" : "left" }}>{row.value}</Text>
+          <Text style={{ color: D.muted, fontSize: 12, fontWeight: "700", textAlign: "right" }}>{row.label}</Text>
+          <Text style={{ color: D.ink, fontSize: 12, fontWeight: "900", textAlign: isArabic ? "right" : "left" }}>{row.value}</Text>
         </View>
       ))}
     </View>

@@ -19,7 +19,7 @@ export function TrashView({ visible, isArabic, onClose, items, onRestore }: Prop
       {items.map((item) => (
         <View key={`${item.kind}-${item.id}`} style={[S.card, { flexDirection: "row-reverse", alignItems: "center", gap: 10 }]}>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: D.ink, fontSize: 13, fontWeight: "900", textAlign: "right" }} numberOfLines={1}>{item.title}</Text>
+            <Text style={{ color: D.ink, fontSize: 14, fontWeight: "900", textAlign: "right" }} numberOfLines={1}>{item.title}</Text>
             <Text style={S.hint}>{item.kind === "task" ? t("مهمة", "Task") : t("عادة", "Habit")} · {t(`فاضل ${daysLeft(item)} يوم`, `${daysLeft(item)} days left`)}</Text>
           </View>
           <Pressable onPress={() => onRestore(item)} accessibilityRole="button" accessibilityLabel={t("استرجاع", "Restore")} style={({ pressed }) => [S.ghost, { paddingHorizontal: 14 }, pressed && { opacity: 0.75 }]}>

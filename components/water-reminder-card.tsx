@@ -32,7 +32,7 @@ export function WaterReminderCard({ scope, t }: { scope: string; t: (ar: string,
       <View style={{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between" }}>
         <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 8 }}>
           <MaterialIcons name="water-drop" size={18} color={palette.cyan} />
-          <Text style={{ color: palette.ink, fontSize: 13, fontWeight: "800" }}>{t("تذكير شرب المية", "Water reminders")}</Text>
+          <Text style={{ color: palette.ink, fontSize: 14, fontWeight: "800" }}>{t("تذكير شرب المية", "Water reminders")}</Text>
         </View>
         <Switch
           value={settings.enabled}
@@ -49,14 +49,14 @@ export function WaterReminderCard({ scope, t }: { scope: string; t: (ar: string,
             onPress={() => { void apply({ ...settings, everyHours: option }); }}
             style={{ borderRadius: 999, borderWidth: 1, borderColor: settings.everyHours === option ? "rgba(45,212,191,0.55)" : palette.border, backgroundColor: settings.everyHours === option ? "rgba(45,212,191,0.14)" : "transparent", paddingHorizontal: 11, paddingVertical: 6 }}
           >
-            <Text style={{ color: settings.everyHours === option ? palette.cyan : palette.muted, fontSize: 10.5, fontWeight: "800" }}>
+            <Text style={{ color: settings.everyHours === option ? palette.cyan : palette.muted, fontSize: 10, fontWeight: "800" }}>
               {t(`كل ${option} ساعة`, `every ${option}h`)}
             </Text>
           </Pressable>
         ))}
       </View>
 
-      <Text style={{ color: palette.muted, fontSize: 10.5, lineHeight: 17 }}>
+      <Text style={{ color: palette.muted, fontSize: 10, lineHeight: 17 }}>
         {note || t(`هيذكّرك ${times.length} مرة من ${settings.startHour}:00 لـ ${settings.endHour}:00، كل يوم.`, `${times.length} reminders from ${settings.startHour}:00 to ${settings.endHour}:00, daily.`)}
       </Text>
     </View>

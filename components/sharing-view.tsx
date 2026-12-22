@@ -214,7 +214,7 @@ export function SharingView({ visible, isArabic, myEmail, myIdentity, onClose, o
           {lists.map((list) => (
             <View key={list.id} style={{ borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)", paddingTop: 10, marginTop: 6, gap: 6 }}>
               <View style={{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between" }}>
-                <Text style={{ color: D.ink, fontSize: 13, fontWeight: "900", textAlign: "right", flex: 1 }} numberOfLines={1}>{list.name}</Text>
+                <Text style={{ color: D.ink, fontSize: 14, fontWeight: "900", textAlign: "right", flex: 1 }} numberOfLines={1}>{list.name}</Text>
                 <Text style={S.hint}>{t("كود", "code")} {list.code}</Text>
               </View>
               <Text style={S.hint}>{t(`${list.members.length} أعضاء · ${list.items.length} بند`, `${list.members.length} members · ${list.items.length} items`)}</Text>
@@ -227,9 +227,9 @@ export function SharingView({ visible, isArabic, myEmail, myIdentity, onClose, o
                   accessibilityLabel={item.text}
                   style={({ pressed }) => [{ flexDirection: "row-reverse", alignItems: "center", gap: 7 }, pressed && { opacity: 0.8 }]}
                 >
-                  <Text style={{ color: item.done ? D.accentSoft : D.muted, fontSize: 13, fontWeight: "900" }}>{item.done ? "✓" : "○"}</Text>
+                  <Text style={{ color: item.done ? D.accentSoft : D.muted, fontSize: 14, fontWeight: "900" }}>{item.done ? "✓" : "○"}</Text>
                   <Text style={{ flex: 1, color: item.done ? D.muted : D.ink, fontSize: 12, fontWeight: "700", textAlign: "right", textDecorationLine: item.done ? "line-through" : "none" }} numberOfLines={1}>{item.text}</Text>
-                  {item.amount !== null ? <Text style={{ color: D.gold, fontSize: 11, fontWeight: "900" }}>{item.amount} ج.م</Text> : null}
+                  {item.amount !== null ? <Text style={{ color: D.gold, fontSize: 12, fontWeight: "900" }}>{item.amount} ج.م</Text> : null}
                 </Pressable>
               ))}
               <View style={{ flexDirection: "row-reverse", gap: 8 }}>

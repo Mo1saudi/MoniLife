@@ -70,14 +70,14 @@ export function QiblaCompass({ t, bearing }: { t: (ar: string, en: string) => st
     <View style={{ alignItems: "center", gap: 10 }}>
       <View style={{ width: 168, height: 168, borderRadius: 84, borderWidth: 1.5, borderColor: aligned ? EMERALD : "rgba(45,212,191,0.35)", alignItems: "center", justifyContent: "center", backgroundColor: aligned ? "rgba(52,211,153,0.10)" : "rgba(45,212,191,0.06)" }}>
         <View style={{ position: "absolute", top: 8 }}>
-          <Text style={{ color: MUTED, fontSize: 11, fontWeight: "700" }}>{t("ش", "N")}</Text>
+          <Text style={{ color: MUTED, fontSize: 12, fontWeight: "700" }}>{t("ش", "N")}</Text>
         </View>
         <View style={{ width: 3, height: 66, borderRadius: 3, backgroundColor: needleColor, transform: [{ rotate: `${rotation}deg` }] }} />
         <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: needleColor, marginTop: 4 }} />
       </View>
-      <Text style={{ color: aligned ? EMERALD : weak ? WARN : MUTED, fontSize: 13, fontWeight: "700", textAlign: "center" }}>{status}</Text>
+      <Text style={{ color: aligned ? EMERALD : weak ? WARN : MUTED, fontSize: 14, fontWeight: "700", textAlign: "center" }}>{status}</Text>
       {bearing !== null && supported ? (
-        <Text style={{ color: MUTED, fontSize: 11 }}>
+        <Text style={{ color: MUTED, fontSize: 12 }}>
           {t(`القبلة ${bearing}° من الشمال · الموبايل دلوقتي ${Math.round(heading ?? 0)}°`, `Qibla ${bearing}° from north · phone now ${Math.round(heading ?? 0)}°`)}
         </Text>
       ) : null}
