@@ -53,9 +53,11 @@ svc_log() {
   grep -a "OmniAdhan" "$OUT/$1.txt" | tail -6 || echo "(no service lines)"
 }
 
-# عدد المسارات الصوتية النشطة: صفر معناها مفيش صوت شغّال.
+# المشغّلات الصوتية اللي حالتها started: صفر معناها مفيش صوت شغّال.
 active_tracks() {
-  adb shell dumpsys media.audio_flinger 2>/dev/null | grep -acE "^\s*[0-9]+ +[0-9]+ +[0-9]+ +.*(A|active)" || true
+  local n
+  n=$(adb shell dumpsys audio 2>/dev/null | grep -ac "state:started" || true)
+  echo "${n:-0}"
 }
 
 # الإشعار موجود طول ما عنوانه ظاهر في dumpsys.
@@ -71,13 +73,20 @@ focus_now() {
 
 start_adhan() {
   adb logcat -c >/dev/null 2>&1 || true
-  adb shell am start-foreground-service -n "$SVC" --es sound haram --es variant long >/dev/null 2>&1
-  sleep 5
-  echo "tracks after start: $(active_tracks)  notif: $(notif_posted)"
+  echo "-- am output --"
+  adb shell am start-foreground-service -n "$SVC" --es sound haram --es variant long 2>&1 | tail -3
+  sleep 6
+  echo "players after start: $(active_tracks)  notif: $(notif_posted)"
 }
 
 echo "######## 0) تهيئة ########"
-adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+# الخدمة مش exported (صح)، فـam لازم يشتغل كـroot عشان يقدر يبدأها من الشِل.
+adb root >/dev/null 2>&1 || true
+adb wait-for-device
+sleep 3
+adb shell pm list packages | grep -a "$PKG" || echo "MISSING: app package"
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || echo "grant POST_NOTIFICATIONS skipped"
+adb shell dumpsys package "$PKG" 2>/dev/null | grep -a "POST_NOTIFICATIONS" | head -2 || true
 adb shell input keyevent 224 >/dev/null 2>&1 || true
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 sleep 1
@@ -97,12 +106,16 @@ dump && echo "shade dump: $(grep -c 'الأذان' /tmp/ui.xml) nodes with the a
 if tap_text "الأذان شغّال"; then
   echo "TAP: notification body"
 else
-  echo "MISSING: adhan notification body in the shade"
+  echo "retry: swipe the shade down on the lock screen"
+  adb shell input swipe 540 1650 540 500 260 >/dev/null 2>&1
+  sleep 2
+  if tap_text "الأذان شغّال"; then echo "TAP: notification body (after swipe)"; else echo "MISSING: adhan notification body in the shade"; fi
 fi
 sleep 3
 shot 4103-after-tap
 svc_log 4103
-echo "tracks after tap: $(active_tracks)  notif: $(notif_posted)"
+echo "players after tap: $(active_tracks)  notif: $(notif_posted)"
+adb shell dumpsys notification --noredact 2>/dev/null | grep -aE "pkg=$PKG|android.title" | head -6 || true
 echo "focus after tap: $(focus_now)"
 
 echo "######## 2) زر «إيقاف الأذان» من غير فتح التطبيق ########"
@@ -125,7 +138,7 @@ fi
 sleep 3
 shot 4105-after-action
 svc_log 4105
-echo "tracks after action: $(active_tracks)  notif: $(notif_posted)"
+echo "players after action: $(active_tracks)  notif: $(notif_posted)"
 echo "focus after action: $(focus_now)"
 
 echo "######## 3) الإشعار اختفى بعد الإيقاف ########"
