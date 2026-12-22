@@ -153,6 +153,7 @@ import { awardGamification, XP_PER_LEVEL, type GamificationAction, type Gamifica
 import { buildCategoryBudgetAlertKey, buildCategoryBudgetStatuses } from "@/lib/finance-category-budgets";
 import { captureCurrentTaskLocation, registerTaskGeofences, type TaskLocation } from "@/lib/task-geofencing";
 import { buildEnergyMatrix, chooseTunnelTask, createMicroGoalTitle, getMissedTaskIds, tomorrowAt, type EnergyImpact, type IfThenPlan } from "@/lib/behavioral-recovery";
+import { isRecoveryHandled, loadRecoveryHandled, saveRecoveryHandled, type RecoveryHandledMap } from "@/lib/recovery-handled";
 import { DEFAULT_SOUND_PREFERENCES, loadSoundPreferences, previewNotificationSound, saveSoundPreferences, type NotificationSoundSection, type SoundPreferences } from "@/lib/notification-sound-service";
 import { DEFAULT_POMODORO_DURATIONS, normalizePomodoroDurations, type PomodoroDurations } from "@/lib/pomodoro-engine";
 import { requestFocusDndAccess, setFocusDoNotDisturb } from "@/lib/focus-do-not-disturb";
@@ -1098,6 +1099,8 @@ export function OmniLifeCenter() {
   const [gamificationHydrated, setGamificationHydrated] = useState(false);
   const [recoveryTaskId, setRecoveryTaskId] = useState<string | null>(null);
   const [recoveryHabitId, setRecoveryHabitId] = useState<string | null>(null);
+  // العناصر اللي اتعالجت من كارت التعافي — عشان الكارت ميرجعش يفتح على نفس الحاجة.
+  const [recoveryHandled, setRecoveryHandled] = useState<RecoveryHandledMap>({});
   const [brainDumpVisible, setBrainDumpVisible] = useState(false);
   const [energyFeedbackTaskId, setEnergyFeedbackTaskId] = useState<string | null>(null);
   const [eveningClosureEnabled, setEveningClosureEnabled] = useState(true);
@@ -1932,13 +1935,33 @@ export function OmniLifeCenter() {
   }, [eveningClosureAt, eveningClosureEnabled, eveningClosureHydrated, isArabic]);
 
   useEffect(() => {
+    let active = true;
+    void loadRecoveryHandled().then((map) => { if (active) setRecoveryHandled(map); }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
     if (!manualReady || recoveryTaskId || recoveryHabitId) return;
-    const missed = getMissedTaskIds(tasks);
+    const missed = getMissedTaskIds(tasks).filter((id) => {
+      const task = tasks.find((item) => item.id === id);
+      return !isRecoveryHandled(recoveryHandled, id, task?.scheduledAt);
+    });
     if (missed.length) { setRecoveryTaskId(missed[0]); return; }
     const today = new Date(); today.setHours(0, 0, 0, 0);
-    const missedHabit = habits.find((habit) => habit.lastCompletedAt && new Date(habit.lastCompletedAt).getTime() < today.getTime());
+    const missedHabit = habits.find((habit) => habit.lastCompletedAt && new Date(habit.lastCompletedAt).getTime() < today.getTime() && !isRecoveryHandled(recoveryHandled, habit.id));
     if (missedHabit) setRecoveryHabitId(missedHabit.id);
-  }, [habits, manualReady, recoveryHabitId, recoveryTaskId, tasks]);
+  }, [habits, manualReady, recoveryHandled, recoveryHabitId, recoveryTaskId, tasks]);
+
+  /** بيسجّل إن العنصر اتعالج (إعادة ضبط أو تأجيل) عشان الكارت ميرجعش يفتح عليه تاني. */
+  const markRecoveryHandled = (id: string | null) => {
+    if (!id) return;
+    const at = new Date().toISOString();
+    setRecoveryHandled((current) => {
+      const next = { ...current, [id]: at };
+      void saveRecoveryHandled(next);
+      return next;
+    });
+  };
 
   useEffect(() => {
     const remote = gamificationQuery.data;
@@ -2171,6 +2194,7 @@ export function OmniLifeCenter() {
       isMicroGoal: true,
     };
     setTasks((current) => [microGoal, ...current]);
+    markRecoveryHandled(recoveryTaskId ?? recoveryHabitId);
     setRecoveryTaskId(null);
     setRecoveryHabitId(null);
     setToast(t("تمت إعادة الضبط بمرونة: أضفنا نسخة 50% للغد دون إلغاء تقدمك.", "Flexible reset applied: a 50% version was added for tomorrow without erasing progress."));
@@ -3275,7 +3299,7 @@ export function OmniLifeCenter() {
         <EveningBrainDumpModal visible={brainDumpVisible} isArabic={isArabic} onClose={() => setBrainDumpVisible(false)} onSave={saveBrainDump} />
         <HintsTour visible={hintsOpen} isArabic={isArabic} onDone={closeHints} />
         <EnergyImpactFeedback visible={energyFeedbackTaskId !== null} isArabic={isArabic} onSelect={recordEnergyImpact} onDismiss={() => setEnergyFeedbackTaskId(null)} />
-        <ZeroGuiltRecoveryModal visible={recoveryTaskId !== null || recoveryHabitId !== null} isArabic={isArabic} taskTitle={tasks.find((task) => task.id === recoveryTaskId)?.title ?? habits.find((habit) => habit.id === recoveryHabitId)?.title ?? ""} onRecover={applyFlexibleRecovery} onDismiss={() => { setRecoveryTaskId(null); setRecoveryHabitId(null); }} />
+        <ZeroGuiltRecoveryModal visible={recoveryTaskId !== null || recoveryHabitId !== null} isArabic={isArabic} taskTitle={tasks.find((task) => task.id === recoveryTaskId)?.title ?? habits.find((habit) => habit.id === recoveryHabitId)?.title ?? ""} onRecover={applyFlexibleRecovery} onDismiss={() => { markRecoveryHandled(recoveryTaskId ?? recoveryHabitId); setRecoveryTaskId(null); setRecoveryHabitId(null); }} />
         {toast ? <View style={[styles.toast, isSmallPhone && compactShellStyles.toast]}><Icon name="check-circle" size={17} color={palette.emerald} /><Text style={styles.toastText}>{toast}</Text></View> : null}
 
         <Modal transparent visible={composer !== null} animationType="fade" onRequestClose={() => setComposer(null)}>
