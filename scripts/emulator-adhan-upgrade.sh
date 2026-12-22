@@ -828,6 +828,7 @@ signin_again() {
   pass_first_run_gates || true
   return 0
 }
+# المدخل لمكتبة الأذان هو كارت «الأذان» في «أدواتك» جوه تاب العبادة (مش «مكتبة الأذان» — ده عنوان جوّه الشاشة).
 open_library() {
   recover_app
   ensure_app_foreground
@@ -836,7 +837,16 @@ open_library() {
   sleep 4
   recover_app
   ensure_app_foreground
-  tap_text_scroll "مكتبة الأذان" 8
+  tap_exact "الأذان" || tap_text_scroll "الأذان" 8 || return 1
+  sleep 4
+  ensure_app_foreground
+  refresh_dump
+  if grep -q "مكتبة الأذان" /tmp/ui.xml 2>/dev/null; then
+    echo "library open"
+    return 0
+  fi
+  echo "MISSING: library did not open"
+  return 1
 }
 stored_adhan() {
   echo "-- stored settings --"
@@ -866,7 +876,7 @@ shot 3620-old-signed-in
 dump_texts
 open_library && shot 3621-old-library || shot 3621-old-library-missing
 dump_texts
-tap_text "أذان المسجد النبوي" || echo "MISSING: madinah card in 1.0.128"
+tap_text_scroll "أذان المسجد النبوي" 4 || echo "MISSING: madinah card in 1.0.128"
 sleep 3
 ensure_app_foreground
 shot 3622-old-chosen
@@ -893,7 +903,7 @@ adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
 sleep 25
 open_library && shot 3624-fallback-library || shot 3624-fallback-missing
 dump_texts
-if tap_text "تشغيل: أذان المسجد النبوي"; then
+if tap_text_scroll "تشغيل: أذان المسجد النبوي" 4; then
   sleep 3
   ensure_app_foreground
   shot 3625-fallback-playing

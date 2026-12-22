@@ -823,6 +823,7 @@ offline_on() {
   echo "-- network on --"
   adb shell ping -c 1 -W 3 8.8.8.8 2>&1 | tail -2 || true
 }
+# المدخل لمكتبة الأذان هو كارت «الأذان» في «أدواتك» جوه تاب العبادة (مش «مكتبة الأذان» — ده عنوان جوّه الشاشة).
 open_library() {
   recover_app
   ensure_app_foreground
@@ -831,7 +832,16 @@ open_library() {
   sleep 4
   recover_app
   ensure_app_foreground
-  tap_text_scroll "مكتبة الأذان" 8
+  tap_exact "الأذان" || tap_text_scroll "الأذان" 8 || return 1
+  sleep 4
+  ensure_app_foreground
+  refresh_dump
+  if grep -q "مكتبة الأذان" /tmp/ui.xml 2>/dev/null; then
+    echo "library open"
+    return 0
+  fi
+  echo "MISSING: library did not open"
+  return 1
 }
 stored_adhan() {
   echo "-- stored settings --"
@@ -847,7 +857,7 @@ offline_off
 restart_app
 open_library && shot 3610-library-offline || shot 3610-library-missing
 dump_texts
-if tap_text "تشغيل: أذان الحرم المكي — غير الفجر"; then
+if tap_text_scroll "تشغيل: أذان الحرم المكي — غير الفجر" 4; then
   sleep 3
   ensure_app_foreground
   shot 3611-bundled-playing-offline
@@ -855,7 +865,7 @@ if tap_text "تشغيل: أذان الحرم المكي — غير الفجر"; 
   echo "-- audio players --"
   adb shell dumpsys media.audio_flinger 2>/dev/null | grep -aiE "^\s*[0-9]+ .*(A|active)" | head -5 || true
   adb logcat -d 2>/dev/null | grep -aiE "expo-audio|AudioTrack|MediaPlayer" | tail -8 || true
-  tap_text "إيقاف: أذان الحرم المكي — غير الفجر" || true
+  tap_text_scroll "إيقاف: أذان الحرم المكي — غير الفجر" 3 || true
 else
   echo "MISSING: play button on the bundled card"
 fi
@@ -863,7 +873,7 @@ fi
 echo "######## 2) تنزيل صوت واختياره ########"
 offline_on
 open_library
-if tap_text "أذان المسجد النبوي"; then
+if tap_text_scroll "أذان المسجد النبوي" 4; then
   sleep 4
   ensure_app_foreground
   shot 3612-downloading
@@ -883,7 +893,7 @@ offline_off
 restart_app
 open_library && shot 3614-after-restart-offline || shot 3614-missing
 dump_texts
-if tap_text "تشغيل: أذان المسجد النبوي"; then
+if tap_text_scroll "تشغيل: أذان المسجد النبوي" 4; then
   sleep 3
   ensure_app_foreground
   shot 3615-chosen-playing-offline
