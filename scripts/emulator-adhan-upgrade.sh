@@ -829,18 +829,50 @@ signin_again() {
   return 0
 }
 # المدخل لمكتبة الأذان هو كارت «الأذان» في «أدواتك» جوه تاب العبادة (مش «مكتبة الأذان» — ده عنوان جوّه الشاشة).
+ftap() {
+  local label="$1"
+  local tries="${2:-6}"
+  local i=0
+  while [ "$i" -lt "$tries" ]; do
+    if timeout 25 adb shell uiautomator dump /sdcard/ui.xml 2>&1 | grep -q "dumped to"; then
+      adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+      local pt
+      pt=$(python3 /tmp/find_text.py "$label" 2>/dev/null)
+      if [ -n "$pt" ]; then
+        echo "ftap '$label' at $pt"
+        adb shell input tap $pt
+        sleep 2
+        return 0
+      fi
+    else
+      echo "dump failed (try $i)"
+      sleep 2
+    fi
+    if [ $((i % 3)) -eq 2 ]; then
+      adb shell input swipe 540 1500 540 900 300 >/dev/null 2>&1 || true
+      sleep 1
+    fi
+    sleep 1
+    i=$((i + 1))
+  done
+  echo "ftap MISSING: $label"
+  return 1
+}
+
 open_library() {
   recover_app
   ensure_app_foreground
   scroll_top
-  tap_text "العبادة" || true
+  ftap "العبادة" 4 || return 1
   sleep 4
   recover_app
   ensure_app_foreground
-  tap_exact "الأذان" || tap_text_scroll "الأذان" 8 || return 1
+  ftap "الأذان" 8 || { echo "MISSING: adhan tile"; return 1; }
   sleep 4
   ensure_app_foreground
-  refresh_dump
+  if timeout 25 adb shell uiautomator dump /sdcard/ui.xml 2>&1 | grep -q "dumped to"; then
+    adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+  fi
   if grep -q "مكتبة الأذان" /tmp/ui.xml 2>/dev/null; then
     echo "library open"
     return 0
@@ -876,7 +908,7 @@ shot 3620-old-signed-in
 dump_texts
 open_library && shot 3621-old-library || shot 3621-old-library-missing
 dump_texts
-tap_text_scroll "أذان المسجد النبوي" 4 || echo "MISSING: madinah card in 1.0.128"
+ftap "أذان المسجد النبوي" 8 || echo "MISSING: madinah card in 1.0.128"
 sleep 3
 ensure_app_foreground
 shot 3622-old-chosen
@@ -903,7 +935,7 @@ adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
 sleep 25
 open_library && shot 3624-fallback-library || shot 3624-fallback-missing
 dump_texts
-if tap_text_scroll "تشغيل: أذان المسجد النبوي" 4; then
+if ftap "تشغيل: أذان المسجد النبوي" 8; then
   sleep 3
   ensure_app_foreground
   shot 3625-fallback-playing

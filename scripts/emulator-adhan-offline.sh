@@ -824,18 +824,50 @@ offline_on() {
   adb shell ping -c 1 -W 3 8.8.8.8 2>&1 | tail -2 || true
 }
 # المدخل لمكتبة الأذان هو كارت «الأذان» في «أدواتك» جوه تاب العبادة (مش «مكتبة الأذان» — ده عنوان جوّه الشاشة).
+ftap() {
+  local label="$1"
+  local tries="${2:-6}"
+  local i=0
+  while [ "$i" -lt "$tries" ]; do
+    if timeout 25 adb shell uiautomator dump /sdcard/ui.xml 2>&1 | grep -q "dumped to"; then
+      adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+      local pt
+      pt=$(python3 /tmp/find_text.py "$label" 2>/dev/null)
+      if [ -n "$pt" ]; then
+        echo "ftap '$label' at $pt"
+        adb shell input tap $pt
+        sleep 2
+        return 0
+      fi
+    else
+      echo "dump failed (try $i)"
+      sleep 2
+    fi
+    if [ $((i % 3)) -eq 2 ]; then
+      adb shell input swipe 540 1500 540 900 300 >/dev/null 2>&1 || true
+      sleep 1
+    fi
+    sleep 1
+    i=$((i + 1))
+  done
+  echo "ftap MISSING: $label"
+  return 1
+}
+
 open_library() {
   recover_app
   ensure_app_foreground
   scroll_top
-  tap_text "العبادة" || true
+  ftap "العبادة" 4 || return 1
   sleep 4
   recover_app
   ensure_app_foreground
-  tap_exact "الأذان" || tap_text_scroll "الأذان" 8 || return 1
+  ftap "الأذان" 8 || { echo "MISSING: adhan tile"; return 1; }
   sleep 4
   ensure_app_foreground
-  refresh_dump
+  if timeout 25 adb shell uiautomator dump /sdcard/ui.xml 2>&1 | grep -q "dumped to"; then
+    adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+  fi
   if grep -q "مكتبة الأذان" /tmp/ui.xml 2>/dev/null; then
     echo "library open"
     return 0
@@ -857,7 +889,7 @@ offline_off
 restart_app
 open_library && shot 3610-library-offline || shot 3610-library-missing
 dump_texts
-if tap_text_scroll "تشغيل: أذان الحرم المكي — غير الفجر" 4; then
+if ftap "تشغيل: أذان الحرم المكي — غير الفجر" 8; then
   sleep 3
   ensure_app_foreground
   shot 3611-bundled-playing-offline
@@ -865,7 +897,7 @@ if tap_text_scroll "تشغيل: أذان الحرم المكي — غير الف
   echo "-- audio players --"
   adb shell dumpsys media.audio_flinger 2>/dev/null | grep -aiE "^\s*[0-9]+ .*(A|active)" | head -5 || true
   adb logcat -d 2>/dev/null | grep -aiE "expo-audio|AudioTrack|MediaPlayer" | tail -8 || true
-  tap_text_scroll "إيقاف: أذان الحرم المكي — غير الفجر" 3 || true
+  ftap "إيقاف: أذان الحرم المكي — غير الفجر" 3 || true
 else
   echo "MISSING: play button on the bundled card"
 fi
@@ -873,7 +905,7 @@ fi
 echo "######## 2) تنزيل صوت واختياره ########"
 offline_on
 open_library
-if tap_text_scroll "أذان المسجد النبوي" 4; then
+if ftap "أذان المسجد النبوي" 8; then
   sleep 4
   ensure_app_foreground
   shot 3612-downloading
@@ -893,7 +925,7 @@ offline_off
 restart_app
 open_library && shot 3614-after-restart-offline || shot 3614-missing
 dump_texts
-if tap_text_scroll "تشغيل: أذان المسجد النبوي" 4; then
+if ftap "تشغيل: أذان المسجد النبوي" 8; then
   sleep 3
   ensure_app_foreground
   shot 3615-chosen-playing-offline
