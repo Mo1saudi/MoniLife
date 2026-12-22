@@ -10,8 +10,15 @@ import { BUILD_VERSION_CODE, BUILD_VERSION_NAME } from "../shared/build-info";
  * source of truth for the newest APK, so the app never depends on an app store listing.
  */
 export const UPDATE_MANIFEST_URL = "https://raw.githubusercontent.com/Mo1saudi/omni-life-updates/main/version.json";
-/** Same manifest published as a release asset, used when the branch copy is unavailable. */
+/**
+ * نفس الـmanifest من CDN تاني (jsDelivr) لو GitHub مش متاح.
+ * مقصود إنه مش بيعتمد على "أحدث إصدار" في ريبو التحديثات، لأن إصدار الأصوات (adhan-audio-*)
+ * بيبقى هو الأحدث ومش فيه version.json، فالمسار ده كان بيرجع 404.
+ */
+export const UPDATE_MANIFEST_CDN_URL = "https://cdn.jsdelivr.net/gh/Mo1saudi/omni-life-updates@main/version.json";
+/** آخر حل: نفس الـmanifest كـrelease asset على أحدث إصدار تطبيق. */
 export const UPDATE_MANIFEST_FALLBACK_URL = "https://github.com/Mo1saudi/omni-life-updates/releases/latest/download/version.json";
+export const UPDATE_MANIFEST_URLS = [UPDATE_MANIFEST_URL, UPDATE_MANIFEST_CDN_URL, UPDATE_MANIFEST_FALLBACK_URL] as const;
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 export type UpdateManifest = { versionCode: number; versionName: string; apkUrl: string; sha256?: string; md5?: string; size?: number; notes?: string; notesAr?: string };
@@ -71,7 +78,7 @@ function parseManifest(payload: unknown): UpdateManifest | null {
 
 /** Reads the published manifest. Returns null when the network or payload is unusable. */
 export async function fetchUpdateManifest(): Promise<UpdateManifest | null> {
-  for (const url of [UPDATE_MANIFEST_URL, UPDATE_MANIFEST_FALLBACK_URL]) {
+  for (const url of UPDATE_MANIFEST_URLS) {
     try {
       const response = await fetch(`${url}?t=${Date.now()}`);
       if (!response.ok) continue;

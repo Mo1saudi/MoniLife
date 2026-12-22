@@ -210,10 +210,17 @@ export function AdhanLibraryView({ isArabic = true, scope, selectedId, variant =
                   ) : null}
                 </Pressable>
                 <View style={styles.cardAction}>
-                  <Pressable style={styles.playButton} onPress={() => void preview(entry.id)}>
+                  <Pressable
+                    style={styles.playButton}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${isPlaying ? t("إيقاف", "Stop") : t("تشغيل", "Play")}: ${entry.name}`}
+                    onPress={() => void preview(entry.id)}
+                  >
                     <MaterialIcons name={isPlaying ? "stop" : "play-arrow"} size={18} color="#04211D" />
                   </Pressable>
                   <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${selected ? t("مختار", "Selected") : t("اختيار", "Choose")}: ${entry.name}`}
                     style={[styles.pickButton, selected && styles.pickButtonOn]}
                     onPress={() => {
                       const state = downloads[entry.id]?.state ?? "idle";

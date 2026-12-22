@@ -34,7 +34,8 @@ export const DEFAULT_PRAYER_SETTINGS: PrayerSettings = {
   preferGps: true,
   hijriAdjustmentDays: 0,
   madhhab: "shafi",
-  adhanId: "makkah",
+  /** الصوت المضمّن، عشان أول تشغيل من غير إنترنت يبقى فيه أذان مسموع. */
+  adhanId: "haram",
 };
 
 export const ADHAN_SOUNDS: ReadonlyArray<{ id: AdhanSound; ar: string; en: string }> = [

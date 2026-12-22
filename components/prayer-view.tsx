@@ -8,7 +8,8 @@ import { findPrayerPlace, PRAYER_PLACES, resolveDevicePlace, type ResolvedPlace 
 import { loadPrayerLog, prayerLoggable, togglePrayerLogged } from "@/lib/prayer-log";
 import { ADHAN_SOUNDS, loadPrayerSettings, savePrayerSettings, type AdhanSound, type PrayerSettings } from "@/lib/prayer-settings";
 import { syncPrayerWidgetFromSettings } from "@/lib/prayer-widget";
-import { adhanAsset } from "@/lib/adhan-library";
+import { adhanPlaybackSource, BUNDLED_ADHAN_ID } from "@/lib/adhan-library";
+import { adhanLocalSource } from "@/lib/adhan-downloads";
 import { QiblaCompass } from "@/components/qibla-compass";
 import { arabicDigits, cityOffsetMinutes, egyptOffsetMinutes, ltrNumber, computePrayerTimes, formatClock, formatCountdown, formatCountdownWords, hijriDate, nextPrayer, PRAYER_LABELS, PRAYER_METHODS, qiblaBearing, type PrayerKey } from "@/lib/prayer-times";
 import { D } from "@/lib/design-tokens";
@@ -20,7 +21,10 @@ const ORDER: PrayerKey[] = ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"
 async function previewAdhan(sound: AdhanSound, adhanId: string) {
   if (sound === "silent") return;
   await setAudioModeAsync({ playsInSilentMode: true }).catch(() => undefined);
-  const player = createAudioPlayer(adhanAsset(adhanId, sound === "short" ? "short" : "full"));
+  const variant = sound === "short" ? "short" : "full";
+  // المعاينة تشغّل الصوت اللي المستخدم نزّله، ولو مش موجود ترجع للمضمّن.
+  const local = await adhanLocalSource(adhanId, variant).catch(() => null);
+  const player = createAudioPlayer(adhanPlaybackSource(adhanId, variant, local));
   player.seekTo(0);
   player.play();
   setTimeout(() => player.remove(), (sound === "short" ? 46 : 88) * 1_000);
@@ -231,7 +235,7 @@ export function PrayerView({ isArabic, scope, onOpenMushaf, onOpenAdhanLibrary, 
           <View style={styles.sheet}>
             <Text style={styles.sheetTitle}>{t("صوت الأذان", "Adhan sound")}</Text>
             {ADHAN_SOUNDS.map((option) => (
-              <Pressable key={option.id} onPress={() => { updateSettings({ adhanSound: option.id }); setAdhanPickerOpen(false); if (option.id !== "silent") void previewAdhan(option.id, settings?.adhanId ?? "makkah"); }} style={({ pressed }) => [styles.sheetRow, settings?.adhanSound === option.id && styles.sheetRowOn, pressed && styles.pressed]}>
+              <Pressable key={option.id} onPress={() => { updateSettings({ adhanSound: option.id }); setAdhanPickerOpen(false); if (option.id !== "silent") void previewAdhan(option.id, settings?.adhanId ?? BUNDLED_ADHAN_ID); }} style={({ pressed }) => [styles.sheetRow, settings?.adhanSound === option.id && styles.sheetRowOn, pressed && styles.pressed]}>
                 <Text style={styles.sheetText}>{isArabic ? option.ar : option.en}</Text>
                 {settings?.adhanSound === option.id ? <MaterialIcons name="check" size={16} color={colors.cyan} /> : null}
               </Pressable>

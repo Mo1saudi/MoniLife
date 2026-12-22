@@ -40,3 +40,30 @@ describe("adhan sounds download on demand", () => {
     expect(source).toEqual({ uri: "file:///data/user/0/com.app.omnilifecenter/files/adhan/madinah.m4a" });
   });
 });
+
+describe("1.0.129 — الترقية والافتراضي", () => {
+  it("الصوت الافتراضي في الإعدادات هو الصوت المضمّن، فالتشغيل الأول أوفلاين مسموع", async () => {
+    const { DEFAULT_PRAYER_SETTINGS } = await import("../lib/prayer-settings");
+    const { isBundledAdhan } = await import("../lib/adhan-library");
+    expect(isBundledAdhan(DEFAULT_PRAYER_SETTINGS.adhanId)).toBe(true);
+  });
+
+  it("اختيار المستخدم من 1.0.128 بيفضل زي ما هو بعد الترقية", async () => {
+    const { normalizePrayerSettings } = await import("../lib/prayer-settings");
+    const stored = { adhanId: "madinah", adhanSound: "short", methodId: "egyptian", placeId: "cairo" };
+    const settings = normalizePrayerSettings(stored);
+    expect(settings.adhanId).toBe("madinah");
+    expect(settings.adhanSound).toBe("short");
+  });
+
+  it("مسار الـmanifest التاني مش بيعتمد على أحدث إصدار في ريبو التحديثات", async () => {
+    const { readFileSync } = await import("node:fs");
+    const source = readFileSync("lib/app-updater.ts", "utf8");
+    // إصدار الأصوات (adhan-audio-*) بيبقى أحدث إصدار، فلو الـfallback اتسند على releases/latest هيرجع 404.
+    expect(source).toContain("cdn.jsdelivr.net/gh/Mo1saudi/omni-life-updates@main/version.json");
+    const order = source.indexOf("UPDATE_MANIFEST_URLS = [");
+    const list = source.slice(order, source.indexOf("]", order));
+    expect(list.indexOf("UPDATE_MANIFEST_URL")).toBeLessThan(list.indexOf("UPDATE_MANIFEST_CDN_URL"));
+    expect(list.indexOf("UPDATE_MANIFEST_CDN_URL")).toBeLessThan(list.indexOf("UPDATE_MANIFEST_FALLBACK_URL"));
+  });
+});
