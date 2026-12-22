@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { OmniText as Text } from "@/components/omni-text";
 
-import { ADHAN_CATALOG, adhanPlaybackSource, formatSize, isBundledAdhan, type AdhanVariant } from "@/lib/adhan-library";
+import { ADHAN_CATALOG, adhanNeedsDownload, adhanPlaybackSource, formatSize, isBundledAdhan, type AdhanVariant } from "@/lib/adhan-library";
 import { adhanLocalSource, adhanLocalUri, downloadAdhan, isAdhanDownloaded } from "@/lib/adhan-downloads";
 import { loadPrayerSettings, savePrayerSettings, type PrayerSettings } from "@/lib/prayer-settings";
 import { D } from "@/lib/design-tokens";
@@ -134,6 +134,11 @@ export function AdhanLibraryView({ isArabic = true, scope, selectedId, variant =
 
   useEffect(() => () => stop(), [stop]);
 
+  /**
+   * المعاينة بتنزّل الصوت الأول لو مش على الجهاز.
+   * قبل كده كانت بتشغّل المضمّن بصمت، فكل الكروت كانت بتطلع بنفس صوت الحرم —
+   * يعني المستخدم يسمع نفس الأذان لكل اسم.
+   */
   const preview = useCallback(
     async (id: string) => {
       if (playing === id) {
@@ -141,18 +146,27 @@ export function AdhanLibraryView({ isArabic = true, scope, selectedId, variant =
         return;
       }
       stop();
+      const state = downloads[id]?.state ?? "idle";
+      if (state === "idle" && !isBundledAdhan(id)) {
+        const ok = await startDownload(id, currentVariant);
+        if (!ok) return;
+      }
       try {
         await setAudioModeAsync({ playsInSilentMode: true });
       } catch {
         // الصوت هيشتغل على أي حال؛ الوضع ده بس بيسمح بالتشغيل في الصامت.
       }
       const local = await adhanLocalSource(id, currentVariant);
+      if (adhanNeedsDownload(id, local)) {
+        setNotice(t("الصوت مش على الجهاز. جرّب التنزيل تاني.", "The sound is not on the device. Try downloading again."));
+        return;
+      }
       const next = createAudioPlayer(adhanPlaybackSource(id, currentVariant, local));
       next.play();
       player.current = next;
       setPlaying(id);
     },
-    [currentVariant, playing, stop],
+    [currentVariant, downloads, playing, startDownload, stop, t],
   );
 
   return (
@@ -248,7 +262,11 @@ export function AdhanLibraryView({ isArabic = true, scope, selectedId, variant =
               </View>
               <Text style={styles.sizeLine}>
                 {currentVariant === "short" ? formatSize(entry.shortSizeBytes) : formatSize(entry.sizeBytes)}
-                {isBundledAdhan(entry.id) ? t(" · مضمّن في التطبيق", " · built in") : downloads[entry.id]?.state === "ready" ? t(" · محفوظ على الجهاز", " · saved on device") : ""}
+                {isBundledAdhan(entry.id)
+                  ? t(" · مضمّن في التطبيق", " · built in")
+                  : downloads[entry.id]?.state === "ready"
+                    ? t(" · محفوظ على الجهاز", " · saved on device")
+                    : t(" · هيتنزّل أول ما تشغّله", " · downloads when you play it")}
               </Text>
               {downloads[entry.id]?.state === "downloading" ? (
                 <View style={styles.progressWrap}>

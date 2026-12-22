@@ -170,6 +170,15 @@ export function isBundledAdhan(id: string | null | undefined) {
  * المصدر اللي بيتشغّل فعليًا: الملف المنزّل لو موجود، وإلا الملف المضمّن،
  * ولو الاتنين مش متاحين بيرجع للمضمّن الافتراضي عشان الصوت ما يبقاش ساكت.
  */
+/**
+ * في المعاينة: الصوت ده محتاج يتنزّل الأول؟
+ * الصوت المضمّن بيتشغّل على طول؛ أي صوت تاني من غير ملف على الجهاز لازم ينزل،
+ * وإلا المعاينة هتطلع بصوت الحرم المضمّن وتبقى كل الأسماء نفس الأذان.
+ */
+export function adhanNeedsDownload(id: string | null | undefined, localUri: string | null | undefined) {
+  return !localUri && !isBundledAdhan(id);
+}
+
 export function adhanPlaybackSource(id: string | null | undefined, variant: AdhanVariant, localUri?: string | null) {
   if (localUri) return { uri: localUri };
   const entry = adhanEntry(id);

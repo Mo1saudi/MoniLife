@@ -67,3 +67,21 @@ describe("1.0.129 — الترقية والافتراضي", () => {
     expect(list.indexOf("UPDATE_MANIFEST_CDN_URL")).toBeLessThan(list.indexOf("UPDATE_MANIFEST_FALLBACK_URL"));
   });
 });
+
+describe("1.0.130 — كل صوت بيشغّل تسجيله", () => {
+  it("صوت مش مضمّن ومش على الجهاز لازم يتنزّل قبل التشغيل (مش يرجع للمضمّن)", async () => {
+    const { adhanNeedsDownload, BUNDLED_ADHAN_ID } = await import("../lib/adhan-library");
+    expect(adhanNeedsDownload("madinah", null)).toBe(true);
+    expect(adhanNeedsDownload("tablawi", null)).toBe(true);
+    expect(adhanNeedsDownload(BUNDLED_ADHAN_ID, null)).toBe(false);
+    expect(adhanNeedsDownload("madinah", "file:///data/user/0/x/files/adhan/madinah.m4a")).toBe(false);
+  });
+
+  it("كل صوت في المكتبة له رابط وملف باسم مختلف", async () => {
+    const { ADHAN_CATALOG, adhanFileName, adhanRemoteUrl } = await import("../lib/adhan-library");
+    const names = new Set(ADHAN_CATALOG.map((entry) => adhanFileName(entry.id, "full")));
+    const urls = new Set(ADHAN_CATALOG.map((entry) => adhanRemoteUrl(entry.id, "full")));
+    expect(names.size).toBe(ADHAN_CATALOG.length);
+    expect(urls.size).toBe(ADHAN_CATALOG.length);
+  });
+});

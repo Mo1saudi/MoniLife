@@ -8,8 +8,8 @@ import { findPrayerPlace, PRAYER_PLACES, resolveDevicePlace, type ResolvedPlace 
 import { loadPrayerLog, prayerLoggable, togglePrayerLogged } from "@/lib/prayer-log";
 import { ADHAN_SOUNDS, loadPrayerSettings, savePrayerSettings, type AdhanSound, type PrayerSettings } from "@/lib/prayer-settings";
 import { syncPrayerWidgetFromSettings } from "@/lib/prayer-widget";
-import { adhanPlaybackSource, BUNDLED_ADHAN_ID } from "@/lib/adhan-library";
-import { adhanLocalSource } from "@/lib/adhan-downloads";
+import { adhanNeedsDownload, adhanPlaybackSource, BUNDLED_ADHAN_ID } from "@/lib/adhan-library";
+import { adhanLocalSource, downloadAdhan } from "@/lib/adhan-downloads";
 import { QiblaCompass } from "@/components/qibla-compass";
 import { arabicDigits, cityOffsetMinutes, egyptOffsetMinutes, ltrNumber, computePrayerTimes, formatClock, formatCountdown, formatCountdownWords, hijriDate, nextPrayer, PRAYER_LABELS, PRAYER_METHODS, qiblaBearing, type PrayerKey } from "@/lib/prayer-times";
 import { D } from "@/lib/design-tokens";
@@ -22,8 +22,14 @@ async function previewAdhan(sound: AdhanSound, adhanId: string) {
   if (sound === "silent") return;
   await setAudioModeAsync({ playsInSilentMode: true }).catch(() => undefined);
   const variant = sound === "short" ? "short" : "full";
-  // المعاينة تشغّل الصوت اللي المستخدم نزّله، ولو مش موجود ترجع للمضمّن.
-  const local = await adhanLocalSource(adhanId, variant).catch(() => null);
+  // المعاينة تشغّل الصوت المختار نفسه: لو مش على الجهاز بيتنزّل الأول،
+  // عشان ما يطلعش صوت الحرم المضمّن لكل اسم.
+  let local = await adhanLocalSource(adhanId, variant).catch(() => null);
+  if (adhanNeedsDownload(adhanId, local)) {
+    const ok = await downloadAdhan(adhanId, variant).promise.catch(() => false);
+    if (!ok) return;
+    local = await adhanLocalSource(adhanId, variant).catch(() => null);
+  }
   const player = createAudioPlayer(adhanPlaybackSource(adhanId, variant, local));
   player.seekTo(0);
   player.play();
