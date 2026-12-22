@@ -48,6 +48,17 @@ tap_text() {
   sleep 2
 }
 
+# أندرويد 12+ بيخفي أزرار الإشعار لحد ما الكارت يتوسّع — بنسحب على الكارت نفسه.
+expand_notif() {
+  local i
+  for i in 1 2 3; do
+    adb shell input swipe 540 1120 540 1620 320 >/dev/null 2>&1
+    sleep 2
+    if dump && python3 /tmp/find_text.py "إيقاف الأذان" | grep -q .; then echo "expanded on try $i"; return 0; fi
+  done
+  return 1
+}
+
 svc_log() {
   adb logcat -d -s OmniAdhan:I > "$OUT/$1.txt" 2>/dev/null || true
   echo "-- service log --"
@@ -136,6 +147,8 @@ start_adhan
 adb shell cmd statusbar expand-notifications >/dev/null 2>&1
 sleep 3
 shot 4104-shade-with-action
+expand_notif || echo "MISSING: notification did not expand"
+shot 4104b-shade-expanded
 if tap_text "إيقاف الأذان"; then
   echo "TAP: stop action"
 else
@@ -144,6 +157,7 @@ fi
 sleep 3
 shot 4105-after-action
 svc_log 4105
+grep -aq "stop reason=action" "$OUT/4105.txt" && echo "LOG: stop reason=action" || echo "LOG MISSING: stop reason=action"
 echo "players after action: $(active_tracks)  notif: $(notif_posted)"
 echo "focus after action: $(focus_now)"
 
