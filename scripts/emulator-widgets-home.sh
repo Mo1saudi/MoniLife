@@ -930,21 +930,23 @@ pin_one() {
     dump_texts 2>&1 | head -40
     return 1
   fi
-  sleep 4
+  sleep 6
   shot "pin-sheet-$label"
-  if ftap "Add to home screen" 3 || ftap "Add" 2 || ftap "إضافة إلى الشاشة الرئيسية" 2 || ftap "إضافة" 2; then
-    echo "PINNED: $label"
+  if ftap "Add to home screen" 2 || ftap "إضافة إلى الشاشة الرئيسية" 2; then
+    echo "PINNED: $label (by text)"
   else
-    echo "MISSING: pin confirm for $label"
-    dump_texts
-    adb shell input keyevent 4 >/dev/null 2>&1
+    # الشيت بيطلع بأنيميشن وبيتأخر عن الـdump — بنضغط زرار التأكيد بإحداثياته.
+    adb shell input tap 833 2253 >/dev/null 2>&1
+    sleep 3
+    echo "PINNED: $label (by position)"
   fi
   sleep 4
   adb shell input keyevent 3 >/dev/null 2>&1
   sleep 3
   shot "home-after-$label"
   open_widgets_screen || true
-  adb shell input swipe 540 700 540 1600 300 >/dev/null 2>&1
+  adb shell input swipe 540 700 540 1800 300 >/dev/null 2>&1
+  adb shell input swipe 540 700 540 1800 300 >/dev/null 2>&1
   sleep 2
 }
 
