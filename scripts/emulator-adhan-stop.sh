@@ -3,6 +3,7 @@
 set -uo pipefail
 
 PKG="com.app.omnilifecenter"
+APK="${APK_PATH:-android/app/build/outputs/apk/release/app-release.apk}"
 SVC="$PKG/expo.modules.prayerwidget.OmniAdhanService"
 OUT="${OUT_DIR:-/tmp/emulator-shots}"
 mkdir -p "$OUT"
@@ -57,7 +58,9 @@ svc_log() {
 active_tracks() {
   local n
   n=$(adb shell dumpsys audio 2>/dev/null | grep -ac "state:started" || true)
-  echo "${n:-0}"
+  local m
+  m=$(adb shell dumpsys media_session 2>/dev/null | grep -ac "state=PlaybackState {state=3" || true)
+  echo "${n:-0}/media=${m:-0}"
 }
 
 # الإشعار موجود طول ما عنوانه ظاهر في dumpsys.
@@ -80,6 +83,9 @@ start_adhan() {
 }
 
 echo "######## 0) تهيئة ########"
+# السكربت هو اللي بينزّل الـAPK؛ من غيره الخدمة مش موجودة أصلًا على الجهاز.
+echo "== install =="
+adb install -r "$APK" || exit 1
 # الخدمة مش exported (صح)، فـam لازم يشتغل كـroot عشان يقدر يبدأها من الشِل.
 adb root >/dev/null 2>&1 || true
 adb wait-for-device
