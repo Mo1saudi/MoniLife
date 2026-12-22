@@ -411,7 +411,7 @@ export function WidgetsView({ isArabic, scope, tasks, onOpenAdvanced }: Props) {
                     </View>
                   )}
                 </View>
-                <Pressable onPress={() => pinWidget(card.id)} accessibilityRole="button" style={({ pressed }) => [styles.pinButton, pressed && styles.pressed]}>
+                <Pressable onPress={() => pinWidget(card.id)} accessibilityRole="button" accessibilityLabel={t(`تثبيت ودجة ${card.title}`, `Pin the ${card.title} widget`)} style={({ pressed }) => [styles.pinButton, pressed && styles.pressed]}>
                   <MaterialIcons name="add-to-home-screen" size={14} color={C.accent} />
                   <Text style={styles.pinText}>{t("ثبّتها على الشاشة الرئيسية", "Add to home screen")}</Text>
                 </Pressable>

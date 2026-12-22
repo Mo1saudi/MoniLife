@@ -924,8 +924,10 @@ open_widgets_screen() {
 pin_one() {
   local label="$1"
   # زر التثبيت تحت الكارت، فبنسحب لتحت لحد ما يظهر.
-  if ! tap_text_scroll "ثبّتها على الشاشة الرئيسية" 6; then
+  if ! tap_text_scroll "ثبّتها" 6; then
     echo "MISSING: pin button for $label"
+    echo "-- widgets screen dump --"
+    dump_texts 2>&1 | head -40
     return 1
   fi
   sleep 4
