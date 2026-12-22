@@ -191,6 +191,14 @@ export function AdhanLibraryView({ isArabic = true, scope, selectedId, variant =
                 <Pressable
                   style={styles.cardTitleWrap}
                   onPress={() => {
+                    const state = downloads[entry.id]?.state ?? "idle";
+                    if (state === "idle" && !isBundledAdhan(entry.id)) {
+                      stop();
+                      void startDownload(entry.id, currentVariant).then((ok) => {
+                        if (ok) choose(entry.id, currentVariant);
+                      });
+                      return;
+                    }
                     choose(entry.id, currentVariant);
                     stop();
                   }}
