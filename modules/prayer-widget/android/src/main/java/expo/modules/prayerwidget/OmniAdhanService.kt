@@ -12,6 +12,7 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationCompat
 
 /**
@@ -23,7 +24,9 @@ class OmniAdhanService : Service() {
   companion object {
     const val CHANNEL = "omni_adhan_playback"
     const val ACTION_STOP = "omni.adhan.STOP"
+    const val ACTION_STOP_OPEN = "omni.adhan.STOP_OPEN"
     private const val NOTIFICATION_ID = 4711
+    private const val TAG = "OmniAdhan"
   }
 
   private var player: MediaPlayer? = null
@@ -33,13 +36,24 @@ class OmniAdhanService : Service() {
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-    if (intent?.action == ACTION_STOP) {
-      stopPlayback()
-      return START_NOT_STICKY
+    // الضغط على الإشعار بيوقف الصوت في نفس اللحظة، وبعدها بيفتح التطبيق لو النظام سامح.
+    when (intent?.action) {
+      ACTION_STOP -> {
+        Log.i(TAG, "stop reason=action")
+        stopPlayback()
+        return START_NOT_STICKY
+      }
+      ACTION_STOP_OPEN -> {
+        Log.i(TAG, "stop reason=tap")
+        stopPlayback()
+        openApp()
+        return START_NOT_STICKY
+      }
     }
     val sound = intent?.getStringExtra("sound") ?: OmniAdhanScheduler.storedSound(this)
     val variant = intent?.getStringExtra("variant") ?: OmniAdhanScheduler.storedVariant(this)
     startForeground(NOTIFICATION_ID, buildNotification(sound))
+    Log.i(TAG, "start sound=$sound variant=$variant")
     if (!shouldPlay()) {
       stopPlayback()
       return START_NOT_STICKY
@@ -110,11 +124,30 @@ class OmniAdhanService : Service() {
     } catch (_: Exception) {
       /* Already stopped. */
     }
-    player?.release()
+    try {
+      player?.release()
+    } catch (_: Exception) {
+      /* Nothing left to free. */
+    }
     player = null
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) focusRequest?.let { audioManager?.abandonAudioFocusRequest(it) }
+    focusRequest = null
+    // الصوت وقف، فالإشعار لازم يختفي معاه — وإلا يفضل معلّق ومفيش صوت وراه.
     stopForeground(true)
+    (getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager)?.cancel(NOTIFICATION_ID)
+    Log.i(TAG, "stopped")
     stopSelf()
+  }
+
+  /** بعد ما الصوت يقف بنفتح التطبيق. النظام ممكن يمنع الفتح لو التطبيق في الخلفية، والصوت ساكت على كل حال. */
+  private fun openApp() {
+    val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
+    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+    try {
+      startActivity(launch)
+    } catch (e: Exception) {
+      Log.i(TAG, "open blocked: ${e.javaClass.simpleName}")
+    }
   }
 
   private fun buildNotification(sound: String): android.app.Notification {
@@ -123,15 +156,19 @@ class OmniAdhanService : Service() {
       manager?.createNotificationChannel(NotificationChannel(CHANNEL, "الأذان", NotificationManager.IMPORTANCE_LOW).apply { setSound(null, null); enableVibration(false) })
     }
     val stop = PendingIntent.getService(this, 1, Intent(this, OmniAdhanService::class.java).apply { action = ACTION_STOP }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-    val open = packageManager.getLaunchIntentForPackage(packageName)?.let { PendingIntent.getActivity(this, 2, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) }
-    val builder = NotificationCompat.Builder(this, CHANNEL)
+    // لمسة واحدة على الإشعار = إيقاف فوري للصوت، من غير ما نستنى التطبيق يفتح.
+    val tap = PendingIntent.getService(this, 2, Intent(this, OmniAdhanService::class.java).apply { action = ACTION_STOP_OPEN }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    return NotificationCompat.Builder(this, CHANNEL)
       .setSmallIcon(applicationInfo.icon.takeIf { it != 0 } ?: android.R.drawable.ic_lock_silent_mode_off)
-      .setContentTitle("الأذان")
-      .setContentText("بيشتغل دلوقتي — تقدر توقفه من هنا")
+      .setContentTitle("الأذان شغّال")
+      .setContentText("دوس على الإشعار يوقف الصوت فورًا")
       .setPriority(NotificationCompat.PRIORITY_LOW)
+      .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
+      .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+      .setOnlyAlertOnce(true)
       .setOngoing(true)
+      .setContentIntent(tap)
       .addAction(0, "إيقاف الأذان", stop)
-    if (open != null) builder.setContentIntent(open)
-    return builder.build()
+      .build()
   }
 }
