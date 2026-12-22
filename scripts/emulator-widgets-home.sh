@@ -924,7 +924,7 @@ open_widgets_screen() {
 pin_one() {
   local label="$1"
   # زر التثبيت تحت الكارت، فبنسحب لتحت لحد ما يظهر.
-  if ! tap_text_scroll "ثبّتها" 6; then
+  if ! tap_text_scroll "تثبيت ودجة $label" 6; then
     echo "MISSING: pin button for $label"
     echo "-- widgets screen dump --"
     dump_texts 2>&1 | head -40
@@ -932,7 +932,7 @@ pin_one() {
   fi
   sleep 4
   shot "pin-sheet-$label"
-  if ftap "Add" 3 || ftap "إضافة" 2 || ftap "Add automatically" 2 || ftap "إضافة تلقائيًا" 2; then
+  if ftap "Add to home screen" 3 || ftap "Add" 2 || ftap "إضافة إلى الشاشة الرئيسية" 2 || ftap "إضافة" 2; then
     echo "PINNED: $label"
   else
     echo "MISSING: pin confirm for $label"
@@ -949,13 +949,13 @@ pin_one() {
 }
 
 open_widgets_screen || true
-pin_one prayer
+pin_one الصلاة
 adb shell input swipe 540 1600 540 700 320 >/dev/null 2>&1; sleep 2
-pin_one tasks
+pin_one المهام
 adb shell input swipe 540 1600 540 700 320 >/dev/null 2>&1; sleep 2
-pin_one focus
+pin_one التركيز
 adb shell input swipe 540 1600 540 700 320 >/dev/null 2>&1; sleep 2
-pin_one date
+pin_one اليوم والتاريخ
 
 adb shell input keyevent 3 >/dev/null 2>&1
 sleep 3
