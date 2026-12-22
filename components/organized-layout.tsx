@@ -79,7 +79,7 @@ export function TileGrid({ items }: { items: LayoutTile[] }) {
 }
 
 /** صف مضغوط: أيقونة، عنوان، وسطر شرح واحد بس، وفي الآخر سهم أو قيمة. */
-export function CompactRow({ icon, color = D.accent, title, note, right, onPress, trailing }: { icon: string; color?: string; title: string; note?: string; right?: string; onPress?: () => void; trailing?: ReactNode }) {
+export function CompactRow({ icon, color = D.accent, title, note, right, onPress, trailing, first }: { icon: string; color?: string; title: string; note?: string; right?: string; onPress?: () => void; trailing?: ReactNode; first?: boolean }) {
   const content = (
     <>
       <View style={[styles.rowIcon, { backgroundColor: `${color}1A`, borderColor: `${color}33` }]}>
@@ -92,9 +92,10 @@ export function CompactRow({ icon, color = D.accent, title, note, right, onPress
       {trailing ?? (right ? <Text style={styles.rowTrailing}>{right}</Text> : <MaterialIcons name="chevron-left" size={15} color="rgba(242,193,78,0.65)" />)}
     </>
   );
-  if (!onPress) return <View style={styles.row}>{content}</View>;
+  const rowStyle = [styles.row, first && { borderTopWidth: 0 }];
+  if (!onPress) return <View style={rowStyle}>{content}</View>;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={({ pressed }) => [styles.row, first && { borderTopWidth: 0 }, pressed && styles.rowPressed]}>
       {content}
     </Pressable>
   );

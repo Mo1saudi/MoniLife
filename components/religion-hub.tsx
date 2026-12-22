@@ -171,7 +171,23 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
         </View>
         {upcoming ? (
           <View style={{ alignItems: "center" }}>
-            <Text style={{ color: C.gold, fontSize: 44, fontWeight: "800", letterSpacing: 1, textAlign: "center" }}>{formatCountdown(upcoming.at, now, isArabic).text}</Text>
+            {(() => {
+              const cd = formatCountdown(upcoming.at, now, isArabic);
+              const hh = String(cd.hours).padStart(2, "0");
+              const mm = String(cd.minutes).padStart(2, "0");
+              const unit = (label: string) => (
+                <Text style={{ color: "rgba(242,193,78,0.62)", fontSize: 20, fontWeight: "700", marginHorizontal: 3 }}>{label}</Text>
+              );
+              return (
+                <View style={{ flexDirection: isArabic ? "row-reverse" : "row", alignItems: "baseline", justifyContent: "center" }}>
+                  <Text style={{ color: C.gold, fontSize: 44, fontWeight: "800", letterSpacing: 1, fontVariant: ["tabular-nums"] }}>{hh}</Text>
+                  {unit(isArabic ? "س" : "h")}
+                  <Text style={{ color: C.gold, fontSize: 44, fontWeight: "800", opacity: 0.45 }}>:</Text>
+                  <Text style={{ color: C.gold, fontSize: 44, fontWeight: "800", letterSpacing: 1, fontVariant: ["tabular-nums"] }}>{mm}</Text>
+                  {unit(isArabic ? "د" : "m")}
+                </View>
+              );
+            })()}
             <Text style={{ color: C.ink, fontSize: 14, fontWeight: "700", marginTop: 2, textAlign: "center" }}>
               {isArabic ? PRAYER_LABELS[upcoming.key].ar : PRAYER_LABELS[upcoming.key].en}
               <Text style={{ color: C.muted, fontSize: 12 }}>{`  ·  ${formatClock(upcoming.at, isArabic)}`}</Text>

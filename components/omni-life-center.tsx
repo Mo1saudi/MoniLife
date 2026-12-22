@@ -100,7 +100,7 @@ import { PrayerView } from "@/components/prayer-view";
 import { AdhkarView } from "@/components/adhkar-view";
 import { AutoCapturedView } from "@/components/auto-captured-view";
 import { BankTrackingSettingsView } from "@/components/bank-tracking-settings-view";
-import { TileGrid } from "@/components/organized-layout";
+import { CompactRow, TileGrid } from "@/components/organized-layout";
 import { learnCategoryCorrection } from "@/lib/bank-category-learning";
 import { notifyCapturedTransaction, parseBankTransactionResponse } from "@/lib/bank-transaction-notification";
 import { sourceSummaryLine, summarizeSources } from "@/lib/finance-source-summary";
@@ -3053,7 +3053,7 @@ export function OmniLifeCenter() {
             <Image source={require("@/assets/images/icon.png")} style={styles.avatar} resizeMode="cover" />
             <View>
               <Text style={styles.brandTitle} numberOfLines={1}>OMNI LIFE</Text>
-              {width >= 400 ? <Text style={styles.brandSub}>CENTER · LIFE OS</Text> : null}
+              <Text style={[styles.brandSub, width < 400 && { fontSize: 10, letterSpacing: 0.4 }]} numberOfLines={1}>CENTER · LIFE OS</Text>
             </View>
             {width >= 400 ? <View style={styles.brandBadge}><Icon name="check" size={13} color={palette.canvas} /></View> : null}
           </Pressable>
@@ -3445,7 +3445,18 @@ function FinanceSectionNav({ t, onOpenWealth, onOpenAsk, onOpenReport, onOpenIns
     { key: "installments", icon: "credit-card" as const, label: t("الأقساط", "Installments"), onPress: onOpenInstallments },
     { key: "compare", icon: "compare-arrows" as const, label: t("مقارنة الشهور", "Compare months"), onPress: onOpenMonthCompare },
   ].filter((item) => Boolean(item.onPress));
-  return <View style={{ paddingHorizontal: 16, paddingTop: 12 }}><TileGrid items={items.map((item, index) => ({ id: item.key, label: item.label, icon: item.icon, color: [palette.cyan, palette.amber, palette.purple, palette.emerald][index % 4], onPress: item.onPress ?? (() => undefined) }))} /></View>;
+  const compare = items.find((item) => item.key === "compare");
+  const grid = items.filter((item) => item.key !== "compare");
+  return (
+    <View style={{ paddingHorizontal: 16, paddingTop: 12, gap: 9 }}>
+      <TileGrid items={grid.map((item, index) => ({ id: item.key, label: item.label, icon: item.icon, color: [palette.cyan, palette.amber, palette.purple, palette.emerald][index % 4], onPress: item.onPress ?? (() => undefined) }))} />
+      {compare ? (
+        <View style={{ borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card, borderRadius: 16, overflow: "hidden" }}>
+          <CompactRow first icon={compare.icon} color={palette.emerald} title={compare.label} note={t("شوف صرف كل شهر جنب اللي قبله وتفرق إيه اللي زاد", "See each month next to the one before and what changed")} onPress={compare.onPress} />
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
 function CalendarTodayCard({ calendar, t }: { calendar: { status: CalendarAccess | "idle"; events: DeviceCalendarEvent[]; loading: boolean; onConnect: () => void }; t: (ar: string, en: string) => string }) {
