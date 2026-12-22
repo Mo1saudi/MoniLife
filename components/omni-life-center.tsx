@@ -108,6 +108,7 @@ import type { BankSmsCategory } from "@/lib/bank-sms-parser";
 import { ReligionHub } from "@/components/religion-hub";
 import { ScreenBoundary } from "@/components/screen-boundary";
 import { PrayerWidgetSettings } from "@/components/prayer-widget-settings";
+import { WidgetsView } from "@/components/widgets-view";
 import { consumePrayerWidgetLaunchRoute } from "@/modules/prayer-widget";
 import { ReportsView } from "@/components/reports-view";
 import { AdhanLibraryView } from "@/components/adhan-library-view";
@@ -183,7 +184,7 @@ import { suggestTaskTime } from "@/lib/task-time-suggestion";
 import { todayPrayerBusySlots } from "@/lib/prayer-busy-slots";
 import { formatMoney } from "@/lib/money-format";
 
-type Screen = "projects" | "dashboard" | "tasks" | "habits" | "fitness" | "health" | "me" | "prayer" | "prayerDetail" | "finance" | "ideas" | "relationships" | "advisor" | "community" | "settings" | "notifications" | "admin" | "weeklyReport" | "tunnel" | "information" | "search" | "monthlyReport" | "askMoney" | "wealth" | "widgetSettings" | "adhanLibrary" | "mushaf" | "reports" | "contact" | "connectWatch";
+type Screen = "projects" | "dashboard" | "tasks" | "habits" | "fitness" | "health" | "me" | "prayer" | "prayerDetail" | "finance" | "ideas" | "relationships" | "advisor" | "community" | "settings" | "notifications" | "admin" | "weeklyReport" | "tunnel" | "information" | "search" | "monthlyReport" | "askMoney" | "wealth" | "widgets" | "widgetSettings" | "adhanLibrary" | "mushaf" | "reports" | "contact" | "connectWatch";
 type Energy = "high" | "medium" | "low";
 type ComposerType = "task" | "habit" | "idea" | "contact" | "expense" | "category" | null;
 
@@ -2964,14 +2965,25 @@ export function OmniLifeCenter() {
   let content = screen === "dashboard" ? dashboard
     : screen === "tasks" ? <TasksView calendar={{ status: calendarAccess, events: calendarEvents, loading: calendarLoading, onConnect: () => { void connectCalendar(); } }} onAddToCalendar={(id) => { void sendTaskToCalendar(id); }} t={t} tasks={tasks} filter={taskFilter} setFilter={setTaskFilter} generatingTaskId={isGeneratingFrictionTaskId} onToggle={toggleTask} onBreak={breakFriction} onApplyFallback={applyTaskFallback} onToggleStep={toggleStep} onReschedule={openTaskSchedule} onDelete={deleteTask} onAdd={() => setPlannerMode("task")} onOpenTunnel={() => { setSelectedFocusTaskId(null); setScreen("tunnel"); }} onStartFocus={startTaskPomodoro} onOpenCalendar={() => setTaskCalendarOpen(true)} trackingTaskId={tracking?.taskId ?? null} liveSeconds={tracking ? elapsedSeconds(tracking.startedAt) : 0} onToggleTaskTimer={toggleTaskTimer} />
     : screen === "tunnel" ? <TunnelVisionScreen key={tunnelTask?.id ?? "focus-empty"} isArabic={isArabic} task={tunnelTask} durations={pomodoroDurations} focusDndEnabled={focusDndEnabled} onFocusDndChange={handleFocusDndChange} remaining={tasks.filter((task) => !task.done).length} onComplete={toggleTask} onPomodoroComplete={completePomodoroSession} onExtend={extendPomodoroTask} onDefer={deferTunnelTask} onExit={() => { setSelectedFocusTaskId(null); setScreen("tasks"); }} />
-    : screen === "prayer" ? <ReligionHub isArabic={isArabic} scope={religionScope || "local"} onOpenAdhkar={() => setAdhkarOpen(true)} onOpenMushaf={() => setScreen("mushaf")} onOpenAdhan={() => setScreen("adhanLibrary")} onOpenQibla={() => setScreen("prayerDetail")} onOpenWidget={() => setScreen("widgetSettings")} onOpenDetails={() => setScreen("prayerDetail")} openTafsir={ayahTafsirRequest} />
+    : screen === "prayer" ? <ReligionHub isArabic={isArabic} scope={religionScope || "local"} onOpenAdhkar={() => setAdhkarOpen(true)} onOpenMushaf={() => setScreen("mushaf")} onOpenAdhan={() => setScreen("adhanLibrary")} onOpenQibla={() => setScreen("prayerDetail")} onOpenWidget={() => setScreen("widgets")} onOpenDetails={() => setScreen("prayerDetail")} openTafsir={ayahTafsirRequest} />
     : screen === "prayerDetail" ? (
       <View style={{ flex: 1 }}>
         <Pressable onPress={() => setScreen("prayer")} style={({ pressed }) => [{ flexDirection: "row-reverse", alignItems: "center", gap: 6, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 6 }, pressed && styles.pressed]}>
           <Icon name="arrow-forward" size={18} color={palette.cyan} />
           <Text style={{ color: palette.cyan, fontSize: 14, fontWeight: "800" }}>{t("رجوع للعبادة", "Back to worship")}</Text>
         </Pressable>
-        <ScreenBoundary isArabic={isArabic} onBack={() => setScreen("prayer")}><PrayerView isArabic={isArabic} scope={religionScope || "local"} onOpenMushaf={() => setScreen("mushaf")} onOpenAdhanLibrary={() => setScreen("adhanLibrary")} onOpenWidgetSettings={() => setScreen("widgetSettings")} /></ScreenBoundary>
+        <ScreenBoundary isArabic={isArabic} onBack={() => setScreen("prayer")}><PrayerView isArabic={isArabic} scope={religionScope || "local"} onOpenMushaf={() => setScreen("mushaf")} onOpenAdhanLibrary={() => setScreen("adhanLibrary")} onOpenWidgetSettings={() => setScreen("widgets")} /></ScreenBoundary>
+      </View>
+    )
+    : screen === "widgets" ? (
+      <View style={{ flex: 1 }}>
+        <Pressable onPress={() => setScreen("prayer")} style={({ pressed }) => [{ flexDirection: "row-reverse", alignItems: "center", gap: 6, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 6 }, pressed && styles.pressed]}>
+          <Icon name="arrow-forward" size={18} color={palette.cyan} />
+          <Text style={{ color: palette.cyan, fontSize: 14, fontWeight: "800" }}>{t("رجوع للعبادة", "Back to worship")}</Text>
+        </Pressable>
+        <ScreenBoundary isArabic={isArabic} onBack={() => setScreen("prayer")}>
+          <WidgetsView isArabic={isArabic} scope={religionScope || "local"} tasks={tasks.map((task) => ({ id: task.id, title: task.title, done: task.done }))} onOpenAdvanced={() => setScreen("widgetSettings")} />
+        </ScreenBoundary>
       </View>
     )
     // These three open from the prayer tab; the back row keeps them from becoming a dead end.
