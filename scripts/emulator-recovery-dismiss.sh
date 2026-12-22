@@ -931,14 +931,18 @@ restart_app() {
 
 create_task() {
   local title="$1"
-  ftap "إضافة سريعة" 4 || ftap "أضف مهمة بسرعة" 3 || ftap "إضافة" 3 || echo "MISSING: quick add"
+  ftap "إضافة سريعة" 4 || ftap "أضف مهمة بسرعة" 3 || echo "MISSING: quick add"
   sleep 3
-  dump_texts >/dev/null 2>&1 || true
   adb shell input text "$title" >/dev/null 2>&1 || true
   sleep 2
+  # لازم موعد للمهمة عشان تبقى «فايتة» بعد ما نقدّم اليوم
+  ftap "تخصيص أكثر عند الحاجة" 4 || echo "MISSING: advanced toggle"
+  sleep 2
+  ftap "بعد ساعة" 4 || ftap "مساءً" 3 || echo "MISSING: preset"
+  sleep 2
   shot "rec-01-composer"
-  ftap "حفظ" 4 || ftap "إضافة المهمة" 3 || ftap "تم" 3 || echo "MISSING: save"
-  sleep 3
+  ftap "إضافة المهمة" 4 || ftap "حفظ" 3 || echo "MISSING: save"
+  sleep 4
   shot "rec-02-task-created"
 }
 
