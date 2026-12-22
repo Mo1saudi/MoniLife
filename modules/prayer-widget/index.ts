@@ -16,6 +16,12 @@ export {
   updateHabitWidget,
   hasHabitWidgets,
   takeHabitWidgetToggles,
+  updateTasksWidget,
+  takeTasksWidgetToggles,
+  updateDateWidget,
+  updateFocusWidget,
+  hasExtraWidget,
+  pinExtraWidget,
   scheduleAdhanAlarms,
   stopAdhan,
 } from "./src/PrayerWidgetModule";

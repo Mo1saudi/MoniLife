@@ -63,6 +63,8 @@ import { CalendarSyncView } from "@/components/calendar-sync-view";
 import { TaskCalendarView } from "@/components/task-calendar-view";
 import { HabitHeatmapCard } from "@/components/habit-heatmap-card";
 import { buildHabitWidgetItems, readHabitWidgetToggles, syncHabitWidget } from "@/lib/habit-widget";
+import { readTasksWidgetToggles, syncDateWidget, syncFocusWidget, syncTasksWidget } from "@/lib/extra-widgets";
+import { hijriDate } from "@/lib/prayer-times";
 import { addTrackedSeconds, elapsedSeconds, formatTrackedTime } from "@/lib/time-tracking";
 import { addTrashItem, purgeExpired, restoreTrashItem, type TrashItem } from "@/lib/trash";
 import { loadTrash, saveTrash } from "@/lib/trash-store";
@@ -1103,6 +1105,8 @@ export function OmniLifeCenter() {
   const [eveningClosureHydrated, setEveningClosureHydrated] = useState(false);
   const [soundPreferences, setSoundPreferences] = useState<SoundPreferences>(DEFAULT_SOUND_PREFERENCES);
   const [pomodoroDurations, setPomodoroDurations] = useState<PomodoroDurations>(DEFAULT_POMODORO_DURATIONS);
+  // دقايق تركيز النهاردة — بتتحفظ على الجهاز عشان ودجة التركيز تعرضها.
+  const [focusToday, setFocusToday] = useState<{ day: string; minutes: number; sessions: number }>({ day: "", minutes: 0, sessions: 0 });
   const [pomodoroHydrated, setPomodoroHydrated] = useState(false);
   const [focusDndEnabled, setFocusDndEnabled] = useState(false);
   const [focusDndHydrated, setFocusDndHydrated] = useState(false);
@@ -1287,6 +1291,47 @@ export function OmniLifeCenter() {
   useEffect(() => {
     void syncHabitWidget(buildHabitWidgetItems({ habits, counts: habitCompletionCounts, isPremium: hasPlanningPremium }));
   }, [habitCompletionCounts, habits, hasPlanningPremium]);
+  // ودجة المهام على الشاشة الرئيسية: المهام المفتوحة الأول.
+  useEffect(() => {
+    const ordered = [...tasks].sort((a, b) => Number(a.done) - Number(b.done));
+    void syncTasksWidget(ordered.slice(0, 6).map((task) => ({ id: task.id, title: task.title, done: task.done })));
+  }, [tasks]);
+  // ودجة اليوم والتاريخ: الميلادي والهجري.
+  useEffect(() => {
+    const now = new Date();
+    const hijri = hijriDate(now);
+    const months = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+    const weekdays = ["الأحد", "الاتنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+    void syncDateWidget({
+      day: String(now.getDate()),
+      month: months[now.getMonth()] ?? "",
+      weekday: weekdays[now.getDay()] ?? "",
+      hijriDay: String(hijri.day),
+      hijriMonth: hijri.monthName,
+      hijriYear: String(hijri.year),
+    });
+  }, []);
+  // دقايق تركيز النهاردة بتتقري من الجهاز أول ما الشاشة تفتح، وبتتصفّر مع اليوم الجديد.
+  useEffect(() => {
+    let active = true;
+    const dayKey = new Date().toISOString().slice(0, 10);
+    AsyncStorage.getItem("omni-life:focus-today:v1").then((raw) => {
+      if (!active || !raw) return;
+      try {
+        const parsed = JSON.parse(raw) as { day?: string; minutes?: number; sessions?: number };
+        if (parsed.day !== dayKey) return;
+        setFocusToday({ day: dayKey, minutes: Math.max(0, Math.round(parsed.minutes ?? 0)), sessions: Math.max(0, Math.round(parsed.sessions ?? 0)) });
+      } catch {
+        // مخزّن تالف — بنبدأ من صفر.
+      }
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
+  // ودجة التركيز: دقايق تركيز النهاردة مقابل الهدف.
+  useEffect(() => {
+    void syncFocusWidget({ minutes: focusToday.minutes, goal: 50, sessions: focusToday.sessions });
+  }, [focusToday]);
   const completedHabitIds = useMemo(() => habits.filter((habit) => (todayHabitCounts[habit.id] ?? 0) >= habitDailyTarget(habit.reminderTimes, hasPlanningPremium)).map((habit) => habit.id), [todayHabitCounts, habits, hasPlanningPremium]);
   const completedTaskCount = useMemo(() => tasks.filter((task) => task.done).length, [tasks]);
   const cashWithdrawals = useMemo(() => subs.filter((entry) => isCashWithdrawal(entry)), [subs]);
@@ -2154,6 +2199,13 @@ export function OmniLifeCenter() {
     const task = tasks.find((item) => item.id === id);
     setTasks((current) => current.map((task) => task.id === id ? { ...task, completedPomodoros: Math.max(task.completedPomodoros ?? 0, sessionIndex) } : task));
     awardXp("pomodoro");
+    setFocusToday((current) => {
+      const dayKey = new Date().toISOString().slice(0, 10);
+      const base = current.day === dayKey ? current : { day: dayKey, minutes: 0, sessions: 0 };
+      const next = { day: dayKey, minutes: base.minutes + pomodoroDurations.focusMinutes, sessions: base.sessions + 1 };
+      AsyncStorage.setItem("omni-life:focus-today:v1", JSON.stringify(next)).catch(() => undefined);
+      return next;
+    });
     setToast(t(`🍅 اكتملت جلسة التركيز ${sessionIndex}. ربحت 20 XP.`, `🍅 Focus session ${sessionIndex} complete. You earned 20 XP.`));
     void recordFocusSessionMutation.mutateAsync({ taskId: id, sessionIndex, durationMinutes: pomodoroDurations.focusMinutes, project: task?.project, tags: task?.tags }).catch(() => undefined);
   };
@@ -2284,8 +2336,19 @@ export function OmniLifeCenter() {
         for (const id of ids) completeHabit(id);
       });
     };
+    const applyTaskWidgetToggles = () => {
+      void readTasksWidgetToggles().then((ids) => {
+        if (!active) return;
+        for (const id of ids) toggleTask(id);
+      });
+    };
     applyWidgetToggles();
-    const subscription = AppState.addEventListener("change", (state) => { if (state === "active") applyWidgetToggles(); });
+    applyTaskWidgetToggles();
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state !== "active") return;
+      applyWidgetToggles();
+      applyTaskWidgetToggles();
+    });
     return () => { active = false; subscription.remove(); };
   }, []);
 

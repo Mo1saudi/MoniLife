@@ -944,4 +944,54 @@ login_if_needed || true
 tour t360
 adb shell wm density reset >/dev/null 2>&1 || true
 
+echo "######## widgets: شاشة الودجات على 411dp و360dp ########"
+
+open_widgets() {
+  adb shell cmd statusbar collapse >/dev/null 2>&1 || true
+  if ! ftap "العبادة" 5; then echo "MISSING: worship tab"; return 1; fi
+  sleep 4
+  recover_app
+  ensure_app_foreground
+  sleep 1
+  if ! ftap "الويدجت" 6; then echo "MISSING: widget card in the worship tab"; dump_texts; return 1; fi
+  sleep 3
+  return 0
+}
+
+shoot_widgets() {
+  local tag="$1"
+  open_widgets || true
+  shot "${tag}-widgets"
+  adb shell input swipe 540 1500 540 700 320 >/dev/null 2>&1; sleep 2
+  shot "${tag}-widgets-scrolled"
+  adb shell input swipe 540 1500 540 700 320 >/dev/null 2>&1; sleep 2
+  shot "${tag}-widgets-bottom"
+  if ftap "تخصيص عناصر الودجت" 4; then
+    sleep 2
+    shot "${tag}-customize"
+    adb shell input swipe 540 1500 540 700 320 >/dev/null 2>&1; sleep 2
+    shot "${tag}-customize-scrolled"
+    ftap "خلصت" 3 || true
+    sleep 2
+  else
+    echo "MISSING: customize row ($tag)"
+  fi
+  ftap "2×2" 3 || true; sleep 2; shot "${tag}-widgets-2x2"
+  ftap "4×4" 3 || true; sleep 2; shot "${tag}-widgets-4x4"
+}
+
+echo "== 411dp =="
+shoot_widgets w411
+
+echo "== 360dp =="
+adb shell wm density 480 >/dev/null 2>&1 || true
+sleep 3
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell am start -W -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+sleep 20
+recover_app
+login_if_needed || true
+shoot_widgets w360
+adb shell wm density reset >/dev/null 2>&1 || true
+
 echo "######## done tabs tour ########"

@@ -45,6 +45,40 @@
         android:resource="@xml/omni_prayer_widget_info" />
     </receiver>
     <receiver
+      android:name=".OmniTasksWidgetProvider"
+      android:enabled="true"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        <action android:name="omni.tasks.TOGGLE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/omni_tasks_widget_info" />
+    </receiver>
+    <receiver
+      android:name=".OmniDateWidgetProvider"
+      android:enabled="true"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/omni_date_widget_info" />
+    </receiver>
+    <receiver
+      android:name=".OmniFocusWidgetProvider"
+      android:enabled="true"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/omni_focus_widget_info" />
+    </receiver>
+    <receiver
       android:name=".OmniPrayerTickReceiver"
       android:enabled="true"
       android:exported="false" />

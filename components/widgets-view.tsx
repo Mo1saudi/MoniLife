@@ -9,8 +9,10 @@ import { captureRef } from "react-native-view-shot";
 import { OmniText as Text } from "@/components/omni-text";
 import { ScreenHead } from "@/components/organized-layout";
 import { D } from "@/lib/design-tokens";
+import { pinExtraWidgetOnHome, type ExtraWidgetKind } from "@/lib/extra-widgets";
 import { findPrayerPlace } from "@/lib/prayer-location";
 import { loadPrayerSettings, type PrayerSettings } from "@/lib/prayer-settings";
+import { requestPinPrayerWidget } from "@/modules/prayer-widget";
 import { cityOffsetMinutes, computePrayerTimes, formatClock, hijriDate, nextPrayer, PRAYER_LABELS, type PrayerKey } from "@/lib/prayer-times";
 
 const C = {
@@ -200,6 +202,21 @@ export function WidgetsView({ isArabic, scope, tasks, onOpenAdvanced }: Props) {
   ];
 
   const visibleCards = cards.filter((card) => (filter === "fav" ? favorites.includes(card.id) : true));
+
+  const pinWidget = useCallback(async (id: WidgetId) => {
+    setNote("");
+    try {
+      if (id === "prayer") {
+        const ok = await requestPinPrayerWidget();
+        setNote(ok ? t("افتح شيت التثبيت وحط ودجة الصلاة على شاشتك.", "Confirm the pin sheet to put the prayer widget on your home screen.") : t("جهازك مش بيدعم التثبيت من جوه التطبيق. ثبّتها من شاشة الودجات في الأندرويد.", "This device cannot pin from inside the app. Add it from the Android widget picker."));
+        return;
+      }
+      const ok = await pinExtraWidgetOnHome(id as ExtraWidgetKind);
+      setNote(ok ? t("افتح شيت التثبيت وحط الودجة على شاشتك.", "Confirm the pin sheet to put the widget on your home screen.") : t("جهازك مش بيدعم التثبيت من جوه التطبيق. ثبّتها من شاشة الودجات في الأندرويد.", "This device cannot pin from inside the app. Add it from the Android widget picker."));
+    } catch {
+      setNote(t("مقدرتش أفتح شيت التثبيت.", "Could not open the pin sheet."));
+    }
+  }, [t]);
 
   const exportPreviews = useCallback(async () => {
     if (exporting) return;
@@ -394,6 +411,10 @@ export function WidgetsView({ isArabic, scope, tasks, onOpenAdvanced }: Props) {
                     </View>
                   )}
                 </View>
+                <Pressable onPress={() => pinWidget(card.id)} accessibilityRole="button" style={({ pressed }) => [styles.pinButton, pressed && styles.pressed]}>
+                  <MaterialIcons name="add-to-home-screen" size={14} color={C.accent} />
+                  <Text style={styles.pinText}>{t("ثبّتها على الشاشة الرئيسية", "Add to home screen")}</Text>
+                </Pressable>
               </View>
             ))}
           </View>
@@ -563,5 +584,7 @@ const styles = StyleSheet.create({
   ghostButtonText: { color: C.muted, fontSize: 10, fontWeight: "800" },
   primaryButton: { paddingHorizontal: 18, borderRadius: 12, backgroundColor: C.accent, alignItems: "center", justifyContent: "center" },
   primaryButtonText: { color: C.bg, fontSize: 12, fontWeight: "900" },
+  pinButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5, borderRadius: 11, borderWidth: 1, borderColor: "rgba(45,212,191,0.32)", backgroundColor: "rgba(45,212,191,0.08)", paddingVertical: 8 },
+  pinText: { color: C.accent, fontSize: 10, fontWeight: "800" },
   pressed: { opacity: 0.75 },
 });

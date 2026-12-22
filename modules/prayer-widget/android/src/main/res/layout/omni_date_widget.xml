@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/omni_date_root"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:orientation="vertical"
+  android:gravity="center"
+  android:padding="12dp"
+  android:background="@drawable/omni_water_background">
+
+  <LinearLayout
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="bottom">
+
+    <TextView
+      android:id="@+id/omni_date_day"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:text="—"
+      android:textColor="#EAF7F8"
+      android:textSize="34sp"
+      android:textStyle="bold" />
+
+    <TextView
+      android:id="@+id/omni_date_month"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="6dp"
+      android:layout_marginBottom="6dp"
+      android:text=""
+      android:textColor="#2DD4BF"
+      android:textSize="13sp"
+      android:textStyle="bold" />
+  </LinearLayout>
+
+  <TextView
+    android:id="@+id/omni_date_weekday"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:text=""
+    android:textColor="#EAF7F8"
+    android:textSize="12sp" />
+
+  <TextView
+    android:id="@+id/omni_date_hijri"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="2dp"
+    android:text=""
+    android:textColor="#7E96A8"
+    android:textSize="10sp" />
+</LinearLayout>

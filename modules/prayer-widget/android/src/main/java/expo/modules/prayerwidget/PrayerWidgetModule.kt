@@ -49,6 +49,57 @@ class PrayerWidgetModule : Module() {
       OmniHabitWidgetProvider.hasWidgets(ctx)
     }
 
+    AsyncFunction("updateTasksAsync") { json: String ->
+      val ctx = context() ?: return@AsyncFunction false
+      OmniTasksWidgetProvider.store(ctx, json)
+      OmniTasksWidgetProvider.refresh(ctx)
+      true
+    }
+
+    AsyncFunction("takeTasksTogglesAsync") {
+      val ctx = context() ?: return@AsyncFunction "[]"
+      OmniTasksWidgetProvider.takePending(ctx)
+    }
+
+    AsyncFunction("updateDateAsync") { json: String ->
+      val ctx = context() ?: return@AsyncFunction false
+      OmniDateWidgetProvider.store(ctx, json)
+      OmniDateWidgetProvider.refresh(ctx)
+      true
+    }
+
+    AsyncFunction("updateFocusAsync") { json: String ->
+      val ctx = context() ?: return@AsyncFunction false
+      OmniFocusWidgetProvider.store(ctx, json)
+      OmniFocusWidgetProvider.refresh(ctx)
+      true
+    }
+
+    AsyncFunction("hasExtraWidgetsAsync") { kind: String ->
+      val ctx = context() ?: return@AsyncFunction false
+      when (kind) {
+        "tasks" -> OmniTasksWidgetProvider.hasWidgets(ctx)
+        "date" -> OmniDateWidgetProvider.hasWidgets(ctx)
+        "focus" -> OmniFocusWidgetProvider.hasWidgets(ctx)
+        else -> false
+      }
+    }
+
+    AsyncFunction("pinExtraWidgetAsync") { kind: String ->
+      val ctx = context() ?: return@AsyncFunction false
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return@AsyncFunction false
+      val cls = when (kind) {
+        "tasks" -> OmniTasksWidgetProvider::class.java
+        "date" -> OmniDateWidgetProvider::class.java
+        "focus" -> OmniFocusWidgetProvider::class.java
+        else -> return@AsyncFunction false
+      }
+      val manager = AppWidgetManager.getInstance(ctx) ?: return@AsyncFunction false
+      if (!manager.isRequestPinAppWidgetSupported) return@AsyncFunction false
+      manager.requestPinAppWidget(ComponentName(ctx, cls), null, null)
+      true
+    }
+
     AsyncFunction("takeHabitTogglesAsync") {
       val ctx = context() ?: return@AsyncFunction "[]"
       OmniHabitWidgetProvider.takePending(ctx)

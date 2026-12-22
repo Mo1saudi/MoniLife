@@ -20,6 +20,12 @@ declare class PrayerWidgetModule extends NativeModule {
   updateHabitsAsync(json: string): Promise<boolean>;
   hasHabitWidgetAsync(): Promise<boolean>;
   takeHabitTogglesAsync(): Promise<string>;
+  updateTasksAsync(json: string): Promise<boolean>;
+  takeTasksTogglesAsync(): Promise<string>;
+  updateDateAsync(json: string): Promise<boolean>;
+  updateFocusAsync(json: string): Promise<boolean>;
+  hasExtraWidgetsAsync(kind: string): Promise<boolean>;
+  pinExtraWidgetAsync(kind: string): Promise<boolean>;
 }
 
 /** Android-only; resolves to null on iOS, web and Expo Go. */
@@ -56,6 +62,46 @@ export async function takeHabitWidgetToggles(): Promise<string[]> {
   } catch {
     return [];
   }
+}
+
+/** ودجة المهام على الشاشة الرئيسية: [{id,title,done}] */
+export async function updateTasksWidget(items: Array<{ id: string; title: string; done: boolean }>) {
+  if (!PrayerWidgetNative) return false;
+  return PrayerWidgetNative.updateTasksAsync(JSON.stringify(items));
+}
+
+export async function takeTasksWidgetToggles(): Promise<string[]> {
+  if (!PrayerWidgetNative) return [];
+  try {
+    const raw = await PrayerWidgetNative.takeTasksTogglesAsync();
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** ودجة اليوم والتاريخ: {day,month,weekday,hijriDay,hijriMonth,hijriYear} */
+export async function updateDateWidget(data: { day: string; month: string; weekday: string; hijriDay: string; hijriMonth: string; hijriYear: string }) {
+  if (!PrayerWidgetNative) return false;
+  return PrayerWidgetNative.updateDateAsync(JSON.stringify(data));
+}
+
+/** ودجة التركيز: {minutes,goal,sessions} */
+export async function updateFocusWidget(data: { minutes: number; goal: number; sessions: number }) {
+  if (!PrayerWidgetNative) return false;
+  return PrayerWidgetNative.updateFocusAsync(JSON.stringify(data));
+}
+
+export async function hasExtraWidget(kind: "tasks" | "date" | "focus") {
+  if (!PrayerWidgetNative) return false;
+  return PrayerWidgetNative.hasExtraWidgetsAsync(kind);
+}
+
+/** بيفتح شيت التثبيت بتاع أندرويد للودجة المطلوبة. */
+export async function pinExtraWidget(kind: "tasks" | "date" | "focus") {
+  if (!PrayerWidgetNative) return false;
+  return PrayerWidgetNative.pinExtraWidgetAsync(kind);
 }
 
 export async function hasWaterWidgets() {
