@@ -1,11 +1,13 @@
+import { BUNDLED_ADHAN_FILES } from "@/lib/adhan-bundled";
 import type { AdhanRights, AdhanSoundEntry, AdhanVariant } from "@/lib/adhan-types";
 
 export type { AdhanRights, AdhanSoundEntry, AdhanVariant };
 
 /**
- * مكتبة الأذان — كل الأصوات مضمّنة جوّه التطبيق (assets/audio/adhan).
+ * مكتبة الأذان — صوت واحد مضمّن (haram) والباقي بيتنزّل عند الطلب ويستقر على الجهاز.
  *
- * مفيش أي تنزيل ولا اعتماد على سيرفر: الاختيار بيشتغل أوفلاين من أول لحظة.
+ * الملفات المنزّلة بتتخزّن في filesDir/adhan بنفس اسم الملف، وطبقة الأندرويد الـnative
+ * بتقرا منها الأول قبل المضمّن، فالأذان بيشتغل والتطبيق مقفول ومن غير إنترنت.
  * كل صوت اتطبّع على -16 LUFS واتحوّل AAC 128k ستيريو، واتقصّ على ٣ دقايق كحد أقصى
  * (الأذان نفسه، من غير الدعاء اللي بعده)، والنسخة المختصرة أول ٣٥ ثانية بنفس التطبيع.
  */
@@ -13,8 +15,10 @@ export type { AdhanRights, AdhanSoundEntry, AdhanVariant };
 type CatalogEntry = {
   id: string;
   name: string;
-  full: number;
-  short: number;
+  /** الصوت الافتراضي المضمّن جوه التطبيق — بيشتغل من غير إنترنت ومن غير تنزيل. */
+  bundled: boolean;
+  full?: number;
+  short?: number;
   sizeBytes: number;
   shortSizeBytes: number;
   rights: AdhanRights;
@@ -29,8 +33,7 @@ export const ADHAN_CATALOG: ReadonlyArray<CatalogEntry> = [
   {
     id: "haram-fajr",
     name: "أذان الحرم المكي — الفجر",
-    full: require("@/assets/audio/adhan/haram-fajr.m4a"),
-    short: require("@/assets/audio/adhan/haram-fajr-short.m4a"),
+    bundled: false,
     sizeBytes: 2879929,
     shortSizeBytes: 268148,
     rights: "user-approved",
@@ -42,8 +45,9 @@ export const ADHAN_CATALOG: ReadonlyArray<CatalogEntry> = [
   {
     id: "haram",
     name: "أذان الحرم المكي — غير الفجر",
-    full: require("@/assets/audio/adhan/haram.m4a"),
-    short: require("@/assets/audio/adhan/haram-short.m4a"),
+    bundled: true,
+    full: BUNDLED_ADHAN_FILES.full,
+    short: BUNDLED_ADHAN_FILES.short,
     sizeBytes: 2923940,
     shortSizeBytes: 289212,
     rights: "user-approved",
@@ -55,8 +59,7 @@ export const ADHAN_CATALOG: ReadonlyArray<CatalogEntry> = [
   {
     id: "madinah",
     name: "أذان المسجد النبوي",
-    full: require("@/assets/audio/adhan/madinah.m4a"),
-    short: require("@/assets/audio/adhan/madinah-short.m4a"),
+    bundled: false,
     sizeBytes: 2931875,
     shortSizeBytes: 289686,
     rights: "user-approved",
@@ -68,8 +71,7 @@ export const ADHAN_CATALOG: ReadonlyArray<CatalogEntry> = [
   {
     id: "alafasy",
     name: "أذان مشاري العفاسي",
-    full: require("@/assets/audio/adhan/alafasy.m4a"),
-    short: require("@/assets/audio/adhan/alafasy-short.m4a"),
+    bundled: false,
     sizeBytes: 2642346,
     shortSizeBytes: 288633,
     rights: "user-approved",
@@ -81,8 +83,7 @@ export const ADHAN_CATALOG: ReadonlyArray<CatalogEntry> = [
   {
     id: "hejaz-fajr",
     name: "أذان الحجاز — الفجر",
-    full: require("@/assets/audio/adhan/hejaz-fajr.m4a"),
-    short: require("@/assets/audio/adhan/hejaz-fajr-short.m4a"),
+    bundled: false,
     sizeBytes: 2937948,
     shortSizeBytes: 288967,
     rights: "user-approved",
@@ -94,8 +95,7 @@ export const ADHAN_CATALOG: ReadonlyArray<CatalogEntry> = [
   {
     id: "tablawi",
     name: "أذان الشيخ محمد الطبلاوي",
-    full: require("@/assets/audio/adhan/tablawi.m4a"),
-    short: require("@/assets/audio/adhan/tablawi-short.m4a"),
+    bundled: false,
     sizeBytes: 2916849,
     shortSizeBytes: 288683,
     rights: "user-approved",
@@ -107,8 +107,7 @@ export const ADHAN_CATALOG: ReadonlyArray<CatalogEntry> = [
   {
     id: "aljazair",
     name: "أذان الجزائر — الفجر",
-    full: require("@/assets/audio/adhan/aljazair.m4a"),
-    short: require("@/assets/audio/adhan/aljazair-short.m4a"),
+    bundled: false,
     sizeBytes: 2901086,
     shortSizeBytes: 273806,
     rights: "user-approved",
@@ -120,8 +119,7 @@ export const ADHAN_CATALOG: ReadonlyArray<CatalogEntry> = [
   {
     id: "haddad",
     name: "أذان الشيخ أحمد الحداد",
-    full: require("@/assets/audio/adhan/haddad.m4a"),
-    short: require("@/assets/audio/adhan/haddad-short.m4a"),
+    bundled: false,
     sizeBytes: 2511150,
     shortSizeBytes: 289523,
     rights: "user-approved",
@@ -139,12 +137,44 @@ export function adhanEntry(id: string | null | undefined): CatalogEntry {
 }
 
 /** الملف الصوتي المطلوب تشغيله، كامل أو مختصر. */
+/** الملف المضمّن للصوت ده (لو مضمّن)، وإلا المضمّن الافتراضي. */
 export function adhanAsset(id: string | null | undefined, variant: AdhanVariant): number {
-  const entry = adhanEntry(id);
-  return variant === "short" ? entry.short : entry.full;
+  return adhanPlaybackSource(id, variant) as number;
 }
 
 export function formatSize(bytes: number) {
   if (!bytes) return "";
   return `${(bytes / (1024 * 1024)).toFixed(1)} م.ب`;
+}
+
+/** الصوت الافتراضي المضمّن: بيشتغل من غير إنترنت، وبيقوم مقام أي صوت لسه ما اتنزّلش. */
+export const BUNDLED_ADHAN_ID = "haram";
+
+/** مكان ملفات المكتبة اللي بتتنزّل عند الطلب (إصدار adhan-audio-v1 على ريبو التحديثات). */
+export const ADHAN_AUDIO_BASE_URL = "https://github.com/Mo1saudi/omni-life-updates/releases/download/adhan-audio-v1";
+
+export function adhanFileName(id: string, variant: AdhanVariant) {
+  return `${id}${variant === "short" ? "-short" : ""}.m4a`;
+}
+
+export function adhanRemoteUrl(id: string, variant: AdhanVariant) {
+  return `${ADHAN_AUDIO_BASE_URL}/${adhanFileName(id, variant)}`;
+}
+
+/** الصوت ده مضمّن ولا محتاج تنزيل. */
+export function isBundledAdhan(id: string | null | undefined) {
+  return adhanEntry(id).bundled;
+}
+
+/**
+ * المصدر اللي بيتشغّل فعليًا: الملف المنزّل لو موجود، وإلا الملف المضمّن،
+ * ولو الاتنين مش متاحين بيرجع للمضمّن الافتراضي عشان الصوت ما يبقاش ساكت.
+ */
+export function adhanPlaybackSource(id: string | null | undefined, variant: AdhanVariant, localUri?: string | null) {
+  if (localUri) return { uri: localUri };
+  const entry = adhanEntry(id);
+  const bundled = variant === "short" ? entry.short : entry.full;
+  if (typeof bundled === "number") return bundled;
+  const fallback = adhanEntry(BUNDLED_ADHAN_ID);
+  return variant === "short" ? fallback.short ?? fallback.full! : fallback.full!;
 }

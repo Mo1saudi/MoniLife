@@ -60,16 +60,29 @@ class OmniAdhanService : Service() {
   /** الملف الصوتي بنفس معرّف المكتبة (makkah / madinah / adhan-1..3)، ولو مش موجود يرجع لمكة بدل ما يفضل ساكت. */
   private fun assetName(sound: String, variant: String): String {
     val suffix = if (variant == "short") "-short" else ""
-    val candidates = listOf("adhan/$sound$suffix.m4a", "adhan/$sound.m4a", "adhan/makkah$suffix.m4a", "adhan/makkah.m4a")
-    return candidates.firstOrNull { name -> try { assets.open(name).close(); true } catch (_: Exception) { false } } ?: "adhan/makkah.m4a"
+    val candidates = listOf("adhan/$sound$suffix.m4a", "adhan/$sound.m4a", "adhan/haram$suffix.m4a", "adhan/haram.m4a")
+    return candidates.firstOrNull { name -> try { assets.open(name).close(); true } catch (_: Exception) { false } } ?: "adhan/haram.m4a"
+  }
+
+  /**
+   * الصوت اللي المستخدم نزّله من المكتبة بيتخزّن في filesDir/adhan بنفس اسم الملف،
+   * وبيتقدّم على المضمّن — عشان الأذان يشتغل والتطبيق مقفول ومن غير إنترنت.
+   */
+  private fun localFile(sound: String, variant: String): java.io.File? {
+    val suffix = if (variant == "short") "-short" else ""
+    val dir = java.io.File(filesDir, "adhan")
+    return listOf(java.io.File(dir, "$sound$suffix.m4a"), java.io.File(dir, "$sound.m4a"))
+      .firstOrNull { it.isFile && it.length() > 0L }
   }
 
   private fun play(sound: String, variant: String) {
     val asset = assetName(sound, variant)
+    val local = localFile(sound, variant)
     try {
       player = MediaPlayer().apply {
         setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-        assets.openFd(asset).use { fd -> setDataSource(fd.fileDescriptor, fd.startOffset, fd.length) }
+        if (local != null) setDataSource(local.absolutePath)
+        else assets.openFd(asset).use { fd -> setDataSource(fd.fileDescriptor, fd.startOffset, fd.length) }
         setOnCompletionListener { stopPlayback() }
         prepare()
         start()
