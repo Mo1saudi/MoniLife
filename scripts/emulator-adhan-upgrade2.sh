@@ -914,6 +914,8 @@ cp "$NEW_APK" /tmp/new-1.0.129.apk || exit 1
 ls -l /tmp/new-1.0.129.apk
 
 echo "######## 1) بناء 1.0.128 للـemulator من 74e58df ########"
+# الـcheckout بييجي shallow (depth 1)، فالكوميت القديم مش موجود — بنجيبه لوحده.
+git fetch --depth=1 origin 74e58df || git fetch origin 74e58df || exit 1
 git worktree add /tmp/old128 74e58df || exit 1
 cp google-services.json /tmp/old128/google-services.json 2>/dev/null || true
 (
