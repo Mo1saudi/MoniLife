@@ -175,16 +175,14 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
               const cd = formatCountdown(upcoming.at, now, isArabic);
               const hh = String(cd.hours).padStart(2, "0");
               const mm = String(cd.minutes).padStart(2, "0");
-              const unit = (label: string) => (
-                <Text style={{ color: "rgba(242,193,78,0.62)", fontSize: 20, fontWeight: "700", marginHorizontal: 3 }}>{label}</Text>
-              );
+              // العدّاد ساعة حقيقية: الأرقام والنقطتين في سطر واحد معزول LTR، والوحدات سطر صغير تحتها.
+              const words = cd.hours > 0
+                ? (isArabic ? `${cd.hours} ساعة و${cd.minutes} دقيقة` : `${cd.hours}h ${cd.minutes}m`)
+                : (isArabic ? `${cd.minutes} دقيقة` : `${cd.minutes}m`);
               return (
-                <View style={{ flexDirection: isArabic ? "row-reverse" : "row", alignItems: "baseline", justifyContent: "center" }}>
-                  <Text style={{ color: C.gold, fontSize: 44, fontWeight: "800", letterSpacing: 1, fontVariant: ["tabular-nums"] }}>{hh}</Text>
-                  {unit(isArabic ? "س" : "h")}
-                  <Text style={{ color: C.gold, fontSize: 44, fontWeight: "800", opacity: 0.45 }}>:</Text>
-                  <Text style={{ color: C.gold, fontSize: 44, fontWeight: "800", letterSpacing: 1, fontVariant: ["tabular-nums"] }}>{mm}</Text>
-                  {unit(isArabic ? "د" : "m")}
+                <View style={{ alignItems: "center" }}>
+                  <Text style={{ color: C.gold, fontSize: 44, fontWeight: "800", letterSpacing: 1, fontVariant: ["tabular-nums"] }}>{`\u2066${hh}:${mm}\u2069`}</Text>
+                  <Text style={{ color: "rgba(242,193,78,0.62)", fontSize: 12, fontWeight: "700", marginTop: 2 }}>{words}</Text>
                 </View>
               );
             })()}

@@ -13,7 +13,7 @@ import { pinExtraWidgetOnHome, type ExtraWidgetKind } from "@/lib/extra-widgets"
 import { findPrayerPlace } from "@/lib/prayer-location";
 import { loadPrayerSettings, type PrayerSettings } from "@/lib/prayer-settings";
 import { requestPinPrayerWidget } from "@/modules/prayer-widget";
-import { cityOffsetMinutes, computePrayerTimes, formatClock, hijriDate, nextPrayer, PRAYER_LABELS, type PrayerKey } from "@/lib/prayer-times";
+import { cityOffsetMinutes, computePrayerTimes, formatClock, hijriDate, ltrNumber, nextPrayer, PRAYER_LABELS, type PrayerKey } from "@/lib/prayer-times";
 
 const C = {
   bg: D.bgDeep,
@@ -275,7 +275,7 @@ export function WidgetsView({ isArabic, scope, tasks, onOpenAdvanced }: Props) {
               nextLabel={nextLabel}
               nextClock={nextClock}
               placeLabel={placeLabel}
-              hijriLabel={hijri ? (isArabic ? `${hijri.day} ${hijri.monthName} · ${hijri.year}` : hijri.text) : ""}
+              hijriLabel={hijri ? (isArabic ? `${ltrNumber(hijri.day)} ${hijri.monthName} · ${ltrNumber(hijri.year)}` : hijri.text) : ""}
               times={prayer?.times ?? null}
               size={size}
             />
@@ -339,7 +339,7 @@ export function WidgetsView({ isArabic, scope, tasks, onOpenAdvanced }: Props) {
                 nextLabel={nextLabel}
                 nextClock={nextClock}
                 placeLabel={placeLabel}
-                hijriLabel={hijri ? (isArabic ? `${hijri.day} ${hijri.monthName} · ${hijri.year}` : hijri.text) : ""}
+                hijriLabel={hijri ? (isArabic ? `${ltrNumber(hijri.day)} ${hijri.monthName} · ${ltrNumber(hijri.year)}` : hijri.text) : ""}
                 times={prayer?.times ?? null}
                 size={size}
               />
