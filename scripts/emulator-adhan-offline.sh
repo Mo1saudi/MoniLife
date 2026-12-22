@@ -875,13 +875,34 @@ open_library() {
   echo "MISSING: library did not open"
   return 1
 }
+# الـrelease build مش debuggable، فـrun-as مش شغّال؛ بنقرا من مسار البيانات بالـroot بتاع الإيموليتور.
 stored_adhan() {
   echo "-- stored settings --"
-  adb shell run-as "$PKG" cat databases/RKStorage 2>/dev/null | strings | grep -ao 'adhanId[^,}]*' | head -3 || echo "no RKStorage read"
+  adb shell "cat /data/data/$PKG/databases/RKStorage" 2>/dev/null | strings | grep -ao 'adhanId[^,}]*' | head -3 || echo "no RKStorage read"
 }
 device_files() {
   echo "-- files/adhan --"
-  adb shell run-as "$PKG" ls -l files/adhan 2>&1 | head -8 || echo "run-as failed"
+  adb shell "ls -l /data/data/$PKG/files/adhan" 2>&1 | head -8 || echo "adhan dir read failed"
+}
+launch_ready() {
+  local i=0
+  while [ "$i" -lt 6 ]; do
+    adb shell cmd statusbar collapse >/dev/null 2>&1 || true
+    adb shell am start -W -n "$PKG/.MainActivity" 2>&1 | grep -aE "Status|Error|Warning" | head -3 || true
+    sleep 14
+    local focus
+    focus=$(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus)
+    echo "focus: $focus"
+    case "$focus" in
+      *"$PKG"*) return 0 ;;
+    esac
+    adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+    sleep 8
+    i=$((i + 1))
+  done
+  echo "MISSING: app never came to the foreground"
+  adb logcat -d 2>/dev/null | grep -aE "FATAL|AndroidRuntime|$PKG" | tail -15 || true
+  return 1
 }
 
 echo "######## 1) الصوت المضمّن أوفلاين ########"
@@ -930,6 +951,8 @@ if ftap "تشغيل: أذان المسجد النبوي" 8; then
   ensure_app_foreground
   shot 3615-chosen-playing-offline
   dump_texts
+  echo "-- audio players while the downloaded sound plays --"
+  adb shell dumpsys media.audio_flinger 2>/dev/null | grep -aiE "Track ID|active" | head -6 || true
 else
   echo "MISSING: play button on the chosen card after restart"
 fi
