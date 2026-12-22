@@ -43,7 +43,7 @@ export function ToolScreen({ visible, isArabic, title, subtitle, onClose, childr
 }
 
 export const toolStyles = StyleSheet.create({
-  card: { backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.border, padding: 15, gap: 10 },
+  card: { backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.border, padding: 16, gap: 12 },
   label: { color: C.muted, fontSize: 12, fontWeight: "700", textAlign: "right" },
   input: { backgroundColor: C.raised, borderRadius: 12, borderWidth: 1, borderColor: C.border, color: C.ink, fontSize: 14, paddingHorizontal: 12, paddingVertical: 11 },
   value: { color: C.ink, fontSize: 20, fontWeight: "900" },

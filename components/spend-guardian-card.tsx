@@ -114,7 +114,7 @@ export function SpendGuardianCard({ t }: { t: (ar: string, en: string) => string
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(242,193,78,0.34)", borderRadius: 18, padding: 14, gap: 12 },
+  card: { backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(242,193,78,0.34)", borderRadius: 18, padding: 16, gap: 12 },
   head: { flexDirection: "row", alignItems: "center", gap: 10 },
   icon: { width: 34, height: 34, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: palette.amber },
   title: { color: palette.ink, fontSize: 14, fontWeight: "900" },

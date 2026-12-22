@@ -303,7 +303,7 @@ const styles = StyleSheet.create({
   checkSpacer: { width: 20 },
   rowName: { color: colors.ink, fontSize: 14, fontWeight: "700", writingDirection: "rtl" },
   rowTime: { color: colors.ink, fontSize: 14, fontWeight: "700" },
-  panel: { backgroundColor: colors.panel, borderWidth: 1, borderColor: "rgba(45,212,191,0.16)", borderRadius: 16, padding: 13, gap: 6 },
+  panel: { backgroundColor: colors.panel, borderWidth: 1, borderColor: "rgba(45,212,191,0.16)", borderRadius: 16, padding: 16, gap: 6 },
   panelRow: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", gap: 10 },
   panelTitle: { color: colors.ink, fontSize: 14, fontWeight: "800", textAlign: "right", writingDirection: "rtl" },
   panelNote: { color: colors.muted, fontSize: 10, lineHeight: 16, textAlign: "right", writingDirection: "rtl" },

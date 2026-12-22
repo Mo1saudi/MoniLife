@@ -79,13 +79,13 @@ export function HomeHabitsWidget({ habits, completedIds, isArabic, onCompleteHab
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.glass, borderRadius: 20, borderWidth: 1, borderColor: "rgba(45,212,191,0.16)", padding: 14, gap: 10 },
+  card: { backgroundColor: colors.glass, borderRadius: 20, borderWidth: 1, borderColor: "rgba(45,212,191,0.16)", padding: 16, gap: 12 },
   titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
   title: { color: colors.ink, fontSize: 16, fontWeight: "900" },
   allButton: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 9, backgroundColor: "rgba(45,212,191,0.10)" },
   allButtonText: { color: colors.cyan, fontSize: 10, fontWeight: "800" },
   list: { gap: 8 },
-  habitRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 10, paddingVertical: 10, borderRadius: 14, backgroundColor: "rgba(255,255,255,0.035)", borderWidth: 1, borderColor: "rgba(255,255,255,0.05)" },
+  habitRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 10, paddingVertical: 10, borderRadius: 14, backgroundColor: "rgba(255,255,255,0.035)", borderWidth: 1, borderColor: "rgba(255,255,255,0.05)" },
   habitIcon: { width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.12)", borderWidth: 1, borderColor: "rgba(45,212,191,0.22)" },
   habitIconComplete: { backgroundColor: colors.cyan, borderColor: colors.cyan },
   habitBody: { flex: 1, minWidth: 0, alignItems: "flex-end", gap: 4 },

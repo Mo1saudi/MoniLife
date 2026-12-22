@@ -55,7 +55,7 @@ export class AppCrashGuard extends Component<Props, State> {
         <Text style={{ color: D.muted, fontSize: 12, lineHeight: 21, textAlign: "right" }}>
           بياناتك زي ما هي. اضغط «جرّب تاني»، ولو رجع نفس الخطأ ابعتلنا التفاصيل من زرار المشاركة.
         </Text>
-        <ScrollView style={{ maxHeight: 220, backgroundColor: D.panel, borderWidth: 1, borderColor: D.border, borderRadius: 12, padding: 12 }}>
+        <ScrollView style={{ maxHeight: 220, backgroundColor: D.panel, borderWidth: 1, borderColor: D.border, borderRadius: 12, padding: 16 }}>
           <Text style={{ color: D.gold, fontSize: 12, fontWeight: "800", textAlign: "left" }}>{message}</Text>
           {detail ? <Text style={{ color: D.muted, fontSize: 10, marginTop: 8, textAlign: "left" }}>{detail.split("\n").slice(0, 12).join("\n")}</Text> : null}
         </ScrollView>

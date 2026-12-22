@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
   subheading: { color: colors.muted, fontSize: 10, marginTop: 2 },
   badge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: "rgba(242,193,78,0.12)", borderWidth: 1, borderColor: "rgba(242,193,78,0.35)" },
   badgeText: { color: colors.amber, fontSize: 10, fontWeight: "800" },
-  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: "rgba(45,212,191,0.28)", borderRadius: 18, padding: 13, gap: 11 },
+  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: "rgba(45,212,191,0.28)", borderRadius: 18, padding: 16, gap: 12 },
   cardHead: { flexDirection: "row", alignItems: "center", gap: 8 },
   title: { color: colors.ink, fontSize: 14, fontWeight: "900" },
   streakLine: { color: colors.muted, fontSize: 10, marginTop: 2 },

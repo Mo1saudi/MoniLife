@@ -211,7 +211,7 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
       </View>
 
       {adhanCanSound(settings) && Platform.OS === "android" && (reliability?.exactAlarmAllowed === false || notificationsDenied) ? (
-        <View style={{ backgroundColor: "rgba(242,193,78,0.08)", borderWidth: 1, borderColor: "rgba(242,193,78,0.35)", borderRadius: 20, padding: 14, gap: 10 }}>
+        <View style={{ backgroundColor: "rgba(242,193,78,0.08)", borderWidth: 1, borderColor: "rgba(242,193,78,0.35)", borderRadius: 20, padding: 16, gap: 12 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <MaterialIcons name="warning-amber" size={18} color={C.gold} />
             <Text style={{ color: C.gold, fontSize: 12, fontWeight: "800", flex: 1 }}>{t("الأذان الصوتي مش هيشتغل والتطبيق مقفول", "Adhan audio will not fire with the app closed")}</Text>
@@ -244,7 +244,7 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
       </RowGroup>
 
       {/* آية اليوم بخط المصحف، في إطار دهبي هادي */}
-      <Pressable onPress={() => setTafsirOpen(true)} style={({ pressed }) => [{ backgroundColor: C.raised, borderWidth: 1, borderColor: "rgba(242,193,78,0.28)", borderRadius: 20, padding: 14, alignItems: "center", gap: 6 }, pressed && { opacity: 0.85 }]}>
+      <Pressable onPress={() => setTafsirOpen(true)} style={({ pressed }) => [{ backgroundColor: C.raised, borderWidth: 1, borderColor: "rgba(242,193,78,0.28)", borderRadius: 20, padding: 16, alignItems: "center", gap: 6 }, pressed && { opacity: 0.85 }]}>
         <Text style={{ color: C.gold, fontSize: 12, fontWeight: "800", letterSpacing: 1 }}>{t("آية اليوم", "Ayah of the day")}</Text>
         <Text style={{ color: C.ink, fontSize: 20, lineHeight: 34, textAlign: "center", fontFamily: "KFGQPC_Hafs" }}>{ayah.text}</Text>
         <Text style={{ color: C.muted, fontSize: 10 }}>{t(`${ayah.ref} — اضغط للتفسير`, `${ayah.ref} — tap for tafsir`)}</Text>
@@ -252,7 +252,7 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
 
       <Modal transparent visible={tafsirOpen} animationType="fade" onRequestClose={() => setTafsirOpen(false)}>
         <Pressable style={{ flex: 1, backgroundColor: "rgba(2,8,16,0.65)", justifyContent: "center", padding: 22 }} onPress={() => setTafsirOpen(false)}>
-          <Pressable onPress={() => undefined} style={{ backgroundColor: C.raised, borderRadius: 24, borderWidth: 1, borderColor: "rgba(242,193,78,0.35)", padding: 20, gap: 14 }}>
+          <Pressable onPress={() => undefined} style={{ backgroundColor: C.raised, borderRadius: 24, borderWidth: 1, borderColor: "rgba(242,193,78,0.35)", padding: 16, gap: 12 }}>
             <View style={{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between" }}>
               <Text style={{ color: C.gold, fontSize: 12, fontWeight: "800" }}>{t("تفسير الآية", "Ayah tafsir")}</Text>
               <Pressable onPress={() => setTafsirOpen(false)} hitSlop={10}>

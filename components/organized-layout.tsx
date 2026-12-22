@@ -134,6 +134,6 @@ const styles = StyleSheet.create({
   rowTitle: { color: palette.ink, fontSize: 14, fontWeight: "800", textAlign: "right" },
   rowNote: { color: palette.muted, fontSize: 10, marginTop: 2, textAlign: "right" },
   rowTrailing: { color: palette.muted, fontSize: 10, fontWeight: "700" },
-  card: { backgroundColor: palette.panel, borderWidth: 1, borderColor: palette.border, borderRadius: 20, padding: 14 },
+  card: { backgroundColor: palette.panel, borderWidth: 1, borderColor: palette.border, borderRadius: 20, padding: 16 },
   pressed: { opacity: 0.75 },
 });

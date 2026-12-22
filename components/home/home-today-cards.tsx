@@ -105,7 +105,7 @@ export function HomeProjectsCard({ isArabic, projects, onOpen }: { isArabic: boo
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: palette.card, borderRadius: 16, borderWidth: 1, borderColor: palette.border, padding: 12, gap: 6 },
+  card: { backgroundColor: palette.card, borderRadius: 16, borderWidth: 1, borderColor: palette.border, padding: 16, gap: 6 },
   head: { flexDirection: "row", alignItems: "center", gap: 8 },
   rowReverse: { flexDirection: "row-reverse" },
   iconPill: { width: 28, height: 28, borderRadius: 9, alignItems: "center", justifyContent: "center" },

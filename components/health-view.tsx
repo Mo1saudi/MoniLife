@@ -284,7 +284,7 @@ const styles = StyleSheet.create({
   segmentText: { color: palette.muted, fontSize: 12, fontWeight: "800" },
   segmentTextOn: { color: palette.canvas },
   scroll: { padding: 16, paddingBottom: 120, gap: 12 },
-  card: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 18, padding: 14, gap: 10 },
+  card: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 18, padding: 16, gap: 12 },
   cardTitle: { color: palette.ink, fontSize: 14, fontWeight: "900" },
   muted: { color: palette.muted, fontSize: 10, lineHeight: 17 },
   row: { flexDirection: "row-reverse", alignItems: "center", gap: 10, borderTopWidth: 1, borderColor: "rgba(255,255,255,0.06)", paddingTop: 9 },

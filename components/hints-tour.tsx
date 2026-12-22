@@ -61,7 +61,7 @@ export function HintsTour({ visible, isArabic, onDone }: { visible: boolean; isA
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: "rgba(3,10,20,0.82)", alignItems: "center", justifyContent: "center", padding: 22 },
-  sheet: { width: "100%", maxWidth: 420, backgroundColor: palette.card, borderRadius: 20, borderWidth: 1, borderColor: palette.border, padding: 18, gap: 12 },
+  sheet: { width: "100%", maxWidth: 420, backgroundColor: palette.card, borderRadius: 20, borderWidth: 1, borderColor: palette.border, padding: 16, gap: 12 },
   head: { flexDirection: "row", alignItems: "center", gap: 10 },
   rowReverse: { flexDirection: "row-reverse" },
   iconPill: { width: 40, height: 40, borderRadius: 12, backgroundColor: "rgba(45,212,191,0.14)", alignItems: "center", justifyContent: "center" },

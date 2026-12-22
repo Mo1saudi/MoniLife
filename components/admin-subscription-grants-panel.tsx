@@ -132,7 +132,7 @@ export function AdminSubscriptionGrantsPanel({ isArabic, grants, candidates, isL
 }
 
 const styles = StyleSheet.create({
-  panel: { gap: 9, padding: 13, borderRadius: 16, backgroundColor: colors.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.06)" },
+  panel: { gap: 9, padding: 16, borderRadius: 16, backgroundColor: colors.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.06)" },
   panelTitle: { color: colors.ink, fontSize: 14, fontWeight: "900", marginTop: 2 },
   input: { minHeight: 42, paddingHorizontal: 10, color: colors.ink, fontSize: 12, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: "#071522" },
   pickerButton: { minHeight: 44, alignItems: "center", gap: 8, paddingHorizontal: 11, borderRadius: 11, borderWidth: 1, borderColor: "rgba(181,156,255,0.45)", backgroundColor: "rgba(181,156,255,0.10)" },

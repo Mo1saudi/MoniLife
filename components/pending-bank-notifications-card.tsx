@@ -113,7 +113,7 @@ function categoryLabel(value: string): string {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: palette.card, borderRadius: 18, borderWidth: 1, borderColor: "rgba(242,193,78,0.40)", padding: 14, gap: 10, marginBottom: 12 },
+  card: { backgroundColor: palette.card, borderRadius: 18, borderWidth: 1, borderColor: "rgba(242,193,78,0.40)", padding: 16, gap: 12, marginBottom: 12 },
   head: { flexDirection: "row-reverse", alignItems: "center", gap: 8 },
   title: { color: palette.ink, fontSize: 14, fontWeight: "900", textAlign: "right" },
   caption: { color: palette.muted, fontSize: 10, lineHeight: 15, marginTop: 2, textAlign: "right" },

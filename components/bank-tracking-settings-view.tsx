@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
   title: { color: palette.ink, fontSize: 16, fontWeight: "900", textAlign: "right" },
   subtitle: { color: palette.muted, fontSize: 10, textAlign: "right", marginTop: 2 },
   close: { padding: 6 },
-  card: { backgroundColor: palette.panel, borderWidth: 1, borderColor: palette.border, borderRadius: 16, padding: 12, gap: 10 },
+  card: { backgroundColor: palette.panel, borderWidth: 1, borderColor: palette.border, borderRadius: 16, padding: 16, gap: 12 },
   row: { flexDirection: "row-reverse", alignItems: "center", gap: 10 },
   rowTitle: { color: palette.ink, fontSize: 12, fontWeight: "900", textAlign: "right" },
   rowMeta: { color: palette.muted, fontSize: 10, textAlign: "right", marginTop: 2, lineHeight: 16 },

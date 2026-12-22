@@ -31,7 +31,7 @@ export function HabitHeatmapCard({ isArabic, habits, counts, isPremium, today = 
   if (!habits.length) return null;
 
   return (
-    <View style={{ backgroundColor: D.panel, borderRadius: 18, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)", padding: 15, gap: 12 }}>
+    <View style={{ backgroundColor: D.panel, borderRadius: 18, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)", padding: 16, gap: 12 }}>
       <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 7 }}>
         <View style={{ width: 28, height: 28, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.14)" }}>
           <Text style={{ color: D.accent, fontSize: 14, fontWeight: "900" }}>▦</Text>

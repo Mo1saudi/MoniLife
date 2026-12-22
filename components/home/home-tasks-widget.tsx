@@ -127,7 +127,7 @@ export function HomeTasksWidget({ tasks, isArabic, onAddTask, onToggleTask, onBr
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.glass, borderRadius: 20, borderWidth: 1, borderColor: "rgba(45,212,191,0.16)", padding: 14, gap: 11 },
+  card: { backgroundColor: colors.glass, borderRadius: 20, borderWidth: 1, borderColor: "rgba(45,212,191,0.16)", padding: 16, gap: 12 },
   titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
   title: { color: colors.ink, fontSize: 16, fontWeight: "900" },
   allButton: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 9, backgroundColor: "rgba(45,212,191,0.10)" },

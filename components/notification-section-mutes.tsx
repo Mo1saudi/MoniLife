@@ -67,7 +67,7 @@ export function NotificationSectionMutes({ t, scope, isArabic, onMutedChange }: 
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: "rgba(45,212,191,0.28)", borderRadius: 16, padding: 13, gap: 11, marginTop: 4 },
+  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: "rgba(45,212,191,0.28)", borderRadius: 16, padding: 16, gap: 12, marginTop: 4 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 9 },
   title: { color: colors.ink, fontSize: 14, fontWeight: "900" },
   caption: { color: colors.muted, fontSize: 10, lineHeight: 14, marginTop: 2 },

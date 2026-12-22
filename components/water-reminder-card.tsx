@@ -28,7 +28,7 @@ export function WaterReminderCard({ scope, t }: { scope: string; t: (ar: string,
   const times = reminderHours(settings);
 
   return (
-    <View style={{ gap: 10, backgroundColor: palette.card, borderRadius: 18, borderWidth: 1, borderColor: palette.border, padding: 14, marginTop: 14 }}>
+    <View style={{ gap: 12, backgroundColor: palette.card, borderRadius: 18, borderWidth: 1, borderColor: palette.border, padding: 16, marginTop: 14 }}>
       <View style={{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between" }}>
         <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 8 }}>
           <MaterialIcons name="water-drop" size={18} color={palette.cyan} />

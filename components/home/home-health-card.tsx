@@ -52,7 +52,7 @@ export function HomeHealthCard({ isArabic, steps, sleepMinutes, waterLiters, onO
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.border, padding: 13, gap: 10 },
+  card: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.border, padding: 16, gap: 12 },
   head: { flexDirection: "row", alignItems: "center", gap: 9 },
   icon: { width: 32, height: 32, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.13)" },
   title: { color: colors.ink, fontSize: 12, fontWeight: "900", textAlign: "right" },

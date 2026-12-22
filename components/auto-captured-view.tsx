@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
   close: { padding: 6 },
   empty: { alignItems: "center", gap: 8, paddingVertical: 26 },
   emptyText: { color: palette.muted, fontSize: 12, textAlign: "center" },
-  row: { backgroundColor: palette.panel, borderWidth: 1, borderColor: palette.border, borderRadius: 16, padding: 12, gap: 9 },
+  row: { backgroundColor: palette.panel, borderWidth: 1, borderColor: palette.border, borderRadius: 16, padding: 16, gap: 9 },
   rowHead: { flexDirection: "row-reverse", alignItems: "center", gap: 10 },
   amountPill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: "rgba(239,83,80,0.14)" },
   amountPillIncome: { backgroundColor: "rgba(45,212,191,0.16)" },

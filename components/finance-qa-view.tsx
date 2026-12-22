@@ -113,7 +113,7 @@ export function FinanceQaView({ t, entries, money }: { t: (ar: string, en: strin
 
 const styles = StyleSheet.create({
   wrap: { padding: 16, paddingBottom: 118, gap: 12 },
-  hero: { flexDirection: "row-reverse", alignItems: "center", gap: 10, backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 18, padding: 14 },
+  hero: { flexDirection: "row-reverse", alignItems: "center", gap: 12, backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 18, padding: 16 },
   heroIcon: { width: 42, height: 42, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.13)" },
   heroTitle: { color: palette.ink, fontSize: 16, fontWeight: "900", textAlign: "right" },
   heroCopy: { color: palette.muted, fontSize: 10, lineHeight: 16, marginTop: 3, textAlign: "right" },
@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
   chipRow: { gap: 7, paddingVertical: 2 },
   chip: { paddingHorizontal: 11, paddingVertical: 8, borderRadius: 11, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card },
   chipText: { color: palette.cyan, fontSize: 10, fontWeight: "800" },
-  answerCard: { backgroundColor: palette.card, borderRadius: 18, borderWidth: 1, borderColor: "rgba(45,212,191,0.30)", padding: 15, gap: 8 },
+  answerCard: { backgroundColor: palette.card, borderRadius: 18, borderWidth: 1, borderColor: "rgba(45,212,191,0.30)", padding: 16, gap: 8 },
   answerCardEmpty: { borderColor: "rgba(242,193,78,0.35)" },
   answerHeadline: { color: palette.ink, fontSize: 16, fontWeight: "900", lineHeight: 22, textAlign: "right" },
   answerDetail: { color: palette.muted, fontSize: 12, lineHeight: 17, textAlign: "right" },
@@ -138,6 +138,6 @@ const styles = StyleSheet.create({
   barFill: { height: "100%", borderRadius: 6, backgroundColor: palette.cyan },
   barFillAlt: { height: "100%", borderRadius: 6, backgroundColor: palette.emerald },
   barValue: { color: palette.ink, fontSize: 10, fontWeight: "800", width: 74, textAlign: "left" },
-  hintCard: { flexDirection: "row-reverse", alignItems: "center", gap: 8, backgroundColor: palette.card, borderRadius: 16, borderWidth: 1, borderColor: palette.border, padding: 13 },
+  hintCard: { flexDirection: "row-reverse", alignItems: "center", gap: 8, backgroundColor: palette.card, borderRadius: 16, borderWidth: 1, borderColor: palette.border, padding: 16 },
   hintText: { flex: 1, color: palette.muted, fontSize: 12, lineHeight: 17, textAlign: "right" },
 });

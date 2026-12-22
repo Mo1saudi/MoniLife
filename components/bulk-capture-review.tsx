@@ -147,7 +147,7 @@ const styles = StyleSheet.create({
   subtitle: { color: palette.muted, fontSize: 10, lineHeight: 15, textAlign: "right", marginTop: 2 },
   close: { width: 30, height: 30, alignItems: "center", justifyContent: "center" },
   list: { marginTop: 14 },
-  card: { backgroundColor: palette.card, borderRadius: 16, borderWidth: 1, borderColor: palette.border, padding: 12, gap: 9 },
+  card: { backgroundColor: palette.card, borderRadius: 16, borderWidth: 1, borderColor: palette.border, padding: 16, gap: 9 },
   cardHead: { flexDirection: "row-reverse", alignItems: "center", gap: 8 },
   index: { color: palette.cyan, fontSize: 12, fontWeight: "900", minWidth: 14, textAlign: "center" },
   input: { flex: 1, minHeight: 40, borderRadius: 11, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.canvas, color: palette.ink, paddingHorizontal: 10, fontSize: 12 },

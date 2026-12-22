@@ -54,7 +54,7 @@ export function WeeklyReviewTextView({ visible, isArabic, onClose, input }: { vi
   };
   return <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
     <Pressable style={{ flex: 1, backgroundColor: "rgba(3,10,18,0.78)", justifyContent: "center", padding: 20 }} onPress={() => { if (canDismiss.current) onClose(); }}>
-      <Pressable style={{ backgroundColor: colors.card, borderRadius: 22, borderWidth: 1, borderColor: colors.border, padding: 18, gap: 12 }} onPress={() => undefined}>
+      <Pressable style={{ backgroundColor: colors.card, borderRadius: 22, borderWidth: 1, borderColor: colors.border, padding: 16, gap: 12 }} onPress={() => undefined}>
         <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 8 }}>
           <MaterialIcons name="description" size={20} color={colors.cyan} />
           <Text style={{ flex: 1, color: colors.ink, fontSize: 16, fontWeight: "900", textAlign: "right" }}>{t("مراجعة الأسبوع", "Weekly review")}</Text>

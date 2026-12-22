@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
   title: { color: palette.ink, fontSize: 14, fontWeight: "900", textAlign: "right" },
   caption: { color: palette.muted, fontSize: 10, lineHeight: 15, marginTop: 2, textAlign: "right" },
   body: { paddingHorizontal: 14, paddingBottom: 14, gap: 10 },
-  row: { flexDirection: "row-reverse", alignItems: "center", gap: 10, backgroundColor: palette.raised, borderRadius: 14, padding: 11 },
+  row: { flexDirection: "row-reverse", alignItems: "center", gap: 12, backgroundColor: palette.raised, borderRadius: 14, padding: 11 },
   rowTitle: { color: palette.ink, fontSize: 12, fontWeight: "800", textAlign: "right" },
   rowCopy: { color: palette.muted, fontSize: 10, lineHeight: 15, marginTop: 2, textAlign: "right" },
   smallButton: { minHeight: 34, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: "rgba(45,212,191,0.35)", alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.10)" },

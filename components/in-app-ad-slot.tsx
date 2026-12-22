@@ -38,7 +38,7 @@ export function InAppAdSlot({ placement, isArabic }: { placement: InAppAdPlaceme
 }
 
 const styles = StyleSheet.create({
-  card: { marginHorizontal: 16, marginTop: 10, padding: 12, borderRadius: 16, backgroundColor: "#102A31", borderWidth: 1, borderColor: "rgba(94,234,212,0.32)", gap: 5 },
+  card: { marginHorizontal: 16, marginTop: 10, padding: 16, borderRadius: 16, backgroundColor: "#102A31", borderWidth: 1, borderColor: "rgba(94,234,212,0.32)", gap: 5 },
   head: { flexDirection: "row", alignItems: "center", gap: 6 }, mark: { width: 25, height: 25, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.12)" },
   sponsored: { color: D.muted, fontSize: 10, fontWeight: "900" }, title: { color: D.ink, fontSize: 12, fontWeight: "900" }, body: { color: "#B7CBD5", fontSize: 10, lineHeight: 15 },
   cta: { alignSelf: "flex-start", minHeight: 30, marginTop: 2, paddingHorizontal: 9, borderRadius: 9, backgroundColor: D.accentSoft, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 }, ctaText: { color: D.bg, fontSize: 10, fontWeight: "900" }, pressed: { opacity: 0.75 },

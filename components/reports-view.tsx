@@ -50,7 +50,7 @@ export function ReportsView({ isArabic, screen, onBack }: { isArabic: boolean; s
         <OmniTextAlias style={{ color: C.ink, fontSize: 20, fontWeight: "900", flex: 1 }}>{t("الأخطاء والبلاغات", "Bugs & reports")}</OmniTextAlias>
       </View>
 
-      <View style={{ backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.border, padding: 14, gap: 10 }}>
+      <View style={{ backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.border, padding: 16, gap: 12 }}>
         <View style={{ flexDirection: "row", gap: 8 }}>
           {(["bug", "suggestion"] as Kind[]).map((option) => {
             const active = kind === option;
@@ -75,7 +75,7 @@ export function ReportsView({ isArabic, screen, onBack }: { isArabic: boolean; s
           placeholder={kind === "bug" ? t("إيه اللي حصل؟ اكتب الخطوات اللي وصلتك للمشكلة.", "What happened? Write the steps that led to it.") : t("إيه اللي نفسك يتضاف أو يتحسّن؟", "What would you like added or improved?")}
           placeholderTextColor={C.muted}
           textAlign={isArabic ? "right" : "left"}
-          style={{ minHeight: 110, color: C.ink, fontSize: 14, lineHeight: 21, textAlignVertical: "top", backgroundColor: C.raised, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 12 }}
+          style={{ minHeight: 110, color: C.ink, fontSize: 14, lineHeight: 21, textAlignVertical: "top", backgroundColor: C.raised, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 16 }}
         />
         <OmniTextAlias style={{ color: C.muted, fontSize: 10 }}>
           {t("بيتبعت معاك تلقائي: نوع الجهاز وإصدار التطبيق — عشان نلاقي المشكلة أسرع.", "Sent automatically: your device model and app version, so we can find the problem faster.")}
@@ -98,7 +98,7 @@ export function ReportsView({ isArabic, screen, onBack }: { isArabic: boolean; s
       {(mine.data ?? []).map((report) => {
         const status = STATUS_LABELS[report.status] ?? STATUS_LABELS.new;
         return (
-          <View key={report.id} style={{ backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 12, gap: 6 }}>
+          <View key={report.id} style={{ backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 16, gap: 6 }}>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
               <OmniTextAlias style={{ color: C.ink, fontSize: 12, fontWeight: "800" }}>{report.kind === "bug" ? t("عطل", "Bug") : t("اقتراح", "Suggestion")}</OmniTextAlias>
               <OmniTextAlias style={{ color: status.color, fontSize: 12, fontWeight: "800" }}>{isArabic ? status.ar : status.en}</OmniTextAlias>

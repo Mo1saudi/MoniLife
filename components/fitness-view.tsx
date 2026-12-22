@@ -326,7 +326,7 @@ const styles = StyleSheet.create({
   scroll: { padding: 18, paddingBottom: 120, gap: 14 },
   title: { color: palette.ink, fontSize: 20, lineHeight: 31, fontWeight: "900" },
   subtitle: { color: palette.muted, fontSize: 12, marginTop: 5, lineHeight: 18 },
-  card: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 18, padding: 14, gap: 12 },
+  card: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, borderRadius: 18, padding: 16, gap: 12 },
   cardHead: { flexDirection: "row-reverse", alignItems: "center", gap: 10 },
   icon: { width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   cardTitle: { color: palette.ink, fontSize: 14, fontWeight: "900" },

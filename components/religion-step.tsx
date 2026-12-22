@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
   optionDetail: { color: colors.muted, fontSize: 10, lineHeight: 16, textAlign: "right", writingDirection: "rtl" },
   radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.6, borderColor: "rgba(45,212,191,0.45)" },
   radioActive: { borderWidth: 6, borderColor: colors.cyan },
-  note: { flexDirection: "row-reverse", alignItems: "flex-start", gap: 8, padding: 12, borderRadius: 16, backgroundColor: colors.panel, borderWidth: 1, borderColor: "rgba(45,212,191,0.35)" },
+  note: { flexDirection: "row-reverse", alignItems: "flex-start", gap: 8, padding: 16, borderRadius: 16, backgroundColor: colors.panel, borderWidth: 1, borderColor: "rgba(45,212,191,0.35)" },
   noteText: { flex: 1, color: colors.ink, fontSize: 12, lineHeight: 19, textAlign: "right", writingDirection: "rtl" },
   primary: { minHeight: 50, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: colors.cyan, marginTop: 4 },
   primaryText: { color: "#06202c", fontSize: 14, fontWeight: "900" },

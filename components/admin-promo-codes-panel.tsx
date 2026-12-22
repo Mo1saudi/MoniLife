@@ -77,7 +77,7 @@ export function AdminPromoCodesPanel({ isArabic, codes, redemptions, isLoading, 
 }
 
 const styles = StyleSheet.create({
-  panel: { gap: 9, padding: 13, borderRadius: 16, backgroundColor: colors.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.06)" },
+  panel: { gap: 9, padding: 16, borderRadius: 16, backgroundColor: colors.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.06)" },
   panelTitle: { color: colors.ink, fontSize: 14, fontWeight: "900", marginTop: 2 },
   input: { minHeight: 42, paddingHorizontal: 10, color: colors.ink, fontSize: 12, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: "#071522" },
   typeRow: { gap: 7 }, type: { flex: 1, minHeight: 34, alignItems: "center", justifyContent: "center", borderRadius: 9, borderWidth: 1, borderColor: colors.border }, typeActive: { backgroundColor: "rgba(45,212,191,0.14)", borderColor: "rgba(45,212,191,0.65)" }, typeText: { color: colors.ink, fontSize: 10, fontWeight: "800" },

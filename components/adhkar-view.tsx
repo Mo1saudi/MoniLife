@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
   tabTextOn: { color: palette.accent },
   progressTrack: { height: 6, borderRadius: 3, backgroundColor: palette.panel, overflow: "hidden" },
   progressFill: { height: 6, borderRadius: 3, backgroundColor: palette.accent },
-  item: { backgroundColor: palette.panel, borderWidth: 1, borderColor: palette.border, borderRadius: 16, padding: 13, gap: 8 },
+  item: { backgroundColor: palette.panel, borderWidth: 1, borderColor: palette.border, borderRadius: 16, padding: 16, gap: 8 },
   itemDone: { borderColor: palette.accent },
   itemHead: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between" },
   counter: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: "rgba(255,255,255,0.06)" },

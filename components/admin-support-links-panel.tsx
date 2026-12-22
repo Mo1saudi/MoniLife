@@ -96,7 +96,7 @@ export function AdminSupportLinksPanel({
 
 const colors = { canvas: D.bg, card: D.panelAlt, cyan: D.accent, emerald: D.accentSoft, ink: D.ink, muted: D.muted, border: D.border, coral: D.danger, amber: D.gold, purple: "#3F9C93" };
 const styles = StyleSheet.create({
-  panel: { gap: 11, padding: 14, borderRadius: 17, backgroundColor: colors.card, borderWidth: 1, borderColor: "rgba(45,212,191,0.25)" },
+  panel: { gap: 12, padding: 16, borderRadius: 17, backgroundColor: colors.card, borderWidth: 1, borderColor: "rgba(45,212,191,0.25)" },
   intro: { flexDirection: "row", alignItems: "flex-start", gap: 10 }, introIcon: { width: 39, height: 39, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.11)" }, title: { color: colors.ink, fontSize: 14, fontWeight: "900" }, subtitle: { color: colors.muted, fontSize: 10, lineHeight: 15, marginTop: 3 },
   fieldLabel: { color: colors.ink, fontSize: 10, fontWeight: "900", marginTop: 1 }, typeRow: { flexDirection: "row", gap: 8 }, typeCard: { flex: 1, minHeight: 78, gap: 3, padding: 10, borderRadius: 13, borderWidth: 1, borderColor: colors.border, backgroundColor: "rgba(7,17,31,0.58)" }, typeCardActive: { borderColor: "rgba(45,212,191,0.70)", backgroundColor: "rgba(45,212,191,0.11)" }, typeTitle: { color: colors.ink, fontSize: 12, fontWeight: "900" }, typeTitleActive: { color: colors.cyan }, typeHint: { color: colors.muted, fontSize: 10, fontWeight: "700" },
   form: { gap: 7, paddingTop: 2 }, input: { minHeight: 46, paddingHorizontal: 11, borderRadius: 11, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.canvas, color: colors.ink, fontSize: 12 }, urlInput: { letterSpacing: 0.1 }, helper: { minHeight: 31, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 9, borderRadius: 9, backgroundColor: "rgba(45,212,191,0.07)" }, helperText: { color: colors.cyan, flex: 1, fontSize: 10, fontWeight: "700" }, urlStatus: { minHeight: 36, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 9, borderRadius: 9, borderWidth: 1 }, urlStatusValid: { borderColor: "rgba(94,234,212,0.27)", backgroundColor: "rgba(94,234,212,0.07)" }, urlStatusInvalid: { borderColor: "rgba(239,83,80,0.27)", backgroundColor: "rgba(239,83,80,0.07)" }, urlStatusText: { flex: 1, fontSize: 10, fontWeight: "700" },
@@ -107,7 +107,7 @@ const styles = StyleSheet.create({
 
 const deleteDialogStyles = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: "center", padding: 20, backgroundColor: "rgba(2,8,15,0.74)" },
-  card: { width: "100%", maxWidth: 420, alignSelf: "center", gap: 10, padding: 18, borderRadius: 20, backgroundColor: "#0E2438", borderWidth: 1, borderColor: "rgba(239,83,80,0.38)" },
+  card: { width: "100%", maxWidth: 420, alignSelf: "center", gap: 12, padding: 16, borderRadius: 20, backgroundColor: "#0E2438", borderWidth: 1, borderColor: "rgba(239,83,80,0.38)" },
   icon: { width: 46, height: 46, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(239,83,80,0.13)" },
   title: { color: colors.ink, fontSize: 16, lineHeight: 22, fontWeight: "900" },
   body: { color: colors.muted, fontSize: 12, lineHeight: 17 },

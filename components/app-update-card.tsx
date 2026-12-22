@@ -124,7 +124,7 @@ export function AppUpdateCard({ isArabic }: { isArabic: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 10, padding: 13, borderRadius: 16, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  card: { gap: 12, padding: 16, borderRadius: 16, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
   head: { flexDirection: "row-reverse", alignItems: "center", gap: 10 },
   icon: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(45,212,191,0.13)" },
   title: { color: colors.ink, fontSize: 12, fontWeight: "900", textAlign: "right" },

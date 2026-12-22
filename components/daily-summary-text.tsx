@@ -14,7 +14,7 @@ export function DailySummaryText({ isArabic, rows }: { isArabic: boolean; rows: 
   const t = (ar: string, en: string) => (isArabic ? ar : en);
   if (!rows.length) return null;
   return (
-    <View style={{ gap: 8, marginTop: 10, padding: 13, borderRadius: 15, borderWidth: 1, borderColor: "rgba(45,212,191,0.28)", backgroundColor: "rgba(45,212,191,0.06)" }}>
+    <View style={{ gap: 8, marginTop: 10, padding: 16, borderRadius: 15, borderWidth: 1, borderColor: "rgba(45,212,191,0.28)", backgroundColor: "rgba(45,212,191,0.06)" }}>
       <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 7 }}>
         <MaterialIcons name="summarize" size={16} color={D.accent} />
         <Text style={{ color: D.accent, fontSize: 12, fontWeight: "900" }}>{t("ملخص يومك", "Your day")}</Text>

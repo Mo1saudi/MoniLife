@@ -314,7 +314,7 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: "rgba(37,224,196,0.14)", borderColor: C.border },
   chipText: { color: C.muted, fontSize: 12, fontWeight: "800" },
   chipTextOn: { color: C.accent },
-  card: { backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: "rgba(255,255,255,0.05)", padding: 12, marginTop: 10 },
+  card: { backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: "rgba(255,255,255,0.05)", padding: 16, marginTop: 10 },
   cardSelected: { borderColor: C.border },
   cardHead: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", gap: 10 },
   cardTitleWrap: { flex: 1 },
@@ -335,7 +335,7 @@ const styles = StyleSheet.create({
   progressText: { color: C.accent, fontSize: 10, fontWeight: "800" },
   cancelButton: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8, borderWidth: 1, borderColor: "rgba(255,255,255,0.14)" },
   cancelText: { color: C.muted, fontSize: 10, fontWeight: "800" },
-  footer: { marginTop: 20, backgroundColor: C.panel, borderRadius: 16, padding: 13, borderWidth: 1, borderColor: "rgba(255,255,255,0.05)" },
+  footer: { marginTop: 20, backgroundColor: C.panel, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: "rgba(255,255,255,0.05)" },
   footerTitle: { color: C.accent, fontSize: 12, fontWeight: "800", textAlign: "right" },
   footerText: { color: C.muted, fontSize: 10, fontWeight: "600", textAlign: "right", lineHeight: 17, marginTop: 6 },
 });
