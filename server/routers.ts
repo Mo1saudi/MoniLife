@@ -17,6 +17,7 @@ import { isNotificationScreen } from "../shared/notification-screens.js";
 import { storageGetSignedUrl, storagePut } from "./storage";
 import { generateGeminiJson, generateGeminiText } from "./gemini-service";
 import { askAdvisor, consumeAdvisorQuota } from "./advisor";
+import { goalCoachStatus, runGoalCoach } from "./goal-coach";
 import { transcribeAudio } from "./_core/voiceTranscription";
 import { manualLoginSchema, manualRegistrationSchema, telegramPasswordResetConfirmationSchema, telegramPasswordResetRequestSchema } from "../shared/manual-profile-validation.js";
 import * as supabase from "./supabase";
@@ -116,6 +117,23 @@ async function migrateVerifiedLegacyManualProfile(email: string, pin: string) {
 }
 
 export const appRouter = router({
+  // مساعد الأهداف: Groq → OpenRouter → Gemini، والمفاتيح على السيرفر بس.
+  goalCoach: router({
+    status: publicProcedure.query(() => goalCoachStatus()),
+    run: publicProcedure
+      .input(z.object({
+        action: z.enum(["draft_goal", "split_steps", "suggest_habits", "improve_habit"]),
+        title: z.string().trim().max(200).optional(),
+        outcome: z.string().trim().max(300).optional(),
+        steps: z.array(z.string().trim().max(160)).max(12).optional(),
+        habits: z.array(z.string().trim().max(160)).max(8).optional(),
+        year: z.number().int().min(2000).max(2100).nullable().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const identity = ctx.user?.email ?? ctx.manualUserEmail ?? null;
+        return runGoalCoach({ ...input, identity });
+      }),
+  }),
   // if you need to use socket.io, read and register route in server/_core/index.ts, all api should start with '/api/' so that the gateway can route correctly
   system: systemRouter,
   voiceQuickCapture: router({

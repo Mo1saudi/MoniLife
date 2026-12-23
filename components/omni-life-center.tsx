@@ -81,6 +81,14 @@ import { EXERCISES_VISIBLE_KEY, parseExercisesVisible, serializeExercisesVisible
 import { sortProjects } from "@/lib/projects-store";
 import { EMPTY_HEALTH, loadHealth, saveHealth, todaysDoses, type HealthAppointment, type HealthState, type Medication } from "@/lib/health-store";
 import { loadProjects, saveProjects, type Project } from "@/lib/projects-store";
+import { addStep as addProjectStep, makeGoal, toggleStep as toggleProjectStep } from "@/lib/projects-store";
+import { GoalsView } from "@/components/goals-view";
+import { GoalDetailView } from "@/components/goal-detail-view";
+import { GoalEditorSheet, type GoalDraft } from "@/components/goal-editor-sheet";
+import { ProgressRing } from "@/components/progress-ring";
+import { YearView } from "@/components/year-view";
+import { useGoalCoachAvailability, type GoalCoachAction } from "@/lib/goal-coach";
+import { lastSevenDays, yearSummary } from "@/lib/goal-year";
 import { ProjectsView } from "@/components/projects-view";
 import { scheduleHabitReminderNotification } from "@/lib/omni-notifications";
 import { consumeBankNotifications, isDuplicateOfExisting } from "@/lib/bank-notifications";
@@ -187,7 +195,7 @@ import { suggestTaskTime } from "@/lib/task-time-suggestion";
 import { todayPrayerBusySlots } from "@/lib/prayer-busy-slots";
 import { formatMoney } from "@/lib/money-format";
 
-type Screen = "projects" | "dashboard" | "tasks" | "habits" | "fitness" | "health" | "me" | "prayer" | "prayerDetail" | "finance" | "ideas" | "relationships" | "advisor" | "community" | "settings" | "notifications" | "admin" | "weeklyReport" | "tunnel" | "information" | "search" | "monthlyReport" | "askMoney" | "wealth" | "widgets" | "widgetSettings" | "adhanLibrary" | "mushaf" | "reports" | "contact" | "connectWatch";
+type Screen = "year" | "goalDetail" | "projects" | "dashboard" | "tasks" | "habits" | "fitness" | "health" | "me" | "prayer" | "prayerDetail" | "finance" | "ideas" | "relationships" | "advisor" | "community" | "settings" | "notifications" | "admin" | "weeklyReport" | "tunnel" | "information" | "search" | "monthlyReport" | "askMoney" | "wealth" | "widgets" | "widgetSettings" | "adhanLibrary" | "mushaf" | "reports" | "contact" | "connectWatch";
 type Energy = "high" | "medium" | "low";
 type ComposerType = "task" | "habit" | "idea" | "contact" | "expense" | "category" | null;
 
@@ -466,6 +474,19 @@ export function OmniLifeCenter() {
   const [dailyEnergy, setDailyEnergy] = useState<DailyEnergyLevel>("high");
   const [dailyMood, setDailyMood] = useState<DailyMood>("good");
   const [habitCompletionCounts, setHabitCompletionCounts] = useState<Record<string, number>>({});
+  // أهداف السنة: نفس المشاريع، بس اللي مربوطة بالسنة الحالية هي أهداف السنة.
+  const [goalId, setGoalId] = useState<string | null>(null);
+  const [goalSheetOpen, setGoalSheetOpen] = useState(false);
+  const [goalEditingId, setGoalEditingId] = useState<string | null>(null);
+  const [goalCoachMode, setGoalCoachMode] = useState<GoalCoachAction | null>(null);
+  const goalCoachAvailability = useGoalCoachAvailability();
+  const activeGoal = useMemo(() => projects.find((project) => project.id === goalId) ?? null, [projects, goalId]);
+  const currentGoalYear = new Date().getFullYear();
+  const yearPlan = useMemo(() => yearSummary({ goals: projects, habitDayKeys: Object.keys(habitCompletionCounts) }), [projects, habitCompletionCounts]);
+  const habitWeek = useMemo(() => {
+    const doneDays = new Set(Object.keys(habitCompletionCounts).filter((key) => (habitCompletionCounts[key] ?? 0) > 0).map((key) => key.split(":").pop() ?? "").filter(Boolean));
+    return lastSevenDays(doneDays);
+  }, [habitCompletionCounts]);
   const habitCountsRef = useRef<Record<string, number>>({});
   const [habitDay, setHabitDay] = useState(() => habitDayStamp());
   const [ideas, setIdeas] = useState<Idea[]>([]);
@@ -2431,6 +2452,62 @@ export function OmniLifeCenter() {
     }).catch(() => setToast(t("أُضيفت العادة، لكن تعذر جدولة بعض التذكيرات. تحقق من إذن الإشعارات.", "Habit added, but some reminders could not be scheduled. Check notification permission.")));
   };
 
+  // هدف جديد أو تعديل هدف: نفس المخزن بتاع المشاريع، وبيفضل مربوط بالخطوات والعادات.
+  const mergeGoalSteps = (existing: Project["steps"], titles: string[], now: number) => {
+    const byTitle = new Map(existing.map((step) => [step.title.trim(), step]));
+    return titles.map((title, index) => byTitle.get(title.trim()) ?? { id: `step-${now}-${index}`, title: title.trim(), done: false });
+  };
+  const saveGoalDraft = (draft: GoalDraft) => {
+    const now = Date.now();
+    if (goalEditingId) {
+      updateProjects(projects.map((project) => project.id === goalEditingId ? { ...project, name: draft.name, outcome: draft.outcome || undefined, year: draft.year, habitIds: draft.habitIds, steps: mergeGoalSteps(project.steps, draft.steps, now), updatedAt: now } : project));
+      setToast(t("الهدف اتحدّث.", "Goal updated."));
+    } else {
+      const created = makeGoal({ name: draft.name, outcome: draft.outcome, year: draft.year, habitIds: draft.habitIds, steps: draft.steps });
+      if (created) {
+        updateProjects([created, ...projects]);
+        setGoalId(created.id);
+        setToast(t("الهدف اتضاف.", "Goal added."));
+      }
+    }
+    setGoalSheetOpen(false);
+    setGoalEditingId(null);
+    setGoalCoachMode(null);
+  };
+  const deleteGoal = (id: string) => {
+    const goal = projects.find((project) => project.id === id);
+    if (!goal) return;
+    Alert.alert(t("حذف الهدف؟", "Delete goal?"), t(`سيتم حذف «${goal.name}» وكل خطواته.`, `“${goal.name}” and its steps will be removed.`), [
+      { text: t("إلغاء", "Cancel"), style: "cancel" },
+      { text: t("حذف", "Delete"), style: "destructive", onPress: () => {
+        updateProjects(projects.filter((project) => project.id !== id));
+        setScreen("projects");
+        setGoalId(null);
+        setToast(t("الهدف اتحذف.", "Goal deleted."));
+      } },
+    ]);
+  };
+  /** عادات مقترحة من المساعد بتتحوّل لعادات حقيقية بنفس مسار العادة العادية. */
+  const createHabitsFromCoach = (list: { title: string; detail: string; daysPerWeek: number }[]) => {
+    const now = Date.now();
+    const created: string[] = [];
+    const fresh: Habit[] = [];
+    list.forEach((item, index) => {
+      const title = item.title.trim();
+      if (!title || habits.some((habit) => habit.title.trim() === title)) return;
+      const id = `habit-${now}-${index}`;
+      created.push(id);
+      const at = new Date();
+      at.setHours(9, 0, 0, 0);
+      fresh.push({ id, title, detail: item.detail || t("عادة بتخدم هدف", "Habit serving a goal"), category: t("عادة مخصصة", "Custom habit"), frequency: item.daysPerWeek >= 7 ? "daily" : "weekly", reminderTimes: [at.toISOString()], streak: 0, emergency: false, ifThenPlan: null, createdAt: new Date().toISOString() } as unknown as Habit);
+    });
+    if (fresh.length) {
+      setHabits((current) => [...fresh, ...current]);
+      setToast(t(`اتضافت ${fresh.length} عادة من المساعد.`, `${fresh.length} habits added from the helper.`));
+    }
+    return created;
+  };
+
   // عادات جاهزة: ضغطة واحدة تضيف العادة بنفس مسار العادة العادية (تذكير + مزامنة).
   const addHabitFromTemplate = (template: HabitTemplate) => {
     const already = habits.some((habit) => habit.title.trim() === template.title.trim());
@@ -3085,10 +3162,12 @@ export function OmniLifeCenter() {
       </View>
     )
     : screen === "fitness" ? <FitnessView t={t} state={fitness} onChange={updateFitness} />
-    : screen === "projects" ? <ProjectsView t={t} projects={projects} onChange={updateProjects} tasks={tasks.map((task) => ({ id: task.id, title: task.title, done: task.done, project: task.project }))} onOpenTasks={() => setScreen("tasks")} onAddTaskToProject={(projectName, title) => { const id = `task-${Date.now()}`; setTasks((current) => [{ id, title, detail: t("مهمة تابعة لمشروع", "Task inside a project"), energy: "medium", priority: "medium", done: false, reschedules: 0, project: projectName, createdAt: new Date().toISOString() }, ...current]); setToast(t("المهمة اتضافت جوه المشروع.", "Task added inside the project.")); }} />
+    : screen === "year" ? <YearView t={t} summary={yearPlan} onOpenGoal={(id) => { setGoalId(id); setScreen("goalDetail"); }} onOpenGoals={() => setScreen("projects")} />
+    : screen === "goalDetail" ? (activeGoal ? <GoalDetailView t={t} goal={activeGoal} habits={habits.map((habit) => ({ id: habit.id, title: habit.title }))} year={currentGoalYear} coachAvailable={goalCoachAvailability.available} onBack={() => setScreen("projects")} onToggleStep={(stepId) => updateProjects(projects.map((project) => project.id === activeGoal.id ? toggleProjectStep(project, stepId) : project))} onAddStep={(title) => updateProjects(projects.map((project) => project.id === activeGoal.id ? addProjectStep(project, title) : project))} onDelete={() => deleteGoal(activeGoal.id)} onEdit={() => { setGoalEditingId(activeGoal.id); setGoalCoachMode(null); setGoalSheetOpen(true); }} onOpenCoach={() => { setGoalEditingId(activeGoal.id); setGoalCoachMode("split_steps"); setGoalSheetOpen(true); }} /> : <GoalsView t={t} goals={projects} year={currentGoalYear} onOpenGoal={(id) => { setGoalId(id); setScreen("goalDetail"); }} onAddGoal={() => { setGoalEditingId(null); setGoalCoachMode(null); setGoalSheetOpen(true); }} />)
+    : screen === "projects" ? <GoalsView t={t} goals={projects} year={currentGoalYear} onOpenGoal={(id) => { setGoalId(id); setScreen("goalDetail"); }} onAddGoal={() => { setGoalEditingId(null); setGoalCoachMode(null); setGoalSheetOpen(true); }} />
     : screen === "health" ? <HealthView t={t} scope={snapshotScope} health={health} onHealthChange={updateHealth} fitness={fitness} onFitnessChange={updateFitness} onScheduleMedication={scheduleMedicationReminder} onScheduleAppointment={scheduleAppointmentReminder} onOpenWatchGuide={() => setScreen("connectWatch")} />
     : screen === "me" ? <MeHubView t={t} name={manualProfile?.fullName ?? user?.email ?? ""} counts={{ tasks: tasks.filter((task) => !task.done).length, habits: habits.length }} onOpen={(target) => setScreen(target)} onOpenSharing={() => setSharingOpen(true)} onOpenCalendarSync={() => setCalendarSyncOpen(true)} onOpenTrash={() => setTrashOpen(true)} trashCount={trash.length} exercisesVisible={exercisesVisible} onToggleExercises={toggleExercises} onOpenAutoCaptured={() => setAutoCapturedOpen(true)} autoCapturedCount={subs.filter((item) => item.source === "sms" || item.source === "notification").length} onOpenWeeklyReview={() => { console.log('[weekly-review] press'); setWeeklyVoiceOpen(true); }} onInviteFriend={() => { const message = isArabic ? "جرّب OMNI LIFE — تطبيق واحد للمهام والعادات والفلوس والصلاة. نزّله من هنا:\nhttps://github.com/Mo1saudi/omni-life-updates/releases/latest/download/OMNI-LIFE.apk" : "Try OMNI LIFE — one app for tasks, habits, money and prayer. Download it here:\nhttps://github.com/Mo1saudi/omni-life-updates/releases/latest/download/OMNI-LIFE.apk"; void Share.share({ message }).catch(() => undefined); }} onExportTasksHabits={() => { void exportTasksHabitsCsv(tasks.map((task) => ({ id: task.id, title: task.title, done: task.done, priority: task.priority, scheduledAt: task.scheduledAt ?? null, timeSpentSeconds: task.timeSpentSeconds, project: task.project })), habits.map((habit) => ({ id: habit.id, title: habit.title, streak: habit.streak, frequency: habit.frequency }))).then((name) => setToast(t(`جاهز: ${name}`, `Ready: ${name}`))).catch(() => setToast(t("التصدير ما كملش.", "The export did not finish."))); }} />
-    : screen === "habits" ? <HabitsView t={t} isArabic={isArabic} section={habitSection} setSection={setHabitSection} habits={habits} habitCounts={habitCompletionCounts} habitNotesFor={(id) => notesForHabit(habitNotes, id, 1)} onAddHabitNote={(id) => { setNoteHabitId(id); setNoteDraft(""); }} completionCounts={todayHabitCounts} isPremium={hasPlanningPremium} wheel={wheel} setWheel={setWheel} average={wheelAverage} zenRunning={zenRunning} zenSeconds={zenSeconds} onToggleZen={() => setZenRunning((running) => !running)} onResetZen={() => { setZenRunning(false); setZenSeconds(25 * 60); }} onComplete={completeHabit} onEmergency={(id) => setHabits((current) => current.map((habit) => habit.id === id ? { ...habit, emergency: !habit.emergency } : habit))} onDelete={confirmHabitDeletion} onAdd={() => setPlannerMode("habit")} onOpenTemplates={() => setTemplatesOpen(true)} />
+    : screen === "habits" ? <HabitsView t={t} isArabic={isArabic} week={habitWeek} todayDone={completedHabitIds.length} todayTotal={habits.length} section={habitSection} setSection={setHabitSection} habits={habits} habitCounts={habitCompletionCounts} habitNotesFor={(id) => notesForHabit(habitNotes, id, 1)} onAddHabitNote={(id) => { setNoteHabitId(id); setNoteDraft(""); }} completionCounts={todayHabitCounts} isPremium={hasPlanningPremium} wheel={wheel} setWheel={setWheel} average={wheelAverage} zenRunning={zenRunning} zenSeconds={zenSeconds} onToggleZen={() => setZenRunning((running) => !running)} onResetZen={() => { setZenRunning(false); setZenSeconds(25 * 60); }} onComplete={completeHabit} onEmergency={(id) => setHabits((current) => current.map((habit) => habit.id === id ? { ...habit, emergency: !habit.emergency } : habit))} onDelete={confirmHabitDeletion} onAdd={() => setPlannerMode("habit")} onOpenTemplates={() => setTemplatesOpen(true)} />
     : screen === "finance" ? <><FinanceSectionNav t={t} onOpenWealth={() => setScreen("wealth")} onOpenAsk={() => setScreen("askMoney")} onOpenReport={() => setScreen("monthlyReport")} onOpenInstallments={() => setInstallmentsOpen(true)} onOpenMonthCompare={() => setMonthCompareOpen(true)} /><FinanceView t={t} tab="cashflow" setTab={() => undefined} pendingCard={<PendingBankNotificationsCard t={t} money={(amount: number) => t(`\u2066${amount.toLocaleString("ar-EG-u-nu-latn")}\u2069 ج.م`, `${amount.toLocaleString("en-US")} EGP`)} onResolve={resolveBankNotification} />} subs={subs} ideas={ideas} contacts={contacts} onOpenIdeas={() => setScreen("ideas")} onOpenRelationships={() => setScreen("relationships")} onImportContact={() => { void handleImportContact(); }} importingContact={isImportingContact} onToggleWaste={(id) => setSubs((current) => current.map((sub) => sub.id === id ? { ...sub, wasteful: !sub.wasteful } : sub))} onDelete={confirmRecurringFinanceDeletion} onAddRecurring={openRecurringFinanceEditor} onEditRecurring={editRecurringFinance} onToggleRecurringReminder={toggleRecurringFinanceReminder} onConvert={(idea) => { setTasks((current) => [{ id: `task-${Date.now()}`, title: idea.title, detail: idea.detail, energy: "medium", priority: "high", done: false, reschedules: 0 }, ...current]); setIdeas((current) => current.map((item) => item.id === idea.id ? { ...item, archived: true } : item)); setToast(t("تحولت الفكرة إلى مهمة في قائمة العمل.", "Idea converted to a task.")); }} onArchive={(id) => setIdeas((current) => current.map((idea) => idea.id === id ? { ...idea, archived: true } : idea))} onAdd={openDailyExpenseComposer} smsTracker={{ enabled: smsTrackerEnabled, dailyLimit: smsDailyLimit, scanning: isSmsScanRunning, onToggle: toggleBankSmsTracker, onDailyLimitChange: setSmsDailyLimit, onScan: () => { void importBankSmsTransactions(); }, summary: smsScanSummary }} /></>
     : screen === "ideas" ? <FinanceView t={t} tab="ideas" setTab={() => undefined} subs={subs} ideas={ideas} contacts={contacts} onOpenIdeas={() => undefined} onOpenRelationships={() => setScreen("relationships")} onImportContact={() => { void handleImportContact(); }} importingContact={isImportingContact} onToggleWaste={(id) => setSubs((current) => current.map((sub) => sub.id === id ? { ...sub, wasteful: !sub.wasteful } : sub))} onDelete={confirmRecurringFinanceDeletion} onAddRecurring={openRecurringFinanceEditor} onConvert={(idea) => { setTasks((current) => [{ id: `task-${Date.now()}`, title: idea.title, detail: idea.detail, energy: "medium", priority: "high", done: false, reschedules: 0 }, ...current]); setIdeas((current) => current.map((item) => item.id === idea.id ? { ...item, archived: true } : item)); setToast(t("تحولت الفكرة إلى مهمة في قائمة العمل.", "Idea converted to a task.")); }} onArchive={(id) => setIdeas((current) => current.map((idea) => idea.id === id ? { ...idea, archived: true } : idea))} onAdd={() => setComposer("idea")} />
     : screen === "relationships" ? <FinanceView t={t} tab="contacts" setTab={() => undefined} subs={subs} ideas={ideas} contacts={contacts} selectedContactId={selectedContactId} onSelectContact={selectSavedContact} onDeleteContact={confirmContactDeletion} onOpenContactReminder={(id) => setContactReminderEditorId(id)} onToggleContactReminder={(id, enabled) => { void toggleContactRelationshipReminder(id, enabled); }} onOpenIdeas={() => setScreen("ideas")} onOpenRelationships={() => undefined} onImportContact={() => { void handleImportContact(); }} importingContact={isImportingContact} onToggleWaste={(id) => setSubs((current) => current.map((sub) => sub.id === id ? { ...sub, wasteful: !sub.wasteful } : sub))} onDelete={confirmRecurringFinanceDeletion} onAddRecurring={openRecurringFinanceEditor} onConvert={(idea) => { setTasks((current) => [{ id: `task-${Date.now()}`, title: idea.title, detail: idea.detail, energy: "medium", priority: "high", done: false, reschedules: 0 }, ...current]); setIdeas((current) => current.map((item) => item.id === idea.id ? { ...item, archived: true } : item)); setToast(t("تحولت الفكرة إلى مهمة في قائمة العمل.", "Idea converted to a task.")); }} onArchive={(id) => setIdeas((current) => current.map((idea) => idea.id === id ? { ...idea, archived: true } : idea))} onAdd={() => setComposer("contact")} />
@@ -3131,6 +3210,7 @@ export function OmniLifeCenter() {
   const navItems: { key: Exclude<Screen, "notifications" | "admin" | "tunnel">; label: string; icon: any }[] = [
     { key: "dashboard", label: t("اليوم", "Today"), icon: "dashboard" },
     ...(showsReligiousFeatures(religionChoice) ? [{ key: "prayer" as const, label: t("العبادة", "Worship"), icon: "mosque" as const }] : []),
+    { key: "year", label: t("السنة", "Year"), icon: "event-note" },
     { key: "projects", label: t("المشاريع", "Projects"), icon: "workspaces" },
     { key: "finance", label: t("الفلوس", "Money"), icon: "account-balance-wallet" },
     { key: "health", label: t("الصحة", "Health"), icon: "favorite" },
@@ -3299,6 +3379,18 @@ export function OmniLifeCenter() {
         <EveningBrainDumpModal visible={brainDumpVisible} isArabic={isArabic} onClose={() => setBrainDumpVisible(false)} onSave={saveBrainDump} />
         <HintsTour visible={hintsOpen} isArabic={isArabic} onDone={closeHints} />
         <EnergyImpactFeedback visible={energyFeedbackTaskId !== null} isArabic={isArabic} onSelect={recordEnergyImpact} onDismiss={() => setEnergyFeedbackTaskId(null)} />
+        <GoalEditorSheet
+          visible={goalSheetOpen}
+          t={t}
+          goal={goalEditingId ? projects.find((project) => project.id === goalEditingId) ?? null : null}
+          habits={habits.map((habit) => ({ id: habit.id, title: habit.title }))}
+          year={currentGoalYear}
+          coachAvailable={goalCoachAvailability.available}
+          autoCoach={goalCoachMode}
+          onClose={() => { setGoalSheetOpen(false); setGoalEditingId(null); setGoalCoachMode(null); }}
+          onSave={saveGoalDraft}
+          onCreateHabits={createHabitsFromCoach}
+        />
         <ZeroGuiltRecoveryModal visible={recoveryTaskId !== null || recoveryHabitId !== null} isArabic={isArabic} taskTitle={tasks.find((task) => task.id === recoveryTaskId)?.title ?? habits.find((habit) => habit.id === recoveryHabitId)?.title ?? ""} onRecover={applyFlexibleRecovery} onDismiss={() => { markRecoveryHandled(recoveryTaskId ?? recoveryHabitId); setRecoveryTaskId(null); setRecoveryHabitId(null); }} />
         {toast ? <View style={[styles.toast, isSmallPhone && compactShellStyles.toast]}><Icon name="check-circle" size={17} color={palette.emerald} /><Text style={styles.toastText}>{toast}</Text></View> : null}
 
@@ -3573,12 +3665,12 @@ function CalendarTodayCard({ calendar, t }: { calendar: { status: CalendarAccess
   </View>;
 }
 
-function HabitsView({ t, isArabic, section, setSection, habits, habitCounts, habitNotesFor, onAddHabitNote, completionCounts, isPremium, wheel, setWheel, average, zenRunning, zenSeconds, onToggleZen, onResetZen, onComplete, onEmergency, onDelete, onAdd, onOpenTemplates }: { t: (ar: string, en: string) => string; isArabic: boolean; section: "streaks" | "wheel" | "zen"; setSection: (section: "streaks" | "wheel" | "zen") => void; habits: Habit[]; habitCounts: Record<string, number>; habitNotesFor: (id: string) => HabitNote[]; onAddHabitNote: (id: string) => void; completionCounts: Record<string, number>; isPremium: boolean; wheel: Record<string, number>; setWheel: (value: Record<string, number>) => void; average: number; zenRunning: boolean; zenSeconds: number; onToggleZen: () => void; onResetZen: () => void; onComplete: (id: string) => void; onEmergency: (id: string) => void; onDelete: (id: string) => void; onAdd: () => void; onOpenTemplates: () => void }) {
+function HabitsView({ t, isArabic, week, todayDone, todayTotal, section, setSection, habits, habitCounts, habitNotesFor, onAddHabitNote, completionCounts, isPremium, wheel, setWheel, average, zenRunning, zenSeconds, onToggleZen, onResetZen, onComplete, onEmergency, onDelete, onAdd, onOpenTemplates }: { t: (ar: string, en: string) => string; isArabic: boolean; week: { label: string; key: string; done: boolean; today: boolean }[]; todayDone: number; todayTotal: number; section: "streaks" | "wheel" | "zen"; setSection: (section: "streaks" | "wheel" | "zen") => void; habits: Habit[]; habitCounts: Record<string, number>; habitNotesFor: (id: string) => HabitNote[]; onAddHabitNote: (id: string) => void; completionCounts: Record<string, number>; isPremium: boolean; wheel: Record<string, number>; setWheel: (value: Record<string, number>) => void; average: number; zenRunning: boolean; zenSeconds: number; onToggleZen: () => void; onResetZen: () => void; onComplete: (id: string) => void; onEmergency: (id: string) => void; onDelete: (id: string) => void; onAdd: () => void; onOpenTemplates: () => void }) {
   const labels = { streaks: t("السلاسل", "Streaks"), wheel: t("عجلة الحياة", "Life wheel"), zen: t("وضع Zen", "Zen mode") };
   const time = `${String(Math.floor(zenSeconds / 60)).padStart(2, "0")}:${String(zenSeconds % 60).padStart(2, "0")}`;
   if (section === "wheel") return <FlatList data={Object.entries(wheel)} keyExtractor={([key]) => key} contentContainerStyle={styles.listContent} ListHeaderComponent={<><ScreenTitle title={t("عجلة الحياة المتوازنة", "Wheel of life")} subtitle={t("اضبط البوصلة عبر ستة أبعاد أساسية.", "Tune the compass across six essential dimensions.")} /><View style={styles.wheelHero}><View><Text style={styles.cardHeading}>{t("مؤشر التوازن الشامل", "Whole-life balance")}</Text><Text style={styles.cardCaption}>{t("التقييم المحلي لمعادلة أيامك.", "A local check-in for your days.")}</Text></View><View style={styles.wheelScore}><Text style={styles.scoreNumber}>{average}%</Text></View></View></>} renderItem={({ item: [key, value] }) => <View style={styles.wheelRow}><View style={styles.wheelLabelRow}><Text style={styles.taskTitle}>{key}</Text><Text style={[styles.wheelValue, { color: palette.cyan }]}>{value}/100</Text></View><View style={styles.wheelControl}><Pressable onPress={() => setWheel({ ...wheel, [key]: Math.max(0, value - 5) })} hitSlop={8} accessibilityRole="button" accessibilityLabel={t(`تقليل ${key}`, `Decrease ${key}`)} style={styles.wheelButton}><Icon name="remove" size={17} color={palette.muted} /></Pressable><View style={{ flex: 1 }}><ProgressBar value={value} color={palette.cyan} /></View><Pressable onPress={() => setWheel({ ...wheel, [key]: Math.min(100, value + 5) })} hitSlop={8} accessibilityRole="button" accessibilityLabel={t(`زيادة ${key}`, `Increase ${key}`)} style={styles.wheelButton}><Icon name="add" size={17} color={palette.cyan} /></Pressable></View></View>} ListFooterComponent={<><HabitSectionTabs labels={labels} section={section} setSection={setSection} /><QuickSummary t={t} stats={[{ label: t("عادات نشطة", "active"), value: `${habits.length}`, color: palette.cyan }, { label: t("أطول سلسلة", "best streak"), value: `${Math.max(0, ...habits.map((habit) => habit.streak))}`, color: palette.amber }, { label: t("أيام طوارئ", "passes"), value: `${habits.filter((habit) => habit.emergency).length}`, color: palette.purple }]} actions={[{ label: t("عادة جديدة", "New habit"), icon: "add-circle-outline", onPress: onAdd }, { label: t("جلسة تركيز", "Focus session"), icon: "self-improvement", onPress: () => setSection("zen") }]} /></>} />;
   if (section === "zen") return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scrollContent}><HabitSectionTabs labels={labels} section={section} setSection={setSection} /><View style={styles.zenCard}><Tag label={t("مساحة بلا مقاطعات", "Distraction-free space")} color={palette.purple} /><Text style={[styles.screenTitle, { textAlign: "center", marginTop: 14 }]}>{t("جلسة تركيز عميق", "Deep focus session")}</Text><Text style={[styles.cardCaption, { textAlign: "center" }]}>{t("اختر مهمة واحدة واترك الباقي لوقت لاحق.", "Choose one task and release the rest for later.")}</Text><View style={[styles.zenRing, zenRunning && { borderColor: palette.cyan }]}><Text style={[styles.zenTime, zenRunning && { color: palette.cyan }]}>{time}</Text><Text style={styles.cardCaption}>{zenRunning ? t("جلسة نشطة", "Session active") : t("جاهز للانطلاق", "Ready when you are")}</Text></View><View style={styles.zenActions}><ActionButton label={zenRunning ? t("إيقاف مؤقت", "Pause") : t("بدء 25 دقيقة", "Start 25 min")} icon={zenRunning ? "pause" : "play-arrow"} onPress={onToggleZen} tone={zenRunning ? "coral" : "cyan"} /><Pressable onPress={onResetZen} style={({ pressed }) => [styles.zenReset, pressed && styles.pressed]}><Icon name="restart-alt" size={20} color={palette.muted} /></Pressable></View><Text style={styles.ambientText}>{t("الصوت المحيط: أمطار خفيفة", "Ambient: light rain")}</Text></View></ScrollView>;
-  return <FlatList data={habits} keyExtractor={(item) => item.id} contentContainerStyle={styles.listContent} ListHeaderComponent={<><ScreenTitle title={t("العادات وسلاسل الالتزام", "Habits & streaks")} subtitle={t("يوم الطوارئ يحمي سلسلتك عند الحاجة.", "Emergency Pass protects a streak when needed.")} action={<Pressable onPress={onAdd} accessibilityRole="button" accessibilityLabel={t("أضف عادة", "Add a habit")} style={({ pressed }) => [styles.fab, pressed && styles.pressed]}><Icon name="add" size={23} color={palette.canvas} /></Pressable>} /><Pressable onPress={onOpenTemplates} accessibilityRole="button" accessibilityLabel={t("عادات جاهزة", "Ready-made habits")} style={({ pressed }) => [{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 46, borderRadius: 13, borderWidth: 1, borderColor: "rgba(45,212,191,0.4)", backgroundColor: "rgba(45,212,191,0.12)", marginBottom: 8 }, pressed && styles.pressed]}><Icon name="auto-awesome" size={17} color={palette.cyan} /><Text style={{ color: palette.cyan, fontSize: 12, fontWeight: "900" }}>{t("عادات جاهزة — ضغطة واحدة", "Ready-made habits — one tap")}</Text></Pressable><HabitSectionTabs labels={labels} section={section} setSection={setSection} />{section === "streaks" ? <HabitPsychologyCard t={t} isArabic={isArabic} habits={habits} onComplete={onComplete} /> : null}{section === "streaks" ? <HabitHeatmapCard isArabic={isArabic} habits={habits.map((habit) => ({ id: habit.id, title: habit.title, reminderTimes: habit.reminderTimes }))} counts={habitCounts} isPremium={isPremium} /> : null}</>} renderItem={({ item }) => { const target = habitDailyTarget(item.reminderTimes, isPremium); const completed = completionCounts[item.id] ?? 0; const recurrence = item.frequency === "daily" ? t("يومي", "Daily") : item.frequency === "weekly" ? t("أسبوعي", "Weekly") : item.frequency === "monthly" ? t("شهري", "Monthly") : t("سنوي", "Yearly"); return <View style={styles.habitCard}><View style={styles.habitHead}><View style={{ flex: 1 }}><Text style={styles.taskTitle}>{item.title}</Text><Text style={styles.taskDetail}>{item.detail}</Text><Text style={[styles.taskDetail, { color: palette.cyan }]}>{recurrence} · {completed}/{target} {t("اليوم", "today")}</Text>{habitNotesFor(item.id)[0] ? <Text style={[styles.taskDetail, { color: palette.purple }]} numberOfLines={1}>📝 {habitNotesFor(item.id)[0].text}</Text> : null}</View><View style={styles.streakPill}><Icon name="local-fire-department" size={17} color={palette.amber} /><Text style={styles.streakText}>{item.streak} {t("يومًا", "days")}</Text></View></View><View style={styles.habitDotsRow}><View style={styles.habitDots}>{Array.from({ length: 7 }).map((_, index) => <View key={index} style={[styles.habitDot, index < Math.min(7, Math.max(completed, item.streak)) && styles.habitDotFilled]} />)}</View><View style={styles.habitTrack}><View style={[styles.habitFill, { width: `${Math.round((Math.min(7, item.streak) / 7) * 100)}%` }]} /></View></View><View style={styles.habitActions}><Pressable onPress={() => onEmergency(item.id)} accessibilityRole="button" accessibilityLabel={t("يوم طوارئ", "Emergency pass")} accessibilityState={{ selected: item.emergency }} style={({ pressed }) => [styles.passButton, item.emergency && styles.passButtonActive, pressed && styles.pressed]}><Icon name="shield" size={16} color={item.emergency ? palette.purple : palette.muted} /><Text style={[styles.passText, item.emergency && { color: palette.purple }]}>{item.emergency ? t("يوم طوارئ مُفعّل", "Pass active") : t("تفعيل يوم طوارئ", "Use emergency pass")}</Text></Pressable><Pressable onPress={() => onAddHabitNote(item.id)} accessibilityRole="button" accessibilityLabel={t("ملاحظة على العادة", "Note on the habit")} style={({ pressed }) => [styles.passButton, pressed && styles.pressed]}><Icon name="edit-note" size={16} color={palette.purple} /><Text style={[styles.passText, { color: palette.purple }]}>{t("ملاحظة", "Note")}</Text></Pressable><ActionButton label={completed >= target ? t("اكتملت", "Complete") : t("تسجيل مرة", "Log once")} icon="check" tone="emerald" compact onPress={() => onComplete(item.id)} /><Pressable onPress={() => onDelete(item.id)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("حذف العادة", "Delete habit")} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name="delete-outline" size={18} color={palette.coral} /></Pressable></View></View>; }} ListEmptyComponent={<View style={styles.emptyState}><Icon name="local-fire-department" size={40} color={palette.muted} /><Text style={styles.emptyTitle}>{t("لا توجد عادات بعد", "No habits yet")}</Text><Text style={styles.cardCaption}>{t("ابدأ بعادة واحدة صغيرة تكملها كل يوم.", "Start with one small habit you can finish daily.")}</Text><ActionButton label={t("أضف عادة", "Add a habit")} icon="add-circle-outline" tone="cyan" compact onPress={onAdd} /></View>}ListFooterComponent={<QuickSummary t={t} stats={[{ label: t("عادات نشطة", "active"), value: `${habits.length}`, color: palette.cyan }, { label: t("أطول سلسلة", "best streak"), value: `${Math.max(0, ...habits.map((habit) => habit.streak))}`, color: palette.amber }, { label: t("أيام طوارئ", "passes"), value: `${habits.filter((habit) => habit.emergency).length}`, color: palette.purple }]} actions={[{ label: t("عادة جديدة", "New habit"), icon: "add-circle-outline", onPress: onAdd }, { label: t("جلسة تركيز", "Focus session"), icon: "self-improvement", onPress: () => setSection("zen") }]} />} />;
+  return <FlatList data={habits} keyExtractor={(item) => item.id} contentContainerStyle={styles.listContent} ListHeaderComponent={<><ScreenTitle title={t("العادات وسلاسل الالتزام", "Habits & streaks")} subtitle={t("يوم الطوارئ يحمي سلسلتك عند الحاجة.", "Emergency Pass protects a streak when needed.")} action={<Pressable onPress={onAdd} accessibilityRole="button" accessibilityLabel={t("أضف عادة", "Add a habit")} style={({ pressed }) => [styles.fab, pressed && styles.pressed]}><Icon name="add" size={23} color={palette.canvas} /></Pressable>} /><HabitTodayHero t={t} week={week} done={todayDone} total={todayTotal} /><Pressable onPress={onOpenTemplates} accessibilityRole="button" accessibilityLabel={t("عادات جاهزة", "Ready-made habits")} style={({ pressed }) => [{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 46, borderRadius: 13, borderWidth: 1, borderColor: "rgba(45,212,191,0.4)", backgroundColor: "rgba(45,212,191,0.12)", marginBottom: 8 }, pressed && styles.pressed]}><Icon name="auto-awesome" size={17} color={palette.cyan} /><Text style={{ color: palette.cyan, fontSize: 12, fontWeight: "900" }}>{t("عادات جاهزة — ضغطة واحدة", "Ready-made habits — one tap")}</Text></Pressable><HabitSectionTabs labels={labels} section={section} setSection={setSection} />{section === "streaks" ? <HabitPsychologyCard t={t} isArabic={isArabic} habits={habits} onComplete={onComplete} /> : null}{section === "streaks" ? <HabitHeatmapCard isArabic={isArabic} habits={habits.map((habit) => ({ id: habit.id, title: habit.title, reminderTimes: habit.reminderTimes }))} counts={habitCounts} isPremium={isPremium} /> : null}</>} renderItem={({ item }) => { const target = habitDailyTarget(item.reminderTimes, isPremium); const completed = completionCounts[item.id] ?? 0; const recurrence = item.frequency === "daily" ? t("يومي", "Daily") : item.frequency === "weekly" ? t("أسبوعي", "Weekly") : item.frequency === "monthly" ? t("شهري", "Monthly") : t("سنوي", "Yearly"); return <View style={styles.habitCard}><View style={styles.habitHead}><Pressable onPress={() => onComplete(item.id)} accessibilityRole="button" accessibilityLabel={t("تسجيل العادة", "Log the habit")} hitSlop={6}><View style={[yearStyles.tick, completed >= target && yearStyles.tickDone]}>{completed >= target ? <Icon name="check" size={15} color={palette.canvas} /> : null}</View></Pressable><View style={{ flex: 1 }}><Text style={styles.taskTitle}>{item.title}</Text><Text style={styles.taskDetail}>{item.detail}</Text><Text style={[styles.taskDetail, { color: palette.cyan }]}>{recurrence} · {completed}/{target} {t("اليوم", "today")}</Text>{habitNotesFor(item.id)[0] ? <Text style={[styles.taskDetail, { color: palette.purple }]} numberOfLines={1}>📝 {habitNotesFor(item.id)[0].text}</Text> : null}</View><View style={{ alignItems: "center", minWidth: 54 }}><Text style={yearStyles.streakNumber}>{item.streak}</Text><Text style={yearStyles.streakCaption}>{t("يوم متواصل", "day streak")}</Text></View></View><View style={styles.habitDotsRow}><View style={styles.habitDots}>{Array.from({ length: 7 }).map((_, index) => <View key={index} style={[styles.habitDot, index < Math.min(7, Math.max(completed, item.streak)) && styles.habitDotFilled]} />)}</View><View style={styles.habitTrack}><View style={[styles.habitFill, { width: `${Math.round((Math.min(7, item.streak) / 7) * 100)}%` }]} /></View></View><View style={styles.habitActions}><Pressable onPress={() => onEmergency(item.id)} accessibilityRole="button" accessibilityLabel={t("يوم طوارئ", "Emergency pass")} accessibilityState={{ selected: item.emergency }} style={({ pressed }) => [styles.passButton, item.emergency && styles.passButtonActive, pressed && styles.pressed]}><Icon name="shield" size={16} color={item.emergency ? palette.purple : palette.muted} /><Text style={[styles.passText, item.emergency && { color: palette.purple }]}>{item.emergency ? t("يوم طوارئ مُفعّل", "Pass active") : t("تفعيل يوم طوارئ", "Use emergency pass")}</Text></Pressable><Pressable onPress={() => onAddHabitNote(item.id)} accessibilityRole="button" accessibilityLabel={t("ملاحظة على العادة", "Note on the habit")} style={({ pressed }) => [styles.passButton, pressed && styles.pressed]}><Icon name="edit-note" size={16} color={palette.purple} /><Text style={[styles.passText, { color: palette.purple }]}>{t("ملاحظة", "Note")}</Text></Pressable><ActionButton label={completed >= target ? t("اكتملت", "Complete") : t("تسجيل مرة", "Log once")} icon="check" tone="emerald" compact onPress={() => onComplete(item.id)} /><Pressable onPress={() => onDelete(item.id)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("حذف العادة", "Delete habit")} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name="delete-outline" size={18} color={palette.coral} /></Pressable></View></View>; }} ListEmptyComponent={<View style={styles.emptyState}><Icon name="local-fire-department" size={40} color={palette.muted} /><Text style={styles.emptyTitle}>{t("لا توجد عادات بعد", "No habits yet")}</Text><Text style={styles.cardCaption}>{t("ابدأ بعادة واحدة صغيرة تكملها كل يوم.", "Start with one small habit you can finish daily.")}</Text><ActionButton label={t("أضف عادة", "Add a habit")} icon="add-circle-outline" tone="cyan" compact onPress={onAdd} /></View>}ListFooterComponent={<QuickSummary t={t} stats={[{ label: t("عادات نشطة", "active"), value: `${habits.length}`, color: palette.cyan }, { label: t("أطول سلسلة", "best streak"), value: `${Math.max(0, ...habits.map((habit) => habit.streak))}`, color: palette.amber }, { label: t("أيام طوارئ", "passes"), value: `${habits.filter((habit) => habit.emergency).length}`, color: palette.purple }]} actions={[{ label: t("عادة جديدة", "New habit"), icon: "add-circle-outline", onPress: onAdd }, { label: t("جلسة تركيز", "Focus session"), icon: "self-improvement", onPress: () => setSection("zen") }]} />} />;
 }
 
 function HabitSectionTabs({ labels, section, setSection }: { labels: Record<"streaks" | "wheel" | "zen", string>; section: "streaks" | "wheel" | "zen"; setSection: (section: "streaks" | "wheel" | "zen") => void }) {
@@ -4112,4 +4204,47 @@ const backupStyles = StyleSheet.create({
   historyRow: { flexDirection: "row", alignItems: "center", gap: 10, padding: 9, borderRadius: 8 },
   selected: { backgroundColor: "#153448" },
   historyDate: { color: palette.ink, fontSize: 14 },
+});
+
+/** هيرو شاشة العادات: النهاردة كام من كام، وشريط الأسبوع. */
+function HabitTodayHero({ t, week, done, total }: { t: (ar: string, en: string) => string; week: { label: string; key: string; done: boolean; today: boolean }[]; done: number; total: number }) {
+  const percent = total === 0 ? 0 : Math.round((done / total) * 100);
+  return (
+    <View style={yearStyles.hero}>
+      <View style={yearStyles.heroTop}>
+        <View style={{ flex: 1 }}>
+          <Text style={yearStyles.heroLabel}>{t("النهاردة", "Today")}</Text>
+          <Text style={yearStyles.heroValue}>{done} <Text style={yearStyles.heroValueSub}>{t(`من ${total}`, `of ${total}`)}</Text></Text>
+          <Text style={yearStyles.heroHint}>{done >= total && total > 0 ? t("خلصت عادات النهاردة كلها.", "All of today's habits are done.") : t(`فاضل ${Math.max(0, total - done)} تكمل يومك.`, `${Math.max(0, total - done)} left to finish your day.`)}</Text>
+        </View>
+        <ProgressRing percent={percent} size={64} />
+      </View>
+      <View style={yearStyles.week}>
+        {week.map((day) => (
+          <View key={day.key} style={{ flex: 1, alignItems: "center" }}>
+            <Text style={yearStyles.weekLabel}>{day.label}</Text>
+            <View style={[yearStyles.weekCell, day.done && yearStyles.weekCellDone, day.today && yearStyles.weekCellToday]} />
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const yearStyles = StyleSheet.create({
+  hero: { backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(45,212,191,0.32)", borderRadius: 20, padding: 13, marginBottom: 10 },
+  heroTop: { flexDirection: "row", alignItems: "center", gap: 10 },
+  heroLabel: { fontSize: 10.5, fontWeight: "700", color: palette.muted },
+  heroValue: { fontSize: 26, fontWeight: "900", color: palette.ink, marginTop: 1 },
+  heroValueSub: { fontSize: 14, fontWeight: "900", color: palette.muted },
+  heroHint: { fontSize: 10, fontWeight: "700", color: palette.muted, marginTop: 2 },
+  week: { flexDirection: "row", gap: 6, marginTop: 11 },
+  weekLabel: { fontSize: 9, fontWeight: "700", color: palette.muted, marginBottom: 5 },
+  weekCell: { width: "100%", height: 22, borderRadius: 8, backgroundColor: "#12283D" },
+  weekCellDone: { backgroundColor: "rgba(45,212,191,0.85)" },
+  weekCellToday: { borderWidth: 1.6, borderColor: palette.amber },
+  tick: { width: 30, height: 30, borderRadius: 15, borderWidth: 1.8, borderColor: "#2A4A66", alignItems: "center", justifyContent: "center", marginTop: 2 },
+  tickDone: { backgroundColor: palette.cyan, borderColor: palette.cyan },
+  streakNumber: { fontSize: 17, fontWeight: "900", color: palette.amber },
+  streakCaption: { fontSize: 8.5, fontWeight: "700", color: palette.muted },
 });

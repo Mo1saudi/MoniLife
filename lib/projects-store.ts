@@ -13,6 +13,13 @@ export type Project = {
   steps: ProjectStep[];
   createdAt: number;
   updatedAt: number;
+  /** السنة اللي الهدف مربوط بيها. null أو مش موجود = هدف مفتوح من غير سنة. */
+  year?: number | null;
+  /** النتيجة النهائية اللي الهدف بيوصلها بكلام المستخدم. */
+  outcome?: string;
+  /** العادات اللي بتخدم الهدف (معرّفات عادات موجودة). */
+  habitIds?: string[];
+  completedAt?: number;
 };
 
 const KEY = "omni.projects.v1";
@@ -47,6 +54,28 @@ export function makeProject(name: string, now = Date.now()): Project | null {
   const clean = name.trim();
   if (!clean) return null;
   return { id: `project-${now}`, name: clean, status: "active", steps: [], createdAt: now, updatedAt: now };
+}
+
+/** هدف جديد: نفس المشروع، بس ممكن يكون مربوط بسنة ونتيجة نهائية وعادات بتخدمه. */
+export function makeGoal(input: { name: string; outcome?: string; year?: number | null; habitIds?: string[]; steps?: string[] }, now = Date.now()): Project | null {
+  const base = makeProject(input.name, now);
+  if (!base) return null;
+  return {
+    ...base,
+    year: input.year ?? null,
+    outcome: input.outcome?.trim() || undefined,
+    habitIds: input.habitIds?.filter(Boolean) ?? [],
+    steps: (input.steps ?? []).map((title, index) => ({ id: `step-${now}-${index}`, title: title.trim(), done: false })).filter((step) => step.title.length > 0),
+  };
+}
+
+/** الهدف مربوط بسنة معيّنة؟ (الهدف المفتوح مالوش سنة). */
+export function isYearGoal(project: Project, year: number): boolean {
+  return project.year === year;
+}
+
+export function goalKind(project: Project, year: number): "year" | "open" {
+  return isYearGoal(project, year) ? "year" : "open";
 }
 
 export function toggleStep(project: Project, stepId: string, now = Date.now()): Project {
