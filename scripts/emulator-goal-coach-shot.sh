@@ -41,6 +41,14 @@ dump() {
   adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || true
 }
 
+dismiss_dialogs() {
+  dump
+  if grep -q "Allow" /tmp/ui.xml 2>/dev/null; then
+    tap_text "Allow" || true
+    sleep 2
+  fi
+}
+
 tap_text() {
   local label="$1"
   dump
@@ -68,18 +76,23 @@ adb install -r "$APK" >/dev/null 2>&1 || adb install "$APK" >/dev/null 2>&1 || t
 adb shell settings put global window_animation_scale 0.0 || true
 adb shell settings put global transition_animation_scale 0.0 || true
 adb shell settings put global animator_duration_scale 0.0 || true
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+adb shell appops set "$PKG" POST_NOTIFICATION allow >/dev/null 2>&1 || true
 adb shell am force-stop "$PKG" || true
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
 sleep 25
 shot 00-launch
 
 # الجولة التعريفية بتقفل التابات: نعدّيها لو ظهرت.
-for i in 1 2 3 4 5 6; do
+dismiss_dialogs
+for i in 1 2 3 4 5 6 7 8; do
+  dismiss_dialogs
   if tap_text "تخطي الجولة"; then sleep 2; continue; fi
   if tap_text "تخطي"; then sleep 2; continue; fi
   break
 done
 
+dismiss_dialogs
 wait_text "الأهداف" 10 || true
 sleep 2
 shot 01-goals
