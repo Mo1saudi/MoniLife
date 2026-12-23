@@ -1,11 +1,11 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useMemo, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 
 import { OmniText as Text } from "@/components/omni-text";
 import { D } from "@/lib/design-tokens";
-import { ADHKAR_PERIODS, adhkarProgress, adhkarStorageKey, buildAdhkarList, suggestedAdhkarPeriod, type AdhkarPeriod } from "@/lib/adhkar";
+import { ADHKAR_FAVOURITES_KEY, ADHKAR_PERIODS, adhkarDailyWird, adhkarProgress, adhkarStorageKey, allAdhkar, buildAdhkarList, searchAdhkar, suggestedAdhkarPeriod, type AdhkarPeriod } from "@/lib/adhkar";
 
 const palette = { card: D.panelAlt, panel: D.panel, border: D.border, ink: D.ink, muted: D.muted, accent: D.accent, gold: D.gold, canvas: D.bgDeep };
 
@@ -15,43 +15,73 @@ const palette = { card: D.panelAlt, panel: D.panel, border: D.border, ink: D.ink
 export function AdhkarView({ visible, isArabic, onClose }: { visible: boolean; isArabic: boolean; onClose: () => void }) {
   const t = (ar: string, en: string) => (isArabic ? ar : en);
   const [period, setPeriod] = useState<AdhkarPeriod>(() => suggestedAdhkarPeriod(new Date()));
-  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [countsByKey, setCountsByKey] = useState<Record<string, Record<string, number>>>({});
+  const [favourites, setFavourites] = useState<string[]>([]);
+  const [query, setQuery] = useState("");
+  const [favouritesOnly, setFavouritesOnly] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
-  const items = useMemo(() => buildAdhkarList(period), [period]);
+  const counts = countsByKey[period] ?? {};
   const key = useMemo(() => adhkarStorageKey(period, new Date()), [period]);
+  const searching = query.trim().length > 0 || favouritesOnly;
+  const items = useMemo(() => {
+    if (favouritesOnly) return allAdhkar().filter((item) => favourites.includes(item.id));
+    if (query.trim()) return searchAdhkar(query);
+    return buildAdhkarList(period);
+  }, [favourites, favouritesOnly, period, query]);
+  const wird = useMemo(() => adhkarDailyWird(countsByKey), [countsByKey]);
 
   useEffect(() => {
     if (!visible) return;
     let alive = true;
     setLoaded(false);
-    void AsyncStorage.getItem(key)
-      .then((raw) => {
-        if (!alive) return;
+    void (async () => {
+      const keys = ADHKAR_PERIODS.map((entry) => adhkarStorageKey(entry.key, new Date()));
+      const [raws, favRaw] = await Promise.all([Promise.all(keys.map((item) => AsyncStorage.getItem(item))), AsyncStorage.getItem(ADHKAR_FAVOURITES_KEY)]);
+      if (!alive) return;
+      const next: Record<string, Record<string, number>> = {};
+      ADHKAR_PERIODS.forEach((entry, index) => {
         try {
-          const parsed = raw ? (JSON.parse(raw) as Record<string, number>) : {};
-          setCounts(parsed && typeof parsed === "object" ? parsed : {});
+          const parsed = raws[index] ? (JSON.parse(raws[index] as string) as Record<string, number>) : {};
+          next[entry.key] = parsed && typeof parsed === "object" ? parsed : {};
         } catch {
-          setCounts({});
+          next[entry.key] = {};
         }
-        setLoaded(true);
-      })
-      .catch(() => setLoaded(true));
+      });
+      setCountsByKey(next);
+      try {
+        const parsedFav = favRaw ? (JSON.parse(favRaw) as string[]) : [];
+        setFavourites(Array.isArray(parsedFav) ? parsedFav.filter((item) => typeof item === "string") : []);
+      } catch {
+        setFavourites([]);
+      }
+      setLoaded(true);
+    })();
     return () => {
       alive = false;
     };
   }, [key, visible]);
 
   const bump = (id: string, max: number) => {
-    setCounts((current) => {
-      const next = { ...current, [id]: Math.min(max, (current[id] ?? 0) + 1) };
-      void AsyncStorage.setItem(key, JSON.stringify(next)).catch(() => undefined);
+    setCountsByKey((current) => {
+      const forPeriod = current[period] ?? {};
+      const nextPeriod = { ...forPeriod, [id]: Math.min(max, (forPeriod[id] ?? 0) + 1) };
+      const next = { ...current, [period]: nextPeriod };
+      void AsyncStorage.setItem(key, JSON.stringify(nextPeriod)).catch(() => undefined);
+      return next;
+    });
+  };
+
+  const toggleFavourite = (id: string) => {
+    setFavourites((current) => {
+      const next = current.includes(id) ? current.filter((item) => item !== id) : [id, ...current];
+      void AsyncStorage.setItem(ADHKAR_FAVOURITES_KEY, JSON.stringify(next)).catch(() => undefined);
       return next;
     });
   };
 
   const reset = () => {
-    setCounts({});
+    setCountsByKey((current) => ({ ...current, [period]: {} }));
     void AsyncStorage.setItem(key, JSON.stringify({})).catch(() => undefined);
   };
 
@@ -65,7 +95,12 @@ export function AdhkarView({ visible, isArabic, onClose }: { visible: boolean; i
             <View style={styles.icon}><MaterialIcons name="auto-stories" size={20} color={palette.accent} /></View>
             <View style={{ flex: 1 }}>
               <Text style={styles.title}>{t("الأذكار", "Adhkar")}</Text>
-              <Text style={styles.subtitle}>{t(`${progress.done} من ${progress.total} خلصت`, `${progress.done} of ${progress.total} done`)}</Text>
+              <Text style={styles.subtitle}>
+                {t(
+                  `${progress.done} من ${progress.total} خلصت · ورد النهاردة ${wird.done} من ${wird.total}`,
+                  `${progress.done} of ${progress.total} done · today's wird ${wird.done} of ${wird.total}`,
+                )}
+              </Text>
             </View>
             <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t("إغلاق", "Close")} style={styles.close}>
               <MaterialIcons name="close" size={20} color={palette.muted} />
@@ -89,8 +124,31 @@ export function AdhkarView({ visible, isArabic, onClose }: { visible: boolean; i
             <View style={[styles.progressFill, { width: `${Math.round(progress.ratio * 100)}%` }]} />
           </View>
 
-          <ScrollView style={{ maxHeight: 470 }} contentContainerStyle={{ gap: 10, paddingBottom: 6 }} showsVerticalScrollIndicator={false}>
+          <View style={{ flexDirection: "row-reverse", gap: 8, alignItems: "center" }}>
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder={t("دوّر على ذكر", "Search adhkar")}
+              placeholderTextColor={palette.muted}
+              style={styles.search}
+            />
+            <Pressable
+              onPress={() => setFavouritesOnly((current) => !current)}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: favouritesOnly }}
+              style={[styles.favToggle, favouritesOnly && styles.favToggleOn]}
+            >
+              <MaterialIcons name={favouritesOnly ? "star" : "star-border"} size={17} color={favouritesOnly ? palette.gold : palette.muted} />
+            </Pressable>
+          </View>
+
+          <ScrollView style={{ maxHeight: 430 }} contentContainerStyle={{ gap: 10, paddingBottom: 6 }} showsVerticalScrollIndicator={false}>
             {!loaded ? <Text style={styles.muted}>{t("بيتحمّل…", "Loading…")}</Text> : null}
+            {loaded && items.length === 0 ? (
+              <Text style={styles.muted}>
+                {favouritesOnly ? t("مفيش أذكار في المفضلة لسه — دوس النجمة على أي ذكر.", "No favourites yet — tap the star on any dhikr.") : t("مفيش نتيجة للبحث.", "Nothing matches that search.")}
+              </Text>
+            ) : null}
             {items.map((item) => {
               const count = counts[item.id] ?? 0;
               const done = count >= item.count;
@@ -107,7 +165,12 @@ export function AdhkarView({ visible, isArabic, onClose }: { visible: boolean; i
                     <View style={[styles.counter, done && styles.counterDone]}>
                       <Text style={[styles.counterText, done && styles.counterTextDone]}>{count}/{item.count}</Text>
                     </View>
-                    {done ? <MaterialIcons name="check-circle" size={17} color={palette.accent} /> : null}
+                    <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 8 }}>
+                      {done ? <MaterialIcons name="check-circle" size={17} color={palette.accent} /> : null}
+                      <Pressable onPress={() => toggleFavourite(item.id)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("مفضلة", "Favourite")}>
+                        <MaterialIcons name={favourites.includes(item.id) ? "star" : "star-border"} size={17} color={favourites.includes(item.id) ? palette.gold : palette.muted} />
+                      </Pressable>
+                    </View>
                   </View>
                   <Text style={styles.text}>{item.text}</Text>
                   {item.virtue ? <Text style={styles.virtue}>{item.virtue}</Text> : null}
@@ -151,6 +214,9 @@ const styles = StyleSheet.create({
   text: { color: palette.ink, fontSize: 14, lineHeight: 26, textAlign: "right" },
   virtue: { color: palette.gold, fontSize: 10, lineHeight: 18, textAlign: "right" },
   muted: { color: palette.muted, fontSize: 12, textAlign: "right" },
+  search: { flex: 1, color: palette.ink, fontSize: 12, textAlign: "right", borderWidth: 1, borderColor: palette.border, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: palette.panel },
+  favToggle: { width: 38, height: 36, borderRadius: 12, borderWidth: 1, borderColor: palette.border, alignItems: "center", justifyContent: "center" },
+  favToggleOn: { borderColor: palette.gold, backgroundColor: "rgba(242,193,78,0.12)" },
   reset: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 8 },
   resetText: { color: palette.muted, fontSize: 12, fontWeight: "800" },
 });

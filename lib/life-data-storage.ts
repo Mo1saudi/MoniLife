@@ -15,6 +15,8 @@ export type OmniLifeDataSnapshot = {
   habitCompletionCounts: Record<string, number>;
   dailyEnergy: string;
   dailyMood: string;
+  /** إجابات أسئلة تعريف المساعد — بتتزامن مع الحساب عشان تفضل على أي جهاز. */
+  assistantProfile?: Record<string, string>;
 };
 
 export function omniLifeDataStorageKey(scope: string) {
@@ -42,6 +44,10 @@ export function parseOmniLifeDataSnapshot(raw: string | null): OmniLifeDataSnaps
       habitCompletionCounts: parsed.habitCompletionCounts && typeof parsed.habitCompletionCounts === "object" ? parsed.habitCompletionCounts : {},
       dailyEnergy: typeof parsed.dailyEnergy === "string" ? parsed.dailyEnergy : "high",
       dailyMood: typeof parsed.dailyMood === "string" ? parsed.dailyMood : "good",
+      assistantProfile:
+        parsed.assistantProfile && typeof parsed.assistantProfile === "object" && !Array.isArray(parsed.assistantProfile)
+          ? Object.fromEntries(Object.entries(parsed.assistantProfile).filter(([, value]) => typeof value === "string")) as Record<string, string>
+          : undefined,
     };
   } catch {
     return null;

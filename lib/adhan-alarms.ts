@@ -84,7 +84,7 @@ export async function scheduleAdhanFromSettings(scope: string, now: Date = new D
     const status = await readAdhanStatus();
     return { scheduled: false, count: 0, status };
   }
-  const plan = buildAdhanPlan(settings, place, now);
+  const plan = buildAdhanPlan(settings, place, now).filter((entry) => !settings.mutedPrayers.includes(entry.key));
   const ok = await scheduleAdhanAlarms(plan, settings.adhanId, settings.adhanSound === "short" ? "short" : "full");
   await schedulePreAdhanReminders(plan, settings.reminderMinutesBefore, isArabic).catch(() => 0);
   const status = await readAdhanStatus();

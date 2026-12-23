@@ -6,11 +6,12 @@ import { OmniText as Text } from "@/components/omni-text";
 
 import { findPrayerPlace, PRAYER_PLACES, resolveDevicePlace, type ResolvedPlace } from "@/lib/prayer-location";
 import { loadPrayerLog, prayerLoggable, togglePrayerLogged } from "@/lib/prayer-log";
-import { ADHAN_SOUNDS, loadPrayerSettings, savePrayerSettings, type AdhanSound, type PrayerSettings } from "@/lib/prayer-settings";
+import { ADHAN_PRAYERS, ADHAN_SOUNDS, loadPrayerSettings, savePrayerSettings, type AdhanSound, type PrayerSettings } from "@/lib/prayer-settings";
 import { syncPrayerWidgetFromSettings } from "@/lib/prayer-widget";
 import { adhanNeedsDownload, adhanPlaybackSource, BUNDLED_ADHAN_ID } from "@/lib/adhan-library";
 import { adhanLocalSource, downloadAdhan } from "@/lib/adhan-downloads";
 import { QiblaCompass } from "@/components/qibla-compass";
+import { clockLabel, nightTimes } from "@/lib/night-times";
 import { arabicDigits, cityOffsetMinutes, egyptOffsetMinutes, ltrNumber, computePrayerTimes, formatClock, formatCountdown, formatCountdownWords, hijriDate, nextPrayer, PRAYER_LABELS, PRAYER_METHODS, qiblaBearing, type PrayerKey } from "@/lib/prayer-times";
 import { D } from "@/lib/design-tokens";
 
@@ -169,6 +170,30 @@ export function PrayerView({ isArabic, scope, onOpenMushaf, onOpenAdhanLibrary, 
           })}
         </View>
 
+        {/* أوقات الليل الإضافية: منتصف الليل الشرعي وبداية الثلث الأخير */}
+        {(() => {
+          const night = nightTimes(times?.times.maghrib ?? null, times?.times.fajr ?? null);
+          if (!night.midnight || !night.lastThird) return null;
+          return (
+            <View style={styles.list}>
+              <View style={styles.row}>
+                <Text style={styles.rowTime}>{clockLabel(night.midnight, isArabic)}</Text>
+                <View style={styles.rowStart}>
+                  <View style={styles.checkSpacer} />
+                  <Text style={styles.rowName}>{t("منتصف الليل", "Islamic midnight")}</Text>
+                </View>
+              </View>
+              <View style={styles.row}>
+                <Text style={styles.rowTime}>{clockLabel(night.lastThird, isArabic)}</Text>
+                <View style={styles.rowStart}>
+                  <View style={styles.checkSpacer} />
+                  <Text style={styles.rowName}>{t("بداية الثلث الأخير", "Last third begins")}</Text>
+                </View>
+              </View>
+            </View>
+          );
+        })()}
+
         {place && egyptOffsetMinutes(now) !== -now.getTimezoneOffset() ? (
           <Text style={[styles.tzNote, { textAlign: isArabic ? "right" : "left" }]}>{t(`المواقيت بتوقيت ${place.labelAr}`, `Times are in ${place.labelEn} time`)}</Text>
         ) : null}
@@ -187,6 +212,33 @@ export function PrayerView({ isArabic, scope, onOpenMushaf, onOpenAdhanLibrary, 
           <Text style={styles.panelTitle}>{t("صوت الأذان", "Adhan sound")}</Text>
           <View style={styles.panelValue}><Text style={styles.valueText}>{isArabic ? ADHAN_SOUNDS.find((item) => item.id === (settings?.adhanSound ?? "full"))?.ar : ADHAN_SOUNDS.find((item) => item.id === (settings?.adhanSound ?? "full"))?.en}</Text><MaterialIcons name="expand-more" size={16} color={colors.muted} /></View>
         </Pressable>
+
+        {/* كتم الأذان لكل صلاة لوحدها */}
+        <View style={styles.panel}>
+          <Text style={styles.panelTitle}>{t("كتم الأذان لكل صلاة", "Mute the adhan per prayer")}</Text>
+          <View style={{ flexDirection: "row-reverse", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+            {ADHAN_PRAYERS.map((prayer) => {
+              const muted = (settings?.mutedPrayers ?? []).includes(prayer);
+              const label = isArabic ? PRAYER_LABELS[prayer].ar : PRAYER_LABELS[prayer].en;
+              return (
+                <Pressable
+                  key={prayer}
+                  onPress={() => {
+                    const current = settings?.mutedPrayers ?? [];
+                    const next = muted ? current.filter((item) => item !== prayer) : [...current, prayer];
+                    updateSettings({ mutedPrayers: next });
+                  }}
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: muted }}
+                  style={[styles.muteChip, { borderColor: muted ? colors.gold : colors.border, backgroundColor: muted ? "rgba(242,193,78,0.12)" : "transparent" }]}
+                >
+                  <MaterialIcons name={muted ? "notifications-off" : "notifications-active"} size={13} color={muted ? colors.gold : colors.muted} />
+                  <Text style={[styles.muteChipText, { color: muted ? colors.gold : colors.muted }]}>{label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
 
         {onOpenMushaf ? (
           <Pressable onPress={onOpenMushaf} style={({ pressed }) => [styles.panel, styles.panelRow, pressed && styles.pressed]}>
@@ -275,6 +327,8 @@ export function PrayerView({ isArabic, scope, onOpenMushaf, onOpenAdhanLibrary, 
 }
 
 const styles = StyleSheet.create({
+  muteChip: { flexDirection: "row-reverse", alignItems: "center", gap: 5, borderRadius: 999, borderWidth: 1, paddingHorizontal: 11, paddingVertical: 7 },
+  muteChipText: { fontSize: 12, fontWeight: "800" },
   screen: { flex: 1, backgroundColor: colors.canvas },
   content: { padding: 18, paddingBottom: 110, gap: 12 },
   head: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between" },

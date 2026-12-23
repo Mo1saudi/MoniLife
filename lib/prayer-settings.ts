@@ -1,6 +1,9 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import { DEFAULT_PRAYER_METHOD_ID } from "@/lib/prayer-times";
+import { DEFAULT_PRAYER_METHOD_ID, type PrayerKey } from "@/lib/prayer-times";
+
+/** الصلوات الخمس اللي ليها أذان — الشروق مش صلاة. */
+export const ADHAN_PRAYERS: PrayerKey[] = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
 
 export type AdhanSound = "full" | "short" | "silent";
 
@@ -24,6 +27,8 @@ export type PrayerSettings = {
   madhhab: Madhhab;
   /** الصوت المختار من مكتبة الأذان (مضمّن في التطبيق). */
   adhanId: string;
+  /** صلوات مكتوم أذانها لوحدها، من غير ما تقفل الصوت كله. */
+  mutedPrayers: PrayerKey[];
 };
 
 export const DEFAULT_PRAYER_SETTINGS: PrayerSettings = {
@@ -36,6 +41,7 @@ export const DEFAULT_PRAYER_SETTINGS: PrayerSettings = {
   madhhab: "shafi",
   /** الصوت المضمّن، عشان أول تشغيل من غير إنترنت يبقى فيه أذان مسموع. */
   adhanId: "haram",
+  mutedPrayers: [],
 };
 
 export const ADHAN_SOUNDS: ReadonlyArray<{ id: AdhanSound; ar: string; en: string }> = [
@@ -62,6 +68,7 @@ export function normalizePrayerSettings(raw: unknown): PrayerSettings {
     hijriAdjustmentDays: Number.isFinite(Number(value.hijriAdjustmentDays)) && Math.abs(Number(value.hijriAdjustmentDays)) <= 2 ? Math.round(Number(value.hijriAdjustmentDays)) : 0,
     madhhab: value.madhhab === "hanafi" ? "hanafi" : "shafi",
     adhanId: typeof value.adhanId === "string" && value.adhanId ? value.adhanId : DEFAULT_PRAYER_SETTINGS.adhanId,
+    mutedPrayers: Array.isArray(value.mutedPrayers) ? ADHAN_PRAYERS.filter((key) => (value.mutedPrayers ?? []).includes(key)) : [],
   };
 }
 

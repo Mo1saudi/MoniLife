@@ -100,7 +100,7 @@ function fitFontSize(segments: Array<{ line: AyahLine; starts: boolean }>, width
   const usableHeight = Math.max(220, height - 6);
   const chars = segments.reduce((sum, item) => sum + item.line.text.length + 6, 0);
   const bands = segments.filter((item, index) => item.starts && index > 0).length;
-  for (let size = 27; size >= 14; size -= 1) {
+  for (let size = 40; size >= 14; size -= 1) {
     const perLine = Math.max(8, Math.floor(usableWidth / (size * 0.46)));
     const rows = Math.ceil(chars / perLine) + bands * 1.9 + 1;
     if (rows * size * 2.15 <= usableHeight) return size;
@@ -114,6 +114,10 @@ type Props = {
   isArabic?: boolean;
   /** الآية اللي بتتقرا دلوقتي. */
   playing?: { surah: number; ayah: number } | null;
+  /** الآية اللي وقف عندها القارئ، عشان تتعلم على الورقة لما يرجع يكمل. */
+  stopAt?: { surah: number; ayah: number } | null;
+  /** تكبير/تصغير خط المصحف اللي المستخدم اختاره، 0.8 لحد 1.5. */
+  fontScale?: number;
   savedPage?: boolean;
   onAyahPress?: (line: AyahLine) => void;
 };
@@ -122,7 +126,7 @@ type Props = {
  * صفحة المصحف كنص: نفس تقسيم الـ٦٠٤ صفحة، وكل آية عنصر لوحده ينفع تدوس عليه،
  * عشان كده التظليل وقت السماع والتعليم شغالين — وده اللي الصورة المطبوعة مش بتسمح بيه.
  */
-export function MushafTextPage({ page, theme, isArabic = true, playing, savedPage = false, onAyahPress }: Props) {
+export function MushafTextPage({ page, theme, isArabic = true, playing, stopAt, fontScale = 1, savedPage = false, onAyahPress }: Props) {
   const t = useCallback((ar: string, en: string) => (isArabic ? ar : en), [isArabic]);
   const palette = MUSHAF_PALETTE[theme];
   const lines = useMemo(() => ayahLinesForPage(page), [page]);
@@ -137,7 +141,7 @@ export function MushafTextPage({ page, theme, isArabic = true, playing, savedPag
     });
   }, [lines]);
 
-  const size = useMemo(() => fitFontSize(segments, box.width, box.height), [segments, box]);
+  const size = useMemo(() => Math.max(12, Math.round(fitFontSize(segments, box.width, box.height) * fontScale)), [segments, box, fontScale]);
   const surahNames = useMemo(() => {
     const names: string[] = [];
     lines.forEach((line) => {
@@ -175,6 +179,7 @@ export function MushafTextPage({ page, theme, isArabic = true, playing, savedPag
             >
               {segments.map(({ line, starts }, index) => {
                 const isPlaying = playing?.surah === line.surah && playing?.ayah === line.ayah;
+                const isStop = stopAt?.surah === line.surah && stopAt?.ayah === line.ayah;
                 return (
                   <Text key={`${line.surah}:${line.ayah}`}>
                     {starts && index > 0 ? (
@@ -185,10 +190,21 @@ export function MushafTextPage({ page, theme, isArabic = true, playing, savedPag
                     ) : null}
                     <Text
                       onPress={() => onAyahPress?.(line)}
-                      style={isPlaying ? { backgroundColor: palette.highlight } : undefined}
+                      style={
+                        isPlaying
+                          ? { backgroundColor: palette.highlight }
+                          : isStop
+                            ? { textDecorationLine: "underline", textDecorationColor: palette.gold }
+                            : undefined
+                      }
                     >
                       {line.text}
                       <Text style={{ color: palette.gold }}>{` ${AYAH_MARK}${arabicNumber(line.ayah)} `}</Text>
+                      {isStop ? (
+                        <Text style={{ color: palette.gold, fontSize: Math.max(10, Math.round(size * 0.42)) }}>
+                          {` ﴿ ${t("وقفت هنا", "You stopped here")} ﴾ `}
+                        </Text>
+                      ) : null}
                     </Text>
                   </Text>
                 );

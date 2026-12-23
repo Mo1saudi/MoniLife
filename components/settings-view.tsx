@@ -36,6 +36,9 @@ type SettingsViewProps = {
   isArabic: boolean;
   religionLabel: string;
   onOpenReligion: () => void;
+  /** فتح أسئلة تعريف المستخدم لمساعد OMNI. */
+  onOpenAssistantProfile?: () => void;
+  assistantProfileSummary?: string;
   onOpenReports: () => void;
   hapticsEnabled: boolean;
   homeGuidanceEnabled: boolean;
@@ -113,11 +116,23 @@ type SettingsViewProps = {
 
 const colors = { canvas: D.bg, card: D.panelAlt, cyan: D.accent, emerald: D.accentSoft, warning: D.gold, ink: D.ink, muted: D.muted, border: D.border };
 
-export function SettingsView({ cloudSync, isArabic, textScale, onChangeTextScale, appLockEnabled, onToggleAppLock, focusMode, onToggleFocusMode, religionLabel, onOpenReligion, onOpenReports, hapticsEnabled, homeGuidanceEnabled, dailyBriefingEnabled, eveningClosureEnabled, eveningClosureAt, customNotificationSounds, sleepMode, pomodoroDurations, focusDndEnabled, backgroundReliability, t, onToggleLanguage, onToggleHaptics, onToggleHomeGuidance, onRestartHomeGuidance, onOpenHints, onToggleDailyBriefing, onToggleEveningClosure, onChangeEveningClosureAt, onOpenEveningClosure, onToggleCustomNotificationSounds, onToggleSleepMode, onChangeSleepModeStart, onChangeSleepModeEnd, onPreviewNotificationSound, onChangePomodoroDurations, onToggleFocusDnd, onRequestFocusDndAccess, onRefreshBackgroundReliability, onOpenExactAlarmSettings, onOpenBatteryOptimizationSettings, onOpenNotifications, onOpenAdminDashboard, isAuthenticated, isAdmin, adminEmail, onSignIn, adminSummary, onLogout, adminBusy, adminTasks, adminHabits, auditEntries, onAdminTaskAction, onAdminHabitAction, onAdminBulkAction, campaigns, campaignBusy, onCreateCampaign, inAppAds, inAppAdsBusy, onCreateInAppAd, onSetInAppAdActive, informationContent, onOpenInformationPage, onOpenContact, accountEmail, accountHasPassword, lastBackupAt, onBackupNow, backupBusy, onExportReport, reportBusy, onDeleteAccount, onExportData, onSaveInformationContent }: SettingsViewProps) {
+export function SettingsView({ cloudSync, isArabic, textScale, onChangeTextScale, appLockEnabled, onToggleAppLock, focusMode, onToggleFocusMode, religionLabel, onOpenReligion, onOpenAssistantProfile, assistantProfileSummary, onOpenReports, hapticsEnabled, homeGuidanceEnabled, dailyBriefingEnabled, eveningClosureEnabled, eveningClosureAt, customNotificationSounds, sleepMode, pomodoroDurations, focusDndEnabled, backgroundReliability, t, onToggleLanguage, onToggleHaptics, onToggleHomeGuidance, onRestartHomeGuidance, onOpenHints, onToggleDailyBriefing, onToggleEveningClosure, onChangeEveningClosureAt, onOpenEveningClosure, onToggleCustomNotificationSounds, onToggleSleepMode, onChangeSleepModeStart, onChangeSleepModeEnd, onPreviewNotificationSound, onChangePomodoroDurations, onToggleFocusDnd, onRequestFocusDndAccess, onRefreshBackgroundReliability, onOpenExactAlarmSettings, onOpenBatteryOptimizationSettings, onOpenNotifications, onOpenAdminDashboard, isAuthenticated, isAdmin, adminEmail, onSignIn, adminSummary, onLogout, adminBusy, adminTasks, adminHabits, auditEntries, onAdminTaskAction, onAdminHabitAction, onAdminBulkAction, campaigns, campaignBusy, onCreateCampaign, inAppAds, inAppAdsBusy, onCreateInAppAd, onSetInAppAdActive, informationContent, onOpenInformationPage, onOpenContact, accountEmail, accountHasPassword, lastBackupAt, onBackupNow, backupBusy, onExportReport, reportBusy, onDeleteAccount, onExportData, onSaveInformationContent }: SettingsViewProps) {
   return <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
     <View style={styles.hero}><View style={styles.heroIcon}><MaterialIcons name="settings" size={23} color={colors.cyan} /></View><View style={{ flex: 1 }}><Text style={styles.title}>{t("إعدادات OMNI LIFE", "OMNI LIFE settings")}</Text><Text style={styles.subtitle}>{t("خصص الإيقاع والتنبيهات وتجربة OMNI LIFE.", "Personalize your rhythm, alerts, and OMNI LIFE experience.")}</Text></View></View>
 
     <SectionTitle label={t("التجربة", "Experience")} />
+    {onOpenAssistantProfile ? (
+      <SettingsRow
+        icon="auto-awesome"
+        title={t("أسئلة المساعد", "Assistant profile")}
+        description={assistantProfileSummary || t("5 أسئلة قصيرة بتخلّي اقتراحات المساعد على مقاسك.", "Five short questions that make assistant suggestions fit you.")}
+        action={
+          <Pressable onPress={onOpenAssistantProfile} style={styles.openButton}>
+            <MaterialIcons name="arrow-back" size={17} color={colors.cyan} />
+          </Pressable>
+        }
+      />
+    ) : null}
     <SettingsRow icon="diversity-3" title={t("الديانة", "Religion")} description={t(`${religionLabel} — بتحدد إذا كانت مواقيت الصلاة والويدجت والقرآن ظاهرة لك.`, `${religionLabel} — decides whether prayer times, the widget, and the Quran appear for you.`)} action={<Pressable onPress={onOpenReligion} style={styles.openButton}><MaterialIcons name="arrow-back" size={17} color={colors.cyan} /></Pressable>} />
     <SettingsRow icon="center-focus-strong" title={t("وضع مركّز", "Focus mode")} description={t("يشيل كروت جانبية من شاشة اليوم (الدوا، التمرين، المشاريع، تلميح اليوم) ويسيب الأساسي.", "Hides secondary cards on Today (medication, workout, projects, daily tip).")} action={<Switch value={focusMode} onValueChange={onToggleFocusMode} trackColor={{ false: D.border, true: "rgba(45,212,191,0.55)" }} thumbColor={focusMode ? D.accent : D.muted} />} />
     <SettingsRow icon="format-size" title={t("حجم الخط", "Text size")} description={t("بيتطبق على كل شاشات التطبيق.", "Applies to every screen.")} action={<View style={{ flexDirection: "row-reverse", gap: 6 }}>{(["small", "normal", "large"] as TextScale[]).map((option) => <Pressable key={option} onPress={() => onChangeTextScale(option)} style={({ pressed }) => [styles.languageButton, textScale === option && styles.languageButtonOn, pressed && styles.pressed]}><Text style={styles.languageText}>{textScaleLabel(option, isArabic)}</Text></Pressable>)}</View>} />

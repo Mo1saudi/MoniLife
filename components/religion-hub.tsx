@@ -12,6 +12,7 @@ import { ADHAN_CATALOG } from "@/lib/adhan-library";
 import { findPrayerPlace, resolveDevicePlace, type ResolvedPlace } from "@/lib/prayer-location";
 import { FastingView } from "@/components/fasting-view";
 import { KhatmaView } from "@/components/khatma-view";
+import { TasbeehView } from "@/components/tasbeeh-view";
 import { ZakatView } from "@/components/zakat-view";
 import { muyassarFor } from "@/lib/tafsir-data";
 import { loadPrayerLog, prayerLoggable, togglePrayerLogged } from "@/lib/prayer-log";
@@ -129,7 +130,7 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
   const hijriLabel = isArabic ? hijri.textAr : hijri.text;
   const ayah = AYAHS[now.getDate() % AYAHS.length];
   const [tafsirOpen, setTafsirOpen] = useState(Boolean(openTafsir));
-  const [tool, setTool] = useState<null | "zakat" | "khatma" | "fasting">(null);
+  const [tool, setTool] = useState<null | "zakat" | "khatma" | "fasting" | "tasbeeh">(null);
   const loggedToday = ORDER;
   const doneCount = loggedToday.filter((key) => logged.includes(key)).length;
 
@@ -145,6 +146,7 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
     { id: "widget", title: t("الويدجت", "Widget"), note: t("شكل ودجت الشاشة الرئيسية", "How the home-screen widget looks"), icon: "widgets", color: C.emerald, onPress: onOpenWidget },
     { id: "zakat", title: t("حاسبة الزكاة", "Zakat calculator"), note: t("2.5٪ على صافي اللي معاك — بالسعر اللي تكتبه", "2.5% of your net wealth at the price you enter"), icon: "calculate", color: C.gold, onPress: () => setTool("zakat") },
     { id: "khatma", title: t("ختمة القرآن", "Quran khatma"), note: t("صفحات في اليوم · تقدمك · هتخلص امتى", "Pages per day, progress and finish date"), icon: "auto-stories", color: C.cyan, onPress: () => setTool("khatma") },
+    { id: "tasbeeh", title: t("المسبحة", "Tasbeeh"), note: t("33 حبة · 3 دورات · ورد يومي", "33 beads · 3 rounds · daily wird"), icon: "radio-button-checked", color: C.gold, onPress: () => setTool("tasbeeh") },
     { id: "fasting", title: t("متابعة الصيام", "Fasting"), note: t("رمضان · تطوّع · والقضاء اللي عليك", "Ramadan, voluntary and make-up days"), icon: "nightlight-round", color: C.purple, onPress: () => setTool("fasting") },
   ];
 
@@ -291,6 +293,7 @@ export function ReligionHub({ isArabic, scope, onOpenMushaf, onOpenAdhan, onOpen
 
       <ZakatView visible={tool === "zakat"} isArabic={isArabic} scope={scope} onClose={() => setTool(null)} />
       <KhatmaView visible={tool === "khatma"} isArabic={isArabic} scope={scope} onClose={() => setTool(null)} />
+      <TasbeehView visible={tool === "tasbeeh"} isArabic={isArabic} onClose={() => setTool(null)} />
       <FastingView visible={tool === "fasting"} isArabic={isArabic} scope={scope} onClose={() => setTool(null)} />
     </ScrollView>
   );

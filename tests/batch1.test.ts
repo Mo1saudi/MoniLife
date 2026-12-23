@@ -57,17 +57,18 @@ describe("fasting tracker", () => {
 });
 
 describe("khatma plan", () => {
-  it("needs 31 days at 20 pages a day", () => {
+  it("turns a 20-day khatma into 31 pages a day", () => {
     const plan = buildKhatmaPlan("2026-12-01", 20);
+    expect(plan.dailyPages).toBe(Math.ceil(TOTAL_QURAN_PAGES / 20));
     const progress = khatmaProgress(plan, 0, "2026-12-01");
-    expect(progress.daysNeeded).toBe(Math.ceil(TOTAL_QURAN_PAGES / 20));
+    expect(progress.daysLeft).toBe(20);
   });
 
   it("marks you ahead when you read more than the daily target", () => {
     const plan = buildKhatmaPlan("2026-12-01", 20);
     const progress = khatmaProgress(plan, 100, "2026-12-03");
-    expect(progress.targetToday).toBe(60);
-    expect(progress.delta).toBe(40);
+    expect(progress.targetToday).toBe(93);
+    expect(progress.delta).toBe(7);
     expect(progress.onTrack).toBe(true);
   });
 

@@ -113,3 +113,44 @@ export function adhkarProgress(items: AdhkarItem[], counts: Record<string, numbe
   const done = items.filter((item) => (counts[item.id] ?? 0) >= item.count).length;
   return { done, total: items.length, ratio: items.length ? done / items.length : 0 };
 }
+
+/* ---------------- البحث والمفضلة والورد اليومي ---------------- */
+
+/** كل الأذكار مع الفترة بتاعتها، للبحث والمفضلة. */
+export function allAdhkar(): Array<AdhkarItem & { period: AdhkarPeriod }> {
+  return ADHKAR_PERIODS.flatMap((entry) => buildAdhkarList(entry.key).map((item) => ({ ...item, period: entry.key })));
+}
+
+/** تطبيع عربي للبحث: نشيل التشكيل ونوحّد الألف والياء والتاء المربوطة. */
+export function normalizeArabic(value: string) {
+  return value
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+/** بحث في نص الذكر والفضل بتاعه. */
+export function searchAdhkar(query: string): Array<AdhkarItem & { period: AdhkarPeriod }> {
+  const needle = normalizeArabic(query);
+  if (!needle) return allAdhkar();
+  return allAdhkar().filter((item) => normalizeArabic(item.text).includes(needle) || normalizeArabic(item.virtue ?? "").includes(needle));
+}
+
+export const ADHKAR_FAVOURITES_KEY = "omni-life:adhkar:favourites:v1";
+
+/** الورد اليومي: كام ذكر خلص من كل أذكار اليوم (صباح + مساء + بعد الصلاة). */
+export function adhkarDailyWird(countsByKey: Record<string, Record<string, number>>) {
+  let done = 0;
+  let total = 0;
+  for (const entry of ADHKAR_PERIODS) {
+    const items = buildAdhkarList(entry.key);
+    const counts = countsByKey[entry.key] ?? {};
+    total += items.length;
+    done += items.filter((item) => (counts[item.id] ?? 0) >= item.count).length;
+  }
+  return { done, total, ratio: total ? done / total : 0 };
+}

@@ -35,6 +35,9 @@ const PAGE_KEY = "omni-life:mushaf:page";
 const SAVED_PAGES_KEY = "omni-life:mushaf:saved-pages";
 const SAVED_AYAHS_KEY = "omni-life:mushaf:saved-ayahs";
 const LAST_KEY = "omni-life:mushaf:last";
+const STOP_KEY = "omni-life:mushaf:stop";
+const FONT_KEY = "omni-life:mushaf:font-scale";
+const FONT_STEPS = [0.85, 1, 1.15, 1.3];
 const RECITER_KEY = "omni-life:mushaf:reciter";
 const LEGACY_STATE_KEY = "omni-life:mushaf:state";
 const PAPER = "#FBF6EC";
@@ -61,6 +64,8 @@ function relativeDay(at: number, isArabic: boolean) {
   return `${arabicNumber(then.getDate())}/${arabicNumber(then.getMonth() + 1)} · ${clock}`;
 }
 
+type MushafStop = { surah: number; ayah: number; page: number; at: number };
+
 type Props = {
   isArabic?: boolean;
   theme: MushafTheme;
@@ -86,6 +91,8 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
   const [cached, setCached] = useState(0);
   const [savedPages, setSavedPages] = useState<SavedPage[]>([]);
   const [savedAyahs, setSavedAyahs] = useState<SavedAyah[]>([]);
+  const [stop, setStop] = useState<MushafStop | null>(null);
+  const [fontScale, setFontScale] = useState(1);
   const [lastOpened, setLastOpened] = useState<{ page: number; at: number } | null>(null);
   const [sheetAyah, setSheetAyah] = useState<AyahLine | null>(null);
   const [tafsirAyah, setTafsirAyah] = useState<AyahLine | null>(null);
@@ -112,13 +119,15 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
   useEffect(() => {
     let alive = true;
     void (async () => {
-      const [pageRaw, pagesRaw, ayahsRaw, lastRaw, reciterRaw, legacyRaw] = await Promise.all([
+      const [pageRaw, pagesRaw, ayahsRaw, lastRaw, reciterRaw, legacyRaw, stopRaw, fontRaw] = await Promise.all([
         AsyncStorage.getItem(PAGE_KEY),
         AsyncStorage.getItem(SAVED_PAGES_KEY),
         AsyncStorage.getItem(SAVED_AYAHS_KEY),
         AsyncStorage.getItem(LAST_KEY),
         AsyncStorage.getItem(RECITER_KEY),
         AsyncStorage.getItem(LEGACY_STATE_KEY),
+        AsyncStorage.getItem(STOP_KEY),
+        AsyncStorage.getItem(FONT_KEY),
       ]);
       if (!alive) return;
       if (!initialPage) {
@@ -160,6 +169,14 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
         // مفيش آخر فتح.
       }
       if (reciterRaw && RECITERS.some((item) => item.id === reciterRaw)) setReciter(reciterRaw as ReciterId);
+      const parsedFont = Number(fontRaw);
+      if (Number.isFinite(parsedFont) && parsedFont >= 0.8 && parsedFont <= 1.5) setFontScale(parsedFont);
+      try {
+        const parsedStop = stopRaw ? (JSON.parse(stopRaw) as MushafStop) : null;
+        if (parsedStop && Number.isFinite(parsedStop.surah) && Number.isFinite(parsedStop.ayah)) setStop(parsedStop);
+      } catch {
+        // مفيش وقفة محفوظة.
+      }
       setReady(true);
       void cachedPageCount().then(setCached);
     })();
@@ -265,6 +282,13 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
     reciterEngine.stop();
   }, [reciterEngine]);
 
+  /* ---------------- علامة الوقوف ---------------- */
+  const markStop = useCallback((line: AyahLine, atPage: number) => {
+    const next: MushafStop = { surah: line.surah, ayah: line.ayah, page: atPage, at: Date.now() };
+    setStop((current) => (current && current.surah === next.surah && current.ayah === next.ayah ? null : next));
+    void AsyncStorage.setItem(STOP_KEY, JSON.stringify(next));
+  }, []);
+
   /* ---------------- الرسم ---------------- */
   const renderPage = useCallback(
     ({ item }: { item: number }) => {
@@ -276,6 +300,8 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
               theme={theme}
               isArabic={isArabic}
               playing={playing}
+              stopAt={stop ? { surah: stop.surah, ayah: stop.ayah } : null}
+              fontScale={fontScale}
               savedPage={savedPages.some((saved) => saved.page === item)}
               onAyahPress={setSheetAyah}
             />
@@ -315,6 +341,7 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
   );
 
   const sheetSaved = sheetAyah ? savedAyahKeys.has(`${sheetAyah.surah}:${sheetAyah.ayah}`) : false;
+  const sheetIsStop = sheetAyah && stop ? sheetAyah.surah === stop.surah && sheetAyah.ayah === stop.ayah : false;
   const filteredSurahs = useMemo(() => {
     const term = stripMarks(surahQuery.trim());
     if (!term) return QURAN_INDEX;
@@ -355,6 +382,20 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
           <Text style={[styles.pillText, { color: savedPage ? palette.gold : palette.muted }]}>{t("احفظ الصفحة", "Save page")}</Text>
         </Pressable>
         <Pressable
+          onPress={() => {
+            const index = FONT_STEPS.findIndex((step) => Math.abs(step - fontScale) < 0.001);
+            const next = FONT_STEPS[Math.min(FONT_STEPS.length - 1, Math.max(0, index + 1))];
+            setFontScale(next);
+            void AsyncStorage.setItem(FONT_KEY, String(next));
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={t("تكبير الخط", "Bigger text")}
+          style={[styles.pill, { borderColor: palette.border }]}
+        >
+          <MaterialIcons name="format-size" size={14} color={palette.muted} />
+          <Text style={[styles.pillText, { color: palette.muted }]}>{t(`الخط ${Math.round(fontScale * 100)}%`, `Text ${Math.round(fontScale * 100)}%`)}</Text>
+        </Pressable>
+        <Pressable
           onPress={() => setShowImage(true)}
           style={[styles.pill, { borderColor: showImage ? palette.accent : palette.border, backgroundColor: showImage ? "rgba(45,212,191,0.12)" : "transparent" }]}
         >
@@ -391,6 +432,23 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
           </Pressable>
         ) : null}
       </View>
+
+      {/* كمّل من حيث وقفت */}
+      {stop ? (
+        <Pressable
+          onPress={() => goTo(stop.page)}
+          style={[styles.stopChip, { backgroundColor: "rgba(242,193,78,0.12)", borderColor: palette.gold }]}
+        >
+          <MaterialIcons name="place" size={14} color={palette.gold} />
+          <Text style={{ color: palette.gold, fontSize: 12, fontWeight: "800", flex: 1, textAlign: "right" }} numberOfLines={1}>
+            {t(
+              `وقفت عند ${shortSurahName(surahMeta(stop.surah)?.name ?? String(stop.surah))} · آية ${arabicNumber(stop.ayah)}`,
+              `Stopped at ${surahMeta(stop.surah)?.name ?? stop.surah} · ayah ${stop.ayah}`,
+            )}
+          </Text>
+          <Text style={{ color: palette.gold, fontSize: 12, fontWeight: "800" }}>{t("كمّل", "Resume")}</Text>
+        </Pressable>
+      ) : null}
 
       <FlatList
         ref={listRef}
@@ -479,6 +537,16 @@ export function MushafPagesView({ isArabic = true, theme, onToggleTheme, initial
               >
                 <MaterialIcons name={sheetSaved ? "bookmark" : "bookmark-add"} size={18} color={palette.gold} />
                 <Text style={[styles.sheetActionText, { color: palette.panelInk }]}>{sheetSaved ? t("شيل العلامة", "Unsave") : t("علّم الآية", "Save ayah")}</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  if (sheetAyah) markStop(sheetAyah, page);
+                  setSheetAyah(null);
+                }}
+                style={[styles.sheetAction, { borderColor: palette.border, backgroundColor: sheetIsStop ? "rgba(242,193,78,0.14)" : "transparent" }]}
+              >
+                <MaterialIcons name="place" size={18} color={palette.gold} />
+                <Text style={[styles.sheetActionText, { color: palette.panelInk }]}>{sheetIsStop ? t("شيل الوقفة", "Clear stop") : t("وقفت هنا", "I stopped here")}</Text>
               </Pressable>
               <Pressable
                 onPress={() => {
@@ -814,6 +882,17 @@ const styles = StyleSheet.create({
   pillText: { fontSize: 12, fontWeight: "800" },
   metaRow: { flexDirection: "row-reverse", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 6 },
   iconButton: { width: 32, height: 32, borderRadius: 11, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  stopChip: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 8,
+    marginHorizontal: 14,
+    marginBottom: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
   pagePill: { flex: 1, borderRadius: 14, paddingVertical: 9, alignItems: "center" },
   pagePillText: { fontSize: 14, fontWeight: "700" },
   playerBar: { flexDirection: "row-reverse", alignItems: "center", gap: 10, marginHorizontal: 12, marginBottom: 8, borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8 },

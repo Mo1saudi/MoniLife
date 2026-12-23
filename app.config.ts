@@ -78,7 +78,8 @@ const config: ExpoConfig = {
     package: env.androidPackage,
     // Android compares this integer, not the display version. It must always increase for updates.
     versionCode: 10133,
-    googleServicesFile: "./google-services.json",
+    // الملف بيجي من GitHub Secrets في البناء الرسمي؛ لو مش موجود (بناء معاينة محلي) بنكمّل من غيره.
+    ...(require("fs").existsSync(require("path").join(__dirname, "google-services.json")) ? { googleServicesFile: "./google-services.json" } : {}),
     // READ_SMS is Android-only and requested only after the user enables the opt-in bank-SMS tracker.
     // Play distribution requires the applicable SMS Permissions Declaration and Data safety disclosure.
     permissions: ["POST_NOTIFICATIONS", "SCHEDULE_EXACT_ALARM", "RECEIVE_BOOT_COMPLETED", "WAKE_LOCK", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC", "READ_SMS", "RECORD_AUDIO", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "ACCESS_NOTIFICATION_POLICY", "REQUEST_INSTALL_PACKAGES",

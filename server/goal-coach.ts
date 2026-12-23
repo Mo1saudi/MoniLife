@@ -17,6 +17,10 @@ export type GoalCoachInput = {
   habits?: string[];
   year?: number | null;
   identity?: string | null;
+  /** بروفايل المستخدم من أسئلة التعريف، سطر واحد. */
+  profile?: string | null;
+  /** آخر الاقتراحات اللي اترشحت له، عشان ميتكررش. */
+  recent?: string[];
 };
 
 export type GoalCoachSuggestion =
@@ -35,6 +39,7 @@ const SYSTEM = [
   "شغلتك تساعد المستخدم يكتب هدفه صح، ويقسّمه خطوات صغيرة، ويختار عادات تخدم الهدف.",
   "قواعد: جمل قصيرة، فعل في الأول، من غير كلام تحفيزي فاضي، ومن غير أي حاجة دينية أو طبية أو مالية متخصصة.",
   "كل خطوة لازم تكون قابلة للتنفيذ في أسبوع واحد على الأكثر.",
+  "الاقتراح لازم يكون مبني على بروفايل المستخدم اللي هيوصلك، ومختلف عن أي اقتراح اترشح له قبل كده — لو رجع لك بنفس الطلب، غيّر الزاوية والتفاصيل مش الصياغة بس.",
   "الرد JSON صحيح بس، من غير أي شرح بره الـJSON، وبنفس شكل المفاتيح المطلوب.",
 ].join(" ");
 
@@ -45,20 +50,29 @@ function shapeFor(action: GoalCoachAction) {
   return '{"title": string, "detail": string, "daysPerWeek": number}';
 }
 
+function contextFor(input: GoalCoachInput) {
+  const lines: string[] = [];
+  if (input.profile) lines.push(`بروفايل المستخدم: ${input.profile}.`);
+  const recent = (input.recent ?? []).filter(Boolean).slice(0, 5);
+  if (recent.length) lines.push(`اقتراحات اتقالت له قبل كده وممنوع تتكرر: ${recent.join(" | ")}.`);
+  return lines.join("\n");
+}
+
 function promptFor(input: GoalCoachInput) {
+  const context = contextFor(input);
   const year = input.year ? `الهدف مربوط بسنة ${input.year}.` : "الهدف مفتوح من غير سنة.";
   const steps = (input.steps ?? []).slice(0, 8);
   const habits = (input.habits ?? []).slice(0, 6);
   if (input.action === "draft_goal") {
-    return `الهدف المبدئي من المستخدم: «${input.title ?? ""}». ${year}\nاكتب: عنوان واضح للهدف، والنتيجة النهائية بجملة واحدة قابلة للقياس، و3 لـ5 خطوات مرتبة من الأول للآخر.`;
+    return `${context}\nالهدف المبدئي من المستخدم: «${input.title ?? ""}». ${year}\nاكتب: عنوان واضح للهدف، والنتيجة النهائية بجملة واحدة قابلة للقياس، و3 لـ5 خطوات مرتبة من الأول للآخر.`;
   }
   if (input.action === "split_steps") {
-    return `الهدف: «${input.title ?? ""}». النتيجة النهائية: «${input.outcome ?? "غير مكتوبة"}». ${year}\nقسّمه لـ3 لـ6 خطوات صغيرة مرتبة، كل خطوة تبدأ بفعل وتخلص في أسبوع.`;
+    return `${context}\nالهدف: «${input.title ?? ""}». النتيجة النهائية: «${input.outcome ?? "غير مكتوبة"}». ${year}\nقسّمه لـ3 لـ6 خطوات صغيرة مرتبة، كل خطوة تبدأ بفعل وتخلص في أسبوع.`;
   }
   if (input.action === "suggest_habits") {
-    return `الهدف: «${input.title ?? ""}». النتيجة: «${input.outcome ?? "غير مكتوبة"}». الخطوات الحالية: ${steps.length ? steps.join(" | ") : "مفيش"}.\nاقترح 2 لـ4 عادات يومية أو أسبوعية بتخدم الهدف ده، ولكل عادة عدد أيام في الأسبوع (1-7) وسبب قصير.`;
+    return `${context}\nالهدف: «${input.title ?? ""}». النتيجة: «${input.outcome ?? "غير مكتوبة"}». الخطوات الحالية: ${steps.length ? steps.join(" | ") : "مفيش"}.\nاقترح 2 لـ4 عادات يومية أو أسبوعية بتخدم الهدف ده، ولكل عادة عدد أيام في الأسبوع (1-7) وسبب قصير.`;
   }
-  return `العادة الحالية: «${input.title ?? ""}». الهدف اللي بتخدمه: «${input.outcome ?? "غير محدد"}».\nحسّن صياغتها لتبقى عادة واضحة وقابلة للقياس، وحدد عدد أيام في الأسبوع (1-7).`;
+  return `${context}\nالعادة الحالية: «${input.title ?? ""}». الهدف اللي بتخدمه: «${input.outcome ?? "غير محدد"}».\nحسّن صياغتها لتبقى عادة واضحة وقابلة للقياس، وحدد عدد أيام في الأسبوع (1-7).`;
 }
 
 async function postJson(url: string, headers: Record<string, string>, body: unknown) {

@@ -1,4 +1,14 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useState } from "react";
+
+import {
+  ASSISTANT_HISTORY_KEY,
+  ASSISTANT_PROFILE_KEY,
+  isRepeatedSuggestion,
+  normalizeProfile,
+  profilePromptLine,
+  pushSuggestionHistory,
+} from "@/lib/assistant-profile";
 
 import type { GoalCoachAction, GoalCoachInput, GoalCoachResult } from "@/server/goal-coach";
 
@@ -58,6 +68,42 @@ export function useGoalCoachAvailability() {
 }
 
 /** تشغيل المساعد: أي فشل بيرجع ok:false من غير ما يرمي استثناء على الشاشة. */
+async function readAssistantMemory(): Promise<{ profile: string; recent: string[] }> {
+  try {
+    const [profileRaw, historyRaw] = await Promise.all([
+      AsyncStorage.getItem(ASSISTANT_PROFILE_KEY),
+      AsyncStorage.getItem(ASSISTANT_HISTORY_KEY),
+    ]);
+    const profile = profileRaw ? profilePromptLine(normalizeProfile(JSON.parse(profileRaw))) : "";
+    const recent = historyRaw ? (JSON.parse(historyRaw) as unknown) : [];
+    return { profile, recent: Array.isArray(recent) ? recent.filter((item): item is string => typeof item === "string") : [] };
+  } catch {
+    return { profile: "", recent: [] };
+  }
+}
+
+/** نص الاقتراح من أي نوع رد، عشان سجل التكرار. */
+function suggestionText(result: GoalCoachResult): string {
+  const data = result as unknown as { title?: string; outcome?: string; steps?: string[]; habits?: { title?: string }[]; detail?: string };
+  if (data.title) return `${data.title} ${data.outcome ?? ""}`.trim();
+  if (Array.isArray(data.habits) && data.habits.length) return data.habits.map((item) => item.title ?? "").join(" ");
+  if (Array.isArray(data.steps) && data.steps.length) return data.steps.join(" ");
+  return data.detail ?? "";
+}
+
+async function postCoach(input: Omit<GoalCoachInput, "identity">, signal: AbortSignal): Promise<GoalCoachResult> {
+  const response = await fetch(`${ASSISTANT_ENDPOINT}.run?batch=1`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ "0": { json: input } }),
+    signal,
+  });
+  const raw = await readJson(response);
+  const result = unwrap(raw) as GoalCoachResult | null;
+  if (result && typeof result === "object" && "ok" in result) return result;
+  return { ok: false, code: "unavailable" };
+}
+
 export function useRunGoalCoach() {
   const [pending, setPending] = useState(false);
   const run = useCallback(async (input: Omit<GoalCoachInput, "identity">): Promise<GoalCoachResult> => {
@@ -65,16 +111,26 @@ export function useRunGoalCoach() {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 20_000);
     try {
-      const response = await fetch(`${ASSISTANT_ENDPOINT}.run?batch=1`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ "0": { json: input } }),
-        signal: controller.signal,
-      });
-      const raw = await readJson(response);
-      const result = unwrap(raw) as GoalCoachResult | null;
-      if (result && typeof result === "object" && "ok" in result) return result;
-      return { ok: false, code: "unavailable" };
+      const memory = await readAssistantMemory();
+      const enriched = { ...input, profile: memory.profile || null, recent: memory.recent };
+      let result = await postCoach(enriched, controller.signal);
+      // اقتراح مكرر؟ بنطلب مرة تانية بزاوية مختلفة، وبعدها بنقبل اللي رجع.
+      if (result.ok) {
+        const text = suggestionText(result);
+        if (text && isRepeatedSuggestion(text, memory.recent)) {
+          const retry = await postCoach(
+            { ...enriched, recent: [`${text} (مرفوض: مكرر)`, ...memory.recent].slice(0, 5) },
+            controller.signal,
+          );
+          if (retry.ok) result = retry;
+        }
+        const accepted = suggestionText(result);
+        if (accepted) {
+          const nextHistory = pushSuggestionHistory(memory.recent, accepted);
+          void AsyncStorage.setItem(ASSISTANT_HISTORY_KEY, JSON.stringify(nextHistory)).catch(() => null);
+        }
+      }
+      return result;
     } catch {
       return { ok: false, code: "unavailable" };
     } finally {
