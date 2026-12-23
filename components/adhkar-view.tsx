@@ -97,8 +97,8 @@ export function AdhkarView({ visible, isArabic, onClose }: { visible: boolean; i
               <Text style={styles.title}>{t("الأذكار", "Adhkar")}</Text>
               <Text style={styles.subtitle}>
                 {t(
-                  `${progress.done} من ${progress.total} خلصت · ورد النهاردة ${wird.done} من ${wird.total}`,
-                  `${progress.done} of ${progress.total} done · today's wird ${wird.done} of ${wird.total}`,
+                  `${ADHKAR_PERIODS.find((entry) => entry.key === period)?.ar ?? ""} · ورد النهاردة ${wird.done} من ${wird.total}`,
+                  `${ADHKAR_PERIODS.find((entry) => entry.key === period)?.en ?? ""} · today's wird ${wird.done} of ${wird.total}`,
                 )}
               </Text>
             </View>
