@@ -21,15 +21,16 @@ export function GoalCoachBlock({ t, action, seed, onApply, onCancel }: {
   onApply: (suggestion: Suggestion) => void;
   onCancel: () => void;
 }) {
-  const coach = useRunGoalCoach();
+  const { run: runCoach } = useRunGoalCoach();
   const [state, setState] = useState<{ status: "loading" | "ready" | "error"; suggestion?: Suggestion; code?: string }>({ status: "loading" });
 
+  const seedKey = JSON.stringify(seed);
   const run = useCallback(async () => {
     setState({ status: "loading" });
-    const result = await coach.run({ action, ...seed });
+    const result = await runCoach({ action, ...(JSON.parse(seedKey) as typeof seed) });
     if (result.ok) setState({ status: "ready", suggestion: result.suggestion });
     else setState({ status: "error", code: result.code });
-  }, [action, coach, seed]);
+  }, [action, seedKey, runCoach]);
 
   useEffect(() => { void run(); }, [run]);
 

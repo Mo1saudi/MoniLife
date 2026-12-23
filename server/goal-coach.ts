@@ -177,14 +177,14 @@ const providers: Provider[] = [
     key: (process.env.GEMINI_API_KEY ?? "").trim(),
     model: (process.env.GEMINI_MODEL ?? "").trim() || "gemini-2.5-flash",
     ask: async (prompt) => {
-      const key = (process.env.GEMINI_API_KEY ?? "").trim();
-      const model = (process.env.GEMINI_MODEL ?? "").trim() || "gemini-2.5-flash";
-      const payload = await postJson(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {}, {
-        contents: [{ role: "user", parts: [{ text: `${SYSTEM}\n\n${prompt}` }] }],
-        generationConfig: { temperature: 0.4, maxOutputTokens: 800, responseMimeType: "application/json" },
-      });
-      const parts = payload?.candidates?.[0]?.content?.parts ?? [];
-      return parts.map((part: { text?: string }) => part?.text ?? "").join("").trim() || null;
+      // نفس مسار Gemini اللي المستشار بيشتغل بيه في الإنتاج (نفس المفتاح والموديل)
+      try {
+        const { generateGeminiText } = await import("./gemini-service");
+        const text = await generateGeminiText({ system: SYSTEM, prompt, maxOutputTokens: 800, responseMimeType: "application/json", feature: "smart_planning" });
+        return text?.trim() || null;
+      } catch {
+        return null;
+      }
     },
   },
 ];
