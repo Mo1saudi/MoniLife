@@ -3211,7 +3211,7 @@ export function OmniLifeCenter() {
     { key: "dashboard", label: t("اليوم", "Today"), icon: "dashboard" },
     ...(showsReligiousFeatures(religionChoice) ? [{ key: "prayer" as const, label: t("العبادة", "Worship"), icon: "mosque" as const }] : []),
     { key: "year", label: t("السنة", "Year"), icon: "event-note" },
-    { key: "projects", label: t("المشاريع", "Projects"), icon: "workspaces" },
+    { key: "projects", label: t("الأهداف", "Goals"), icon: "flag" },
     { key: "finance", label: t("الفلوس", "Money"), icon: "account-balance-wallet" },
     { key: "health", label: t("الصحة", "Health"), icon: "favorite" },
     { key: "me", label: t("أنا", "Me"), icon: "person-outline" },
