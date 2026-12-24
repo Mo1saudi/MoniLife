@@ -611,11 +611,13 @@ shot 48-recurring-done-next
 dump_texts
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
 adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
-python3 /tmp/find_check_last.py "مراجعة أسبوعية للخطة" > /tmp/lastpoint.txt 2>/dev/null
+python3 /tmp/find_text_last.py "مراجعة أسبوعية للخطة" > /tmp/lastpoint.txt 2>/dev/null
 LAST=$(cat /tmp/lastpoint.txt)
 if [ -n "$LAST" ]; then
-  echo "reopening the original at $LAST"
-  adb shell input tap $LAST
+  # الكارت نفسه بيتعلّم بالضغط المطول، فمش محتاجين نوصّل لعلامة الصح الصغيرة.
+  echo "long-pressing the original at $LAST"
+  set -- $LAST
+  adb shell input swipe "$1" "$2" "$1" "$2" 900 >/dev/null 2>&1 || true
   sleep 5
 else
   echo "could not find the original recurring card to reopen"
