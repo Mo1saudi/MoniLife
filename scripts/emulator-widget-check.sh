@@ -330,7 +330,15 @@ setup_unicode_ime() {
   if ! adb shell pm list packages 2>/dev/null | grep -q com.android.adbkeyboard; then
     curl -sL -o /tmp/adbkb.apk https://github.com/senzhk/ADBKeyBoard/raw/master/ADBKeyboard.apk || return 1
     adb install -r /tmp/adbkb.apk 2>&1 | tail -2
+    sleep 4
   fi
+  # اللوحة بتظهر في ime list بعد لحظة من التثبيت، فبنحاول كذا مرة قبل ما نستسلم.
+  local t=0
+  while [ "$t" -lt 5 ]; do
+    if adb shell ime list -s 2>/dev/null | grep -q com.android.adbkeyboard; then break; fi
+    sleep 3
+    t=$((t + 1))
+  done
   echo "IMES: $(adb shell ime list -s 2>/dev/null | tr -d '\r' | tr '\n' ' ')"
   adb shell ime enable "$ADBKB" 2>&1 | tail -1
   adb shell ime set "$ADBKB" 2>&1 | tail -1
@@ -415,9 +423,6 @@ if hits:
     print(f"{hits[-1][2]} {hits[-1][3]}")
 PYEOF
 
-adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
-
 echo "== boot =="
 adb wait-for-device
 adb shell settings put global window_animation_scale 0 || true
@@ -462,21 +467,38 @@ shot 01e-ready
 echo "== unicode keyboard =="
 setup_unicode_ime || echo "arabic keyboard setup failed; continuing anyway"
 
-echo "== tasks tab =="
+scroll_top() {
+  local k=0
+  while [ "$k" -lt 3 ]; do
+    adb shell input swipe 360 600 360 1250 200 >/dev/null 2>&1 || true
+    sleep 1
+    k=$((k + 1))
+  done
+}
+
+# المهام مش تاب في الشريط تحت؛ بتتفتح من كارت «مهام اليوم» في الرئيسية بزر «عرض الكل».
+open_tasks() {
+  scroll_top
+  if tap_text "عرض الكل"; then sleep 4; return 0; fi
+  if tap_text_scroll "عرض الكل" 3; then sleep 4; return 0; fi
+  return 1
+}
+
+echo "== tasks screen =="
 recover_app
-if ! wait_for "المهام" 12; then
-  echo "tasks tab missing"
+if ! open_tasks; then
+  echo "tasks entry missing"
   dump_texts
-  shot 40-no-tasks-tab
+  shot 40-no-tasks-entry
   logcat_dump
   exit 1
 fi
-sleep 3
-shot 40-tasks-tab
+sleep 2
+shot 40-tasks-screen
 dump_texts
 
-# مهمة كبيرة واحدة، وتحتها ثلاث مهام صغيرة: ده اللي بيوضّح شكل المهام الفرعية.
 echo "== parent task =="
+scroll_top
 if ! tap_text "أضف مهمة"; then
   echo "add-task button missing"
   dump_texts
@@ -516,7 +538,6 @@ sleep 2
 shot 43-subtasks-all
 dump_texts
 
-# شريط التقدم: صغيرة واحدة خلصت من ثلاث، وبعدها اتنين، وبعدها الأب بيتعلّم لوحده.
 echo "== progress =="
 tap_text "جمع أرقام الميزانية" || echo "first subtask not tappable"
 sleep 3
@@ -529,8 +550,8 @@ sleep 5
 shot 46-parent-auto-done
 dump_texts
 
-# مهمة متكررة: بنعلّمها خلصت فتتولّد نسخة بكرة، وبعدين نرجّعها مفتوحة والنسخة لازم تختفي.
 echo "== recurring task =="
+scroll_top
 tap_text "أضف مهمة" || tap_text_scroll "أضف مهمة" 2 || echo "add-task missing (recurring)"
 sleep 4
 fill_arabic 0 "مراجعة أسبوعية للخطة" || echo "recurring title typing failed"
@@ -549,7 +570,8 @@ sleep 5
 shot 48-recurring-done-next
 dump_texts
 
-# النسخة المتولّدة بتيجي فوق القايمة، والمهمة الأصلية بتبقى معلّمة؛ بنرجّع الأصلية من آخر تطابق.
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
 python3 /tmp/find_text_last.py "مراجعة أسبوعية للخطة" > /tmp/lastpoint.txt 2>/dev/null
 LAST=$(cat /tmp/lastpoint.txt)
 if [ -n "$LAST" ]; then
@@ -562,13 +584,12 @@ fi
 shot 49-recurring-reopened
 dump_texts
 
-# المايك: مفيش إذن تسجيل في الحزمة، ومفيش زر تسجيل على الشاشات.
 echo "== microphone =="
 adb shell dumpsys package "$PKG" 2>/dev/null | grep -i "RECORD_AUDIO" || echo "RECORD_AUDIO: absent from the installed package"
-tap_text "اليوم" >/dev/null 2>&1 || tap_text "النهاردة" >/dev/null 2>&1 || true
+tap_text "اليوم" >/dev/null 2>&1 || true
 sleep 4
 shot 50-home-no-mic
-tap_text "المهام" >/dev/null 2>&1 || true
+open_tasks >/dev/null 2>&1 || true
 sleep 3
 shot 51-tasks-no-mic
 dump_texts
