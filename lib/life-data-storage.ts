@@ -23,6 +23,18 @@ export function omniLifeDataStorageKey(scope: string) {
   return `${OMNI_APP_DATA_PREFIX}user-data:${encodeURIComponent(scope.trim().toLowerCase() || "local")}`;
 }
 
+const SYSTEM_DEFAULT_DETAILS = new Set(["مهمة مجدولة جديدة", "New scheduled task", "عادة جديدة", "New habit"]);
+
+/** بيشيل التفاصيل الافتراضية اللي اتسجلت زمان بدل ما تفضل ظاهرة كأنها كلام المستخدم. */
+function stripSystemDefaultDetail<T>(items: unknown[]): unknown[] {
+  return items.map((item) => {
+    if (!item || typeof item !== "object") return item;
+    const detail = (item as { detail?: unknown }).detail;
+    if (typeof detail === "string" && SYSTEM_DEFAULT_DETAILS.has(detail.trim())) return { ...(item as Record<string, unknown>), detail: "" };
+    return item;
+  });
+}
+
 export function parseOmniLifeDataSnapshot(raw: string | null): OmniLifeDataSnapshot | null {
   if (!raw) return null;
   try {
@@ -32,8 +44,9 @@ export function parseOmniLifeDataSnapshot(raw: string | null): OmniLifeDataSnaps
     if (parsed.subscriptions !== undefined && !Array.isArray(parsed.subscriptions)) return null;
     return {
       ...parsed,
-      tasks: parsed.tasks,
-      habits: parsed.habits,
+      // نص سيستم قديم اتسجل كتفاصيل افتراضية للمهام والعادات — بنشيله وقت التحميل.
+      tasks: stripSystemDefaultDetail(parsed.tasks),
+      habits: stripSystemDefaultDetail(parsed.habits),
       ideas: parsed.ideas ?? [],
       subscriptions: parsed.subscriptions ?? [],
       contacts: Array.isArray(parsed.contacts) ? parsed.contacts : [],
