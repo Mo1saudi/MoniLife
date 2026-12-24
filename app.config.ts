@@ -44,7 +44,7 @@ const config: ExpoConfig = {
   slug: env.appSlug,
   owner: "mosaudifinal",
   // Promo codes and exceptional subscriptions release; keep the Android version strictly increasing.
-  version: "1.0.136",
+  version: "1.0.137",
   orientation: "portrait",
   icon: "./assets/images/icon.png",
   scheme: env.scheme,
@@ -77,7 +77,7 @@ const config: ExpoConfig = {
     predictiveBackGestureEnabled: false,
     package: env.androidPackage,
     // Android compares this integer, not the display version. It must always increase for updates.
-    versionCode: 10136,
+    versionCode: 10137,
     // الملف بيجي من GitHub Secrets في البناء الرسمي؛ لو مش موجود (بناء معاينة محلي) بنكمّل من غيره.
     ...(require("fs").existsSync(require("path").join(__dirname, "google-services.json")) ? { googleServicesFile: "./google-services.json" } : {}),
     // READ_SMS is Android-only and requested only after the user enables the opt-in bank-SMS tracker.

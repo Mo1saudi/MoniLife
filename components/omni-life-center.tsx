@@ -2450,6 +2450,53 @@ export function OmniLifeCenter() {
     setTasks((current) => current.filter((task) => task.id !== id));
   };
 
+  // تعديل معاملة مالية أو علاقة: نفس الحقول بتتفتح في شيت صغير وبتتحفظ مكانها.
+  const [editingTransactionId, setEditingTransactionId] = useState<string | null>(null);
+  const [transactionDraft, setTransactionDraft] = useState({ amount: "", title: "", category: "", date: "", direction: "expense" as "expense" | "income" });
+  const [editingContactId, setEditingContactId] = useState<string | null>(null);
+  const [contactDraft, setContactDraft] = useState({ name: "", phone: "", relation: "", note: "" });
+
+  const openTransactionEditor = (id: string) => {
+    const entry = subs.find((item) => item.id === id);
+    if (!entry) return;
+    setTransactionDraft({
+      amount: String(entry.amount ?? ""),
+      title: entry.title ?? "",
+      category: entry.category ?? "",
+      date: (entry.recordedAt ?? new Date().toISOString()).slice(0, 10),
+      direction: entry.transactionDirection === "income" ? "income" : "expense",
+    });
+    setEditingTransactionId(id);
+  };
+
+  const saveTransactionDraft = () => {
+    if (!editingTransactionId) return;
+    const amount = Number(transactionDraft.amount.replace(/[^\d.]/g, ""));
+    if (!Number.isFinite(amount) || amount <= 0) { setToast(t("اكتب مبلغ صحيح أكبر من صفر.", "Enter a valid amount above zero.")); return; }
+    const targetId = editingTransactionId;
+    const recorded = transactionDraft.date ? new Date(`${transactionDraft.date}T12:00:00`).toISOString() : undefined;
+    setSubs((current) => current.map((item) => item.id === targetId ? { ...item, amount, title: transactionDraft.title.trim() || item.title, category: transactionDraft.category.trim() || item.category, recordedAt: recorded ?? item.recordedAt, transactionDirection: transactionDraft.direction } : item));
+    setEditingTransactionId(null);
+    setToast(t("تم تعديل المعاملة.", "Transaction updated."));
+  };
+
+  const openContactEditor = (id: string) => {
+    const contact = contacts.find((item) => item.id === id);
+    if (!contact) return;
+    setContactDraft({ name: contact.name, phone: contact.phone, relation: contact.relation, note: contact.note });
+    setEditingContactId(id);
+  };
+
+  const saveContactDraft = () => {
+    if (!editingContactId) return;
+    const name = contactDraft.name.trim();
+    if (name.length < 2) { setToast(t("اكتب اسمًا واضحًا للشخص.", "Enter a clear name.")); return; }
+    const targetId = editingContactId;
+    setContacts((current) => current.map((item) => item.id === targetId ? { ...item, name, phone: contactDraft.phone.trim(), relation: contactDraft.relation.trim(), note: contactDraft.note.trim() } : item));
+    setEditingContactId(null);
+    setToast(t("تم تعديل بيانات الشخص.", "Contact updated."));
+  };
+
   const createPlannedTask = (input: TaskDraftInput) => {
     if (editingTaskId) {
       const existing = tasks.find((item) => item.id === editingTaskId);
@@ -3240,7 +3287,7 @@ export function OmniLifeCenter() {
     : screen === "habits" ? <HabitsView t={t} isArabic={isArabic} week={habitWeek} todayDone={completedHabitIds.length} todayTotal={habits.length} section={habitSection} setSection={setHabitSection} habits={habits} habitCounts={habitCompletionCounts} habitNotesFor={(id) => notesForHabit(habitNotes, id, 1)} onAddHabitNote={(id) => { setNoteHabitId(id); setNoteDraft(""); }} completionCounts={todayHabitCounts} isPremium={hasPlanningPremium} wheel={wheel} setWheel={setWheel} average={wheelAverage} zenRunning={zenRunning} zenSeconds={zenSeconds} onToggleZen={() => setZenRunning((running) => !running)} onResetZen={() => { setZenRunning(false); setZenSeconds(25 * 60); }} onComplete={completeHabit} onEmergency={(id) => setHabits((current) => current.map((habit) => habit.id === id ? { ...habit, emergency: !habit.emergency } : habit))} onDelete={confirmHabitDeletion} onEdit={openHabitEditor} onAdd={() => setPlannerMode("habit")} onOpenTemplates={() => setTemplatesOpen(true)} />
     : screen === "finance" ? <><FinanceSectionNav t={t} onOpenWealth={() => setScreen("wealth")} onOpenAsk={() => setScreen("askMoney")} onOpenReport={() => setScreen("monthlyReport")} onOpenInstallments={() => setInstallmentsOpen(true)} onOpenMonthCompare={() => setMonthCompareOpen(true)} /><FinanceView t={t} tab="cashflow" setTab={() => undefined} pendingCard={<PendingBankNotificationsCard t={t} money={(amount: number) => t(`\u2066${amount.toLocaleString("ar-EG-u-nu-latn")}\u2069 ج.م`, `${amount.toLocaleString("en-US")} EGP`)} onResolve={resolveBankNotification} />} subs={subs} ideas={ideas} contacts={contacts} onOpenIdeas={() => setScreen("ideas")} onOpenRelationships={() => setScreen("relationships")} onImportContact={() => { void handleImportContact(); }} importingContact={isImportingContact} onToggleWaste={(id) => setSubs((current) => current.map((sub) => sub.id === id ? { ...sub, wasteful: !sub.wasteful } : sub))} onDelete={confirmRecurringFinanceDeletion} onAddRecurring={openRecurringFinanceEditor} onEditRecurring={editRecurringFinance} onToggleRecurringReminder={toggleRecurringFinanceReminder} onConvert={(idea) => { setTasks((current) => [{ id: `task-${Date.now()}`, title: idea.title, detail: idea.detail, energy: "medium", priority: "high", done: false, reschedules: 0 }, ...current]); setIdeas((current) => current.map((item) => item.id === idea.id ? { ...item, archived: true } : item)); setToast(t("تحولت الفكرة إلى مهمة في قائمة العمل.", "Idea converted to a task.")); }} onArchive={(id) => setIdeas((current) => current.map((idea) => idea.id === id ? { ...idea, archived: true } : idea))} onAdd={openDailyExpenseComposer} smsTracker={{ enabled: smsTrackerEnabled, dailyLimit: smsDailyLimit, scanning: isSmsScanRunning, onToggle: toggleBankSmsTracker, onDailyLimitChange: setSmsDailyLimit, onScan: () => { void importBankSmsTransactions(); }, summary: smsScanSummary }} /></>
     : screen === "ideas" ? <FinanceView t={t} tab="ideas" setTab={() => undefined} subs={subs} ideas={ideas} contacts={contacts} onOpenIdeas={() => undefined} onOpenRelationships={() => setScreen("relationships")} onImportContact={() => { void handleImportContact(); }} importingContact={isImportingContact} onToggleWaste={(id) => setSubs((current) => current.map((sub) => sub.id === id ? { ...sub, wasteful: !sub.wasteful } : sub))} onDelete={confirmRecurringFinanceDeletion} onAddRecurring={openRecurringFinanceEditor} onConvert={(idea) => { setTasks((current) => [{ id: `task-${Date.now()}`, title: idea.title, detail: idea.detail, energy: "medium", priority: "high", done: false, reschedules: 0 }, ...current]); setIdeas((current) => current.map((item) => item.id === idea.id ? { ...item, archived: true } : item)); setToast(t("تحولت الفكرة إلى مهمة في قائمة العمل.", "Idea converted to a task.")); }} onArchive={(id) => setIdeas((current) => current.map((idea) => idea.id === id ? { ...idea, archived: true } : idea))} onAdd={() => setComposer("idea")} />
-    : screen === "relationships" ? <FinanceView t={t} tab="contacts" setTab={() => undefined} subs={subs} ideas={ideas} contacts={contacts} selectedContactId={selectedContactId} onSelectContact={selectSavedContact} onDeleteContact={confirmContactDeletion} onOpenContactReminder={(id) => setContactReminderEditorId(id)} onToggleContactReminder={(id, enabled) => { void toggleContactRelationshipReminder(id, enabled); }} onOpenIdeas={() => setScreen("ideas")} onOpenRelationships={() => undefined} onImportContact={() => { void handleImportContact(); }} importingContact={isImportingContact} onToggleWaste={(id) => setSubs((current) => current.map((sub) => sub.id === id ? { ...sub, wasteful: !sub.wasteful } : sub))} onDelete={confirmRecurringFinanceDeletion} onAddRecurring={openRecurringFinanceEditor} onConvert={(idea) => { setTasks((current) => [{ id: `task-${Date.now()}`, title: idea.title, detail: idea.detail, energy: "medium", priority: "high", done: false, reschedules: 0 }, ...current]); setIdeas((current) => current.map((item) => item.id === idea.id ? { ...item, archived: true } : item)); setToast(t("تحولت الفكرة إلى مهمة في قائمة العمل.", "Idea converted to a task.")); }} onArchive={(id) => setIdeas((current) => current.map((idea) => idea.id === id ? { ...idea, archived: true } : idea))} onAdd={() => setComposer("contact")} />
+    : screen === "relationships" ? <FinanceView t={t} tab="contacts" setTab={() => undefined} subs={subs} ideas={ideas} contacts={contacts} onEditContact={openContactEditor} selectedContactId={selectedContactId} onSelectContact={selectSavedContact} onDeleteContact={confirmContactDeletion} onOpenContactReminder={(id) => setContactReminderEditorId(id)} onToggleContactReminder={(id, enabled) => { void toggleContactRelationshipReminder(id, enabled); }} onOpenIdeas={() => setScreen("ideas")} onOpenRelationships={() => undefined} onImportContact={() => { void handleImportContact(); }} importingContact={isImportingContact} onToggleWaste={(id) => setSubs((current) => current.map((sub) => sub.id === id ? { ...sub, wasteful: !sub.wasteful } : sub))} onDelete={confirmRecurringFinanceDeletion} onAddRecurring={openRecurringFinanceEditor} onConvert={(idea) => { setTasks((current) => [{ id: `task-${Date.now()}`, title: idea.title, detail: idea.detail, energy: "medium", priority: "high", done: false, reschedules: 0 }, ...current]); setIdeas((current) => current.map((item) => item.id === idea.id ? { ...item, archived: true } : item)); setToast(t("تحولت الفكرة إلى مهمة في قائمة العمل.", "Idea converted to a task.")); }} onArchive={(id) => setIdeas((current) => current.map((idea) => idea.id === id ? { ...idea, archived: true } : idea))} onAdd={() => setComposer("contact")} />
     : screen === "advisor" ? <AdvisorView t={t} messages={chat} input={chatInput} setInput={setChatInput} onSend={() => { void sendAdvice(); }} onPrompt={(prompt) => { void sendAdvice(prompt); }} isLoading={productivityCoachMutation.isPending} />
     : screen === "community" ? <CommunityView userName={manualProfile?.fullName ?? user?.name ?? "OMNI LIFE user"} email={manualProfile?.email ?? user?.email ?? ""} isArabic={isArabic} initialPlan={checkoutPlan} onToast={setToast} />
     : screen === "monthlyReport" ? <MonthlyReportView t={t} entries={expenseSubs} cashWithdrawals={cashWithdrawals} money={(amount: number) => t(`\u2066${amount.toLocaleString("ar-EG-u-nu-latn")}\u2069 ج.م`, `${amount.toLocaleString("en-US")} EGP`)} onOpenFinance={() => setScreen("finance")} />
@@ -3260,6 +3307,7 @@ export function OmniLifeCenter() {
           t={t}
     subs={subs}
     onDelete={confirmRecurringFinanceDeletion}
+    onEditExpense={openTransactionEditor}
     onAddExpense={openDailyExpenseComposer}
     onAddRecurring={openRecurringFinanceEditor}
     onEditRecurring={editRecurringFinance}
@@ -3442,6 +3490,54 @@ export function OmniLifeCenter() {
           </View>
           </ScrollView>
           </KeyboardAvoidingView>
+        </Modal>
+        <Modal visible={editingTransactionId !== null} transparent animationType="slide" onRequestClose={() => setEditingTransactionId(null)}>
+          <View style={styles.editSheetBackdrop}>
+            <View style={styles.editSheet}>
+              <View style={styles.editSheetHead}>
+                <Icon name="edit" size={19} color={palette.cyan} />
+                <Text style={styles.editSheetTitle}>{t("تعديل المعاملة", "Edit transaction")}</Text>
+                <Pressable onPress={() => setEditingTransactionId(null)} accessibilityRole="button" accessibilityLabel={t("إغلاق", "Close")} style={styles.editSheetClose}><Icon name="close" size={18} color={palette.muted} /></Pressable>
+              </View>
+              <ScrollView contentContainerStyle={styles.editSheetBody} keyboardShouldPersistTaps="handled">
+                <Text style={styles.editFieldLabel}>{t("المبلغ (ج.م)", "Amount (EGP)")}</Text>
+                <TextInput value={transactionDraft.amount} onChangeText={(value) => setTransactionDraft((draft) => ({ ...draft, amount: value }))} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={palette.muted} style={styles.editInput} />
+                <Text style={styles.editFieldLabel}>{t("الوصف", "Description")}</Text>
+                <TextInput value={transactionDraft.title} onChangeText={(value) => setTransactionDraft((draft) => ({ ...draft, title: value }))} placeholder={t("مثال: قهوة", "e.g. Coffee")} placeholderTextColor={palette.muted} style={styles.editInput} />
+                <Text style={styles.editFieldLabel}>{t("التصنيف", "Category")}</Text>
+                <TextInput value={transactionDraft.category} onChangeText={(value) => setTransactionDraft((draft) => ({ ...draft, category: value }))} placeholder={t("طعام، مواصلات…", "Food, transport…")} placeholderTextColor={palette.muted} style={styles.editInput} />
+                <Text style={styles.editFieldLabel}>{t("التاريخ", "Date")}</Text>
+                <TextInput value={transactionDraft.date} onChangeText={(value) => setTransactionDraft((draft) => ({ ...draft, date: value }))} placeholder="YYYY-MM-DD" placeholderTextColor={palette.muted} style={styles.editInput} />
+                <Text style={styles.editFieldLabel}>{t("النوع", "Type")}</Text>
+                <View style={styles.editRow}>
+                  {([["expense", t("مصروف", "Expense")], ["income", t("دخل", "Income")]] as const).map(([value, label]) => <Pressable key={value} onPress={() => setTransactionDraft((draft) => ({ ...draft, direction: value }))} style={[styles.editChip, transactionDraft.direction === value && styles.editChipOn]}><Text style={[styles.editChipText, transactionDraft.direction === value && styles.editChipTextOn]}>{label}</Text></Pressable>)}
+                </View>
+                <Pressable onPress={saveTransactionDraft} accessibilityRole="button" accessibilityLabel={t("حفظ التعديلات", "Save changes")} style={styles.editSave}><Text style={styles.editSaveText}>{t("حفظ التعديلات", "Save changes")}</Text></Pressable>
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
+        <Modal visible={editingContactId !== null} transparent animationType="slide" onRequestClose={() => setEditingContactId(null)}>
+          <View style={styles.editSheetBackdrop}>
+            <View style={styles.editSheet}>
+              <View style={styles.editSheetHead}>
+                <Icon name="edit" size={19} color={palette.cyan} />
+                <Text style={styles.editSheetTitle}>{t("تعديل بيانات الشخص", "Edit contact")}</Text>
+                <Pressable onPress={() => setEditingContactId(null)} accessibilityRole="button" accessibilityLabel={t("إغلاق", "Close")} style={styles.editSheetClose}><Icon name="close" size={18} color={palette.muted} /></Pressable>
+              </View>
+              <ScrollView contentContainerStyle={styles.editSheetBody} keyboardShouldPersistTaps="handled">
+                <Text style={styles.editFieldLabel}>{t("الاسم", "Name")}</Text>
+                <TextInput value={contactDraft.name} onChangeText={(value) => setContactDraft((draft) => ({ ...draft, name: value }))} placeholder={t("اسم الشخص", "Contact name")} placeholderTextColor={palette.muted} style={styles.editInput} />
+                <Text style={styles.editFieldLabel}>{t("التليفون", "Phone")}</Text>
+                <TextInput value={contactDraft.phone} onChangeText={(value) => setContactDraft((draft) => ({ ...draft, phone: value }))} keyboardType="phone-pad" placeholder="+20…" placeholderTextColor={palette.muted} style={styles.editInput} />
+                <Text style={styles.editFieldLabel}>{t("العلاقة", "Relationship")}</Text>
+                <TextInput value={contactDraft.relation} onChangeText={(value) => setContactDraft((draft) => ({ ...draft, relation: value }))} placeholder={t("صديق، أخ، زميل…", "Friend, brother, colleague…")} placeholderTextColor={palette.muted} style={styles.editInput} />
+                <Text style={styles.editFieldLabel}>{t("ملاحظة", "Note")}</Text>
+                <TextInput value={contactDraft.note} onChangeText={(value) => setContactDraft((draft) => ({ ...draft, note: value }))} multiline placeholder={t("حاجة تحب تفتكرها عنه", "Something to remember")} placeholderTextColor={palette.muted} style={[styles.editInput, { minHeight: 76, textAlignVertical: "top", paddingTop: 10 }]} />
+                <Pressable onPress={saveContactDraft} accessibilityRole="button" accessibilityLabel={t("حفظ التعديلات", "Save changes")} style={styles.editSave}><Text style={styles.editSaveText}>{t("حفظ التعديلات", "Save changes")}</Text></Pressable>
+              </ScrollView>
+            </View>
+          </View>
         </Modal>
         <TaskHabitEditor mode={plannerMode} isArabic={isArabic} isPremium={hasPlanningPremium} reminderTier={reminderTier} onClose={() => { setPlannerMode(null); setSubtaskParentId(null); setEditingTaskId(null); setEditingHabitId(null); }} onCreateTask={createPlannedTask} onCreateHabit={createPlannedHabit} onCaptureTaskLocation={captureTaskLocation} initialTask={editingTask ? { title: editingTask.title, detail: editingTask.detail, dueAt: editingTask.scheduledAt ?? new Date(Date.now() + 3600000).toISOString(), priority: normalizeTaskPriority(editingTask.priority), repeat: editingTask.repeat, reminderOffsets: editingTask.reminderOffsets?.length ? editingTask.reminderOffsets : ["at_time"], estimatedPomodoros: editingTask.estimatedPomodoros ?? 1, project: editingTask.project, tags: editingTask.tags, ifThenPlan: editingTask.ifThenPlan, location: editingTask.location } : null} initialHabit={editingHabit ? { title: editingHabit.title, detail: editingHabit.detail, frequency: editingHabit.frequency, reminderTimes: editingHabit.reminderTimes, ifThenPlan: editingHabit.ifThenPlan } : null} />
         <BulkCaptureReview drafts={bulkDrafts} isArabic={isArabic} onClose={() => setBulkDrafts(null)} onConfirm={(items) => { createQuickTasks(items, t("من الإضافة السريعة", "From quick add")); setBulkDrafts(null); }} />
@@ -3816,7 +3912,7 @@ function FinanceBudgetPanel({ t, report, budgets, money, onChange }: { t: (ar: s
   return <View style={financeStyles.budgetPanel}><Pressable onPress={() => setExpanded((value) => !value)} accessibilityRole="button" accessibilityState={{ expanded }} style={({ pressed }) => [financeStyles.budgetHead, pressed && styles.pressed]}><View style={{ flex: 1 }}><Text style={styles.cardHeading}>{t("ميزانيات التصنيفات", "Category budgets")}</Text><Text style={styles.cardCaption}>{expanded ? t("اضغط مرة أخرى لإخفاء قائمة الميزانيات.", "Tap again to hide category budgets.") : t("اضغط لعرض ميزانية كل تصنيف وتعديلها.", "Tap to view and edit each category budget.")}</Text></View><View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><Icon name="account-balance-wallet" size={22} color={palette.cyan} /><Icon name={expanded ? "keyboard-arrow-up" : "keyboard-arrow-down"} size={20} color={palette.muted} /></View></Pressable>{expanded ? <View style={financeStyles.budgetGrid}>{categories.map((category) => { const status = statusByCategory.get(category); const exceeded = Boolean(status?.exceeded); return <View key={category} style={[financeStyles.budgetItem, exceeded && financeStyles.budgetItemExceeded]}><Text style={financeStyles.budgetCategory}>{category}</Text><TextInput value={budgets[category] ? String(budgets[category]) : ""} onChangeText={(value) => { const parsed = parsePositiveEgpAmount(value); onChange(category, value.trim() ? parsed ?? 0 : 0); }} placeholder={t("حد ج.م", "EGP limit")} placeholderTextColor={palette.muted} keyboardType="decimal-pad" style={financeStyles.budgetInput} textAlign="right" />{status?.budget ? <Text style={[financeStyles.budgetStatus, exceeded && { color: palette.coral }]}>{exceeded ? t(`تجاوزت بـ ${money(Math.abs(status.remaining))}`, `Over by ${money(Math.abs(status.remaining))}`) : t(`المتبقي ${money(status.remaining)}`, `${money(status.remaining)} left`)}</Text> : <Text style={financeStyles.budgetStatus}>{t("بدون حد", "No limit")}</Text>}</View>; })}</View> : null}</View>;
 }
 
-function FinanceCashflowV2({ t, subs, navCard, onDelete, onAddExpense, onAddRecurring, onEditRecurring, onToggleRecurringReminder, onEditCategory, budgets, onBudgetChange, smsTracker, pendingCard, onClearExpenses }: { navCard?: React.ReactNode; t: (ar: string, en: string) => string; subs: Subscription[]; pendingCard?: React.ReactNode; onDelete: (id: string) => void; onAddExpense: () => void; onAddRecurring: () => void; onEditRecurring: (id: string) => void; onToggleRecurringReminder: (id: string) => void; onEditCategory: (id: string) => void; budgets: Record<string, number>; onBudgetChange: (category: string, amount: number) => void; smsTracker?: { enabled: boolean; dailyLimit: number; scanning: boolean; onToggle: (value: boolean) => void; onDailyLimitChange: (value: number) => void; onScan: () => void; summary?: { scanned: number; imported: number; at: number } | null }; onClearExpenses?: () => void }) {
+function FinanceCashflowV2({ t, subs, navCard, onDelete, onEditExpense, onAddExpense, onAddRecurring, onEditRecurring, onToggleRecurringReminder, onEditCategory, budgets, onBudgetChange, smsTracker, pendingCard, onClearExpenses }: { navCard?: React.ReactNode; t: (ar: string, en: string) => string; subs: Subscription[]; pendingCard?: React.ReactNode; onDelete: (id: string) => void; onEditExpense?: (id: string) => void; onAddExpense: () => void; onAddRecurring: () => void; onEditRecurring: (id: string) => void; onToggleRecurringReminder: (id: string) => void; onEditCategory: (id: string) => void; budgets: Record<string, number>; onBudgetChange: (category: string, amount: number) => void; smsTracker?: { enabled: boolean; dailyLimit: number; scanning: boolean; onToggle: (value: boolean) => void; onDailyLimitChange: (value: number) => void; onScan: () => void; summary?: { scanned: number; imported: number; at: number } | null }; onClearExpenses?: () => void }) {
   const today = new Date();
   const money = (amount: number) => t(formatMoney(amount, true), formatMoney(amount, false));
   const dailyExpenses = subs.filter((entry) => entry.kind === "daily_expense").sort((left, right) => Date.parse(right.recordedAt ?? "") - Date.parse(left.recordedAt ?? ""));
@@ -3859,7 +3955,7 @@ function FinanceCashflowV2({ t, subs, navCard, onDelete, onAddExpense, onAddRecu
           ? t(isIncome ? "إيراد تلقائي عبر SMS" : "مصروف تلقائي عبر SMS", isIncome ? "Automatic SMS income" : "Automatic SMS expense")
           : t(isIncome ? "إيراد مسجل" : "مصروف يومي", isIncome ? "Recorded income" : "Daily expense");
         const recordedLabel = item.entry.recordedAt ? new Date(item.entry.recordedAt).toLocaleDateString(t("ar-EG-u-nu-latn", "en-CA")) : null;
-        return <Pressable onLongPress={() => onDelete(item.entry.id)} delayLongPress={400} accessibilityRole="button" accessibilityHint={t("اضغط مطولًا لحذف المصروف", "Long press to delete this expense")} style={financeStyles.expenseRow}><View style={financeStyles.expenseIcon}><Icon name={isIncome ? "south-west" : "shopping-bag"} size={17} color={isIncome ? palette.emerald : palette.coral} /></View><View style={{ flex: 1 }}><Text style={styles.taskTitle}>{item.entry.title}</Text><Text style={styles.taskDetail}>{item.entry.category || t("أخرى", "Other")}</Text><Text style={[styles.taskDetail, { color: isIncome ? palette.emerald : item.entry.source === "sms" ? palette.cyan : palette.muted }]}>{sourceLabel}{recordedLabel ? ` · ${recordedLabel}` : ""}{item.entry.accountLast4 ? ` · \u2066•• ${item.entry.accountLast4}\u2069` : ""}</Text></View><View style={financeStyles.expenseActions}><Text style={[styles.subAmount, { color: isIncome ? palette.emerald : palette.coral }]}>{isIncome ? "+" : "−"}{money(item.entry.amount)}</Text><View style={financeStyles.recurringActionRow}><Pressable onPress={() => onEditCategory(item.entry.id)} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name="edit" size={16} color={palette.cyan} /></Pressable><Pressable onPress={() => onDelete(item.entry.id)} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name="delete-outline" size={16} color={palette.coral} /></Pressable></View></View></Pressable>;
+        return <Pressable onPress={() => onEditExpense?.(item.entry.id)} onLongPress={() => onDelete(item.entry.id)} delayLongPress={400} accessibilityRole="button" accessibilityLabel={t("تعديل المعاملة", "Edit transaction")} accessibilityHint={t("اضغط لتعديل المعاملة، واضغط مطولًا لحذفها", "Tap to edit the transaction; long press to delete it")} style={financeStyles.expenseRow}><View style={financeStyles.expenseIcon}><Icon name={isIncome ? "south-west" : "shopping-bag"} size={17} color={isIncome ? palette.emerald : palette.coral} /></View><View style={{ flex: 1 }}><Text style={styles.taskTitle}>{item.entry.title}</Text><Text style={styles.taskDetail}>{item.entry.category || t("أخرى", "Other")}</Text><Text style={[styles.taskDetail, { color: isIncome ? palette.emerald : item.entry.source === "sms" ? palette.cyan : palette.muted }]}>{sourceLabel}{recordedLabel ? ` · ${recordedLabel}` : ""}{item.entry.accountLast4 ? ` · \u2066•• ${item.entry.accountLast4}\u2069` : ""}</Text></View><View style={financeStyles.expenseActions}><Text style={[styles.subAmount, { color: isIncome ? palette.emerald : palette.coral }]}>{isIncome ? "+" : "−"}{money(item.entry.amount)}</Text><View style={financeStyles.recurringActionRow}><Pressable onPress={() => onEditCategory(item.entry.id)} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name="edit" size={16} color={palette.cyan} /></Pressable><Pressable onPress={() => onDelete(item.entry.id)} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name="delete-outline" size={16} color={palette.coral} /></Pressable></View></View></Pressable>;
       }
       return <View style={financeStyles.recurringRow}><View style={{ flex: 1 }}><Text style={styles.taskTitle}>{item.entry.title}</Text><Text style={styles.taskDetail}>{item.entry.category}</Text></View><View style={financeStyles.recurringActions}><Text style={[styles.subAmount, { color: palette.amber }]}>{money(item.entry.amount)}</Text><View style={financeStyles.recurringActionRow}><Pressable onPress={() => onEditRecurring(item.entry.id)} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name="edit" size={16} color={palette.cyan} /></Pressable><Pressable onPress={() => onToggleRecurringReminder(item.entry.id)} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name={item.entry.reminderEnabled === false ? "notifications-off" : "notifications-active"} size={16} color={item.entry.reminderEnabled === false ? palette.amber : palette.emerald} /></Pressable><Pressable onPress={() => onDelete(item.entry.id)} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name="delete-outline" size={16} color={palette.coral} /></Pressable></View></View></View>;
     }}
@@ -3918,7 +4014,7 @@ function WeekSpendChart({ t, expenses, limit, money }: { t: (ar: string, en: str
   );
 }
 
-function FinanceView({ t, tab, setTab, subs, ideas, contacts, pendingCard, selectedContactId = null, onSelectContact, onDeleteContact, onOpenContactReminder, onToggleContactReminder, onOpenIdeas, onOpenRelationships, onImportContact, importingContact, onToggleWaste, onDelete, onAddRecurring, onEditRecurring, onToggleRecurringReminder, onConvert, onArchive, onAdd, smsTracker }: { t: (ar: string, en: string) => string; tab: "cashflow" | "ideas" | "contacts"; setTab: (tab: "cashflow" | "ideas" | "contacts") => void; subs: Subscription[]; ideas: Idea[]; contacts: Contact[]; selectedContactId?: string | null; onSelectContact?: (id: string) => void; onDeleteContact?: (id: string) => void; onOpenContactReminder?: (id: string) => void; onToggleContactReminder?: (id: string, enabled: boolean) => void; onOpenIdeas: () => void; onOpenRelationships: () => void; onImportContact: () => void; importingContact: boolean; onToggleWaste: (id: string) => void; onDelete: (id: string) => void; onAddRecurring: () => void; onEditRecurring?: (id: string) => void; onToggleRecurringReminder?: (id: string) => void; onConvert: (idea: Idea) => void; onArchive: (id: string) => void; onAdd: () => void; pendingCard?: React.ReactNode; smsTracker?: { enabled: boolean; dailyLimit: number; scanning: boolean; onToggle: (value: boolean) => void; onDailyLimitChange: (value: number) => void; onScan: () => void; summary?: { scanned: number; imported: number; at: number } | null } }) {
+function FinanceView({ t, tab, setTab, subs, ideas, contacts, pendingCard, selectedContactId = null, onSelectContact, onDeleteContact, onEditContact, onOpenContactReminder, onToggleContactReminder, onOpenIdeas, onOpenRelationships, onImportContact, importingContact, onToggleWaste, onDelete, onEditExpense, onAddRecurring, onEditRecurring, onToggleRecurringReminder, onConvert, onArchive, onAdd, smsTracker }: { t: (ar: string, en: string) => string; tab: "cashflow" | "ideas" | "contacts"; setTab: (tab: "cashflow" | "ideas" | "contacts") => void; subs: Subscription[]; ideas: Idea[]; contacts: Contact[]; selectedContactId?: string | null; onSelectContact?: (id: string) => void; onDeleteContact?: (id: string) => void; onEditContact?: (id: string) => void; onOpenContactReminder?: (id: string) => void; onToggleContactReminder?: (id: string, enabled: boolean) => void; onOpenIdeas: () => void; onOpenRelationships: () => void; onImportContact: () => void; importingContact: boolean; onToggleWaste: (id: string) => void; onDelete: (id: string) => void; onEditExpense?: (id: string) => void; onAddRecurring: () => void; onEditRecurring?: (id: string) => void; onToggleRecurringReminder?: (id: string) => void; onConvert: (idea: Idea) => void; onArchive: (id: string) => void; onAdd: () => void; pendingCard?: React.ReactNode; smsTracker?: { enabled: boolean; dailyLimit: number; scanning: boolean; onToggle: (value: boolean) => void; onDailyLimitChange: (value: number) => void; onScan: () => void; summary?: { scanned: number; imported: number; at: number } | null } }) {
   const money = (amount: number) => t(formatMoney(amount, true), formatMoney(amount, false));
   const remainingTab = tab as "cashflow" | "ideas" | "contacts";
   const title = remainingTab === "cashflow" ? t("المال", "Finance") : remainingTab === "ideas" ? t("الأفكار", "Ideas") : t("العلاقات", "Relationships");
@@ -3954,7 +4050,7 @@ function FinanceView({ t, tab, setTab, subs, ideas, contacts, pendingCard, selec
             </View>
             <View style={{ alignItems: "flex-end", gap: 6 }}>
               <ActionButton label={selected ? t("مُختار", "Selected") : t("اختيار", "Select")} icon={selected ? "check" : "person"} tone={selected ? "emerald" : "ghost"} compact onPress={() => onSelectContact?.(item.id)} />
-              <Pressable accessibilityLabel={t("حذف جهة الاتصال", "Delete contact")} onPress={() => onDeleteContact?.(item.id)} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name="delete-outline" size={18} color={palette.coral} /></Pressable>
+              <Pressable accessibilityLabel={t("تعديل بيانات الشخص", "Edit contact")} onPress={() => onEditContact?.(item.id)} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name="edit" size={17} color={palette.purple} /></Pressable><Pressable accessibilityLabel={t("حذف جهة الاتصال", "Delete contact")} onPress={() => onDeleteContact?.(item.id)} style={({ pressed }) => [styles.smallIcon, pressed && styles.pressed]}><Icon name="delete-outline" size={18} color={palette.coral} /></Pressable>
             </View>
           </View>
         );
@@ -4296,6 +4392,21 @@ const websiteStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+  editSheetBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.72)", justifyContent: "flex-end" },
+  editSheet: { maxHeight: "88%", backgroundColor: palette.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderColor: palette.border, overflow: "hidden" },
+  editSheetHead: { flexDirection: "row-reverse", alignItems: "center", gap: 8, padding: 14, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.07)" },
+  editSheetTitle: { flex: 1, color: palette.ink, fontSize: 14, fontWeight: "900", textAlign: "right" },
+  editSheetClose: { width: 32, height: 32, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.05)" },
+  editSheetBody: { padding: 14, gap: 7, paddingBottom: 26 },
+  editFieldLabel: { color: palette.muted, fontSize: 10.5, fontWeight: "800", textAlign: "right", marginTop: 4 },
+  editInput: { minHeight: 44, color: palette.ink, borderWidth: 1, borderColor: palette.border, borderRadius: 12, paddingHorizontal: 11, backgroundColor: palette.canvas, fontSize: 13, textAlign: "right" },
+  editRow: { flexDirection: "row-reverse", gap: 7 },
+  editChip: { flex: 1, minHeight: 38, borderRadius: 11, borderWidth: 1, borderColor: "rgba(255,255,255,0.12)", alignItems: "center", justifyContent: "center" },
+  editChipOn: { borderColor: "rgba(45,212,191,0.6)", backgroundColor: "rgba(45,212,191,0.12)" },
+  editChipText: { color: palette.muted, fontSize: 11, fontWeight: "900" },
+  editChipTextOn: { color: palette.cyan },
+  editSave: { minHeight: 48, marginTop: 10, borderRadius: 13, backgroundColor: palette.emerald, alignItems: "center", justifyContent: "center" },
+  editSaveText: { color: palette.canvas, fontSize: 12.5, fontWeight: "900" },
   subtaskWrap: { marginTop: 8, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.07)", paddingTop: 8, gap: 2 },
   subtaskHead: { flexDirection: "row-reverse", alignItems: "center", gap: 8, paddingBottom: 4 },
   subtaskBarTrack: { flex: 1, height: 6, borderRadius: 99, backgroundColor: "#0A1A2C", overflow: "hidden" },
