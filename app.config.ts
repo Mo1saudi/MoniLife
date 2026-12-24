@@ -89,6 +89,8 @@ const config: ExpoConfig = {
       "android.permission.health.READ_HEART_RATE",
       "android.permission.health.READ_HYDRATION",
       "android.permission.health.READ_SLEEP"],
+    // expo-audio بيضمّن RECORD_AUDIO في مانيفست المكتبة نفسها، فالبلوك ده بيمنع دمج الإذن خالص.
+    blockedPermissions: ["android.permission.RECORD_AUDIO"],
     intentFilters: [
       {
         action: "VIEW",
