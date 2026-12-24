@@ -3264,7 +3264,7 @@ export function OmniLifeCenter() {
             <Image source={require("@/assets/images/icon.png")} style={styles.avatar} resizeMode="cover" />
             <View style={{ flexShrink: 1, minWidth: 0 }}>
               <Text style={[styles.brandTitle, width < 400 && { letterSpacing: 0.6 }]} numberOfLines={1}>OMNI LIFE</Text>
-              <Text style={[styles.brandSub, width < 400 && { fontSize: 10, letterSpacing: 0 }]} numberOfLines={1}>CENTER · LIFE OS</Text>
+              <Text style={[styles.brandSub, width < 430 && { fontSize: 9, letterSpacing: 0.2 }]} numberOfLines={1}>CENTER · LIFE OS</Text>
             </View>
             {width >= 400 ? <View style={styles.brandBadge}><Icon name="check" size={13} color={palette.canvas} /></View> : null}
           </Pressable>

@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   fabPressed: { transform: [{ scale: 0.94 }] },
-  headerButton: { width: 34, height: 32, borderRadius: 10, borderWidth: 1, borderColor: "rgba(45,212,191,0.35)", backgroundColor: "rgba(45,212,191,0.14)", alignItems: "center", justifyContent: "center" },
+  headerButton: { width: 32, height: 32, borderRadius: 10, borderWidth: 1, borderColor: "rgba(45,212,191,0.35)", backgroundColor: "rgba(45,212,191,0.14)", alignItems: "center", justifyContent: "center" },
   backdrop: { flex: 1, backgroundColor: "rgba(3,10,18,0.78)", justifyContent: "flex-end" },
   sheet: { backgroundColor: D.panelAlt, borderTopLeftRadius: 22, borderTopRightRadius: 22, borderWidth: 1, borderColor: C.border, padding: 14, paddingBottom: 24, gap: 10 },
   grabber: { width: 38, height: 4, borderRadius: 99, backgroundColor: D.border, alignSelf: "center", marginBottom: 2 },
