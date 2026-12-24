@@ -557,10 +557,11 @@ sleep 4
 fill_arabic 0 "مراجعة أسبوعية للخطة" || echo "recurring title typing failed"
 sleep 1
 tap_text "تخصيص أكثر عند الحاجة" || tap_text_scroll "تخصيص أكثر عند الحاجة" 2 || echo "advanced toggle missing"
-sleep 3
-tap_text "كل يوم" || echo "daily repeat missing"
+sleep 5
+tap_text_scroll "كل يوم" 4 || echo "daily repeat missing"
 sleep 2
-tap_text "إضافة المهمة" || tap_text_scroll "إضافة المهمة" 3 || { echo "recurring save missing"; dump_texts; shot 47b-recurring-no-save; }
+shot 46b-recurring-daily
+tap_text_scroll "إضافة المهمة" 5 || { echo "recurring save missing"; dump_texts; shot 47b-recurring-no-save; }
 sleep 5
 shot 47-recurring-created
 dump_texts
@@ -585,6 +586,11 @@ shot 49-recurring-reopened
 dump_texts
 
 echo "== microphone =="
+# لو أي مودال فضل مفتوح من الخطوات اللي فوق، بنقفله قبل لقطات الشاشات.
+adb shell input keyevent 4 >/dev/null 2>&1 || true
+sleep 2
+adb shell input keyevent 4 >/dev/null 2>&1 || true
+sleep 2
 adb shell dumpsys package "$PKG" 2>/dev/null | grep -i "RECORD_AUDIO" || echo "RECORD_AUDIO: absent from the installed package"
 tap_text "اليوم" >/dev/null 2>&1 || true
 sleep 4

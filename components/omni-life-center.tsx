@@ -2444,7 +2444,7 @@ export function OmniLifeCenter() {
 
   const createPlannedTask = (input: TaskDraftInput) => {
     const id = `task-${Date.now()}`;
-    const task: Task = { id, title: input.title, detail: input.detail || t("مهمة مجدولة جديدة", "New scheduled task"), energy: "medium", priority: normalizeTaskPriority(input.priority), repeat: input.repeat, done: false, reschedules: 0, scheduledAt: input.dueAt, reminderOffsets: input.reminderOffsets, location: input.location, ifThenPlan: input.ifThenPlan, estimatedPomodoros: input.estimatedPomodoros, completedPomodoros: 0, project: input.project, tags: input.tags, createdAt: new Date().toISOString(), parentId: subtaskParentId ?? null };
+    const task: Task = { id, title: input.title, detail: input.detail || (subtaskParentId ? "" : t("مهمة مجدولة جديدة", "New scheduled task")), energy: "medium", priority: normalizeTaskPriority(input.priority), repeat: input.repeat, done: false, reschedules: 0, scheduledAt: input.dueAt, reminderOffsets: input.reminderOffsets, location: input.location, ifThenPlan: input.ifThenPlan, estimatedPomodoros: input.estimatedPomodoros, completedPomodoros: 0, project: input.project, tags: input.tags, createdAt: new Date().toISOString(), parentId: subtaskParentId ?? null };
     const parentForSubtask = subtaskParentId;
     setTasks((current) => {
       const next = [task, ...current];
@@ -3683,7 +3683,7 @@ function TaskCard({ task, t, subtasks, onAddSubtask, onToggleCollapse, onMoveSub
             <View>
               {kids.map((kid, index) => (
                 <View key={kid.id} style={styles.subtaskRow}>
-                  <Pressable onPress={() => onToggle(kid.id)} hitSlop={8} accessibilityRole="checkbox" accessibilityState={{ checked: kid.done }} accessibilityLabel={kid.title} style={styles.subtaskCheck}>
+                  <Pressable onPress={() => onToggle(kid.id)} hitSlop={8} accessibilityRole="checkbox" accessibilityState={{ checked: kid.done }} accessibilityLabel={kid.title} style={[styles.subtaskCheck, kid.done && styles.subtaskCheckDone]}>
                     {kid.done ? <Icon name="check" size={12} color={palette.canvas} /> : null}
                   </Pressable>
                   <View style={{ flex: 1 }}>
@@ -4267,6 +4267,7 @@ const styles = StyleSheet.create({
   subtaskProgress: { color: palette.cyan, fontSize: 10.5, fontWeight: "800" },
   subtaskRow: { flexDirection: "row-reverse", alignItems: "center", gap: 9, paddingVertical: 6 },
   subtaskCheck: { width: 18, height: 18, borderRadius: 6, borderWidth: 1.6, borderColor: palette.cyan, alignItems: "center", justifyContent: "center" },
+  subtaskCheckDone: { backgroundColor: palette.cyan },
   subtaskTitle: { color: palette.ink, fontSize: 12, fontWeight: "700" },
   subtaskOrder: { alignItems: "center" },
   subtaskAdd: { flexDirection: "row-reverse", alignItems: "center", gap: 6, paddingVertical: 8, marginTop: 2, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.06)" },
