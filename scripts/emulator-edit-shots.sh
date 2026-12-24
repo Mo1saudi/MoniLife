@@ -491,7 +491,7 @@ shot 61-task-edit-sheet
 dump_texts
 tap_text "تخصيص أكثر عند الحاجة" >/dev/null 2>&1 || true
 sleep 2
-tap_text "مهم" || echo "priority chip missing"
+tap_text "عاجل" || echo "priority chip missing"
 sleep 2
 tap_text_scroll "حفظ التعديلات" 3 || echo "save changes missing"
 sleep 4
@@ -520,13 +520,21 @@ tap_text "جمع الأرقام" || echo "subtask row missing"
 sleep 4
 shot 64-subtask-edit-sheet
 dump_texts
-tap_text_scroll "حفظ التعديلات" 3 || echo "subtask save-changes missing"
+tap_text_scroll "حفظ التعديلات" 6 || echo "subtask save-changes missing"
 sleep 3
 shot 65-subtask-edited
 
 echo "== habit edit =="
-tap_text "العادات" || echo "habits tab missing"
-sleep 4
+tap_text "اليوم" >/dev/null 2>&1 || true
+sleep 3
+# كارت العادات في الرئيسية تحت كارت المهام؛ بننزل لحد ما «عرض الكل» بتاعه يبقى الظاهر.
+adb shell input swipe 360 1900 360 900 300 >/dev/null 2>&1 || true
+sleep 2
+adb shell input swipe 360 1900 360 900 300 >/dev/null 2>&1 || true
+sleep 2
+tap_text "عرض الكل" || tap_text_scroll "عرض الكل" 3 || echo "habits entry missing"
+sleep 5
+dump_texts
 tap_text "أضف عادة" || tap_text_scroll "أضف عادة" 3 || echo "add-habit missing"
 sleep 4
 fill_arabic 0 "قراءة 10 صفحات" || echo "habit typing failed"
@@ -543,7 +551,7 @@ tap_text "تخصيص أكثر عند الحاجة" >/dev/null 2>&1 || true
 sleep 2
 tap_text "أسبوعي" || echo "weekly chip missing"
 sleep 2
-tap_text_scroll "حفظ التعديلات" 3 || echo "habit save-changes missing"
+tap_text_scroll "حفظ التعديلات" 6 || echo "habit save-changes missing"
 sleep 4
 shot 68-habit-edited
 dump_texts
@@ -551,19 +559,21 @@ dump_texts
 echo "== medication edit =="
 tap_text "الصحة" || echo "health tab missing"
 sleep 5
+tap_text "الأدوية" || echo "meds segment missing"
+sleep 3
 dump_texts
 tap_text_scroll "اسم الدواء" 4 || echo "med name field missing"
 sleep 2
 fill_arabic 0 "فيتامين د" || echo "med typing failed"
 sleep 1
-tap_text_scroll "حفظ الدواء" 4 || echo "med save missing"
+tap_text_scroll "حفظ الدواء" 5 || echo "med save missing"
 sleep 4
 shot 69-med-created
-tap_text "تعديل الدواء" || tap_text_scroll "تعديل الدواء" 3 || echo "med edit missing"
+tap_text "تعديل الدواء" || tap_text_scroll "تعديل الدواء" 4 || echo "med edit missing"
 sleep 4
 shot 70-med-edit-sheet
 dump_texts
-tap_text_scroll "حفظ التعديلات" 4 || echo "med save-changes missing"
+tap_text_scroll "حفظ التعديلات" 6 || echo "med save-changes missing"
 sleep 3
 shot 71-med-edited
 
@@ -571,21 +581,19 @@ echo "== transaction edit =="
 tap_text "الفلوس" || echo "money tab missing"
 sleep 5
 dump_texts
-tap_text "مصروف يومي" || tap_text_scroll "مصروف يومي" 3 || echo "expense composer missing"
+tap_text "أضف مصروف" || tap_text_scroll "أضف مصروف" 3 || echo "expense composer missing"
 sleep 4
-fill_arabic 0 "قهوة" || echo "expense title typing failed"
-sleep 1
 adb shell input text "45" >/dev/null 2>&1 || true
 sleep 1
-tap_text "حفظ" || tap_text_scroll "حفظ" 3 || echo "expense save missing"
-sleep 4
+tap_text "حفظ المصروف" || tap_text_scroll "حفظ المصروف" 4 || echo "expense save missing"
+sleep 5
 shot 72-expense-created
 dump_texts
-tap_text "تعديل المعاملة" || tap_text_scroll "تعديل المعاملة" 3 || echo "transaction edit missing"
+tap_text "تعديل المعاملة" || tap_text_scroll "تعديل المعاملة" 4 || echo "transaction edit missing"
 sleep 4
 shot 73-transaction-edit-sheet
 dump_texts
-tap_text "حفظ التعديلات" || tap_text_scroll "حفظ التعديلات" 3 || echo "transaction save missing"
+tap_text "حفظ التعديلات" || tap_text_scroll "حفظ التعديلات" 4 || echo "transaction save missing"
 sleep 3
 shot 74-transaction-edited
 
