@@ -467,193 +467,128 @@ shot 01e-ready
 echo "== unicode keyboard =="
 setup_unicode_ime || echo "arabic keyboard setup failed; continuing anyway"
 
-scroll_top() {
-  local k=0
-  while [ "$k" -lt 3 ]; do
-    adb shell input swipe 360 600 360 1250 200 >/dev/null 2>&1 || true
-    sleep 1
-    k=$((k + 1))
-  done
-}
+scroll_top() { local k=0; while [ "$k" -lt 3 ]; do adb shell input swipe 360 600 360 1250 200 >/dev/null 2>&1 || true; sleep 1; k=$((k + 1)); done; }
+open_tasks() { scroll_top; if tap_text "عرض الكل"; then sleep 4; return 0; fi; if tap_text_scroll "عرض الكل" 3; then sleep 4; return 0; fi; return 1; }
+clear_field() { adb shell input keyevent 123 >/dev/null 2>&1 || true; local n=0; while [ "$n" -lt 40 ]; do adb shell input keyevent 67 >/dev/null 2>&1 || true; n=$((n + 1)); done; }
 
-# المهام مش تاب في الشريط تحت؛ بتتفتح من كارت «مهام اليوم» في الرئيسية بزر «عرض الكل».
-open_tasks() {
-  scroll_top
-  if tap_text "عرض الكل"; then sleep 4; return 0; fi
-  if tap_text_scroll "عرض الكل" 3; then sleep 4; return 0; fi
-  return 1
-}
-
-cat > /tmp/find_check_last.py <<'PYEOF'
-import re, sys
-label = sys.argv[1]
-try:
-    xml = open("/tmp/ui.xml", encoding="utf-8").read()
-except Exception:
-    sys.exit(0)
-nodes = []
-for node in re.findall(r"<node[^>]*>", xml):
-    text = re.search(r'text="([^"]*)"', node)
-    desc = re.search(r'content-desc="([^"]*)"', node)
-    value = (text.group(1) if text else "") + "|" + (desc.group(1) if desc else "")
-    if label not in value:
-        continue
-    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
-    if not b:
-        continue
-    x1, y1, x2, y2 = map(int, b.groups())
-    # علامة الصح مربع صغير (18dp)؛ جسم الكارت عريض، فبعرض العنصر بنفرّق بينهم.
-    if x2 - x1 <= 0 or y2 - y1 <= 0 or (x2 - x1) > 220:
-        continue
-    if 'clickable="true"' not in node:
-        continue
-    nodes.append((y2, x1, True, (x1 + x2) // 2, (y1 + y2) // 2))
-if not nodes:
-    sys.exit(0)
-lowest = max(n[0] for n in nodes)
-group = [n for n in nodes if n[0] >= lowest - 140]
-cands = [n for n in group if n[2]] or group
-cands.sort(key=lambda n: n[1])
-print(f"{cands[0][3]} {cands[0][4]}")
-PYEOF
-
-echo "== tasks screen =="
+echo "== tasks: create, then edit =="
 recover_app
-if ! open_tasks; then
-  echo "tasks entry missing"
-  dump_texts
-  shot 40-no-tasks-entry
-  logcat_dump
-  exit 1
-fi
+open_tasks || { echo "tasks entry missing"; dump_texts; shot 60-no-tasks; exit 1; }
 sleep 2
-shot 40-tasks-screen
-dump_texts
-
-echo "== parent task =="
 scroll_top
-if ! tap_text "أضف مهمة"; then
-  echo "add-task button missing"
-  dump_texts
-  shot 41-no-add
-  exit 1
-fi
+tap_text "أضف مهمة" || { echo "add-task missing"; dump_texts; shot 60-no-add; exit 1; }
 sleep 4
-fill_arabic 0 "تجهيز عرض المشروع" || echo "parent title typing failed"
+fill_arabic 0 "تجهيز عرض المشروع" || echo "title typing failed"
 sleep 1
-tap_text "إضافة المهمة" || tap_text_scroll "إضافة المهمة" 2 || { echo "save missing"; dump_texts; shot 41b-no-save; }
+tap_text "إضافة المهمة" || tap_text_scroll "إضافة المهمة" 2 || echo "save missing"
 sleep 5
-shot 41-parent-created
+shot 60-task-created
 dump_texts
 
-add_subtask() {
-  local title="$1"; local name="$2"
-  if ! tap_text_scroll "أضف مهمة فرعية" 3; then
-    echo "add-subtask button missing for $name"
-    dump_texts
-    shot "42-missing-$name"
-    return 1
-  fi
-  sleep 4
-  fill_arabic 0 "$title" || echo "subtask title typing failed for $name"
-  sleep 1
-  tap_text "إضافة المهمة" || tap_text_scroll "إضافة المهمة" 2 || echo "subtask save missing"
-  sleep 4
-  shot "42-subtask-$name"
-  return 0
-}
-
-echo "== subtasks =="
-add_subtask "جمع أرقام الميزانية" one
-add_subtask "تجهيز الشرائح" two
-add_subtask "مراجعة مع الفريق" three
-sleep 2
-shot 43-subtasks-all
-dump_texts
-
-echo "== progress =="
-tap_text "جمع أرقام الميزانية" || echo "first subtask not tappable"
-sleep 3
-shot 44-progress-one
-tap_text "تجهيز الشرائح" || echo "second subtask not tappable"
-sleep 3
-shot 45-progress-two
-tap_text "مراجعة مع الفريق" || echo "third subtask not tappable"
-sleep 5
-shot 46-parent-auto-done
-dump_texts
-
-echo "== recurring task =="
-scroll_top
-tap_text "أضف مهمة" || tap_text_scroll "أضف مهمة" 2 || echo "add-task missing (recurring)"
+tap_text "تعديل المهمة" || tap_text_scroll "تعديل المهمة" 2 || echo "edit button missing"
 sleep 4
-fill_arabic 0 "مراجعة أسبوعية للخطة" || echo "recurring title typing failed"
-sleep 1
-tap_text "تخصيص أكثر عند الحاجة" || tap_text_scroll "تخصيص أكثر عند الحاجة" 2 || echo "advanced toggle missing"
-sleep 5
-tap_text_scroll "كل يوم" 4 || echo "daily repeat missing"
-sleep 2
-shot 46b-recurring-daily
-tap_text_scroll "إضافة المهمة" 5 || { echo "recurring save missing"; dump_texts; shot 47b-recurring-no-save; }
-sleep 5
-shot 47-recurring-created
+shot 61-task-edit-sheet
 dump_texts
-
-tap_text "مراجعة أسبوعية للخطة" || echo "recurring card not tappable"
-sleep 5
-
-adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
-# فلتر «المكتملة» بيجيب الأصلية المعلّمة لوحدها، فبنشوفها من غير ما ندور في القايمة.
-tap_text "المكتملة" || echo "done filter missing"
+tap_text "تخصيص أكثر عند الحاجة" >/dev/null 2>&1 || true
+sleep 2
+tap_text "مهم" || echo "priority chip missing"
+sleep 2
+tap_text_scroll "حفظ التعديلات" 3 || echo "save changes missing"
 sleep 4
-shot 48-recurring-done-next
-dump_texts
-# المهمة الأصلية تحت كارت الأب في فلتر «المكتملة»، فبننزل شوية قبل ما ندوّر عليها.
-adb shell input swipe 360 1900 360 1100 300 >/dev/null 2>&1 || true
-sleep 2
-adb shell input swipe 360 1900 360 1100 300 >/dev/null 2>&1 || true
-sleep 2
-shot 48b-recurring-done-card
-adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
-python3 /tmp/find_text_last.py "مراجعة أسبوعية للخطة" > /tmp/lastpoint.txt 2>/dev/null
-LAST=$(cat /tmp/lastpoint.txt)
-if [ -n "$LAST" ]; then
-  # الكارت نفسه بيتعلّم بالضغط المطول، فمش محتاجين نوصّل لعلامة الصح الصغيرة.
-  echo "long-pressing the original at $LAST"
-  set -- $LAST
-  adb shell input swipe "$1" "$2" "$1" "$2" 900 >/dev/null 2>&1 || true
-  sleep 5
-else
-  echo "could not find the original recurring card to reopen"
-fi
-# نرجّع الفلتر على «الكل»: المفروض يبقى كارت واحد للمهمة المتكررة، مش اتنين.
-tap_text "الكل" || echo "all filter missing"
-sleep 4
-shot 49-recurring-reopened
+shot 62-task-edited
 dump_texts
 
-echo "== microphone =="
-# لو أي مودال فضل مفتوح بنقفله بضغطة رجوع واحدة بس، وبعدها بنرجّع التطبيق لو خرج للاينشر.
-adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || true
-if grep -q "أضف مهمة بسرعة" /tmp/ui.xml 2>/dev/null; then
-  adb shell input keyevent 4 >/dev/null 2>&1 || true
-  sleep 3
-fi
-ensure_app_foreground
+echo "== persistence: close and reopen the app =="
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 3
-adb shell dumpsys package "$PKG" 2>/dev/null | grep -i "RECORD_AUDIO" || echo "RECORD_AUDIO: absent from the installed package"
-tap_text "اليوم" >/dev/null 2>&1 || tap_text "النهاردة" >/dev/null 2>&1 || true
-sleep 5
-shot 50-home-no-mic
-dump_texts
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+sleep 18
+recover_app
 open_tasks >/dev/null 2>&1 || true
 sleep 3
-shot 51-tasks-no-mic
+shot 63-task-after-restart
 dump_texts
-logcat_dump
+
+echo "== subtask edit =="
+tap_text "أضف مهمة فرعية" || tap_text_scroll "أضف مهمة فرعية" 3 || echo "add-subtask missing"
+sleep 4
+fill_arabic 0 "جمع الأرقام" || echo "subtask typing failed"
+sleep 1
+tap_text "إضافة المهمة" || tap_text_scroll "إضافة المهمة" 2 || echo "subtask save missing"
+sleep 4
+tap_text "جمع الأرقام" || echo "subtask row missing"
+sleep 4
+shot 64-subtask-edit-sheet
+dump_texts
+tap_text_scroll "حفظ التعديلات" 3 || echo "subtask save-changes missing"
+sleep 3
+shot 65-subtask-edited
+
+echo "== habit edit =="
+tap_text "العادات" || echo "habits tab missing"
+sleep 4
+tap_text "أضف عادة" || tap_text_scroll "أضف عادة" 3 || echo "add-habit missing"
+sleep 4
+fill_arabic 0 "قراءة 10 صفحات" || echo "habit typing failed"
+sleep 1
+tap_text "بدء العادة" || tap_text_scroll "بدء العادة" 2 || echo "habit save missing"
+sleep 5
+shot 66-habit-created
+dump_texts
+tap_text "تعديل العادة" || tap_text_scroll "تعديل العادة" 3 || echo "habit edit missing"
+sleep 4
+shot 67-habit-edit-sheet
+dump_texts
+tap_text "تخصيص أكثر عند الحاجة" >/dev/null 2>&1 || true
+sleep 2
+tap_text "أسبوعي" || echo "weekly chip missing"
+sleep 2
+tap_text_scroll "حفظ التعديلات" 3 || echo "habit save-changes missing"
+sleep 4
+shot 68-habit-edited
+dump_texts
+
+echo "== medication edit =="
+tap_text "الصحة" || echo "health tab missing"
+sleep 5
+dump_texts
+tap_text_scroll "اسم الدواء" 4 || echo "med name field missing"
+sleep 2
+fill_arabic 0 "فيتامين د" || echo "med typing failed"
+sleep 1
+tap_text_scroll "حفظ الدواء" 4 || echo "med save missing"
+sleep 4
+shot 69-med-created
+tap_text "تعديل الدواء" || tap_text_scroll "تعديل الدواء" 3 || echo "med edit missing"
+sleep 4
+shot 70-med-edit-sheet
+dump_texts
+tap_text_scroll "حفظ التعديلات" 4 || echo "med save-changes missing"
+sleep 3
+shot 71-med-edited
+
+echo "== transaction edit =="
+tap_text "الفلوس" || echo "money tab missing"
+sleep 5
+dump_texts
+tap_text "مصروف يومي" || tap_text_scroll "مصروف يومي" 3 || echo "expense composer missing"
+sleep 4
+fill_arabic 0 "قهوة" || echo "expense title typing failed"
+sleep 1
+adb shell input text "45" >/dev/null 2>&1 || true
+sleep 1
+tap_text "حفظ" || tap_text_scroll "حفظ" 3 || echo "expense save missing"
+sleep 4
+shot 72-expense-created
+dump_texts
+tap_text "تعديل المعاملة" || tap_text_scroll "تعديل المعاملة" 3 || echo "transaction edit missing"
+sleep 4
+shot 73-transaction-edit-sheet
+dump_texts
+tap_text "حفظ التعديلات" || tap_text_scroll "حفظ التعديلات" 3 || echo "transaction save missing"
+sleep 3
+shot 74-transaction-edited
 
 echo "== done =="
+logcat_dump
 ls -la "$OUT"
