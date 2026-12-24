@@ -543,7 +543,7 @@ tap_text "بدء العادة" || tap_text_scroll "بدء العادة" 2 || ech
 sleep 5
 shot 66-habit-created
 dump_texts
-tap_text "تعديل العادة" || tap_text_scroll "تعديل العادة" 3 || echo "habit edit missing"
+tap_text_scroll "تعديل العادة" 8 || echo "habit edit missing"
 sleep 4
 shot 67-habit-edit-sheet
 dump_texts
@@ -559,7 +559,9 @@ dump_texts
 echo "== medication edit =="
 tap_text "الصحة" || echo "health tab missing"
 sleep 5
-tap_text "الأدوية" || echo "meds segment missing"
+scroll_top
+sleep 2
+tap_text "الأدوية" || tap_text_scroll "الأدوية" 4 || echo "meds segment missing"
 sleep 3
 dump_texts
 tap_text_scroll "اسم الدواء" 4 || echo "med name field missing"
@@ -569,7 +571,7 @@ sleep 1
 tap_text_scroll "حفظ الدواء" 5 || echo "med save missing"
 sleep 4
 shot 69-med-created
-tap_text "تعديل الدواء" || tap_text_scroll "تعديل الدواء" 4 || echo "med edit missing"
+tap_text_scroll "تعديل الدواء" 8 || echo "med edit missing"
 sleep 4
 shot 70-med-edit-sheet
 dump_texts
@@ -580,8 +582,10 @@ shot 71-med-edited
 echo "== transaction edit =="
 tap_text "الفلوس" || echo "money tab missing"
 sleep 5
+scroll_top
+sleep 2
 dump_texts
-tap_text "أضف مصروف" || tap_text_scroll "أضف مصروف" 3 || echo "expense composer missing"
+tap_text "أضف مصروف" || tap_text_scroll "أضف مصروف" 6 || echo "expense composer missing"
 sleep 4
 adb shell input text "45" >/dev/null 2>&1 || true
 sleep 1
@@ -589,7 +593,7 @@ tap_text "حفظ المصروف" || tap_text_scroll "حفظ المصروف" 4 ||
 sleep 5
 shot 72-expense-created
 dump_texts
-tap_text "تعديل المعاملة" || tap_text_scroll "تعديل المعاملة" 4 || echo "transaction edit missing"
+tap_text_scroll "تعديل المعاملة" 8 || echo "transaction edit missing"
 sleep 4
 shot 73-transaction-edit-sheet
 dump_texts
