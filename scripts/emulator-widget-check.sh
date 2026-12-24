@@ -609,6 +609,12 @@ tap_text "المكتملة" || echo "done filter missing"
 sleep 4
 shot 48-recurring-done-next
 dump_texts
+# المهمة الأصلية تحت كارت الأب في فلتر «المكتملة»، فبننزل شوية قبل ما ندوّر عليها.
+adb shell input swipe 360 1900 360 1100 300 >/dev/null 2>&1 || true
+sleep 2
+adb shell input swipe 360 1900 360 1100 300 >/dev/null 2>&1 || true
+sleep 2
+shot 48b-recurring-done-card
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
 adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
 python3 /tmp/find_text_last.py "مراجعة أسبوعية للخطة" > /tmp/lastpoint.txt 2>/dev/null
