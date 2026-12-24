@@ -82,7 +82,7 @@ const config: ExpoConfig = {
     ...(require("fs").existsSync(require("path").join(__dirname, "google-services.json")) ? { googleServicesFile: "./google-services.json" } : {}),
     // READ_SMS is Android-only and requested only after the user enables the opt-in bank-SMS tracker.
     // Play distribution requires the applicable SMS Permissions Declaration and Data safety disclosure.
-    permissions: ["POST_NOTIFICATIONS", "SCHEDULE_EXACT_ALARM", "RECEIVE_BOOT_COMPLETED", "WAKE_LOCK", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC", "READ_SMS", "RECORD_AUDIO", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "ACCESS_NOTIFICATION_POLICY", "REQUEST_INSTALL_PACKAGES",
+    permissions: ["POST_NOTIFICATIONS", "SCHEDULE_EXACT_ALARM", "RECEIVE_BOOT_COMPLETED", "WAKE_LOCK", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC", "READ_SMS", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "ACCESS_NOTIFICATION_POLICY", "REQUEST_INSTALL_PACKAGES",
       // Health Connect: قراءة بس، وأربع أنواع بس — خطوات، نبض، مية، نوم. كل واحد إذن لوحده والمستخدم
       // يقدر يلغي أي واحد في أي وقت من Health Connect.
       "android.permission.health.READ_STEPS",
@@ -149,8 +149,8 @@ const config: ExpoConfig = {
     [
       "expo-audio",
       {
-        microphonePermission: "Allow OMNI LIFE to use the microphone so you can say a task, expense, or reminder out loud.",
-        recordAudioAndroid: true,
+        // الميكروفون اتشال من التطبيق (محمد، ٢٤ ديسمبر): مفيش إدخال صوتي ولا إذن تسجيل.
+        recordAudioAndroid: false,
       },
     ],
     [

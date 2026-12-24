@@ -42,7 +42,6 @@ import { mergeImportRows, readImportRows, type ImportRows } from "@/lib/backup-i
 import { exportTasksHabitsCsv, exportTransactionsCsv } from "@/lib/account-data-export";
 import { fetchServerSnapshot, uploadCloudSnapshot, listCloudBackups, restoreCloudBackup, CloudSyncError, type CloudSyncIssue, type CloudBackup } from "@/lib/user-data-sync";
 import { geminiTranscribe } from "@/lib/gemini";
-import { VoiceCaptureButton } from "@/components/voice-capture-button";
 import { SpendGuardianCard } from "@/components/spend-guardian-card";
 import { NotificationControlPanel } from "@/components/notification-control-panel";
 import { HabitPsychologyCard } from "@/components/habit-psychology-card";
@@ -229,6 +228,8 @@ type Task = {
   parentId?: string | null;
   /** المهمة الكبيرة مقفولة ولا مفتوحة في القايمة. */
   collapsed?: boolean;
+  /** المهمة المتكررة اللي اتولّدت النسخة دي منها — عشان تتشال لو رجّعنا الأصل. */
+  generatedFrom?: string | null;
 };
 
 type Habit = { id: string; title: string; category: string; detail: string; frequency: HabitFrequency; reminderTimes: string[]; reminderNotificationIds?: string[]; streak: number; emergency: boolean; ifThenPlan?: IfThenPlan; isMicroGoal?: boolean; lastCompletedAt?: string; createdAt?: string };
@@ -1280,29 +1281,6 @@ export function OmniLifeCenter() {
     setPaywallVisible(true);
     setToast(t(`الخطة المجانية تتيح ${FREE_DAILY_TRANSACTION_LIMIT} معاملات يدوية يوميًا. اشترك لإضافة معاملات بلا حد.`, `The Free plan allows ${FREE_DAILY_TRANSACTION_LIMIT} manual daily transactions. Subscribe for unlimited entries.`));
   };
-  const handleVoiceCapture = async ({ base64, mimeType }: { base64: string; mimeType: string }) => {
-    const heard = await geminiTranscribe(
-      base64,
-      mimeType,
-      "فرّغ الكلام ده بالعربي بالظبط زي ما اتقال، ولو فيه مبلغ أو مهمة أو موعد سيبه زي ما هو. رجّع النص بس من غير أي شرح أو تعليق.",
-    );
-    if (!heard) {
-      setToast(t("عشان أحوّل صوتك لنص، ضيف مفتاح Gemini من كارت حارس الصرف في شاشة المال.", "Add your Gemini key from the Spend guardian card in Finance so voice can be turned into text."));
-      return;
-    }
-    const spokenExpense = parseVoiceExpense(heard, isArabic);
-    if (spokenExpense) {
-      setExpenseAmount(String(spokenExpense.amount));
-      setExpenseCategory(spokenExpense.category);
-      setDraft(heard.trim());
-      setComposer("expense");
-      setToast(t(`مصروف بالصوت: ${spokenExpense.amount} ج.م · ${spokenExpense.category}`, `Voice expense: ${spokenExpense.amount} EGP · ${spokenExpense.category}`));
-      return;
-    }
-    setDraft(heard.trim());
-    setComposer("task");
-    setToast(t(`سمعتك: ${heard.trim()}`, `Heard: ${heard.trim()}`));
-  };
   const openDailyExpenseComposer = () => {
     if (!canAddDailyManualTransaction(subs, hasPlanningPremium, new Date())) {
       showDailyTransactionLimitPaywall();
@@ -2342,7 +2320,12 @@ export function OmniLifeCenter() {
     if (hapticsEnabled && Platform.OS !== "web") void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     const completingTask = tasks.find((task) => task.id === id && !task.done);
     setTasks((current) => {
-      const next = current.map((task) => (task.id === id ? { ...task, done: !task.done } : task));
+      const reopening = current.some((task) => task.id === id && task.done);
+      let next = current.map((task) => (task.id === id ? { ...task, done: !task.done } : task));
+      if (reopening) {
+        // رجّعنا مهمة متكررة: نشيل النسخة اللي اتولّدت، لو لسه متلمستش.
+        next = next.filter((task) => !(task.generatedFrom === id && !task.done && (task.completedPomodoros ?? 0) === 0 && (task.timeSpentSeconds ?? 0) === 0));
+      }
       const toggled = current.find((task) => task.id === id);
       if (!toggled?.parentId) return next;
       // الأب بيتعلّم لما كل صغاره تخلص، ويرجع مفتوح لو واحد اتشال.
@@ -2355,7 +2338,7 @@ export function OmniLifeCenter() {
       if (isHighPriority(completingTask.priority)) setEnergyFeedbackTaskId(id);
       if (completingTask.repeat && completingTask.scheduledAt) {
         const nextAt = nextTaskOccurrence(new Date(completingTask.scheduledAt), completingTask.repeat);
-        const nextTask: Task = { ...completingTask, id: `task-${Date.now()}-next`, done: false, reschedules: 0, scheduledAt: nextAt.toISOString(), reminderNotificationIds: [], completedPomodoros: 0, steps: completingTask.steps?.map((step) => ({ ...step, done: false })), createdAt: new Date().toISOString() };
+        const nextTask: Task = { ...completingTask, id: `task-${Date.now()}-next`, generatedFrom: completingTask.id, done: false, reschedules: 0, scheduledAt: nextAt.toISOString(), reminderNotificationIds: [], completedPomodoros: 0, steps: completingTask.steps?.map((step) => ({ ...step, done: false })), createdAt: new Date().toISOString() };
         setTasks((current) => [nextTask, ...current]);
         void scheduleTaskReminderOffsets({ taskId: nextTask.id, title: nextTask.title, detail: nextTask.detail, dueAt: nextAt, offsets: nextTask.reminderOffsets?.length ? nextTask.reminderOffsets : ["at_time"] }).then((scheduled) => {
           setTasks((current) => current.map((item) => item.id === nextTask.id ? { ...item, reminderNotificationIds: scheduled.map((entry) => entry.identifier).filter((identifier): identifier is string => Boolean(identifier)) } : item));
@@ -3309,7 +3292,6 @@ export function OmniLifeCenter() {
         </View>
 
 
-        {screen === "dashboard" ? <VoiceCaptureButton isArabic={isArabic} onCapture={handleVoiceCapture} /> : null}
         {!isWebDesktop && screen !== "notifications" ? <View style={[styles.tabBar, isSmallPhone && compactShellStyles.tabBar, { paddingBottom: tabBottomInset, minHeight: 59 + tabBottomInset }]}>
           {(isArabic ? [...navItems].reverse() : navItems).map((item) => {
             const active = screen === item.key;

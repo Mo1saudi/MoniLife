@@ -8,6 +8,15 @@
   android:background="@drawable/omni_water_background">
 
   <TextView
+    android:id="@+id/omni_tasks_date"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:text=""
+    android:textColor="#7E96A8"
+    android:textSize="10sp"
+    android:textStyle="bold" />
+
+  <TextView
     android:id="@+id/omni_tasks_title"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -49,6 +58,22 @@
     <TextView android:id="@+id/omni_tasks_check_3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="○" android:textColor="#7E96A8" android:textSize="14sp" />
     <TextView android:id="@+id/omni_tasks_title_3" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:text="" android:maxLines="1" android:ellipsize="end" android:textColor="#EAF7F8" android:textSize="12sp" />
   </LinearLayout>
+
+
+  <LinearLayout android:id="@+id/omni_tasks_row_4" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:orientation="horizontal" android:gravity="center_vertical">
+    <TextView android:id="@+id/omni_tasks_check_4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="○" android:textColor="#7E96A8" android:textSize="14sp" />
+    <TextView android:id="@+id/omni_tasks_title_4" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:text="" android:maxLines="1" android:ellipsize="end" android:textColor="#EAF7F8" android:textSize="12sp" />
+  </LinearLayout>
+
+  <TextView
+    android:id="@+id/omni_tasks_more"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="4dp"
+    android:text=""
+    android:textColor="#5EEAD4"
+    android:textSize="10sp"
+    android:textStyle="bold" />
 
   <TextView
     android:id="@+id/omni_tasks_hint"

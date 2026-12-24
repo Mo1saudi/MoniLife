@@ -33,9 +33,9 @@ class OmniTasksWidgetProvider : AppWidgetProvider() {
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    private val rowIds = intArrayOf(R.id.omni_tasks_row_1, R.id.omni_tasks_row_2, R.id.omni_tasks_row_3)
-    private val checkIds = intArrayOf(R.id.omni_tasks_check_1, R.id.omni_tasks_check_2, R.id.omni_tasks_check_3)
-    private val titleIds = intArrayOf(R.id.omni_tasks_title_1, R.id.omni_tasks_title_2, R.id.omni_tasks_title_3)
+    private val rowIds = intArrayOf(R.id.omni_tasks_row_1, R.id.omni_tasks_row_2, R.id.omni_tasks_row_3, R.id.omni_tasks_row_4)
+    private val checkIds = intArrayOf(R.id.omni_tasks_check_1, R.id.omni_tasks_check_2, R.id.omni_tasks_check_3, R.id.omni_tasks_check_4)
+    private val titleIds = intArrayOf(R.id.omni_tasks_title_1, R.id.omni_tasks_title_2, R.id.omni_tasks_title_3, R.id.omni_tasks_title_4)
 
     fun hasWidgets(context: Context): Boolean {
       val manager = AppWidgetManager.getInstance(context) ?: return false
@@ -80,13 +80,21 @@ class OmniTasksWidgetProvider : AppWidgetProvider() {
       val ids = manager.getAppWidgetIds(ComponentName(context, OmniTasksWidgetProvider::class.java))
       if (ids == null || ids.isEmpty()) return
       val array = items(context)
+      // المهام اللي لسه مخلصتش بتظهر الأول، عشان الويدجت يوضّح اللي ناقص.
+      val ordered = (0 until array.length()).mapNotNull { array.optJSONObject(it) }
+        .sortedBy { if (it.optBoolean("done")) 1 else 0 }
       var done = 0
       for (index in 0 until array.length()) if (array.optJSONObject(index)?.optBoolean("done") == true) done += 1
       val open = array.length() - done
 
       for (widgetId in ids) {
         val views = RemoteViews(context.packageName, R.layout.omni_tasks_widget)
-        views.setTextViewText(R.id.omni_tasks_count, "$done من ${array.length()}")
+        views.setTextViewText(R.id.omni_tasks_count, "$done من ${array.length()} خلصت")
+        val today = java.text.SimpleDateFormat("EEEE d MMMM", java.util.Locale("ar")).format(java.util.Date())
+        views.setTextViewText(R.id.omni_tasks_date, today)
+        val extra = (array.length() - rowIds.size).coerceAtLeast(0)
+        views.setTextViewText(R.id.omni_tasks_more, if (extra > 0) "+ $extra كمان" else "")
+        views.setViewVisibility(R.id.omni_tasks_more, if (extra > 0) View.VISIBLE else View.GONE)
         views.setTextViewText(R.id.omni_tasks_hint, when {
           array.length() == 0 -> "افتح التطبيق وأضف مهمة"
           open == 0 -> "خلصت مهام النهاردة"
@@ -94,7 +102,7 @@ class OmniTasksWidgetProvider : AppWidgetProvider() {
         })
         views.setProgressBar(R.id.omni_tasks_bar, array.length().coerceAtLeast(1), done, false)
         for (slot in 0 until rowIds.size) {
-          val item = if (slot < array.length()) array.optJSONObject(slot) else null
+          val item = if (slot < ordered.size) ordered[slot] else null
           if (item == null) {
             views.setViewVisibility(rowIds[slot], View.GONE)
             continue
