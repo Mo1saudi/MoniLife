@@ -502,9 +502,12 @@ for node in re.findall(r"<node[^>]*>", xml):
     if not b:
         continue
     x1, y1, x2, y2 = map(int, b.groups())
-    if x2 - x1 <= 0 or y2 - y1 <= 0:
+    # علامة الصح مربع صغير (18dp)؛ جسم الكارت عريض، فبعرض العنصر بنفرّق بينهم.
+    if x2 - x1 <= 0 or y2 - y1 <= 0 or (x2 - x1) > 220:
         continue
-    nodes.append((y2, x1, 'clickable="true"' in node, (x1 + x2) // 2, (y1 + y2) // 2))
+    if 'clickable="true"' not in node:
+        continue
+    nodes.append((y2, x1, True, (x1 + x2) // 2, (y1 + y2) // 2))
 if not nodes:
     sys.exit(0)
 lowest = max(n[0] for n in nodes)
@@ -601,9 +604,9 @@ sleep 5
 
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
 adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
-# ننزل لتحت شوية عشان المهمة الأصلية المعلّمة والنسخة الجديدة يبانوا في نفس اللقطة.
-adb shell input swipe 360 1900 360 800 300 >/dev/null 2>&1 || true
-sleep 2
+# فلتر «المكتملة» بيجيب الأصلية المعلّمة لوحدها، فبنشوفها من غير ما ندور في القايمة.
+tap_text "المكتملة" || echo "done filter missing"
+sleep 4
 shot 48-recurring-done-next
 dump_texts
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
@@ -617,6 +620,9 @@ if [ -n "$LAST" ]; then
 else
   echo "could not find the original recurring card to reopen"
 fi
+# نرجّع الفلتر على «الكل»: المفروض يبقى كارت واحد للمهمة المتكررة، مش اتنين.
+tap_text "الكل" || echo "all filter missing"
+sleep 4
 shot 49-recurring-reopened
 dump_texts
 
