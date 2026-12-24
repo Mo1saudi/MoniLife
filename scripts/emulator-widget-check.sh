@@ -484,6 +484,36 @@ open_tasks() {
   return 1
 }
 
+cat > /tmp/find_check_last.py <<'PYEOF'
+import re, sys
+label = sys.argv[1]
+try:
+    xml = open("/tmp/ui.xml", encoding="utf-8").read()
+except Exception:
+    sys.exit(0)
+nodes = []
+for node in re.findall(r"<node[^>]*>", xml):
+    text = re.search(r'text="([^"]*)"', node)
+    desc = re.search(r'content-desc="([^"]*)"', node)
+    value = (text.group(1) if text else "") + "|" + (desc.group(1) if desc else "")
+    if label not in value:
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    if x2 - x1 <= 0 or y2 - y1 <= 0:
+        continue
+    nodes.append((y2, x1, 'clickable="true"' in node, (x1 + x2) // 2, (y1 + y2) // 2))
+if not nodes:
+    sys.exit(0)
+lowest = max(n[0] for n in nodes)
+group = [n for n in nodes if n[0] >= lowest - 140]
+cands = [n for n in group if n[2]] or group
+cands.sort(key=lambda n: n[1])
+print(f"{cands[0][3]} {cands[0][4]}")
+PYEOF
+
 echo "== tasks screen =="
 recover_app
 if ! open_tasks; then
@@ -568,12 +598,17 @@ dump_texts
 
 tap_text "مراجعة أسبوعية للخطة" || echo "recurring card not tappable"
 sleep 5
-shot 48-recurring-done-next
-dump_texts
 
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
 adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
-python3 /tmp/find_text_last.py "مراجعة أسبوعية للخطة" > /tmp/lastpoint.txt 2>/dev/null
+# ننزل لتحت شوية عشان المهمة الأصلية المعلّمة والنسخة الجديدة يبانوا في نفس اللقطة.
+adb shell input swipe 360 1900 360 800 300 >/dev/null 2>&1 || true
+sleep 2
+shot 48-recurring-done-next
+dump_texts
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+python3 /tmp/find_check_last.py "مراجعة أسبوعية للخطة" > /tmp/lastpoint.txt 2>/dev/null
 LAST=$(cat /tmp/lastpoint.txt)
 if [ -n "$LAST" ]; then
   echo "reopening the original at $LAST"
@@ -586,15 +621,20 @@ shot 49-recurring-reopened
 dump_texts
 
 echo "== microphone =="
-# لو أي مودال فضل مفتوح من الخطوات اللي فوق، بنقفله قبل لقطات الشاشات.
-adb shell input keyevent 4 >/dev/null 2>&1 || true
-sleep 2
-adb shell input keyevent 4 >/dev/null 2>&1 || true
-sleep 2
+# لو أي مودال فضل مفتوح بنقفله بضغطة رجوع واحدة بس، وبعدها بنرجّع التطبيق لو خرج للاينشر.
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || true
+if grep -q "أضف مهمة بسرعة" /tmp/ui.xml 2>/dev/null; then
+  adb shell input keyevent 4 >/dev/null 2>&1 || true
+  sleep 3
+fi
+ensure_app_foreground
+sleep 3
 adb shell dumpsys package "$PKG" 2>/dev/null | grep -i "RECORD_AUDIO" || echo "RECORD_AUDIO: absent from the installed package"
-tap_text "اليوم" >/dev/null 2>&1 || true
-sleep 4
+tap_text "اليوم" >/dev/null 2>&1 || tap_text "النهاردة" >/dev/null 2>&1 || true
+sleep 5
 shot 50-home-no-mic
+dump_texts
 open_tasks >/dev/null 2>&1 || true
 sleep 3
 shot 51-tasks-no-mic
