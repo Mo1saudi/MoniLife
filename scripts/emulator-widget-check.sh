@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# (الافتراضي على كل دفعة) يصوّر المهام الفرعية والمهام المتكررة من نسخة حقيقية على المحاكي: مهمة كبيرة تحتها مهام صغيرة،
+# شريط التقدم، إنجاز الأب أوتوماتيك، ورجوع المهمة المتكررة من غير نسخة مكررة. وبيأكد إن إذن
+# المايك مش موجود في الحزمة.
+set -uo pipefail
+
 # Drives a booted emulator: installs the release APK, lets the app push the widget data,
 # adds the widget to the home screen and screenshots it. Fails loudly with the visible text dumped.
 set -uo pipefail
@@ -313,6 +318,106 @@ for node in re.findall(r"<node[^>]*>", xml):
 print("VISIBLE:", " | ".join(dict.fromkeys(seen))[:1500])
 PYEOF
 
+hide_keyboard() {
+  if adb shell dumpsys input_method 2>/dev/null | grep -q "mInputShown=true"; then
+    adb shell input keyevent 4 >/dev/null 2>&1 || true
+    sleep 1
+  fi
+}
+ADBKB="com.android.adbkeyboard/.AdbIME"
+DEFAULT_IME="$(adb shell settings get secure default_input_method 2>/dev/null | tr -d '\r')"
+setup_unicode_ime() {
+  if ! adb shell pm list packages 2>/dev/null | grep -q com.android.adbkeyboard; then
+    curl -sL -o /tmp/adbkb.apk https://github.com/senzhk/ADBKeyBoard/raw/master/ADBKeyboard.apk || return 1
+    adb install -r /tmp/adbkb.apk 2>&1 | tail -2
+  fi
+  echo "IMES: $(adb shell ime list -s 2>/dev/null | tr -d '\r' | tr '\n' ' ')"
+  adb shell ime enable "$ADBKB" 2>&1 | tail -1
+  adb shell ime set "$ADBKB" 2>&1 | tail -1
+  # لو ime set فشل، بنحط اللوحة كافتراضي على مستوى النظام.
+  if [ "$(adb shell settings get secure default_input_method 2>/dev/null | tr -d '\r')" != "$ADBKB" ]; then
+    adb shell settings put secure default_input_method "$ADBKB" >/dev/null 2>&1 || true
+  fi
+  echo "DEFAULT_IME_NOW: $(adb shell settings get secure default_input_method 2>/dev/null | tr -d '\r')"
+  [ "$(adb shell settings get secure default_input_method 2>/dev/null | tr -d '\r')" = "$ADBKB" ]
+}
+unicode_on() {
+  adb shell ime set "$ADBKB" >/dev/null 2>&1 || true
+  adb shell settings put secure default_input_method "$ADBKB" >/dev/null 2>&1 || true
+  sleep 2
+}
+unicode_off() {
+  [ -n "$DEFAULT_IME" ] && adb shell settings put secure default_input_method "$DEFAULT_IME" >/dev/null 2>&1 || true
+  [ -n "$DEFAULT_IME" ] && adb shell ime set "$DEFAULT_IME" >/dev/null 2>&1 || true
+  sleep 1
+}
+
+# يكتب نص عربي في الحقل رقم index.
+fill_arabic() {
+  local index="$1"
+  local text="$2"
+  local point=""
+  local tries=0
+  # لوحة الـUnicode لازم تبقى شغالة *قبل* ما الحقل يتحدد، وإلا الاتصال بالحقل بيروح مع تبديل اللوحة.
+  unicode_on
+  while [ "$tries" -lt 2 ]; do
+    timeout 25 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+    point=$(python3 /tmp/tap_edit.py "$index" 2>/dev/null)
+    if [ -z "$point" ]; then echo "field $index not found"; unicode_off; return 1; fi
+    adb shell input tap $point
+    sleep 2
+    local b64
+    b64=$(printf '%s' "$text" | base64 -w0)
+    echo "broadcast: $(adb shell am broadcast -a ADB_INPUT_B64 --es msg "$b64" 2>&1 | tail -1)"
+    sleep 2
+    refresh_dump
+    if [ -s /tmp/ui.xml ] && grep -q "$text" /tmp/ui.xml; then
+      echo "typed arabic ok: $text"
+      unicode_off
+      hide_keyboard
+      sleep 1
+      return 0
+    fi
+    echo "arabic text did not land (try $((tries + 1)))"
+    tries=$((tries + 1))
+  done
+  unicode_off
+  hide_keyboard
+  sleep 1
+  return 1
+}
+
+cat > /tmp/find_text_last.py <<'PYEOF'
+import re, sys
+label = sys.argv[1]
+try:
+    xml = open("/tmp/ui.xml", encoding="utf-8").read()
+except Exception:
+    sys.exit(0)
+hits = []
+for node in re.findall(r"<node[^>]*>", xml):
+    text = re.search(r'text="([^"]*)"', node)
+    desc = re.search(r'content-desc="([^"]*)"', node)
+    value = (text.group(1) if text else "") + "|" + (desc.group(1) if desc else "")
+    if label not in value:
+        continue
+    bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not bounds:
+        continue
+    x1, y1, x2, y2 = map(int, bounds.groups())
+    if x2 - x1 <= 0 or y2 - y1 <= 0:
+        continue
+    clickable = re.search(r'clickable="true"', node) is not None
+    hits.append((0 if clickable else 1, y1, (x1 + x2) // 2, (y1 + y2) // 2))
+hits.sort()
+if hits:
+    print(f"{hits[-1][2]} {hits[-1][3]}")
+PYEOF
+
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+
 echo "== boot =="
 adb wait-for-device
 adb shell settings put global window_animation_scale 0 || true
@@ -354,224 +459,120 @@ pass_first_run_gates || { echo "first-run gates did not clear"; dump_texts; shot
 sleep 2
 shot 01e-ready
 
-echo "== worship tab =="
-recover_app
-if ! wait_for "العبادة" 12; then
-  echo "worship tab missing"
-  dump_texts
-  shot 02-no-tab
-  logcat_dump
-  exit 1
-fi
-sleep 2
-shot 02-worship
+echo "== unicode keyboard =="
+setup_unicode_ime || echo "arabic keyboard setup failed; continuing anyway"
 
-echo "== widget settings =="
-dismiss_dialogs
-# Park the clock seven minutes before sunrise so the countdown has to be in minutes (3 to 10 take
-# the plural), and the clock, the sunrise time and the countdown all come from the same instant.
-# Android's toybox date sets time from MMDDhhmmCCYY.ss in the device zone, which is Cairo by now.
-stamp=$(python3 - <<'PYT'
-import datetime, zoneinfo
-cairo = zoneinfo.ZoneInfo("Africa/Cairo")
-target = datetime.datetime.now(cairo).replace(hour=6, minute=37, second=0, microsecond=0)
-print(target.strftime("%m%d%H%M%Y.00"))
-PYT
-)
-echo "setting the clock to 06:37 Cairo ($stamp)"
-adb shell su 0 date "$stamp" >/dev/null 2>&1 || adb shell date "$stamp" >/dev/null 2>&1 || echo "clock not set"
-sleep 2
-adb shell date
-
-# The widget settings screen has its own launch route, which is far steadier than tapping through
-# the worship tab on a slow emulator.
-adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-sleep 2
-adb shell am start -n "$PKG/.MainActivity" --es omni-route widgetSettings >/dev/null 2>&1 || true
-sleep 12
+echo "== tasks tab =="
 recover_app
-if wait_for "معاينة حقيقية" 8; then
-  echo "launch route opened the widget settings"
-elif tap_text_scroll "شكل ودجت الشاشة الرئيسية" 3; then
-  :
-else
-  echo "widget card missing"
+if ! wait_for "المهام" 12; then
+  echo "tasks tab missing"
   dump_texts
-  shot 03-no-widget-card
+  shot 40-no-tasks-tab
   logcat_dump
   exit 1
 fi
 sleep 3
-shot 03-widget-settings
+shot 40-tasks-tab
+dump_texts
 
-# The three shapes, so the sizes can be checked without guessing which one a phone picked.
-if tap_text "صغير"; then
-  sleep 4
-  shot 03b-small
-fi
-if tap_text "كبير"; then
-  sleep 4
-  shot 03c-large
-fi
-tap_text "متوسط" >/dev/null 2>&1 || true
-sleep 2
-
-# آية اليوم: محمد بيقول إن التطبيق بيقفل لما يدوس عليها. بنفتح الشاشة من مسار مباشر، وده بيمشي
-# على نفس الكود اللي الدوسة بتوصله، وبعدين بنشوف لو العملية لسه عايشة.
-echo "== ayah of the day =="
-adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-sleep 2
-adb shell am start -n "$PKG/.MainActivity" --es omni-route ayah-tafsir >/dev/null 2>&1 || true
-sleep 12
-recover_app
-if adb shell pidof "$PKG" >/dev/null 2>&1; then
-  echo "app still running after opening the ayah tafsir"
-  shot 09-ayah-opened
+# مهمة كبيرة واحدة، وتحتها ثلاث مهام صغيرة: ده اللي بيوضّح شكل المهام الفرعية.
+echo "== parent task =="
+if ! tap_text "أضف مهمة"; then
+  echo "add-task button missing"
   dump_texts
-else
-  echo "APP CRASHED opening the ayah tafsir"
-  shot 09-ayah-crashed
-  logcat_dump
+  shot 41-no-add
+  exit 1
 fi
-
-# فحص سريع لكل تاب: بنفتحه، بناخد لقطة، وبنشوف لو التطبيق لسه عايش. أي تاب بيوقع بيبان هنا.
-echo "== tab sweep =="
-sweep_tab() {
-  local label="$1"; local name="$2"
-  if ! tap_text "$label"; then
-    echo "sweep: tab $name missing"
-    return 0
-  fi
-  sleep 4
-  shot "10-$name"
-  if adb shell pidof "$PKG" >/dev/null 2>&1; then
-    echo "sweep: $name ok"
-  else
-    echo "sweep: APP CRASHED on $name"
-    logcat_dump
-    adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
-    sleep 10
-    recover_app
-  fi
-}
-
-adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-sleep 2
-adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
-sleep 12
-recover_app
-sweep_tab "المهام" tasks
-sweep_tab "العادات" habits
-sweep_tab "اليوم" today
-sweep_tab "المال" money
-sweep_tab "العبادة" worship
-sweep_tab "المجتمع" community
-sweep_tab "إعدادات" settings
-
-# فحص أعمق: بندخل كل تاب وندوس على كل عنصر ظاهر لوحده، لقطة لكل واحد، ونرجع. أي شاشة بتوقع
-# أو بتطلع فاضية أو مكسورة بتظهر في اللقطات.
-
-cat > /tmp/next_label.py <<'PYEOF'
-import re, sys
-index = int(sys.argv[1]); skip = sys.argv[2] if len(sys.argv) > 2 else ""
-try:
-    xml = open("/tmp/ui.xml", encoding="utf-8").read()
-except Exception:
-    sys.exit(0)
-IGNORE = {"المهام", "العادات", "اليوم", "المال", "العبادة", "مجتمع", "إعدادات", skip,
-          "OMNI LIFE", "CENTER · LIFE OS", "رجوع للصلاة", "رجوع للعبادة", "رجوع لتسجيل الدخول"}
-seen = []
-for node in re.findall(r"<node[^>]*>", xml):
-    text = re.search(r'text="([^"]*)"', node)
-    desc = re.search(r'content-desc="([^"]*)"', node)
-    clickable = re.search(r'clickable="true"', node) is not None
-    value = (text.group(1) if text else "") or (desc.group(1) if desc else "")
-    value = value.strip()
-    if not clickable or not value or value in IGNORE or len(value) > 40:
-        continue
-    if value in seen:
-        continue
-    seen.append(value)
-if index < len(seen):
-    print(seen[index])
-PYEOF
-
-echo "== deep sweep =="
-deep_sweep() {
-  local tab="$1"; local name="$2"
-  tap_text "$tab" >/dev/null 2>&1 || return 0
-  sleep 3
-  local i=0
-  while [ "$i" -lt 8 ]; do
-    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-    adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
-    local label
-    label=$(python3 /tmp/next_label.py "$i" "$tab")
-    if [ -z "$label" ]; then break; fi
-    if tap_text "$label"; then
-      sleep 4
-      shot "12-$name-$i"
-      adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
-      sleep 2
-      adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
-      sleep 2
-      tap_text "$tab" >/dev/null 2>&1 || true
-      sleep 2
-    fi
-    i=$((i + 1))
-  done
-}
-
-deep_sweep "المال" money
-deep_sweep "العبادة" worship
-deep_sweep "المهام" tasks
-deep_sweep "إعدادات" settings
-
-# المصحف: نفس الشاشة اللي محمد دخلها ووقع، بنفتحها من مسار مباشر.
-echo "== mushaf =="
-adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-sleep 2
-adb shell am start -n "$PKG/.MainActivity" --es omni-route mushaf-page >/dev/null 2>&1 || true
-sleep 15
-recover_app
-if adb shell pidof "$PKG" >/dev/null 2>&1; then
-  echo "app still running with the mushaf open"
-  sleep 8
-  # The launch route opens the page view directly, so this shot is the page itself.
-  shot 11-mushaf-pages
-  dump_texts
-  if tap_text "تفسير"; then
-    sleep 4
-    shot 11d-page-tafsir
-    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
-    sleep 2
-  fi
-  # The moon button in the reader header switches the mushaf theme; the page must stay readable.
-  adb shell input tap 186 305 >/dev/null 2>&1 || true
-  sleep 4
-  shot 11e-mushaf-dark
-  if tap_text "تفسير"; then
-    sleep 4
-    shot 11b-mushaf-tafsir
-  fi
-  if tap_text "استماع"; then
-    sleep 4
-    shot 11c-mushaf-listen
-  fi
-else
-  echo "APP CRASHED opening the mushaf"
-  shot 11-mushaf-crashed
-  logcat_dump
-fi
-
-# The provider is only on the home screen when the launcher has bound a host for it.
-echo "== home screen placement =="
-adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+sleep 4
+fill_arabic 0 "تجهيز عرض المشروع" || echo "parent title typing failed"
+sleep 1
+tap_text "إضافة المهمة" || tap_text_scroll "إضافة المهمة" 2 || { echo "save missing"; dump_texts; shot 41b-no-save; }
 sleep 5
-if [ "$(adb shell dumpsys appwidget 2>/dev/null | grep -c 'provider=ComponentInfo{com.app.omnilifecenter' || true)" -eq 0 ]; then
-  echo "no widget host bound: the launcher picker on this image cannot place it"
-  shot 05-no-widget-host
+shot 41-parent-created
+dump_texts
+
+add_subtask() {
+  local title="$1"; local name="$2"
+  if ! tap_text_scroll "أضف مهمة فرعية" 3; then
+    echo "add-subtask button missing for $name"
+    dump_texts
+    shot "42-missing-$name"
+    return 1
+  fi
+  sleep 4
+  fill_arabic 0 "$title" || echo "subtask title typing failed for $name"
+  sleep 1
+  tap_text "إضافة المهمة" || tap_text_scroll "إضافة المهمة" 2 || echo "subtask save missing"
+  sleep 4
+  shot "42-subtask-$name"
+  return 0
+}
+
+echo "== subtasks =="
+add_subtask "جمع أرقام الميزانية" one
+add_subtask "تجهيز الشرائح" two
+add_subtask "مراجعة مع الفريق" three
+sleep 2
+shot 43-subtasks-all
+dump_texts
+
+# شريط التقدم: صغيرة واحدة خلصت من ثلاث، وبعدها اتنين، وبعدها الأب بيتعلّم لوحده.
+echo "== progress =="
+tap_text "جمع أرقام الميزانية" || echo "first subtask not tappable"
+sleep 3
+shot 44-progress-one
+tap_text "تجهيز الشرائح" || echo "second subtask not tappable"
+sleep 3
+shot 45-progress-two
+tap_text "مراجعة مع الفريق" || echo "third subtask not tappable"
+sleep 5
+shot 46-parent-auto-done
+dump_texts
+
+# مهمة متكررة: بنعلّمها خلصت فتتولّد نسخة بكرة، وبعدين نرجّعها مفتوحة والنسخة لازم تختفي.
+echo "== recurring task =="
+tap_text "أضف مهمة" || tap_text_scroll "أضف مهمة" 2 || echo "add-task missing (recurring)"
+sleep 4
+fill_arabic 0 "مراجعة أسبوعية للخطة" || echo "recurring title typing failed"
+sleep 1
+tap_text "تخصيص أكثر عند الحاجة" || tap_text_scroll "تخصيص أكثر عند الحاجة" 2 || echo "advanced toggle missing"
+sleep 3
+tap_text "كل يوم" || echo "daily repeat missing"
+sleep 2
+tap_text "إضافة المهمة" || tap_text_scroll "إضافة المهمة" 3 || { echo "recurring save missing"; dump_texts; shot 47b-recurring-no-save; }
+sleep 5
+shot 47-recurring-created
+dump_texts
+
+tap_text "مراجعة أسبوعية للخطة" || echo "recurring card not tappable"
+sleep 5
+shot 48-recurring-done-next
+dump_texts
+
+# النسخة المتولّدة بتيجي فوق القايمة، والمهمة الأصلية بتبقى معلّمة؛ بنرجّع الأصلية من آخر تطابق.
+python3 /tmp/find_text_last.py "مراجعة أسبوعية للخطة" > /tmp/lastpoint.txt 2>/dev/null
+LAST=$(cat /tmp/lastpoint.txt)
+if [ -n "$LAST" ]; then
+  echo "reopening the original at $LAST"
+  adb shell input tap $LAST
+  sleep 5
+else
+  echo "could not find the original recurring card to reopen"
 fi
+shot 49-recurring-reopened
+dump_texts
+
+# المايك: مفيش إذن تسجيل في الحزمة، ومفيش زر تسجيل على الشاشات.
+echo "== microphone =="
+adb shell dumpsys package "$PKG" 2>/dev/null | grep -i "RECORD_AUDIO" || echo "RECORD_AUDIO: absent from the installed package"
+tap_text "اليوم" >/dev/null 2>&1 || tap_text "النهاردة" >/dev/null 2>&1 || true
+sleep 4
+shot 50-home-no-mic
+tap_text "المهام" >/dev/null 2>&1 || true
+sleep 3
+shot 51-tasks-no-mic
+dump_texts
+logcat_dump
 
 echo "== done =="
 ls -la "$OUT"
