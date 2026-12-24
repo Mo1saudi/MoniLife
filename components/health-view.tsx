@@ -38,6 +38,8 @@ export function HealthView({ t, scope, health, onHealthChange, fitness, onFitnes
   const [apptPlace, setApptPlace] = useState("");
   const [apptDate, setApptDate] = useState("");
   const [apptTime, setApptTime] = useState("11:00");
+  // تعديل دواء موجود: بنحمّل قيمه في نفس الفورم بدل ما نضيف واحد جديد.
+  const [editingMedicationId, setEditingMedicationId] = useState<string | null>(null);
 
   const now = new Date();
   const next = useMemo(() => nextAppointment(health.appointments, now), [health.appointments]);
@@ -48,6 +50,21 @@ export function HealthView({ t, scope, health, onHealthChange, fitness, onFitnes
   const setMedCount = (count: number) => {
     const defaults = ["08:00", "14:00", "20:00", "23:00"];
     setMedTimes((current) => Array.from({ length: count }, (_, index) => current[index] ?? defaults[index] ?? "21:00"));
+  };
+
+  const startEditingMedication = (medication: Medication) => {
+    setEditingMedicationId(medication.id);
+    setMedName(medication.name);
+    setMedTimes(medication.times.length ? medication.times : ["21:00"]);
+    const end = medication.endDate ? new Date(`${medication.endDate}T00:00:00`).getTime() : null;
+    setMedCourseDays(end === null ? null : Math.max(0, Math.round((end - Date.now()) / 86_400_000)));
+  };
+
+  const cancelEditingMedication = () => {
+    setEditingMedicationId(null);
+    setMedName("");
+    setMedTimes(["21:00"]);
+    setMedCourseDays(null);
   };
 
   const addMedication = () => {
@@ -62,6 +79,16 @@ export function HealthView({ t, scope, health, onHealthChange, fitness, onFitnes
       startDate: new Date().toISOString().slice(0, 10),
       endDate,
     };
+    if (editingMedicationId) {
+      const updated: Medication = { ...medication, id: editingMedicationId, startDate: health.medications.find((item) => item.id === editingMedicationId)?.startDate ?? medication.startDate };
+      onHealthChange({ ...health, medications: health.medications.map((item) => item.id === editingMedicationId ? updated : item) });
+      setEditingMedicationId(null);
+      setMedName("");
+      setMedTimes(["21:00"]);
+      setMedCourseDays(null);
+      onScheduleMedication?.(updated);
+      return;
+    }
     onHealthChange({ ...health, medications: [...health.medications, medication] });
     setMedName("");
     setMedTimes(["21:00"]);
@@ -168,6 +195,9 @@ export function HealthView({ t, scope, health, onHealthChange, fitness, onFitnes
                         {left === null ? ` · ${t("مستمر", "continuous")}` : ` · ${t(`فاضل ${left} يوم`, `${left} days left`)}`}
                       </Text>
                     </View>
+                    <Pressable onPress={() => startEditingMedication(medication)} accessibilityLabel={t("تعديل الدواء", "Edit medication")} style={({ pressed }) => [styles.trash, pressed && styles.pressed]}>
+                      <MaterialIcons name="edit" size={17} color={palette.cyan} />
+                    </Pressable>
                     <Pressable onPress={() => removeMedication(medication.id)} accessibilityLabel={t("حذف الدواء", "Delete medication")} style={({ pressed }) => [styles.trash, pressed && styles.pressed]}>
                       <MaterialIcons name="delete-outline" size={17} color={palette.muted} />
                     </Pressable>
@@ -178,7 +208,7 @@ export function HealthView({ t, scope, health, onHealthChange, fitness, onFitnes
           ) : null}
 
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>{t("ضيف دوا", "Add a medication")}</Text>
+            <Text style={styles.cardTitle}>{editingMedicationId ? t("تعديل الدوا", "Edit the medication") : t("ضيف دوا", "Add a medication")}</Text>
             <TextInput value={medName} onChangeText={setMedName} placeholder={t("اسم الدواء", "Medication name")} placeholderTextColor={palette.muted} style={styles.input} />
             <Text style={styles.fieldLabel}>{t("عدد المرات في اليوم", "Times a day")}</Text>
             <View style={styles.chips}>
@@ -212,8 +242,9 @@ export function HealthView({ t, scope, health, onHealthChange, fitness, onFitnes
             </View>
             <Pressable onPress={addMedication} style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
               <MaterialIcons name="add" size={16} color={palette.canvas} />
-              <Text style={styles.primaryText}>{t("حفظ الدواء", "Save medication")}</Text>
+              <Text style={styles.primaryText}>{editingMedicationId ? t("حفظ التعديلات", "Save changes") : t("حفظ الدواء", "Save medication")}</Text>
             </Pressable>
+            {editingMedicationId ? <Pressable onPress={cancelEditingMedication} style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}><Text style={styles.secondaryText}>{t("إلغاء التعديل", "Cancel edit")}</Text></Pressable> : null}
           </View>
         </View>
       ) : null}
@@ -304,5 +335,7 @@ const styles = StyleSheet.create({
   rowInputs: { flexDirection: "row-reverse", gap: 8 },
   primary: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 7, minHeight: 42, borderRadius: 12, backgroundColor: palette.cyan },
   primaryText: { color: palette.canvas, fontSize: 12, fontWeight: "900" },
+  secondary: { minHeight: 40, marginTop: 6, borderRadius: 12, borderWidth: 1, borderColor: palette.border, alignItems: "center", justifyContent: "center" },
+  secondaryText: { color: palette.muted, fontSize: 11, fontWeight: "900" },
   pressed: { opacity: 0.75 },
 });

@@ -47,6 +47,17 @@ type Props = {
   onCreateTask: (input: TaskDraftInput) => void;
   onCreateHabit: (input: HabitDraftInput) => void;
   onCaptureTaskLocation: () => Promise<TaskLocation | null>;
+  /** لما بنفتح على عنصر موجود: بنملأ الفورم بقيمه وبنحوّل الأزرار لـ«حفظ التعديلات». */
+  initialTask?: {
+    title: string; detail: string; dueAt: string; priority: TaskPriority;
+    repeat?: TaskRepeat; reminderOffsets: TaskReminderOffset[];
+    estimatedPomodoros: number; project?: string; tags?: string[];
+    ifThenPlan?: IfThenPlan; location?: TaskLocation;
+  } | null;
+  initialHabit?: {
+    title: string; detail: string; frequency: HabitFrequency;
+    reminderTimes: string[]; ifThenPlan?: IfThenPlan;
+  } | null;
 };
 
 const colors = { canvas: D.bg, card: "#0E2438", cyan: D.accent, emerald: D.accentSoft, warning: D.gold, ink: D.ink, muted: D.muted, border: D.border, coral: D.danger };
@@ -72,7 +83,7 @@ function nextHabitPreset(preset: HabitPreset) {
   return next;
 }
 
-export function TaskHabitEditor({ mode, isArabic, isPremium, reminderTier, onClose, onCreateTask, onCreateHabit, onCaptureTaskLocation }: Props) {
+export function TaskHabitEditor({ mode, isArabic, isPremium, reminderTier, onClose, onCreateTask, onCreateHabit, onCaptureTaskLocation, initialTask = null, initialHabit = null }: Props) {
   const [title, setTitle] = useState("");
   const [detail, setDetail] = useState("");
   const [showDetails, setShowDetails] = useState(false);
@@ -98,10 +109,29 @@ export function TaskHabitEditor({ mode, isArabic, isPremium, reminderTier, onClo
 
   useEffect(() => {
     if (!mode) return;
+    if (initialTask) {
+      setTitle(initialTask.title); setDetail(initialTask.detail); setShowDetails(Boolean(initialTask.detail)); setShowAdvanced(false);
+      setDueAt(new Date(initialTask.dueAt)); setOffsets(initialTask.reminderOffsets); setPriority(initialTask.priority);
+      const repeat = initialTask.repeat;
+      setRepeatKind(repeat?.kind === "daily" ? "daily" : repeat?.kind === "weekdays" ? "weekdays" : repeat?.kind === "monthly" ? "monthly" : "none");
+      setRepeatDays(repeat?.kind === "weekdays" ? repeat.days : []);
+      setEstimatedPomodoros(initialTask.estimatedPomodoros ?? 1); setProject(initialTask.project ?? ""); setTagsText((initialTask.tags ?? []).join("، "));
+      setTaskLocation(initialTask.location); setIfThenCondition(initialTask.ifThenPlan?.ifCondition ?? ""); setIfThenAction(initialTask.ifThenPlan?.thenAction ?? "");
+      setMessage(""); setFrequency("daily"); setReminderTimes([nextHabitPreset("morning")]); setTaskPreset("hour"); setHabitPreset("morning");
+      return;
+    }
+    if (initialHabit) {
+      setTitle(initialHabit.title); setDetail(initialHabit.detail); setShowDetails(Boolean(initialHabit.detail)); setShowAdvanced(false);
+      setFrequency(initialHabit.frequency); setReminderTimes(initialHabit.reminderTimes.map((time) => new Date(time)));
+      setIfThenCondition(initialHabit.ifThenPlan?.ifCondition ?? ""); setIfThenAction(initialHabit.ifThenPlan?.thenAction ?? "");
+      setMessage(""); setOffsets(["at_time"]); setDueAt(nextTaskPreset("hour")); setPriority("medium"); setRepeatKind("none"); setRepeatDays([]);
+      setEstimatedPomodoros(1); setProject(""); setTagsText(""); setTaskLocation(undefined); setTaskPreset("hour"); setHabitPreset("morning");
+      return;
+    }
     setTitle(""); setDetail(""); setShowDetails(false); setShowAdvanced(false); setTaskPreset("hour"); setHabitPreset("morning");
     setDueAt(nextTaskPreset("hour")); setOffsets(["at_time"]); setFrequency("daily"); setReminderTimes([nextHabitPreset("morning")]);
     setMessage(""); setTaskLocation(undefined); setIfThenCondition(""); setIfThenAction(""); setEstimatedPomodoros(1); setProject(""); setTagsText("");
-  }, [mode]);
+  }, [mode, initialTask, initialHabit]);
 
   const chooseTaskPreset = (preset: TaskPreset) => { setTaskPreset(preset); setDueAt(nextTaskPreset(preset)); };
   const chooseHabitPreset = (preset: HabitPreset) => { setHabitPreset(preset); setReminderTimes([nextHabitPreset(preset)]); };
@@ -133,7 +163,7 @@ export function TaskHabitEditor({ mode, isArabic, isPremium, reminderTier, onClo
 
   return <Modal visible={mode !== null} transparent animationType="slide" onRequestClose={onClose}>
     <View style={styles.backdrop}><View style={styles.sheet}>
-      <View style={styles.head}><View style={styles.icon}><MaterialIcons name={isTask ? "task-alt" : "local-fire-department"} size={22} color={colors.cyan} /></View><View style={{ flex: 1 }}><Text style={styles.title}>{isTask ? t("أضف مهمة بسرعة", "Add a task quickly") : t("ابدأ عادة جديدة", "Start a new habit")}</Text><Text style={styles.subtitle}>{isTask ? t("اكتب الاسم واختر وقتًا سريعًا. الباقي اختياري.", "Name it and choose a quick time. Everything else is optional.") : t("اكتب الاسم واختر الإيقاع. يمكنك التخصيص لاحقًا.", "Name it and choose a rhythm. Customize later if needed.")}</Text></View><Pressable onPress={onClose} style={styles.close}><MaterialIcons name="close" size={20} color={colors.muted} /></Pressable></View>
+      <View style={styles.head}><View style={styles.icon}><MaterialIcons name={isTask ? "task-alt" : "local-fire-department"} size={22} color={colors.cyan} /></View><View style={{ flex: 1 }}><Text style={styles.title}>{isTask ? (initialTask ? t("تعديل المهمة", "Edit task") : t("أضف مهمة بسرعة", "Add a task quickly")) : (initialHabit ? t("تعديل العادة", "Edit habit") : t("ابدأ عادة جديدة", "Start a new habit"))}</Text><Text style={styles.subtitle}>{initialTask || initialHabit ? t("عدّل أي حقل وبعدها احفظ — التغييرات بتتحفظ على الجهاز وبتتزامن.", "Change any field, then save — edits are stored on the device and synced.") : isTask ? t("اكتب الاسم واختر وقتًا سريعًا. الباقي اختياري.", "Name it and choose a quick time. Everything else is optional.") : t("اكتب الاسم واختر الإيقاع. يمكنك التخصيص لاحقًا.", "Write the name and pick a rhythm. You can customize later.")}</Text></View><Pressable onPress={onClose} style={styles.close}><MaterialIcons name="close" size={20} color={colors.muted} /></Pressable></View>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <TextInput value={title} onChangeText={setTitle} maxLength={120} autoFocus placeholder={isTask ? t("مثال: اتصال بأحمد", "e.g. Call Ahmed") : t("مثال: مشي 20 دقيقة", "e.g. Walk for 20 minutes")} placeholderTextColor={colors.muted} style={styles.titleInput} textAlign={isArabic ? "right" : "left"} returnKeyType="done" onSubmitEditing={submit} />
         <Pressable onPress={() => setShowDetails((value) => !value)} style={({ pressed }) => [styles.optionalToggle, pressed && styles.pressed]}><MaterialIcons name={showDetails ? "expand-less" : "notes"} size={17} color={colors.muted} /><Text style={styles.optionalToggleText}>{showDetails ? t("إخفاء التفاصيل", "Hide details") : t("إضافة تفاصيل اختيارية", "Add optional details")}</Text></Pressable>
@@ -145,7 +175,7 @@ export function TaskHabitEditor({ mode, isArabic, isPremium, reminderTier, onClo
 
         {showAdvanced ? <View style={styles.advancedCard}>{isTask ? <><SectionLabel text={t("الموعد الدقيق", "Exact schedule")} /><NativeDateTimePicker label={t("التاريخ", "Date")} value={dueAt} mode="date" onChange={setDueAt} minimumDate={new Date()} isArabic={isArabic} /><NativeDateTimePicker label={t("الوقت", "Time")} value={dueAt} mode="time" onChange={setDueAt} isArabic={isArabic} /><View style={styles.labelRow}><SectionLabel text={t("تذكيرات إضافية", "Extra reminders")} /><Text style={styles.limit}>{offsets.length}/{reminderTier === "elite" ? "∞" : reminderLimitForTier(reminderTier)}</Text></View><View style={styles.optionGrid}>{TASK_REMINDER_OPTIONS.map((option) => <Choice key={option.id} selected={offsets.includes(option.id)} label={isArabic ? option.labelAr : option.labelEn} onPress={() => toggleOffset(option.id)} />)}</View><SectionLabel text={t("التكرار", "Repeat")} /><View style={styles.optionGrid}>{([["none", t("مرة واحدة", "Once")], ["daily", t("كل يوم", "Daily")], ["weekdays", t("أيام محددة", "Set days")], ["monthly", t("كل شهر", "Monthly")]] as const).map(([kind, label]) => <Choice key={kind} selected={repeatKind === kind} label={label} onPress={() => setRepeatKind(kind)} />)}</View>{repeatKind === "weekdays" ? <View style={styles.optionGrid}>{WEEKDAY_LABELS.map((entry) => <Choice key={entry.day} selected={repeatDays.includes(entry.day)} label={isArabic ? entry.ar : entry.en} onPress={() => setRepeatDays((current) => current.includes(entry.day) ? current.filter((day) => day !== entry.day) : [...current, entry.day])} />)}</View> : null}<View style={styles.compactCard}><Text style={styles.compactTitle}>{t("جلسات التركيز المقدّرة", "Estimated focus sessions")}</Text><View style={styles.counter}><Pressable onPress={() => setEstimatedPomodoros((current) => Math.max(1, current - 1))} style={styles.counterButton}><MaterialIcons name="remove" size={18} color={colors.ink} /></Pressable><Text style={styles.counterValue}>{estimatedPomodoros}</Text><Pressable onPress={() => setEstimatedPomodoros((current) => Math.min(99, current + 1))} style={styles.counterButton}><MaterialIcons name="add" size={18} color={colors.ink} /></Pressable></View></View><TextInput value={project} onChangeText={setProject} maxLength={120} placeholder={t("مشروع اختياري", "Optional project")} placeholderTextColor={colors.muted} style={styles.smallInput} textAlign={isArabic ? "right" : "left"} /><TextInput value={tagsText} onChangeText={setTagsText} maxLength={420} placeholder={t("وسوم اختيارية: عمل، مهم", "Optional tags: work, important")} placeholderTextColor={colors.muted} style={styles.smallInput} textAlign={isArabic ? "right" : "left"} /><Pressable onPress={() => { void onCaptureTaskLocation().then((location) => { if (location) { setTaskLocation(location); setMessage(t(`تم ربط المهمة بـ ${location.label}.`, `Task linked to ${location.label}.`)); } else setMessage(t("تعذر الحصول على الموقع. تحقق من الإذن ثم حاول مرة أخرى.", "Could not get location. Check permission and try again.")); }); }} style={[styles.locationButton, taskLocation && styles.locationSelected]}><MaterialIcons name={taskLocation ? "location-on" : "add-location-alt"} size={17} color={taskLocation ? colors.emerald : colors.cyan} /><Text style={[styles.locationText, taskLocation && { color: colors.emerald }]}>{taskLocation ? t("تم ربط الموقع", "Location linked") : t("ربط بالموقع الحالي", "Link current location")}</Text></Pressable><PremiumHint text={reminderTier === "free" ? t("الخطة المجانية: 3 تذكيرات للمهمة. برو: 7، وإيليت: من غير حد.", "Free: 3 reminders per task. Pro: 7. Elite: unlimited.") : reminderTier === "pro" ? t("برو: لحد 7 تذكيرات للمهمة. إيليت: من غير حد.", "Pro: up to 7 reminders per task. Elite: unlimited.") : t("إيليت: تذكيرات من غير حد.", "Elite: unlimited reminders.")} /></> : <><SectionLabel text={t("الوقت الدقيق", "Exact reminder time")} />{reminderTimes.map((time, index) => <View key={`${time.getTime()}-${index}`} style={styles.timeRow}><View style={{ flex: 1 }}><NativeDateTimePicker label={index === 0 ? t("الموعد", "Reminder time") : t(`الموعد ${index + 1}`, `Time ${index + 1}`)} value={time} mode="time" onChange={(next) => setReminderTimes((current) => current.map((item, itemIndex) => itemIndex === index ? next : item))} isArabic={isArabic} /></View>{index > 0 ? <Pressable onPress={() => setReminderTimes((current) => current.filter((_, itemIndex) => itemIndex !== index))} style={styles.remove}><MaterialIcons name="remove-circle-outline" size={21} color={colors.coral} /></Pressable> : null}</View>)}<Text style={styles.quickHint}>{habitTarget}× {t("هدف الإكمال اليومي", "daily completion target")}</Text><Pressable onPress={addHabitTime} style={styles.locationButton}><MaterialIcons name="add-alarm" size={17} color={isPremium ? colors.cyan : colors.warning} /><Text style={[styles.locationText, { color: isPremium ? colors.cyan : colors.warning }]}>{isPremium ? t("إضافة موعد آخر", "Add another time") : t("عدة مواعيد متاحة في Pro", "Multiple times in Pro")}</Text></Pressable></>}<View style={styles.fallbackCard}><Text style={styles.compactTitle}>{t("خطة بديلة اختيارية", "Optional fallback plan")}</Text><TextInput value={ifThenCondition} onChangeText={setIfThenCondition} maxLength={180} placeholder={t("إذا ظهر عائق…", "If an obstacle appears…")} placeholderTextColor={colors.muted} style={styles.smallInput} textAlign={isArabic ? "right" : "left"} /><TextInput value={ifThenAction} onChangeText={setIfThenAction} maxLength={220} placeholder={t("فسأفعل بدلًا منه…", "Then I will instead…")} placeholderTextColor={colors.muted} style={styles.smallInput} textAlign={isArabic ? "right" : "left"} /></View></View> : null}
         {message ? <Text style={styles.message}>{message}</Text> : null}
-        <Pressable onPress={submit} style={({ pressed }) => [styles.submit, pressed && styles.pressed]}><MaterialIcons name={isTask ? "add-task" : "done"} size={19} color={colors.canvas} /><Text style={styles.submitText}>{isTask ? t("إضافة المهمة", "Add task") : t("بدء العادة", "Start habit")}</Text></Pressable>
+        <Pressable onPress={submit} style={({ pressed }) => [styles.submit, pressed && styles.pressed]}><MaterialIcons name={isTask ? "add-task" : "done"} size={19} color={colors.canvas} /><Text style={styles.submitText}>{initialTask ? t("حفظ التعديلات", "Save changes") : initialHabit ? t("حفظ التعديلات", "Save changes") : isTask ? t("إضافة المهمة", "Add task") : t("بدء العادة", "Start habit")}</Text></Pressable>
       </ScrollView>
     </View></View>
   </Modal>;
