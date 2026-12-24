@@ -196,7 +196,7 @@ jobs:
           profile: ${{ inputs.avd_profile || 'pixel_6' }}
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: OUT_DIR="$RUNNER_TEMP/emulator-shots" bash "scripts/${{ inputs.emulator_script || 'emulator-widget-check.sh' }}"
+          script: OUT_DIR="$RUNNER_TEMP/emulator-shots" bash "scripts/${{ inputs.emulator_script || (github.event_name == 'push' && 'emulator-subtasks-shots.sh' || 'emulator-widget-check.sh') }}"
         # اختبار الترقية بيبني نسخة قديمة من الكود، فمحتاج نفس مفتاح التوقيع ونفس متغيرات الـbundle.
         env:
           OMNI_KEYSTORE_PASSWORD: ${{ secrets.OMNI_KEYSTORE_PASSWORD }}
