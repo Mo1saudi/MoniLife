@@ -19,6 +19,8 @@ type Props = {
   context?: { title?: string; outcome?: string; steps?: string[]; habits?: string[] };
   onAccept?: (result: GoalCoachResult) => void;
   bottomOffset?: number;
+  /** «header» بيحط الزر في الهيدر بدل ما يعوم فوق المحتوى، فمفيش عنصر بيتغطى. */
+  variant?: "fab" | "header";
 };
 
 function suggestionLines(result: GoalCoachResult, isArabic: boolean): string[] {
@@ -42,7 +44,7 @@ function suggestionLines(result: GoalCoachResult, isArabic: boolean): string[] {
 }
 
 /** زر المساعد العائم: موجود في أي شاشة، بيفتح شيت صغير باقتراح مبني على البروفايل. */
-export function AssistantFab({ isArabic, kind, context, onAccept, bottomOffset = 96 }: Props) {
+export function AssistantFab({ isArabic, kind, context, onAccept, bottomOffset = 96, variant = "fab" }: Props) {
   const t = (ar: string, en: string) => (isArabic ? ar : en);
   const [open, setOpen] = useState(false);
   const [questionsOpen, setQuestionsOpen] = useState(false);
@@ -95,9 +97,9 @@ export function AssistantFab({ isArabic, kind, context, onAccept, bottomOffset =
         onPress={openSheet}
         accessibilityRole="button"
         accessibilityLabel={t("مساعد OMNI", "OMNI assistant")}
-        style={({ pressed }) => [styles.fab, { bottom: bottomOffset }, pressed && styles.fabPressed]}
+        style={({ pressed }) => variant === "header" ? [styles.headerButton, pressed && styles.fabPressed] : [styles.fab, { bottom: bottomOffset }, pressed && styles.fabPressed]}
       >
-        <Text style={{ color: D.bgDeep, fontSize: 22, fontWeight: "900" }}>✦</Text>
+        <Text style={{ color: variant === "header" ? D.accent : D.bgDeep, fontSize: variant === "header" ? 17 : 22, fontWeight: "900" }}>✦</Text>
       </Pressable>
 
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
@@ -196,6 +198,7 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   fabPressed: { transform: [{ scale: 0.94 }] },
+  headerButton: { width: 34, height: 32, borderRadius: 10, borderWidth: 1, borderColor: "rgba(45,212,191,0.35)", backgroundColor: "rgba(45,212,191,0.14)", alignItems: "center", justifyContent: "center" },
   backdrop: { flex: 1, backgroundColor: "rgba(3,10,18,0.78)", justifyContent: "flex-end" },
   sheet: { backgroundColor: D.panelAlt, borderTopLeftRadius: 22, borderTopRightRadius: 22, borderWidth: 1, borderColor: C.border, padding: 14, paddingBottom: 24, gap: 10 },
   grabber: { width: 38, height: 4, borderRadius: 99, backgroundColor: D.border, alignSelf: "center", marginBottom: 2 },

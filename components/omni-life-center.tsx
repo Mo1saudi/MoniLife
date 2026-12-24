@@ -3274,6 +3274,7 @@ export function OmniLifeCenter() {
               <Icon name="notifications-none" size={21} color={palette.ink} />
               {unreadCount > 0 ? <View style={styles.badge}><Text style={styles.badgeText}>{unreadCount}</Text></View> : null}
             </Pressable>
+            <AssistantFab isArabic={isArabic} variant="header" kind={screen === "habits" ? "habit" : screen === "projects" || screen === "year" ? "goal" : "task"} />
             <Pressable accessibilityRole="button" accessibilityLabel={t("البحث في كل شيء", "Search everything")} accessibilityHint={t("ابحث في المهام والعادات وجهات الاتصال والمصروفات", "Search tasks, habits, contacts and expenses")} onPress={() => setScreen("search")} style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}><Icon name="search" size={23} color={D.ink} /></Pressable><Pressable accessibilityRole="button" accessibilityLabel={t("المراجعة الأسبوعية", "Weekly review")} accessibilityHint={t("افتح ملخص إنجازاتك الأسبوعي", "Open your weekly progress summary")} onPress={() => setScreen("weeklyReport")} style={({ pressed }) => [styles.iconButton, weeklyReviewButtonStyles.button, pressed && styles.pressed]}><Icon name="insights" size={24} color="#E2DAFF" /><View pointerEvents="none" style={weeklyReviewButtonStyles.dot} /></Pressable>
           </View>
         </View>
@@ -3284,9 +3285,6 @@ export function OmniLifeCenter() {
             {connectivity === "offline" ? <View style={styles.offlineBanner} accessibilityRole="alert"><Icon name="cloud-off" size={16} color={palette.amber} /><Text style={styles.offlineText}>{t("مش متصل — شغلك محفوظ على الجهاز وهيتزامن أول ما النت يرجع.", "Offline — your work is saved on this device and will sync as soon as you are back online.")}</Text></View> : null}
             {content}
             <AssistantProfileQuestions visible={assistantProfileOpen} isArabic={isArabic} onClose={() => setAssistantProfileOpen(false)} />
-            {["tasks", "habits", "projects", "year", "dashboard"].includes(screen) ? (
-              <AssistantFab isArabic={isArabic} kind={screen === "habits" ? "habit" : screen === "projects" || screen === "year" ? "goal" : "task"} bottomOffset={92} />
-            ) : null}
             {!entitlementQuery.isLoading && !hasPlanningPremium && (screen === "dashboard" || screen === "tasks" || screen === "habits" || screen === "finance") ? <InAppAdSlot placement={screen === "dashboard" ? "home" : screen} isArabic={isArabic} /> : null}
           </View>
         </View>
