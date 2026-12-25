@@ -70,6 +70,37 @@ tap_header_action() {
   return 0
 }
 
+# يفتح كارت في «أنا». الكروت مش أول حاجة في الصفحة (فوقيها «حسابي» و«أدوات»)،
+# فبننزل لحد ما الكارت يظهر بدل ما نفترض إنه في أول شاشة.
+open_hub_card() {
+  local label="$1"
+  local i=0
+  tap_text_exact "أنا" >/dev/null 2>&1 || true
+  sleep 4
+  scroll_top
+  sleep 2
+  while [ "$i" -lt 10 ]; do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+    local point
+    point=$(python3 /tmp/find_text_exact.py "$label")
+    if [ -z "$point" ]; then
+      point=$(python3 /tmp/find_text_prefix.py "$label")
+    fi
+    if [ -n "$point" ]; then
+      echo "tap '$label' at $point"
+      adb shell input tap $point
+      sleep 5
+      return 0
+    fi
+    adb shell input swipe 360 1250 360 700 260 >/dev/null 2>&1 || true
+    sleep 2
+    i=$((i + 1))
+  done
+  echo "hub card '$label' not found"
+  return 1
+}
+
 logcat_dump() {
   adb logcat -d -t 800 > "$OUT/logcat.txt" 2>/dev/null || true
   echo "== logcat errors =="
@@ -404,6 +435,34 @@ if best:
     sys.exit(0)
 PYEOF
 
+cat > /tmp/find_text_prefix.py <<'PYEOF'
+import re, sys
+label = sys.argv[1]
+try:
+    xml = open("/tmp/ui.xml", encoding="utf-8").read()
+except Exception:
+    sys.exit(0)
+candidates = []
+for node in re.findall(r"<node[^>]*>", xml):
+    text = re.search(r'text="([^"]*)"', node)
+    desc = re.search(r'content-desc="([^"]*)"', node)
+    values = [v.strip() for v in [(text.group(1) if text else ""), (desc.group(1) if desc else "")] if v.strip()]
+    if not any(v.startswith(label) for v in values):
+        continue
+    bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not bounds:
+        continue
+    x1, y1, x2, y2 = map(int, bounds.groups())
+    if x2 - x1 <= 0 or y2 - y1 <= 0:
+        continue
+    clickable = re.search(r'clickable="true"', node) is not None
+    candidates.append((0 if clickable else 1, y1, (x1 + x2) // 2, (y1 + y2) // 2))
+if candidates:
+    candidates.sort()
+    print(f"{candidates[0][2]} {candidates[0][3]}")
+    sys.exit(0)
+PYEOF
+
 cat > /tmp/dump_texts.py <<'PYEOF'
 import re
 try:
@@ -634,12 +693,8 @@ sleep 3
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
 sleep 16
 recover_app
-tap_text_exact "أنا" || echo "me tab missing"
-sleep 4
-scroll_top
+open_hub_card "العادات" || echo "habits entry missing"
 sleep 2
-tap_text_exact "العادات" || echo "habits entry missing"
-sleep 5
 refresh_dump
 if grep -q "أضف عادة" /tmp/ui.xml; then echo "habits screen open"; else echo "habits screen not open"; fi
 dump_texts
@@ -705,12 +760,8 @@ sleep 3
 shot 74-transaction-edited
 
 echo "== relationship edit =="
-tap_text_exact "أنا" || tap_text "أنا" || echo "me tab missing"
-sleep 4
-scroll_top
+open_hub_card "العلاقات" || echo "relationships entry missing"
 sleep 2
-tap_text_exact "العلاقات" || echo "relationships entry missing"
-sleep 5
 refresh_dump
 if grep -q "جهات الاتصال والعلاقات" /tmp/ui.xml; then echo "relationships screen open"; else echo "relationships screen not open"; fi
 tap_header_action "العلاقات" || echo "contact composer button missing"
