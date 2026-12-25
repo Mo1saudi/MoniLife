@@ -37,6 +37,39 @@ tap_text() {
   return 0
 }
 
+# Taps the centre of the first node whose text or content-desc EQUALS the label.
+# tap_text matches substrings, so «العادات» hits the hub's «تصدير المهام والعادات CSV» row first.
+tap_text_exact() {
+  local label="$1"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+  local point
+  point=$(python3 /tmp/find_text_exact.py "$label")
+  if [ -z "$point" ]; then
+    return 1
+  fi
+  echo "tap exact '$label' at $point"
+  adb shell input tap $point
+  sleep 2
+  return 0
+}
+
+# Taps the small round action button that sits beside a screen title (RTL: to its left).
+tap_header_action() {
+  local label="$1"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+  local point
+  point=$(python3 /tmp/find_header_action.py "$label")
+  if [ -z "$point" ]; then
+    return 1
+  fi
+  echo "header action for '$label' at $point"
+  adb shell input tap $point
+  sleep 2
+  return 0
+}
+
 logcat_dump() {
   adb logcat -d -t 800 > "$OUT/logcat.txt" 2>/dev/null || true
   echo "== logcat errors =="
@@ -302,6 +335,75 @@ if candidates:
     sys.exit(0)
 PYEOF
 
+cat > /tmp/find_text_exact.py <<'PYEOF'
+import re, sys
+label = sys.argv[1]
+try:
+    xml = open("/tmp/ui.xml", encoding="utf-8").read()
+except Exception:
+    sys.exit(0)
+candidates = []
+for node in re.findall(r"<node[^>]*>", xml):
+    text = re.search(r'text="([^"]*)"', node)
+    desc = re.search(r'content-desc="([^"]*)"', node)
+    values = [v for v in [(text.group(1) if text else ""), (desc.group(1) if desc else "")] if v]
+    if not any(v.strip() == label for v in values):
+        continue
+    bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not bounds:
+        continue
+    x1, y1, x2, y2 = map(int, bounds.groups())
+    if x2 - x1 <= 0 or y2 - y1 <= 0:
+        continue
+    clickable = re.search(r'clickable="true"', node) is not None
+    candidates.append((0 if clickable else 1, y1, (x1 + x2) // 2, (y1 + y2) // 2))
+if candidates:
+    candidates.sort()
+    print(f"{candidates[0][2]} {candidates[0][3]}")
+    sys.exit(0)
+PYEOF
+
+cat > /tmp/find_header_action.py <<'PYEOF'
+import re, sys
+label = sys.argv[1]
+try:
+    xml = open("/tmp/ui.xml", encoding="utf-8").read()
+except Exception:
+    sys.exit(0)
+nodes = []
+for node in re.findall(r"<node[^>]*>", xml):
+    text = re.search(r'text="([^"]*)"', node)
+    desc = re.search(r'content-desc="([^"]*)"', node)
+    values = [(text.group(1) if text else ""), (desc.group(1) if desc else "")]
+    bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not bounds:
+        continue
+    x1, y1, x2, y2 = map(int, bounds.groups())
+    if x2 - x1 <= 0 or y2 - y1 <= 0:
+        continue
+    clickable = re.search(r'clickable="true"', node) is not None
+    nodes.append((values, x1, y1, x2, y2, clickable))
+titles = [n for n in nodes if any(v.strip() == label for v in n[0])]
+if not titles:
+    sys.exit(0)
+_, tx1, ty1, tx2, ty2, _ = titles[0]
+best = None
+for values, x1, y1, x2, y2, clickable in nodes:
+    if not clickable:
+        continue
+    cy = (y1 + y2) // 2
+    if cy < ty1 - 60 or cy > ty2 + 140:
+        continue
+    if x1 >= tx1 or x2 > tx1:
+        continue
+    dist = abs(cy - (ty1 + ty2) // 2) * 4 + abs(tx1 - x2)
+    if best is None or dist < best[0]:
+        best = (dist, (x1 + x2) // 2, cy)
+if best:
+    print(f"{best[1]} {best[2]}")
+    sys.exit(0)
+PYEOF
+
 cat > /tmp/dump_texts.py <<'PYEOF'
 import re
 try:
@@ -525,11 +627,21 @@ sleep 3
 shot 65-subtask-edited
 
 echo "== habit edit =="
-# شاشة العادات بتتفتح من «أنا» → «العادات» — أضمن من كارت الرئيسية.
-tap_text "أنا" >/dev/null 2>&1 || true
+# شاشة العادات بتتفتح من «أنا» → «العادات». لازم مطابقة بالظبط، لأن صف «تصدير المهام والعادات CSV»
+# في نفس الشاشة فيه الكلمة وبيعمل share sheet بدل ما يفتح العادات.
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 3
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+sleep 16
+recover_app
+tap_text_exact "أنا" || echo "me tab missing"
 sleep 4
-tap_text "العادات" || tap_text_scroll "العادات" 4 || echo "habits entry missing"
+scroll_top
+sleep 2
+tap_text_exact "العادات" || echo "habits entry missing"
 sleep 5
+refresh_dump
+if grep -q "أضف عادة" /tmp/ui.xml; then echo "habits screen open"; else echo "habits screen not open"; fi
 dump_texts
 tap_text "أضف عادة" || tap_text_scroll "أضف عادة" 4 || echo "add-habit missing"
 sleep 4
@@ -591,6 +703,31 @@ dump_texts
 tap_text "حفظ التعديلات" || tap_text_scroll "حفظ التعديلات" 4 || echo "transaction save missing"
 sleep 3
 shot 74-transaction-edited
+
+echo "== relationship edit =="
+tap_text_exact "أنا" || tap_text "أنا" || echo "me tab missing"
+sleep 4
+scroll_top
+sleep 2
+tap_text_exact "العلاقات" || echo "relationships entry missing"
+sleep 5
+refresh_dump
+if grep -q "جهات الاتصال والعلاقات" /tmp/ui.xml; then echo "relationships screen open"; else echo "relationships screen not open"; fi
+tap_header_action "العلاقات" || echo "contact composer button missing"
+sleep 4
+fill_arabic 0 "سارة أحمد" || echo "contact typing failed"
+sleep 1
+tap_text "حفظ سريع" || tap_text_scroll "حفظ سريع" 4 || echo "contact save missing"
+sleep 4
+shot 74b-contact-created
+dump_texts
+tap_text_scroll "تعديل بيانات الشخص" 8 || echo "contact edit missing"
+sleep 4
+shot 75-contact-edit-sheet
+dump_texts
+tap_text "حفظ التعديلات" || tap_text_scroll "حفظ التعديلات" 4 || echo "contact save-changes missing"
+sleep 3
+shot 76-contact-edited
 
 echo "== done =="
 logcat_dump
