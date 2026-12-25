@@ -425,7 +425,7 @@ for values, x1, y1, x2, y2, clickable in nodes:
     cy = (y1 + y2) // 2
     if cy < ty1 - 60 or cy > ty2 + 140:
         continue
-    if x1 >= tx1 or x2 > tx1:
+    if not (x2 <= tx1 or x1 >= tx2):
         continue
     dist = abs(cy - (ty1 + ty2) // 2) * 4 + abs(tx1 - x2)
     if best is None or dist < best[0]:
