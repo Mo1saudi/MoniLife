@@ -528,12 +528,16 @@ echo "== habit edit =="
 tap_text "اليوم" >/dev/null 2>&1 || true
 sleep 3
 # كارت العادات في الرئيسية تحت كارت المهام؛ بننزل لحد ما «عرض الكل» بتاعه يبقى الظاهر.
-adb shell input swipe 360 1900 360 900 300 >/dev/null 2>&1 || true
-sleep 2
-adb shell input swipe 360 1900 360 900 300 >/dev/null 2>&1 || true
-sleep 2
-tap_text "عرض الكل" || tap_text_scroll "عرض الكل" 3 || echo "habits entry missing"
+n=0; while [ "$n" -lt 4 ]; do adb shell input swipe 360 1900 360 900 300 >/dev/null 2>&1 || true; sleep 2; n=$((n + 1)); done
+tap_text "عرض الكل" || tap_text_scroll "عرض الكل" 4 || echo "habits entry missing"
 sleep 5
+if ! grep -q "العادات وسلاسل الالتزام" /tmp/ui.xml 2>/dev/null; then
+  echo "not on habits yet; trying the second entry"
+  adb shell input swipe 360 1900 360 900 300 >/dev/null 2>&1 || true
+  sleep 2
+  tap_text "عرض الكل" || true
+  sleep 5
+fi
 dump_texts
 tap_text "أضف عادة" || tap_text_scroll "أضف عادة" 3 || echo "add-habit missing"
 sleep 4
@@ -559,9 +563,9 @@ dump_texts
 echo "== medication edit =="
 tap_text "الصحة" || echo "health tab missing"
 sleep 5
-scroll_top
+k=0; while [ "$k" -lt 6 ]; do adb shell input swipe 540 800 540 2000 220 >/dev/null 2>&1 || true; sleep 1; k=$((k + 1)); done
 sleep 2
-tap_text "الأدوية" || tap_text_scroll "الأدوية" 4 || echo "meds segment missing"
+tap_text "الأدوية" || tap_text_scroll "الأدوية" 6 || echo "meds segment missing"
 sleep 3
 dump_texts
 tap_text_scroll "اسم الدواء" 4 || echo "med name field missing"
@@ -585,7 +589,7 @@ sleep 5
 scroll_top
 sleep 2
 dump_texts
-tap_text "أضف مصروف" || tap_text_scroll "أضف مصروف" 6 || echo "expense composer missing"
+tap_text "إضافة مصروف يومي" || tap_text_scroll "إضافة مصروف يومي" 6 || echo "expense composer missing"
 sleep 4
 adb shell input text "45" >/dev/null 2>&1 || true
 sleep 1
