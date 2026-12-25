@@ -526,20 +526,22 @@ shot 65-subtask-edited
 
 echo "== habit edit =="
 tap_text "اليوم" >/dev/null 2>&1 || true
-sleep 3
-# كارت العادات في الرئيسية تحت كارت المهام؛ بننزل لحد ما «عرض الكل» بتاعه يبقى الظاهر.
-n=0; while [ "$n" -lt 4 ]; do adb shell input swipe 360 1900 360 900 300 >/dev/null 2>&1 || true; sleep 2; n=$((n + 1)); done
-tap_text "عرض الكل" || tap_text_scroll "عرض الكل" 4 || echo "habits entry missing"
-sleep 5
-if ! grep -q "العادات وسلاسل الالتزام" /tmp/ui.xml 2>/dev/null; then
-  echo "not on habits yet; trying the second entry"
-  adb shell input swipe 360 1900 360 900 300 >/dev/null 2>&1 || true
+sleep 4
+# كارت «عادات اليوم» تحت كارت المهام؛ بننزل خطوة خطوة لحد ما عنوانه يبان، وبعدها «عرض الكل» بتاعه.
+found_habits=no
+n=0
+while [ "$n" -lt 6 ]; do
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+  if grep -q "عادات اليوم" /tmp/ui.xml 2>/dev/null; then found_habits=yes; break; fi
+  adb shell input swipe 360 1800 360 1100 260 >/dev/null 2>&1 || true
   sleep 2
-  tap_text "عرض الكل" || true
-  sleep 5
-fi
+  n=$((n + 1))
+done
+echo "habits card visible: $found_habits"
+if tap_text "عرض الكل"; then sleep 5; fi
 dump_texts
-tap_text "أضف عادة" || tap_text_scroll "أضف عادة" 3 || echo "add-habit missing"
+tap_text "أضف عادة" || tap_text_scroll "أضف عادة" 4 || echo "add-habit missing"
 sleep 4
 fill_arabic 0 "قراءة 10 صفحات" || echo "habit typing failed"
 sleep 1
@@ -547,18 +549,13 @@ tap_text "بدء العادة" || tap_text_scroll "بدء العادة" 2 || ech
 sleep 5
 shot 66-habit-created
 dump_texts
-tap_text_scroll "تعديل العادة" 8 || echo "habit edit missing"
+tap_text_scroll "تعديل العادة" 10 || echo "habit edit missing"
 sleep 4
 shot 67-habit-edit-sheet
 dump_texts
-tap_text "تخصيص أكثر عند الحاجة" >/dev/null 2>&1 || true
-sleep 2
-tap_text "أسبوعي" || echo "weekly chip missing"
-sleep 2
 tap_text_scroll "حفظ التعديلات" 6 || echo "habit save-changes missing"
-sleep 4
+sleep 3
 shot 68-habit-edited
-dump_texts
 
 echo "== medication edit =="
 tap_text "الصحة" || echo "health tab missing"
