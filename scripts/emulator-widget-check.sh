@@ -525,21 +525,11 @@ sleep 3
 shot 65-subtask-edited
 
 echo "== habit edit =="
-tap_text "اليوم" >/dev/null 2>&1 || true
+# شاشة العادات بتتفتح من «أنا» → «العادات» — أضمن من كارت الرئيسية.
+tap_text "أنا" >/dev/null 2>&1 || true
 sleep 4
-# كارت «عادات اليوم» تحت كارت المهام؛ بننزل خطوة خطوة لحد ما عنوانه يبان، وبعدها «عرض الكل» بتاعه.
-found_habits=no
-n=0
-while [ "$n" -lt 6 ]; do
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
-  if grep -q "عادات اليوم" /tmp/ui.xml 2>/dev/null; then found_habits=yes; break; fi
-  adb shell input swipe 360 1800 360 1100 260 >/dev/null 2>&1 || true
-  sleep 2
-  n=$((n + 1))
-done
-echo "habits card visible: $found_habits"
-if tap_text "عرض الكل"; then sleep 5; fi
+tap_text "العادات" || tap_text_scroll "العادات" 4 || echo "habits entry missing"
+sleep 5
 dump_texts
 tap_text "أضف عادة" || tap_text_scroll "أضف عادة" 4 || echo "add-habit missing"
 sleep 4
