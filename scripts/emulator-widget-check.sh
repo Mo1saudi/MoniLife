@@ -727,88 +727,101 @@ rec_stop() {
 
 echo "== clip 1a: pin the prayer widget =="
 open_route widgetSettings
-tap_text "إضافة الويدجت للشاشة" || tap_text_scroll "إضافة الويدجت للشاشة" 4 || echo "pin button missing"
-sleep 4
-shot 94-pin-dialog
+shot 94-widget-settings
 dump_texts
-tap_text "إضافة" || tap_text "Add" || tap_text "تثبيت" || echo "pin confirm missing"
-sleep 5
-adb shell input keyevent 3 >/dev/null 2>&1 || true
+tap_text_scroll "إضافة الويدجت للشاشة" 9 || echo "pin button missing"
 sleep 4
+shot 94b-pin-dialog
+dump_texts
+tap_text "إضافة" || tap_text "Add" || tap_text "تثبيت" || tap_text "إضافة للشاشة" || echo "pin confirm missing"
+sleep 6
+adb shell input keyevent 3 >/dev/null 2>&1 || true
+sleep 5
 shot 95-launcher-widget
 dump_texts
+echo "widget hosts: $(adb shell dumpsys appwidget 2>/dev/null | grep -c 'com.app.omnilifecenter' || true)"
 
-echo "== clip 1: launcher widget + home + focus timer =="
-rec_start clip1-home 22
-sleep 6
+echo "== clip 1: launcher widget + app home =="
+rec_start clip1-home 20
+sleep 7
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
-sleep 6
+sleep 9
 rec_stop clip1-home
 shot 96-home
 
-echo "== clip 1b: focus timer =="
-open_route tunnel
-rec_start clip1b-timer 12
-sleep 9
-rec_stop clip1b-timer
-shot 97-timer
-
-echo "== clip 3: mushaf =="
-open_route mushaf
-shot 90-mushaf-open
-dump_texts
-rec_start clip3-mushaf 26
-sleep 3
-adb shell input tap 540 1100 >/dev/null 2>&1 || true
-sleep 3
-tap_text "علّم الآية" || echo "mark ayah missing"
-sleep 3
-tap_text "اسمع الآية" || echo "listen ayah missing"
-sleep 4
-tap_text "المظهر" || echo "theme toggle missing"
-sleep 3
-tap_text "المظهر" || true
-sleep 2
-rec_stop clip3-mushaf
-shot 91-mushaf-after
-
-echo "== clip 4: qibla =="
-open_route prayer
-tap_text "القبلة" || tap_text_scroll "القبلة" 4 || echo "qibla card missing"
-sleep 3
-shot 92-qibla-open
-dump_texts
-rec_start clip4-qibla 18
-for a in 0 45 90 135 180 225 270 315 0; do
-  x=$(python3 -c "import math;print(round(40*math.cos(math.radians($a)),2))")
-  y=$(python3 -c "import math;print(round(40*math.sin(math.radians($a)),2))")
-  adb emu sensor set magnetic-field "$x" "$y" -20 >/dev/null 2>&1 || true
-  sleep 1.5
-done
-rec_stop clip4-qibla
-shot 93-qibla-after
-
-echo "== clip 5: scold notification + money =="
+echo "== clip 5: money + scold notification =="
 adb shell pm grant "$PKG" android.permission.READ_SMS >/dev/null 2>&1 || true
 tap_text "الفلوس" || echo "money tab missing"
 sleep 5
 scroll_top
 sleep 2
+tap_text_scroll "تتبع المصروفات التلقائي عبر الرسائل البنكية" 8 || echo "sms card missing"
+sleep 2
 dump_texts
 tap_side "تتبع المصروفات التلقائي عبر الرسائل البنكية" left || echo "sms toggle missing"
-sleep 3
-adb emu sms send CIB "CIB: Purchase of EGP 1250.00 on card ending 4321 at CARREFOUR. Available balance EGP 8750.00" >/dev/null 2>&1 || true
 sleep 4
-rec_start clip5-notification 24
+dump_texts
+adb emu sms send CIB "CIB: Purchase of EGP 1250.00 on card ending 4321 at CARREFOUR. Available balance EGP 8750.00" >/dev/null 2>&1 || true
+sleep 3
+rec_start clip5-notification 26
 sleep 2
-tap_text "فحص الآن" || tap_text_scroll "فحص الآن" 4 || echo "scan button missing"
-sleep 8
+tap_text "فحص الآن" || tap_text_scroll "فحص الآن" 5 || echo "scan button missing"
+sleep 9
 adb shell cmd statusbar expand-notifications >/dev/null 2>&1 || true
-sleep 5
+sleep 6
+shot 98a-shade
+dump_texts
 adb shell cmd statusbar collapse >/dev/null 2>&1 || true
+sleep 2
+scroll_top
 sleep 3
 rec_stop clip5-notification
 shot 98-money-after
+
+echo "== clip 3: mushaf with an ayah sheet =="
+open_route mushaf
+sleep 3
+shot 90-mushaf-open
+dump_texts
+rec_start clip3-mushaf 30
+sleep 3
+adb shell input swipe 540 1400 540 700 400 >/dev/null 2>&1 || true
+sleep 2
+adb shell input swipe 540 700 540 1400 400 >/dev/null 2>&1 || true
+sleep 2
+tap_text "علّم الآية" && echo "ayah sheet opened" || { adb shell input tap 540 950 >/dev/null 2>&1; sleep 3; tap_text "علّم الآية" && echo "ayah sheet opened (retry)" || echo "mark ayah missing"; }
+sleep 3
+tap_text "تفسير" || echo "tafsir tab missing"
+sleep 4
+tap_text "اسمع الآية" || tap_text "Listen" || echo "listen ayah missing"
+sleep 4
+tap_text "إغلاق" || adb shell input keyevent 4 >/dev/null 2>&1 || true
+sleep 2
+tap_text "المظهر" || echo "theme toggle missing"
+sleep 4
+rec_stop clip3-mushaf
+shot 91-mushaf-after
+
+echo "== clip 4: qibla sensor attempt =="
+open_route prayer
+tap_text "القبلة" || tap_text_scroll "القبلة" 5 || echo "qibla card missing"
+sleep 3
+shot 92-qibla-open
+adb shell screencap -p /sdcard/q1.png >/dev/null 2>&1 || true
+rec_start clip4-qibla 20
+for a in 0 45 90 135 180 225 270 315 0; do
+  x=$(python3 -c "import math;print(round(40*math.cos(math.radians($a)),2))")
+  y=$(python3 -c "import math;print(round(40*math.sin(math.radians($a)),2))")
+  adb emu sensor set rotation-vector "$x" "$y" -20 1 >/dev/null 2>&1 || true
+  adb emu sensor set orientation "$a" 0 0 >/dev/null 2>&1 || true
+  sleep 1.5
+done
+rec_stop clip4-qibla
+adb shell screencap -p /sdcard/q2.png >/dev/null 2>&1 || true
+adb pull /sdcard/q1.png "$OUT/qibla-before.png" >/dev/null 2>&1 || true
+adb pull /sdcard/q2.png "$OUT/qibla-after.png" >/dev/null 2>&1 || true
+if cmp -s "$OUT/qibla-before.png" "$OUT/qibla-after.png"; then echo "QIBLA: screen identical before and after sensor sweeps"; else echo "QIBLA: screen changed with the sensor"; fi
+shot 93-qibla-after
 
 echo "== done =="
 logcat_dump
