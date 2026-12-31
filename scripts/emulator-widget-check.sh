@@ -853,18 +853,40 @@ tap_container() {
   return 0
 }
 
-echo "== clip 6: account and backup via the header name =="
-open_route dashboard
+echo "== clip 4: qibla (place auto-detected) =="
+open_route prayer
 ensure_app
-sleep 4
-shot 85a-dashboard
+sleep 5
+shot 92a-prayer
 dump_texts
-tap_text "OMNI LIFE" || tap_text "CENTER · LIFE OS" || tap_text "test_widget_verify" || echo "header name missing"
+tap_text "القبلة" || tap_text_scroll "القبلة" 5 || echo "qibla card missing"
+sleep 4
+shot 92-qibla-open
+dump_texts
+rec_start clip4-qibla 20
+for a in 0 30 60 90 120 150 180 210 240 270 300 330; do
+  x=$(python3 -c "import math;print(round(25*math.cos(math.radians($a)),2))")
+  y=$(python3 -c "import math;print(round(25*math.sin(math.radians($a)),2))")
+  adb emu sensor set rotation-vector "$x" "$y" -18 1 >/dev/null 2>&1 || true
+  adb emu sensor set magnetic-field "$x" "$y" -18 >/dev/null 2>&1 || true
+  adb emu sensor set orientation "$a" 0 0 >/dev/null 2>&1 || true
+  sleep 1.4
+done
+rec_stop clip4-qibla
+shot 93-qibla-after
+dump_texts
+
+echo "== clip 6: account and backup from the account card =="
+ensure_app
+tap_text "أنا" || echo "me tab missing"
+sleep 4
+scroll_top
+sleep 2
+tap_container "test_widget_verify" || echo "account name container missing"
 sleep 6
 shot 86-backup
 dump_texts
-rec_start clip6-backup 26
-sweep 2000
+rec_start clip6-backup 24
 sweep 2000
 sweep 2000
 sleep 2
