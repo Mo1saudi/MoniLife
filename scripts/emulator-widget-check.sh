@@ -632,153 +632,82 @@ scroll_top() { local k=0; while [ "$k" -lt 3 ]; do adb shell input swipe 360 600
 open_tasks() { scroll_top; if tap_text "عرض الكل"; then sleep 4; return 0; fi; if tap_text_scroll "عرض الكل" 3; then sleep 4; return 0; fi; return 1; }
 clear_field() { adb shell input keyevent 123 >/dev/null 2>&1 || true; local n=0; while [ "$n" -lt 40 ]; do adb shell input keyevent 67 >/dev/null 2>&1 || true; n=$((n + 1)); done; }
 
-echo "== tasks: create, then edit =="
-recover_app
-open_tasks || { echo "tasks entry missing"; dump_texts; shot 60-no-tasks; exit 1; }
-sleep 2
-scroll_top
-tap_text "أضف مهمة" || { echo "add-task missing"; dump_texts; shot 60-no-add; exit 1; }
+
+echo "== display size =="
+adb shell wm size
+adb shell wm density
+adb shell wm size 1080x1920 || true
 sleep 4
-fill_arabic 0 "تجهيز عرض المشروع" || echo "title typing failed"
-sleep 1
-tap_text "إضافة المهمة" || tap_text_scroll "إضافة المهمة" 2 || echo "save missing"
-sleep 5
-shot 60-task-created
+adb shell wm size
+shot 80-after-resize
+
+echo "== sensor list =="
+adb emu sensor status 2>&1 | head -20 || true
+
+echo "== sensor poke =="
+adb emu sensor set magnetic-field 30.0 -40.0 -20.0 2>&1 || true
+adb emu sensor set orientation 0.0 0.0 0.0 2>&1 || true
+sleep 2
+
+echo "== sms injection =="
+adb emu sms send CIB "CIB: Purchase of EGP 1250.00 on card ending 4321 at CARREFOUR. Available balance EGP 8750.00" 2>&1 || true
+sleep 6
+adb shell content query --uri content://sms/inbox --projection address:body 2>&1 | tail -5 || true
+
+echo "== record probe =="
+adb shell screenrecord --size 1080x1920 --bit-rate 8000000 --time-limit 12 /sdcard/probe-home.mp4 2>&1 &
+REC=$!
+sleep 2
+sleep 12
+wait $REC 2>/dev/null || true
+adb pull /sdcard/probe-home.mp4 "$OUT/probe-home.mp4" || echo "probe pull failed"
+ls -la "$OUT" | tail -5
+
+echo "== screen: worship hub =="
+tap_text "العبادة" || echo "worship tab missing"
+sleep 4
+shot 81-worship-hub
 dump_texts
 
-tap_text "تعديل المهمة" || tap_text_scroll "تعديل المهمة" 2 || echo "edit button missing"
+echo "== screen: adhan library =="
+tap_text "الأذان" || tap_text_scroll "الأذان" 3 || echo "adhan card missing"
 sleep 4
-shot 61-task-edit-sheet
+shot 82-adhan-library
 dump_texts
-tap_text "تخصيص أكثر عند الحاجة" >/dev/null 2>&1 || true
-sleep 2
-tap_text "عاجل" || echo "priority chip missing"
-sleep 2
-tap_text_scroll "حفظ التعديلات" 3 || echo "save changes missing"
-sleep 4
-shot 62-task-edited
-dump_texts
+adb shell input keyevent 4 >/dev/null 2>&1 || true
+sleep 3
 
-echo "== persistence: close and reopen the app =="
-adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-sleep 3
-adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
-sleep 18
-recover_app
-open_tasks >/dev/null 2>&1 || true
-sleep 3
-shot 63-task-after-restart
+echo "== screen: mushaf =="
+tap_text "المصحف" || tap_text_scroll "المصحف" 3 || echo "mushaf card missing"
+sleep 6
+shot 83-mushaf
 dump_texts
+adb shell input keyevent 4 >/dev/null 2>&1 || true
+sleep 3
 
-echo "== subtask edit =="
-tap_text "أضف مهمة فرعية" || tap_text_scroll "أضف مهمة فرعية" 3 || echo "add-subtask missing"
+echo "== screen: qibla =="
+tap_text "القبلة" || tap_text_scroll "القبلة" 3 || echo "qibla card missing"
 sleep 4
-fill_arabic 0 "جمع الأرقام" || echo "subtask typing failed"
-sleep 1
-tap_text "إضافة المهمة" || tap_text_scroll "إضافة المهمة" 2 || echo "subtask save missing"
-sleep 4
-tap_text "جمع الأرقام" || echo "subtask row missing"
-sleep 4
-shot 64-subtask-edit-sheet
+shot 84-qibla
 dump_texts
-tap_text_scroll "حفظ التعديلات" 6 || echo "subtask save-changes missing"
-sleep 3
-shot 65-subtask-edited
-
-echo "== habit edit =="
-# شاشة العادات بتتفتح من «أنا» → «العادات». لازم مطابقة بالظبط، لأن صف «تصدير المهام والعادات CSV»
-# في نفس الشاشة فيه الكلمة وبيعمل share sheet بدل ما يفتح العادات.
-adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-sleep 3
-adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
-sleep 16
-recover_app
-open_hub_card "العادات" || echo "habits entry missing"
+adb shell input keyevent 4 >/dev/null 2>&1 || true
 sleep 2
-refresh_dump
-if grep -q "أضف عادة" /tmp/ui.xml; then echo "habits screen open"; else echo "habits screen not open"; fi
-dump_texts
-tap_text "أضف عادة" || tap_text_scroll "أضف عادة" 4 || echo "add-habit missing"
-sleep 4
-fill_arabic 0 "قراءة 10 صفحات" || echo "habit typing failed"
-sleep 1
-tap_text "بدء العادة" || tap_text_scroll "بدء العادة" 2 || echo "habit save missing"
-sleep 5
-shot 66-habit-created
-dump_texts
-tap_text_scroll "تعديل العادة" 10 || echo "habit edit missing"
-sleep 4
-shot 67-habit-edit-sheet
-dump_texts
-tap_text_scroll "حفظ التعديلات" 6 || echo "habit save-changes missing"
-sleep 3
-shot 68-habit-edited
 
-echo "== medication edit =="
-tap_text "الصحة" || echo "health tab missing"
-sleep 5
-k=0; while [ "$k" -lt 6 ]; do adb shell input swipe 540 800 540 2000 220 >/dev/null 2>&1 || true; sleep 1; k=$((k + 1)); done
-sleep 2
-tap_text "الأدوية" || tap_text_scroll "الأدوية" 6 || echo "meds segment missing"
-sleep 3
-dump_texts
-tap_text_scroll "اسم الدواء" 4 || echo "med name field missing"
-sleep 2
-fill_arabic 0 "فيتامين د" || echo "med typing failed"
-sleep 1
-tap_text_scroll "حفظ الدواء" 5 || echo "med save missing"
-sleep 4
-shot 69-med-created
-tap_text_scroll "تعديل الدواء" 8 || echo "med edit missing"
-sleep 4
-shot 70-med-edit-sheet
-dump_texts
-tap_text_scroll "حفظ التعديلات" 6 || echo "med save-changes missing"
-sleep 3
-shot 71-med-edited
-
-echo "== transaction edit =="
+echo "== screen: money =="
 tap_text "الفلوس" || echo "money tab missing"
-sleep 5
+sleep 4
+shot 85-money
+dump_texts
+
+echo "== screen: backup =="
+tap_text "أنا" || echo "me tab missing"
+sleep 4
 scroll_top
 sleep 2
-dump_texts
-tap_text "إضافة مصروف يومي" || tap_text_scroll "إضافة مصروف يومي" 6 || echo "expense composer missing"
+tap_text "الحساب والنسخ الاحتياطي واللغة" || tap_text_scroll "الحساب والنسخ" 4 || echo "account row missing"
 sleep 4
-adb shell input text "45" >/dev/null 2>&1 || true
-sleep 1
-tap_text "حفظ المصروف" || tap_text_scroll "حفظ المصروف" 4 || echo "expense save missing"
-sleep 5
-shot 72-expense-created
+shot 86-backup
 dump_texts
-tap_text_scroll "تعديل المعاملة" 8 || echo "transaction edit missing"
-sleep 4
-shot 73-transaction-edit-sheet
-dump_texts
-tap_text "حفظ التعديلات" || tap_text_scroll "حفظ التعديلات" 4 || echo "transaction save missing"
-sleep 3
-shot 74-transaction-edited
-
-echo "== relationship edit =="
-open_hub_card "العلاقات" || echo "relationships entry missing"
-sleep 2
-refresh_dump
-if grep -q "جهات الاتصال والعلاقات" /tmp/ui.xml; then echo "relationships screen open"; else echo "relationships screen not open"; fi
-tap_header_action "العلاقات" || echo "contact composer button missing"
-sleep 4
-fill_arabic 0 "سارة أحمد" || echo "contact typing failed"
-sleep 1
-tap_text "حفظ سريع" || tap_text_scroll "حفظ سريع" 4 || echo "contact save missing"
-sleep 4
-shot 74b-contact-created
-dump_texts
-tap_text_scroll "تعديل بيانات الشخص" 8 || echo "contact edit missing"
-sleep 4
-shot 75-contact-edit-sheet
-dump_texts
-tap_text "حفظ التعديلات" || tap_text_scroll "حفظ التعديلات" 4 || echo "contact save-changes missing"
-sleep 3
-shot 76-contact-edited
 
 echo "== done =="
 logcat_dump
