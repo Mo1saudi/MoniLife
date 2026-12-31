@@ -853,14 +853,17 @@ tap_container() {
   return 0
 }
 
-echo "== set the prayer city =="
+echo "== set the prayer place =="
 open_route prayer
 ensure_app
-sleep 3
-tap_text "المكان" || echo "place panel missing"
-sleep 3
-tap_text "مكاني الحالي (GPS)" || tap_text "القاهرة" || tap_text_scroll "القاهرة" 6 || echo "place option missing"
-sleep 6
+sleep 4
+shot 88a-prayer-before-place
+dump_texts
+tap_text "مفيش مكان" || tap_text "اختار المدينة" || tap_text "المكان" || echo "place chip missing"
+sleep 4
+dump_texts
+tap_text "مكاني الحالي (GPS)" || tap_text "القاهرة" || tap_text_scroll "القاهرة" 8 || echo "place option missing"
+sleep 8
 shot 88-prayer-with-times
 dump_texts
 
@@ -869,9 +872,8 @@ tap_text "القبلة" || tap_text_scroll "القبلة" 5 || echo "qibla card 
 sleep 4
 shot 92-qibla-open
 dump_texts
-adb shell screencap -p /sdcard/q1.png >/dev/null 2>&1 || true
-rec_start clip4-qibla 22
-for a in 0 30 60 90 120 150 180 210 240 270 300 330 0; do
+rec_start clip4-qibla 20
+for a in 0 30 60 90 120 150 180 210 240 270 300 330; do
   x=$(python3 -c "import math;print(round(25*math.cos(math.radians($a)),2))")
   y=$(python3 -c "import math;print(round(25*math.sin(math.radians($a)),2))")
   adb emu sensor set rotation-vector "$x" "$y" -18 1 >/dev/null 2>&1 || true
@@ -879,34 +881,15 @@ for a in 0 30 60 90 120 150 180 210 240 270 300 330 0; do
   sleep 1.4
 done
 rec_stop clip4-qibla
-adb shell screencap -p /sdcard/q2.png >/dev/null 2>&1 || true
-adb pull /sdcard/q1.png "$OUT/qibla-before.png" >/dev/null 2>&1 || true
-adb pull /sdcard/q2.png "$OUT/qibla-after.png" >/dev/null 2>&1 || true
-if cmp -s "$OUT/qibla-before.png" "$OUT/qibla-after.png"; then echo "QIBLA: unchanged"; else echo "QIBLA: changed"; fi
+shot 93-qibla-after
 
-echo "== clip 1: widget preview in the app =="
-open_route prayer
-ensure_app
-tap_text "العبادة" || echo "worship tab missing"
-sleep 4
-tap_text "الويدجت" || tap_text_scroll "الويدجت" 5 || echo "widget card missing"
-sleep 5
-shot 89-widget-preview
-dump_texts
-rec_start clip1-widget-preview 22
-sweep 1800
-sweep 1800
-sweep 1800
-sleep 2
-rec_stop clip1-widget-preview
-
-echo "== clip 6: account and backup =="
+echo "== clip 6: settings and backup =="
 ensure_app
 tap_text "أنا" || echo "me tab missing"
 sleep 4
 scroll_top
 sleep 2
-tap_container "الحساب والنسخ الاحتياطي واللغة" || echo "account card missing"
+tap_container "اللغة والصوت والنسخ" || tap_text_scroll "الإعدادات" 6 || echo "settings card missing"
 sleep 5
 shot 86-backup
 dump_texts
