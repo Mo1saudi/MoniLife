@@ -801,39 +801,57 @@ for node in re.findall(r"<node[^>]*>", xml):
     sys.exit(0)
 PYEOF
 
-echo "== clip 5: money + scold notification =="
-adb shell pm grant "$PKG" android.permission.READ_SMS >/dev/null 2>&1 || true
-ensure_app
-tap_text "الفلوس" || echo "money tab missing"
-sleep 5
-scroll_top
-sleep 2
-tap_text_scroll "تتبع المصروفات التلقائي عبر الرسائل البنكية" 10 || echo "sms card missing"
-sleep 2
-adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
-SW=$(python3 /tmp/find_switch.py)
-echo "switch at ${SW:-none}"
-if [ -n "${SW:-}" ]; then
-  adb shell input tap $SW >/dev/null 2>&1 || true
-  sleep 5
-fi
-dump_texts
-tap_text "فحص الآن" || tap_text_scroll "فحص الآن" 6 || echo "scan button missing after toggle"
-adb emu sms send CIB "CIB: Purchase of EGP 1250.00 on card ending 4321 at CARREFOUR. Available balance EGP 8750.00" >/dev/null 2>&1 || true
-sleep 3
-rec_start clip5-notification 32
-sleep 1
-tap_text "فحص الآن" || tap_text_scroll "فحص الآن" 6 || echo "scan button missing (rec)"
-sleep 9
-adb shell cmd statusbar expand-notifications >/dev/null 2>&1 || true
-sleep 6
-shot 98a-shade
-dump_texts
-adb shell cmd statusbar collapse >/dev/null 2>&1 || true
-sleep 2
-sweep 1400
-rec_stop clip5-notification
+cat > /tmp/find_container.py <<'PYEOF'
+import re, sys
+label = sys.argv[1]
+try:
+    xml = open("/tmp/ui.xml", encoding="utf-8").read()
+except Exception:
+    sys.exit(0)
+nodes = []
+for node in re.findall(r"<node[^>]*>", xml):
+    text = re.search(r'text="([^"]*)"', node)
+    desc = re.search(r'content-desc="([^"]*)"', node)
+    values = [(text.group(1) if text else ""), (desc.group(1) if desc else "")]
+    bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not bounds:
+        continue
+    x1, y1, x2, y2 = map(int, bounds.groups())
+    if x2 - x1 <= 0 or y2 - y1 <= 0:
+        continue
+    clickable = re.search(r'clickable="true"', node) is not None
+    nodes.append((values, x1, y1, x2, y2, clickable))
+anchors = [n for n in nodes if any(v.strip().startswith(label) for v in n[0] if v.strip())]
+if not anchors:
+    sys.exit(0)
+_, ax1, ay1, ax2, ay2, _ = anchors[0]
+cx, cy = (ax1 + ax2) // 2, (ay1 + ay2) // 2
+best = None
+for values, x1, y1, x2, y2, clickable in nodes:
+    if not clickable:
+        continue
+    if not (x1 <= cx <= x2 and y1 <= cy <= y2):
+        continue
+    area = (x2 - x1) * (y2 - y1)
+    if best is None or area < best[0]:
+        best = (area, (x1 + x2) // 2, (y1 + y2) // 2)
+if best:
+    print(f"{best[1]} {best[2]}")
+    sys.exit(0)
+PYEOF
+
+tap_container() {
+  local label="$1"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+  local point
+  point=$(python3 /tmp/find_container.py "$label")
+  [ -z "$point" ] && return 1
+  echo "tap container of '$label' at $point"
+  adb shell input tap $point
+  sleep 3
+  return 0
+}
 
 echo "== clip 6: account and backup =="
 ensure_app
@@ -841,7 +859,7 @@ tap_text "أنا" || echo "me tab missing"
 sleep 4
 scroll_top
 sleep 2
-tap_text "حسابي" || tap_text_scroll "حسابي" 6 || echo "account card missing"
+tap_container "الحساب والنسخ الاحتياطي واللغة" || echo "account card missing"
 sleep 5
 shot 86-backup
 dump_texts
@@ -852,6 +870,40 @@ sweep 1800
 sleep 2
 rec_stop clip6-backup
 shot 87-backup-after
+
+echo "== clip 1: widget page hunt =="
+adb shell input keyevent 3 >/dev/null 2>&1 || true
+sleep 4
+P=0
+while [ "$P" -lt 4 ]; do
+  adb shell screencap -p /sdcard/wp.png >/dev/null 2>&1 || true
+  adb pull /sdcard/wp.png "$OUT/widget-page-$P.png" >/dev/null 2>&1 || true
+  echo "launcher page $P captured"
+  adb shell input swipe 900 1000 150 1000 500 >/dev/null 2>&1 || true
+  sleep 3
+  P=$((P + 1))
+done
+
+echo "== clip 4: qibla rotation-vector =="
+open_route prayer
+ensure_app
+tap_text "القبلة" || tap_text_scroll "القبلة" 5 || echo "qibla card missing"
+sleep 3
+shot 92-qibla-open
+dump_texts
+adb shell screencap -p /sdcard/q1.png >/dev/null 2>&1 || true
+rec_start clip4-qibla 16
+for a in 0 45 90 135 180 225 270 315; do
+  x=$(python3 -c "import math;print(round(25*math.cos(math.radians($a)),2))")
+  y=$(python3 -c "import math;print(round(25*math.sin(math.radians($a)),2))")
+  adb emu sensor set rotation-vector "$x" "$y" -18 1 >/dev/null 2>&1 || true
+  sleep 1.4
+done
+rec_stop clip4-qibla
+adb shell screencap -p /sdcard/q2.png >/dev/null 2>&1 || true
+adb pull /sdcard/q1.png "$OUT/qibla-before.png" >/dev/null 2>&1 || true
+adb pull /sdcard/q2.png "$OUT/qibla-after.png" >/dev/null 2>&1 || true
+if cmp -s "$OUT/qibla-before.png" "$OUT/qibla-after.png"; then echo "QIBLA: unchanged by rotation-vector"; else echo "QIBLA: changed with rotation-vector"; fi
 
 echo "== done =="
 logcat_dump
