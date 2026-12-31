@@ -781,6 +781,26 @@ rec_stop() {
   adb pull "/sdcard/$1.mp4" "$OUT/$1.mp4" 2>&1 | tail -1
 }
 
+cat > /tmp/find_switch.py <<'PYEOF'
+import re, sys
+try:
+    xml = open("/tmp/ui.xml", encoding="utf-8").read()
+except Exception:
+    sys.exit(0)
+for node in re.findall(r"<node[^>]*>", xml):
+    cls = re.search(r'class="([^"]*)"', node)
+    if not cls or "Switch" not in cls.group(1):
+        continue
+    bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not bounds:
+        continue
+    x1, y1, x2, y2 = map(int, bounds.groups())
+    if x2 - x1 <= 0 or y2 - y1 <= 0:
+        continue
+    print(f"{(x1 + x2) // 2} {(y1 + y2) // 2}")
+    sys.exit(0)
+PYEOF
+
 echo "== clip 5: money + scold notification =="
 adb shell pm grant "$PKG" android.permission.READ_SMS >/dev/null 2>&1 || true
 ensure_app
@@ -790,25 +810,22 @@ scroll_top
 sleep 2
 tap_text_scroll "تتبع المصروفات التلقائي عبر الرسائل البنكية" 10 || echo "sms card missing"
 sleep 2
-dump_texts
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
 adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
-YY=$(python3 /tmp/find_y.py "تتبع المصروفات التلقائي")
-echo "sms row y=${YY:-none}"
-if [ -n "${YY:-}" ]; then
-  adb shell input tap 80 "$YY" >/dev/null 2>&1 || true
-  sleep 4
+SW=$(python3 /tmp/find_switch.py)
+echo "switch at ${SW:-none}"
+if [ -n "${SW:-}" ]; then
+  adb shell input tap $SW >/dev/null 2>&1 || true
+  sleep 5
 fi
 dump_texts
-tap_text "فحص الآن" || tap_text_scroll "فحص الآن" 6 || echo "scan button missing"
-sleep 2
+tap_text "فحص الآن" || tap_text_scroll "فحص الآن" 6 || echo "scan button missing after toggle"
 adb emu sms send CIB "CIB: Purchase of EGP 1250.00 on card ending 4321 at CARREFOUR. Available balance EGP 8750.00" >/dev/null 2>&1 || true
 sleep 3
-rec_start clip5-notification 34
+rec_start clip5-notification 32
 sleep 1
-sweep 1600
 tap_text "فحص الآن" || tap_text_scroll "فحص الآن" 6 || echo "scan button missing (rec)"
-sleep 10
+sleep 9
 adb shell cmd statusbar expand-notifications >/dev/null 2>&1 || true
 sleep 6
 shot 98a-shade
@@ -818,60 +835,23 @@ sleep 2
 sweep 1400
 rec_stop clip5-notification
 
-echo "== clip 1: widget on the home screen =="
-open_route widgetSettings
-ensure_app
-sleep 3
-tap_text_scroll "إضافة الويدجت للشاشة" 12 || echo "pin button missing"
-sleep 3
-shot 94-pin-dialog
-dump_texts
-tap_text "إضافة" || tap_text "Add" || tap_text "تثبيت" || tap_text "إضافة للشاشة" || echo "pin confirm missing"
-sleep 6
-adb shell input keyevent 3 >/dev/null 2>&1 || true
-sleep 5
-shot 95-launcher-widget
-echo "widget hosts: $(adb shell dumpsys appwidget 2>/dev/null | grep -c 'com.app.omnilifecenter' || true)"
-rec_start clip1-widget 16
-adb shell input swipe 900 1000 150 1000 700 >/dev/null 2>&1 || true
-sleep 3
-adb shell input swipe 150 1000 900 1000 700 >/dev/null 2>&1 || true
-sleep 8
-rec_stop clip1-widget
-shot 96-launcher-after
-
-echo "== clip 6: backup screen =="
+echo "== clip 6: account and backup =="
 ensure_app
 tap_text "أنا" || echo "me tab missing"
 sleep 4
 scroll_top
 sleep 2
-tap_text "الحساب والنسخ الاحتياطي واللغة" || tap_text_scroll "الحساب والنسخ" 6 || echo "account row missing"
-sleep 4
+tap_text "حسابي" || tap_text_scroll "حسابي" 6 || echo "account card missing"
+sleep 5
 shot 86-backup
 dump_texts
-rec_start clip6-backup 20
+rec_start clip6-backup 24
+sweep 1800
 sweep 1800
 sweep 1800
 sleep 2
 rec_stop clip6-backup
-
-echo "== clip 4: qibla =="
-open_route prayer
-ensure_app
-tap_text "القبلة" || tap_text_scroll "القبلة" 5 || echo "qibla card missing"
-sleep 3
-shot 92-qibla-open
-dump_texts
-rec_start clip4-qibla 18
-for a in 0 30 60 90 120 150 180 210 240 270 300 330; do
-  x=$(python3 -c "import math;print(round(40*math.cos(math.radians($a)),2))")
-  y=$(python3 -c "import math;print(round(40*math.sin(math.radians($a)),2))")
-  adb emu sensor set magnetic-field "$x" "$y" -20 >/dev/null 2>&1 || true
-  sleep 1.2
-done
-rec_stop clip4-qibla
-shot 93-qibla-after
+shot 87-backup-after
 
 echo "== done =="
 logcat_dump
