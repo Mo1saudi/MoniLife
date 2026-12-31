@@ -638,9 +638,9 @@ adb shell wm size 1080x1920 || true
 sleep 3
 adb shell wm size
 
-cat > /tmp/find_right_of.py <<'PYEOF'
+cat > /tmp/find_side.py <<'PYEOF'
 import re, sys
-label = sys.argv[1]
+label, side = sys.argv[1], sys.argv[2]
 try:
     xml = open("/tmp/ui.xml", encoding="utf-8").read()
 except Exception:
@@ -668,9 +668,11 @@ for values, x1, y1, x2, y2, clickable in nodes:
     if not clickable:
         continue
     cy = (y1 + y2) // 2
-    if abs(cy - acy) > 70:
+    if abs(cy - acy) > 80:
         continue
-    if x1 < ax2:
+    if side == "left" and x2 > ax1:
+        continue
+    if side == "right" and x1 < ax2:
         continue
     size = (x2 - x1) * (y2 - y1)
     if best is None or size < best[0]:
@@ -680,16 +682,33 @@ if best:
     sys.exit(0)
 PYEOF
 
-tap_right_of() {
-  local label="$1"
+tap_side() {
+  local label="$1" side="$2"
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
   local point
-  point=$(python3 /tmp/find_right_of.py "$label")
+  point=$(python3 /tmp/find_side.py "$label" "$side")
   [ -z "$point" ] && return 1
-  echo "tap right of '$label' at $point"
+  echo "tap $side of '$label' at $point"
   adb shell input tap $point
   sleep 2
+  return 0
+}
+
+open_route() {
+  local route="$1"
+  adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+  sleep 2
+  adb shell am start -n "$PKG/.MainActivity" --es omni-route "$route" >/dev/null 2>&1 || true
+  sleep 9
+  local f
+  f=$(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus || true)
+  case "$f" in
+    *"$PKG"*) echo "route $route in front"; return 0 ;;
+  esac
+  echo "route $route not in front ($f); relaunching"
+  adb shell am start -n "$PKG/.MainActivity" --es omni-route "$route" >/dev/null 2>&1 || true
+  sleep 8
   return 0
 }
 
@@ -706,39 +725,46 @@ rec_stop() {
   adb pull "/sdcard/$1.mp4" "$OUT/$1.mp4" 2>&1 | tail -1
 }
 
-echo "== clip 2: adhan library =="
-tap_text "العبادة" || echo "worship tab missing"
+echo "== clip 1a: pin the prayer widget =="
+open_route widgetSettings
+tap_text "إضافة الويدجت للشاشة" || tap_text_scroll "إضافة الويدجت للشاشة" 4 || echo "pin button missing"
 sleep 4
-tap_text "الأذان" || tap_text_scroll "الأذان" 3 || echo "adhan card missing"
+shot 94-pin-dialog
+dump_texts
+tap_text "إضافة" || tap_text "Add" || tap_text "تثبيت" || echo "pin confirm missing"
+sleep 5
+adb shell input keyevent 3 >/dev/null 2>&1 || true
 sleep 4
-rec_start clip2-adhan 22
-sleep 2
-tap_text "مختصر" || echo "short toggle missing"
-sleep 3
-tap_text "أذان كامل" || echo "full toggle missing"
-sleep 3
-adb shell input swipe 540 1400 540 900 300 >/dev/null 2>&1 || true
-sleep 2
-tap_right_of "اختيار" || echo "play button missing"
-sleep 4
-tap_right_of "اختيار" || echo "stop button missing"
-sleep 2
-rec_stop clip2-adhan
+shot 95-launcher-widget
+dump_texts
+
+echo "== clip 1: launcher widget + home + focus timer =="
+rec_start clip1-home 22
+sleep 6
+adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+sleep 6
+rec_stop clip1-home
+shot 96-home
+
+echo "== clip 1b: focus timer =="
+open_route tunnel
+rec_start clip1b-timer 12
+sleep 9
+rec_stop clip1b-timer
+shot 97-timer
 
 echo "== clip 3: mushaf =="
-adb shell am start -n "$PKG/.MainActivity" --es omni-route mushaf >/dev/null 2>&1 || true
-sleep 10
-recover_app
+open_route mushaf
 shot 90-mushaf-open
 dump_texts
-rec_start clip3-mushaf 24
-sleep 2
+rec_start clip3-mushaf 26
+sleep 3
 adb shell input tap 540 1100 >/dev/null 2>&1 || true
 sleep 3
 tap_text "علّم الآية" || echo "mark ayah missing"
 sleep 3
-tap_text "احفظ الصفحة" || tap_text_scroll "احفظ الصفحة" 2 || echo "save page missing"
-sleep 3
+tap_text "اسمع الآية" || echo "listen ayah missing"
+sleep 4
 tap_text "المظهر" || echo "theme toggle missing"
 sleep 3
 tap_text "المظهر" || true
@@ -747,30 +773,42 @@ rec_stop clip3-mushaf
 shot 91-mushaf-after
 
 echo "== clip 4: qibla =="
-adb shell am start -n "$PKG/.MainActivity" --es omni-route prayer >/dev/null 2>&1 || true
-sleep 8
-recover_app
+open_route prayer
 tap_text "القبلة" || tap_text_scroll "القبلة" 4 || echo "qibla card missing"
-sleep 4
+sleep 3
 shot 92-qibla-open
 dump_texts
-rec_start clip4-qibla 16
-sleep 1
-for a in 0 20 40 60 80 100 120 140 160 180 200 220 240; do
-  adb emu sensor set orientation "$a" 0 0 >/dev/null 2>&1 || true
-  adb emu sensor set magnetic-field 30.0 -40.0 -20.0 >/dev/null 2>&1 || true
-  sleep 0.7
+rec_start clip4-qibla 18
+for a in 0 45 90 135 180 225 270 315 0; do
+  x=$(python3 -c "import math;print(round(40*math.cos(math.radians($a)),2))")
+  y=$(python3 -c "import math;print(round(40*math.sin(math.radians($a)),2))")
+  adb emu sensor set magnetic-field "$x" "$y" -20 >/dev/null 2>&1 || true
+  sleep 1.5
 done
 rec_stop clip4-qibla
 shot 93-qibla-after
 
-echo "== fps probe on a scrolling list =="
-adb shell am start -n "$PKG/.MainActivity" --es omni-route mushaf >/dev/null 2>&1 || true
+echo "== clip 5: scold notification + money =="
+adb shell pm grant "$PKG" android.permission.READ_SMS >/dev/null 2>&1 || true
+tap_text "الفلوس" || echo "money tab missing"
+sleep 5
+scroll_top
+sleep 2
+dump_texts
+tap_side "تتبع المصروفات التلقائي عبر الرسائل البنكية" left || echo "sms toggle missing"
+sleep 3
+adb emu sms send CIB "CIB: Purchase of EGP 1250.00 on card ending 4321 at CARREFOUR. Available balance EGP 8750.00" >/dev/null 2>&1 || true
+sleep 4
+rec_start clip5-notification 24
+sleep 2
+tap_text "فحص الآن" || tap_text_scroll "فحص الآن" 4 || echo "scan button missing"
 sleep 8
-recover_app
-rec_start fps-probe 10
-for k in 1 2 3 4; do adb shell input swipe 540 1500 540 700 200 >/dev/null 2>&1 || true; sleep 1; done
-rec_stop fps-probe
+adb shell cmd statusbar expand-notifications >/dev/null 2>&1 || true
+sleep 5
+adb shell cmd statusbar collapse >/dev/null 2>&1 || true
+sleep 3
+rec_stop clip5-notification
+shot 98-money-after
 
 echo "== done =="
 logcat_dump
