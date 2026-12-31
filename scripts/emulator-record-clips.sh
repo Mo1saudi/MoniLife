@@ -853,52 +853,24 @@ tap_container() {
   return 0
 }
 
-echo "== set the prayer place =="
-open_route prayer
+echo "== clip 6: account and backup via the header name =="
+open_route dashboard
 ensure_app
 sleep 4
-shot 88a-prayer-before-place
+shot 85a-dashboard
 dump_texts
-tap_text "مفيش مكان" || tap_text "اختار المدينة" || tap_text "المكان" || echo "place chip missing"
-sleep 4
-dump_texts
-tap_text "مكاني الحالي (GPS)" || tap_text "القاهرة" || tap_text_scroll "القاهرة" 8 || echo "place option missing"
-sleep 8
-shot 88-prayer-with-times
-dump_texts
-
-echo "== clip 4: qibla =="
-tap_text "القبلة" || tap_text_scroll "القبلة" 5 || echo "qibla card missing"
-sleep 4
-shot 92-qibla-open
-dump_texts
-rec_start clip4-qibla 20
-for a in 0 30 60 90 120 150 180 210 240 270 300 330; do
-  x=$(python3 -c "import math;print(round(25*math.cos(math.radians($a)),2))")
-  y=$(python3 -c "import math;print(round(25*math.sin(math.radians($a)),2))")
-  adb emu sensor set rotation-vector "$x" "$y" -18 1 >/dev/null 2>&1 || true
-  adb emu sensor set magnetic-field "$x" "$y" -18 >/dev/null 2>&1 || true
-  sleep 1.4
-done
-rec_stop clip4-qibla
-shot 93-qibla-after
-
-echo "== clip 6: settings and backup =="
-ensure_app
-tap_text "أنا" || echo "me tab missing"
-sleep 4
-scroll_top
-sleep 2
-tap_container "اللغة والصوت والنسخ" || tap_text_scroll "الإعدادات" 6 || echo "settings card missing"
-sleep 5
+tap_text "OMNI LIFE" || tap_text "CENTER · LIFE OS" || tap_text "test_widget_verify" || echo "header name missing"
+sleep 6
 shot 86-backup
 dump_texts
-rec_start clip6-backup 22
-sweep 1800
-sweep 1800
+rec_start clip6-backup 26
+sweep 2000
+sweep 2000
+sweep 2000
 sleep 2
 rec_stop clip6-backup
 shot 87-backup-after
+dump_texts
 
 echo "== done =="
 logcat_dump
