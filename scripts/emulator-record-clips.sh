@@ -725,103 +725,135 @@ rec_stop() {
   adb pull "/sdcard/$1.mp4" "$OUT/$1.mp4" 2>&1 | tail -1
 }
 
-echo "== clip 1a: pin the prayer widget =="
-open_route widgetSettings
-shot 94-widget-settings
-dump_texts
-tap_text_scroll "إضافة الويدجت للشاشة" 9 || echo "pin button missing"
-sleep 4
-shot 94b-pin-dialog
-dump_texts
-tap_text "إضافة" || tap_text "Add" || tap_text "تثبيت" || tap_text "إضافة للشاشة" || echo "pin confirm missing"
-sleep 6
-adb shell input keyevent 3 >/dev/null 2>&1 || true
-sleep 5
-shot 95-launcher-widget
-dump_texts
-echo "widget hosts: $(adb shell dumpsys appwidget 2>/dev/null | grep -c 'com.app.omnilifecenter' || true)"
+motion_probe() {
+  local label="$1"
+  adb shell screencap -p /sdcard/m1.png >/dev/null 2>&1 || true
+  sleep 1.2
+  adb shell screencap -p /sdcard/m2.png >/dev/null 2>&1 || true
+  adb pull /sdcard/m1.png /tmp/m1.png >/dev/null 2>&1 || true
+  adb pull /sdcard/m2.png /tmp/m2.png >/dev/null 2>&1 || true
+  if [ -s /tmp/m1.png ] && [ -s /tmp/m2.png ] && ! cmp -s /tmp/m1.png /tmp/m2.png; then
+    echo "MOTION $label: yes"
+  else
+    echo "MOTION $label: no"
+  fi
+}
 
-echo "== clip 1: launcher widget + app home =="
-rec_start clip1-home 20
+ensure_app() {
+  local i=0
+  while [ "$i" -lt 3 ]; do
+    local f
+    f=$(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus || true)
+    case "$f" in
+      *"$PKG"*) return 0 ;;
+    esac
+    echo "app not in front ($f); relaunching"
+    adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+    sleep 8
+    i=$((i + 1))
+  done
+  return 1
+}
+
+echo "== clip 3: mushaf, the full pass =="
+open_route mushaf
+ensure_app
+sleep 3
+shot 90-mushaf-open
+dump_texts
+rec_start clip3-mushaf 34
+sleep 2
+adb shell input tap 540 950 >/dev/null 2>&1 || true
+sleep 3
+motion_probe "ayah-sheet"
+shot 90a-ayah-sheet
+dump_texts
+tap_text "علّم الآية" || echo "mark ayah missing"
+sleep 3
+motion_probe "ayah-marked"
+shot 90b-ayah-marked
+tap_text "تفسير الآية" || tap_text "تفسير" || echo "tafsir missing"
+sleep 4
+motion_probe "tafsir"
+shot 90c-tafsir
+adb shell input keyevent 4 >/dev/null 2>&1 || true
+sleep 2
+adb shell input keyevent 4 >/dev/null 2>&1 || true
+sleep 2
+tap_text "اسمع الآية" || tap_text "اسمع" || echo "listen missing"
 sleep 7
-adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
-sleep 9
-rec_stop clip1-home
-shot 96-home
+motion_probe "recitation"
+shot 90d-recitation
+tap_text "إيقاف" || true
+sleep 2
+tap_text "المظهر" || echo "theme toggle missing"
+sleep 3
+motion_probe "night-mode"
+shot 90e-night
+rec_stop clip3-mushaf
+
+echo "== clip 3b: leave the mushaf and come back to the saved ayah =="
+rec_start clip3b-return 22
+sleep 1
+tap_text "رجوع" || adb shell input keyevent 4 >/dev/null 2>&1 || true
+sleep 4
+motion_probe "left-mushaf"
+open_route mushaf
+ensure_app
+sleep 4
+motion_probe "mushaf-reopened"
+tap_text "المحفوظات" || tap_text_scroll "المحفوظات" 4 || echo "saved tab missing"
+sleep 3
+shot 90f-saved
+dump_texts
+tap_text "الآيات المحفوظة" || echo "saved ayahs tab missing"
+sleep 3
+dump_texts
+tap_text "افتح" || tap_text "افتح في الصفحة" || echo "open saved ayah missing"
+sleep 4
+motion_probe "jumped-to-ayah"
+shot 90g-jumped
+rec_stop clip3b-return
 
 echo "== clip 5: money + scold notification =="
 adb shell pm grant "$PKG" android.permission.READ_SMS >/dev/null 2>&1 || true
+ensure_app
 tap_text "الفلوس" || echo "money tab missing"
 sleep 5
 scroll_top
 sleep 2
-tap_text_scroll "تتبع المصروفات التلقائي عبر الرسائل البنكية" 8 || echo "sms card missing"
+tap_text_scroll "تتبع المصروفات التلقائي عبر الرسائل البنكية" 10 || echo "sms card missing"
 sleep 2
 dump_texts
 tap_side "تتبع المصروفات التلقائي عبر الرسائل البنكية" left || echo "sms toggle missing"
 sleep 4
+motion_probe "sms-enabled"
 dump_texts
 adb emu sms send CIB "CIB: Purchase of EGP 1250.00 on card ending 4321 at CARREFOUR. Available balance EGP 8750.00" >/dev/null 2>&1 || true
 sleep 3
 rec_start clip5-notification 26
 sleep 2
-tap_text "فحص الآن" || tap_text_scroll "فحص الآن" 5 || echo "scan button missing"
-sleep 9
+tap_text "فحص الآن" || tap_text_scroll "فحص الآن" 6 || echo "scan button missing"
+sleep 10
+motion_probe "money-after-scan"
 adb shell cmd statusbar expand-notifications >/dev/null 2>&1 || true
 sleep 6
 shot 98a-shade
 dump_texts
 adb shell cmd statusbar collapse >/dev/null 2>&1 || true
 sleep 2
-scroll_top
-sleep 3
 rec_stop clip5-notification
-shot 98-money-after
 
-echo "== clip 3: mushaf with an ayah sheet =="
-open_route mushaf
+echo "== clip 1b: focus timer =="
+open_route tunnel
+ensure_app
 sleep 3
-shot 90-mushaf-open
+shot 97-timer-open
 dump_texts
-rec_start clip3-mushaf 30
-sleep 3
-adb shell input swipe 540 1400 540 700 400 >/dev/null 2>&1 || true
-sleep 2
-adb shell input swipe 540 700 540 1400 400 >/dev/null 2>&1 || true
-sleep 2
-tap_text "علّم الآية" && echo "ayah sheet opened" || { adb shell input tap 540 950 >/dev/null 2>&1; sleep 3; tap_text "علّم الآية" && echo "ayah sheet opened (retry)" || echo "mark ayah missing"; }
-sleep 3
-tap_text "تفسير" || echo "tafsir tab missing"
-sleep 4
-tap_text "اسمع الآية" || tap_text "Listen" || echo "listen ayah missing"
-sleep 4
-tap_text "إغلاق" || adb shell input keyevent 4 >/dev/null 2>&1 || true
-sleep 2
-tap_text "المظهر" || echo "theme toggle missing"
-sleep 4
-rec_stop clip3-mushaf
-shot 91-mushaf-after
-
-echo "== clip 4: qibla sensor attempt =="
-open_route prayer
-tap_text "القبلة" || tap_text_scroll "القبلة" 5 || echo "qibla card missing"
-sleep 3
-shot 92-qibla-open
-adb shell screencap -p /sdcard/q1.png >/dev/null 2>&1 || true
-rec_start clip4-qibla 20
-for a in 0 45 90 135 180 225 270 315 0; do
-  x=$(python3 -c "import math;print(round(40*math.cos(math.radians($a)),2))")
-  y=$(python3 -c "import math;print(round(40*math.sin(math.radians($a)),2))")
-  adb emu sensor set rotation-vector "$x" "$y" -20 1 >/dev/null 2>&1 || true
-  adb emu sensor set orientation "$a" 0 0 >/dev/null 2>&1 || true
-  sleep 1.5
-done
-rec_stop clip4-qibla
-adb shell screencap -p /sdcard/q2.png >/dev/null 2>&1 || true
-adb pull /sdcard/q1.png "$OUT/qibla-before.png" >/dev/null 2>&1 || true
-adb pull /sdcard/q2.png "$OUT/qibla-after.png" >/dev/null 2>&1 || true
-if cmp -s "$OUT/qibla-before.png" "$OUT/qibla-after.png"; then echo "QIBLA: screen identical before and after sensor sweeps"; else echo "QIBLA: screen changed with the sensor"; fi
-shot 93-qibla-after
+rec_start clip1b-timer 14
+sleep 11
+motion_probe "timer"
+rec_stop clip1b-timer
 
 echo "== done =="
 logcat_dump
