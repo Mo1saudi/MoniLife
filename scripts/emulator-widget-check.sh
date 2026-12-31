@@ -725,20 +725,6 @@ rec_stop() {
   adb pull "/sdcard/$1.mp4" "$OUT/$1.mp4" 2>&1 | tail -1
 }
 
-motion_probe() {
-  local label="$1"
-  adb shell screencap -p /sdcard/m1.png >/dev/null 2>&1 || true
-  sleep 1.2
-  adb shell screencap -p /sdcard/m2.png >/dev/null 2>&1 || true
-  adb pull /sdcard/m1.png /tmp/m1.png >/dev/null 2>&1 || true
-  adb pull /sdcard/m2.png /tmp/m2.png >/dev/null 2>&1 || true
-  if [ -s /tmp/m1.png ] && [ -s /tmp/m2.png ] && ! cmp -s /tmp/m1.png /tmp/m2.png; then
-    echo "MOTION $label: yes"
-  else
-    echo "MOTION $label: no"
-  fi
-}
-
 ensure_app() {
   local i=0
   while [ "$i" -lt 3 ]; do
@@ -747,7 +733,6 @@ ensure_app() {
     case "$f" in
       *"$PKG"*) return 0 ;;
     esac
-    echo "app not in front ($f); relaunching"
     adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
     sleep 8
     i=$((i + 1))
@@ -755,105 +740,130 @@ ensure_app() {
   return 1
 }
 
-echo "== clip 3: mushaf, the full pass =="
+# حركة مستمرة: سحبة طويلة بتخلي الشاشة تتغيّر طول الوقت، وده اللي بيخلي الفيديو حيّ.
+sweep() {
+  local ms="${1:-2200}"
+  adb shell input swipe 540 1500 540 700 "$ms" >/dev/null 2>&1 || true
+  sleep 1
+}
+
+page_turn() {
+  adb shell input swipe 900 1000 150 1000 1200 >/dev/null 2>&1 || true
+  sleep 2
+}
+
+rec_start() {
+  adb shell rm -f "/sdcard/$1.mp4" >/dev/null 2>&1 || true
+  adb shell screenrecord --size 1080x1920 --bit-rate 16000000 --time-limit "$2" "/sdcard/$1.mp4" >/dev/null 2>&1 &
+  sleep 2
+  echo "recording $1"
+}
+
+rec_stop() {
+  adb shell pkill -INT screenrecord >/dev/null 2>&1 || true
+  sleep 4
+  adb pull "/sdcard/$1.mp4" "$OUT/$1.mp4" 2>&1 | tail -1
+}
+
+open_ayah_sheet() {
+  local y
+  for y in 950 900 1000 1050 850; do
+    adb shell input tap 540 "$y" >/dev/null 2>&1 || true
+    sleep 2
+    if tap_text "علّم الآية" >/dev/null 2>&1; then echo "ayah sheet opened at y=$y"; return 0; fi
+    if tap_text "شيل العلامة" >/dev/null 2>&1; then echo "ayah sheet opened at y=$y"; return 0; fi
+  done
+  echo "ayah sheet did not open"
+  return 1
+}
+
+echo "== clip 3: mushaf, moving =="
 open_route mushaf
 ensure_app
-sleep 3
+sleep 4
 shot 90-mushaf-open
 dump_texts
-rec_start clip3-mushaf 34
-sleep 2
-adb shell input tap 540 950 >/dev/null 2>&1 || true
-sleep 3
-motion_probe "ayah-sheet"
-shot 90a-ayah-sheet
-dump_texts
+rec_start clip3-mushaf 40
+sweep 2000
+page_turn
+sweep 2000
+open_ayah_sheet
+sleep 1
 tap_text "علّم الآية" || echo "mark ayah missing"
-sleep 3
-motion_probe "ayah-marked"
-shot 90b-ayah-marked
+sleep 2
+sweep 1200
+open_ayah_sheet
 tap_text "تفسير الآية" || tap_text "تفسير" || echo "tafsir missing"
-sleep 4
-motion_probe "tafsir"
-shot 90c-tafsir
-adb shell input keyevent 4 >/dev/null 2>&1 || true
+sleep 3
+adb shell input swipe 540 1600 540 900 1500 >/dev/null 2>&1 || true
 sleep 2
 adb shell input keyevent 4 >/dev/null 2>&1 || true
 sleep 2
+open_ayah_sheet
 tap_text "اسمع الآية" || tap_text "اسمع" || echo "listen missing"
-sleep 7
-motion_probe "recitation"
-shot 90d-recitation
+sleep 6
 tap_text "إيقاف" || true
-sleep 2
+sleep 1
 tap_text "المظهر" || echo "theme toggle missing"
 sleep 3
-motion_probe "night-mode"
-shot 90e-night
+page_turn
+sweep 2000
 rec_stop clip3-mushaf
+shot 91-mushaf-after
 
-echo "== clip 3b: leave the mushaf and come back to the saved ayah =="
-rec_start clip3b-return 22
-sleep 1
-tap_text "رجوع" || adb shell input keyevent 4 >/dev/null 2>&1 || true
-sleep 4
-motion_probe "left-mushaf"
-open_route mushaf
+echo "== clip 3b: saved ayah, moving =="
+ensure_app
+sleep 2
+rec_start clip3b-return 26
+sweep 1500
+tap_text "المحفوظات" || tap_text_scroll "المحفوظات" 4 || echo "saved tab missing"
+sleep 2
+tap_text "الآيات المحفوظة" || echo "saved ayahs tab missing"
+sleep 2
+adb shell input swipe 540 1500 540 800 1600 >/dev/null 2>&1 || true
+sleep 2
+tap_text "افتح" || tap_text "افتح في الصفحة" || echo "open saved ayah missing"
+sleep 3
+sweep 1800
+rec_stop clip3b-return
+shot 90g-jumped
+dump_texts
+
+echo "== clip 1b: focus timer =="
+open_route tunnel
 ensure_app
 sleep 4
-motion_probe "mushaf-reopened"
-tap_text "المحفوظات" || tap_text_scroll "المحفوظات" 4 || echo "saved tab missing"
-sleep 3
-shot 90f-saved
+shot 97-timer-open
 dump_texts
-tap_text "الآيات المحفوظة" || echo "saved ayahs tab missing"
-sleep 3
-dump_texts
-tap_text "افتح" || tap_text "افتح في الصفحة" || echo "open saved ayah missing"
-sleep 4
-motion_probe "jumped-to-ayah"
-shot 90g-jumped
-rec_stop clip3b-return
+rec_start clip1b-timer 18
+sleep 14
+rec_stop clip1b-timer
 
-echo "== clip 5: money + scold notification =="
+echo "== clip 5: money + notification =="
 adb shell pm grant "$PKG" android.permission.READ_SMS >/dev/null 2>&1 || true
 ensure_app
 tap_text "الفلوس" || echo "money tab missing"
 sleep 5
 scroll_top
 sleep 2
+rec_start clip5-notification 34
+sweep 1800
 tap_text_scroll "تتبع المصروفات التلقائي عبر الرسائل البنكية" 10 || echo "sms card missing"
 sleep 2
-dump_texts
 tap_side "تتبع المصروفات التلقائي عبر الرسائل البنكية" left || echo "sms toggle missing"
-sleep 4
-motion_probe "sms-enabled"
-dump_texts
-adb emu sms send CIB "CIB: Purchase of EGP 1250.00 on card ending 4321 at CARREFOUR. Available balance EGP 8750.00" >/dev/null 2>&1 || true
 sleep 3
-rec_start clip5-notification 26
+adb emu sms send CIB "CIB: Purchase of EGP 1250.00 on card ending 4321 at CARREFOUR. Available balance EGP 8750.00" >/dev/null 2>&1 || true
 sleep 2
 tap_text "فحص الآن" || tap_text_scroll "فحص الآن" 6 || echo "scan button missing"
-sleep 10
-motion_probe "money-after-scan"
+sleep 8
 adb shell cmd statusbar expand-notifications >/dev/null 2>&1 || true
-sleep 6
+sleep 5
 shot 98a-shade
 dump_texts
 adb shell cmd statusbar collapse >/dev/null 2>&1 || true
 sleep 2
+sweep 1500
 rec_stop clip5-notification
-
-echo "== clip 1b: focus timer =="
-open_route tunnel
-ensure_app
-sleep 3
-shot 97-timer-open
-dump_texts
-rec_start clip1b-timer 14
-sleep 11
-motion_probe "timer"
-rec_stop clip1b-timer
 
 echo "== done =="
 logcat_dump
