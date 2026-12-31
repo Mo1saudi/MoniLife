@@ -633,81 +633,144 @@ open_tasks() { scroll_top; if tap_text "عرض الكل"; then sleep 4; return 0
 clear_field() { adb shell input keyevent 123 >/dev/null 2>&1 || true; local n=0; while [ "$n" -lt 40 ]; do adb shell input keyevent 67 >/dev/null 2>&1 || true; n=$((n + 1)); done; }
 
 
-echo "== display size =="
-adb shell wm size
-adb shell wm density
+echo "== display 1080x1920 =="
 adb shell wm size 1080x1920 || true
-sleep 4
+sleep 3
 adb shell wm size
-shot 80-after-resize
 
-echo "== sensor list =="
-adb emu sensor status 2>&1 | head -20 || true
+cat > /tmp/find_right_of.py <<'PYEOF'
+import re, sys
+label = sys.argv[1]
+try:
+    xml = open("/tmp/ui.xml", encoding="utf-8").read()
+except Exception:
+    sys.exit(0)
+nodes = []
+for node in re.findall(r"<node[^>]*>", xml):
+    text = re.search(r'text="([^"]*)"', node)
+    desc = re.search(r'content-desc="([^"]*)"', node)
+    values = [(text.group(1) if text else ""), (desc.group(1) if desc else "")]
+    bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not bounds:
+        continue
+    x1, y1, x2, y2 = map(int, bounds.groups())
+    if x2 - x1 <= 0 or y2 - y1 <= 0:
+        continue
+    clickable = re.search(r'clickable="true"', node) is not None
+    nodes.append((values, x1, y1, x2, y2, clickable))
+anchors = [n for n in nodes if any(v.strip() == label for v in n[0])]
+if not anchors:
+    sys.exit(0)
+_, ax1, ay1, ax2, ay2, _ = anchors[0]
+acy = (ay1 + ay2) // 2
+best = None
+for values, x1, y1, x2, y2, clickable in nodes:
+    if not clickable:
+        continue
+    cy = (y1 + y2) // 2
+    if abs(cy - acy) > 70:
+        continue
+    if x1 < ax2:
+        continue
+    size = (x2 - x1) * (y2 - y1)
+    if best is None or size < best[0]:
+        best = (size, (x1 + x2) // 2, cy)
+if best:
+    print(f"{best[1]} {best[2]}")
+    sys.exit(0)
+PYEOF
 
-echo "== sensor poke =="
-adb emu sensor set magnetic-field 30.0 -40.0 -20.0 2>&1 || true
-adb emu sensor set orientation 0.0 0.0 0.0 2>&1 || true
-sleep 2
+tap_right_of() {
+  local label="$1"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+  local point
+  point=$(python3 /tmp/find_right_of.py "$label")
+  [ -z "$point" ] && return 1
+  echo "tap right of '$label' at $point"
+  adb shell input tap $point
+  sleep 2
+  return 0
+}
 
-echo "== sms injection =="
-adb emu sms send CIB "CIB: Purchase of EGP 1250.00 on card ending 4321 at CARREFOUR. Available balance EGP 8750.00" 2>&1 || true
-sleep 6
-adb shell content query --uri content://sms/inbox --projection address:body 2>&1 | tail -5 || true
+rec_start() {
+  adb shell rm -f "/sdcard/$1.mp4" >/dev/null 2>&1 || true
+  adb shell screenrecord --size 1080x1920 --bit-rate 14000000 --time-limit "$2" "/sdcard/$1.mp4" >/dev/null 2>&1 &
+  sleep 2
+  echo "recording $1"
+}
 
-echo "== record probe =="
-adb shell screenrecord --size 1080x1920 --bit-rate 8000000 --time-limit 12 /sdcard/probe-home.mp4 2>&1 &
-REC=$!
-sleep 2
-sleep 12
-wait $REC 2>/dev/null || true
-adb pull /sdcard/probe-home.mp4 "$OUT/probe-home.mp4" || echo "probe pull failed"
-ls -la "$OUT" | tail -5
+rec_stop() {
+  adb shell pkill -INT screenrecord >/dev/null 2>&1 || true
+  sleep 4
+  adb pull "/sdcard/$1.mp4" "$OUT/$1.mp4" 2>&1 | tail -1
+}
 
-echo "== screen: worship hub =="
+echo "== clip 2: adhan library =="
 tap_text "العبادة" || echo "worship tab missing"
 sleep 4
-shot 81-worship-hub
-dump_texts
-
-echo "== screen: adhan library =="
 tap_text "الأذان" || tap_text_scroll "الأذان" 3 || echo "adhan card missing"
 sleep 4
-shot 82-adhan-library
-dump_texts
-adb shell input keyevent 4 >/dev/null 2>&1 || true
-sleep 3
-
-echo "== screen: mushaf =="
-tap_text "المصحف" || tap_text_scroll "المصحف" 3 || echo "mushaf card missing"
-sleep 6
-shot 83-mushaf
-dump_texts
-adb shell input keyevent 4 >/dev/null 2>&1 || true
-sleep 3
-
-echo "== screen: qibla =="
-tap_text "القبلة" || tap_text_scroll "القبلة" 3 || echo "qibla card missing"
-sleep 4
-shot 84-qibla
-dump_texts
-adb shell input keyevent 4 >/dev/null 2>&1 || true
+rec_start clip2-adhan 22
 sleep 2
-
-echo "== screen: money =="
-tap_text "الفلوس" || echo "money tab missing"
-sleep 4
-shot 85-money
-dump_texts
-
-echo "== screen: backup =="
-tap_text "أنا" || echo "me tab missing"
-sleep 4
-scroll_top
+tap_text "مختصر" || echo "short toggle missing"
+sleep 3
+tap_text "أذان كامل" || echo "full toggle missing"
+sleep 3
+adb shell input swipe 540 1400 540 900 300 >/dev/null 2>&1 || true
 sleep 2
-tap_text "الحساب والنسخ الاحتياطي واللغة" || tap_text_scroll "الحساب والنسخ" 4 || echo "account row missing"
+tap_right_of "اختيار" || echo "play button missing"
 sleep 4
-shot 86-backup
+tap_right_of "اختيار" || echo "stop button missing"
+sleep 2
+rec_stop clip2-adhan
+
+echo "== clip 3: mushaf =="
+adb shell am start -n "$PKG/.MainActivity" --es omni-route mushaf >/dev/null 2>&1 || true
+sleep 10
+recover_app
+shot 90-mushaf-open
 dump_texts
+rec_start clip3-mushaf 24
+sleep 2
+adb shell input tap 540 1100 >/dev/null 2>&1 || true
+sleep 3
+tap_text "علّم الآية" || echo "mark ayah missing"
+sleep 3
+tap_text "احفظ الصفحة" || tap_text_scroll "احفظ الصفحة" 2 || echo "save page missing"
+sleep 3
+tap_text "المظهر" || echo "theme toggle missing"
+sleep 3
+tap_text "المظهر" || true
+sleep 2
+rec_stop clip3-mushaf
+shot 91-mushaf-after
+
+echo "== clip 4: qibla =="
+adb shell am start -n "$PKG/.MainActivity" --es omni-route prayer >/dev/null 2>&1 || true
+sleep 8
+recover_app
+tap_text "القبلة" || tap_text_scroll "القبلة" 4 || echo "qibla card missing"
+sleep 4
+shot 92-qibla-open
+dump_texts
+rec_start clip4-qibla 16
+sleep 1
+for a in 0 20 40 60 80 100 120 140 160 180 200 220 240; do
+  adb emu sensor set orientation "$a" 0 0 >/dev/null 2>&1 || true
+  adb emu sensor set magnetic-field 30.0 -40.0 -20.0 >/dev/null 2>&1 || true
+  sleep 0.7
+done
+rec_stop clip4-qibla
+shot 93-qibla-after
+
+echo "== fps probe on a scrolling list =="
+adb shell am start -n "$PKG/.MainActivity" --es omni-route mushaf >/dev/null 2>&1 || true
+sleep 8
+recover_app
+rec_start fps-probe 10
+for k in 1 2 3 4; do adb shell input swipe 540 1500 540 700 200 >/dev/null 2>&1 || true; sleep 1; done
+rec_stop fps-probe
 
 echo "== done =="
 logcat_dump
