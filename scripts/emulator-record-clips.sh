@@ -736,7 +736,7 @@ for node in re.findall(r"<node[^>]*>", xml):
     text = re.search(r'text="([^"]*)"', node)
     desc = re.search(r'content-desc="([^"]*)"', node)
     values = [(text.group(1) if text else ""), (desc.group(1) if desc else "")]
-    if not any(v.strip().startswith(label) for v in values if v.strip()):
+    if not any(label in v for v in values if v.strip()):
         continue
     bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
     if not bounds:
@@ -853,6 +853,53 @@ tap_container() {
   return 0
 }
 
+echo "== set the prayer city =="
+open_route prayer
+ensure_app
+sleep 3
+tap_text "المكان" || echo "place panel missing"
+sleep 3
+tap_text "مكاني الحالي (GPS)" || tap_text "القاهرة" || tap_text_scroll "القاهرة" 6 || echo "place option missing"
+sleep 6
+shot 88-prayer-with-times
+dump_texts
+
+echo "== clip 4: qibla =="
+tap_text "القبلة" || tap_text_scroll "القبلة" 5 || echo "qibla card missing"
+sleep 4
+shot 92-qibla-open
+dump_texts
+adb shell screencap -p /sdcard/q1.png >/dev/null 2>&1 || true
+rec_start clip4-qibla 22
+for a in 0 30 60 90 120 150 180 210 240 270 300 330 0; do
+  x=$(python3 -c "import math;print(round(25*math.cos(math.radians($a)),2))")
+  y=$(python3 -c "import math;print(round(25*math.sin(math.radians($a)),2))")
+  adb emu sensor set rotation-vector "$x" "$y" -18 1 >/dev/null 2>&1 || true
+  adb emu sensor set magnetic-field "$x" "$y" -18 >/dev/null 2>&1 || true
+  sleep 1.4
+done
+rec_stop clip4-qibla
+adb shell screencap -p /sdcard/q2.png >/dev/null 2>&1 || true
+adb pull /sdcard/q1.png "$OUT/qibla-before.png" >/dev/null 2>&1 || true
+adb pull /sdcard/q2.png "$OUT/qibla-after.png" >/dev/null 2>&1 || true
+if cmp -s "$OUT/qibla-before.png" "$OUT/qibla-after.png"; then echo "QIBLA: unchanged"; else echo "QIBLA: changed"; fi
+
+echo "== clip 1: widget preview in the app =="
+open_route prayer
+ensure_app
+tap_text "العبادة" || echo "worship tab missing"
+sleep 4
+tap_text "الويدجت" || tap_text_scroll "الويدجت" 5 || echo "widget card missing"
+sleep 5
+shot 89-widget-preview
+dump_texts
+rec_start clip1-widget-preview 22
+sweep 1800
+sweep 1800
+sweep 1800
+sleep 2
+rec_stop clip1-widget-preview
+
 echo "== clip 6: account and backup =="
 ensure_app
 tap_text "أنا" || echo "me tab missing"
@@ -863,47 +910,12 @@ tap_container "الحساب والنسخ الاحتياطي واللغة" || ech
 sleep 5
 shot 86-backup
 dump_texts
-rec_start clip6-backup 24
-sweep 1800
+rec_start clip6-backup 22
 sweep 1800
 sweep 1800
 sleep 2
 rec_stop clip6-backup
 shot 87-backup-after
-
-echo "== clip 1: widget page hunt =="
-adb shell input keyevent 3 >/dev/null 2>&1 || true
-sleep 4
-P=0
-while [ "$P" -lt 4 ]; do
-  adb shell screencap -p /sdcard/wp.png >/dev/null 2>&1 || true
-  adb pull /sdcard/wp.png "$OUT/widget-page-$P.png" >/dev/null 2>&1 || true
-  echo "launcher page $P captured"
-  adb shell input swipe 900 1000 150 1000 500 >/dev/null 2>&1 || true
-  sleep 3
-  P=$((P + 1))
-done
-
-echo "== clip 4: qibla rotation-vector =="
-open_route prayer
-ensure_app
-tap_text "القبلة" || tap_text_scroll "القبلة" 5 || echo "qibla card missing"
-sleep 3
-shot 92-qibla-open
-dump_texts
-adb shell screencap -p /sdcard/q1.png >/dev/null 2>&1 || true
-rec_start clip4-qibla 16
-for a in 0 45 90 135 180 225 270 315; do
-  x=$(python3 -c "import math;print(round(25*math.cos(math.radians($a)),2))")
-  y=$(python3 -c "import math;print(round(25*math.sin(math.radians($a)),2))")
-  adb emu sensor set rotation-vector "$x" "$y" -18 1 >/dev/null 2>&1 || true
-  sleep 1.4
-done
-rec_stop clip4-qibla
-adb shell screencap -p /sdcard/q2.png >/dev/null 2>&1 || true
-adb pull /sdcard/q1.png "$OUT/qibla-before.png" >/dev/null 2>&1 || true
-adb pull /sdcard/q2.png "$OUT/qibla-after.png" >/dev/null 2>&1 || true
-if cmp -s "$OUT/qibla-before.png" "$OUT/qibla-after.png"; then echo "QIBLA: unchanged by rotation-vector"; else echo "QIBLA: changed with rotation-vector"; fi
 
 echo "== done =="
 logcat_dump
