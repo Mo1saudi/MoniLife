@@ -853,46 +853,127 @@ tap_container() {
   return 0
 }
 
-echo "== clip 4: qibla (place auto-detected) =="
+
+cat > /tmp/find_preview.py <<'PYEOF'
+import re, sys
+try:
+    xml = open("/tmp/ui.xml", encoding="utf-8").read()
+except Exception:
+    sys.exit(0)
+best = None
+best_area = 0
+for node in re.findall(r"<node[^>]*>", xml):
+    bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not bounds:
+        continue
+    x1, y1, x2, y2 = map(int, bounds.groups())
+    w, h = x2 - x1, y2 - y1
+    if w < 600 or h < 260:
+        continue
+    if y1 < 900:
+        continue
+    area = w * h
+    if area > best_area:
+        best_area = area
+        best = ((x1 + x2) // 2, (y1 + y2) // 2)
+if best:
+    print(f"{best[0]} {best[1]}")
+PYEOF
+echo "== clip 1: put the real widget on the launcher =="
+adb shell input keyevent 3 >/dev/null 2>&1 || true
+sleep 5
+adb shell input swipe 540 700 540 700 1200 >/dev/null 2>&1 || true
+sleep 4
+shot 04-launcher-menu
+dump_texts
+tap_text "Widgets" || tap_text "الويدجت" || tap_text "ودجت" || tap_text "Widget" || echo "widgets menu missing"
+sleep 5
+shot 05-widget-picker
+found=""
+for _ in 1 2 3 4 5 6 7 8; do
+  refresh_dump
+  if tap_text "OMNI LIFE" >/dev/null 2>&1; then found="omni"; break; fi
+  adb shell input swipe 540 1600 540 800 300 >/dev/null 2>&1 || true
+  sleep 2
+done
+if [ -n "$found" ]; then
+  sleep 3
+  for _ in 1 2 3 4; do
+    adb shell input swipe 540 1750 540 950 320 >/dev/null 2>&1 || true
+    sleep 2
+    refresh_dump
+    cell=$(python3 /tmp/find_preview.py 2>/dev/null)
+    [ -n "$cell" ] && break
+  done
+  shot 06-widget-preview
+  cell=$(python3 /tmp/find_preview.py 2>/dev/null)
+  echo "widget cell at ${cell:-unknown}"
+  if [ -n "$cell" ]; then
+    set -- $cell
+    adb shell input motionevent DOWN "$1" "$2" >/dev/null 2>&1 || true
+    sleep 2
+    adb shell input motionevent MOVE "$1" "$(( $2 - 200 ))" >/dev/null 2>&1 || true
+    sleep 1
+    adb shell input motionevent MOVE 540 1200 >/dev/null 2>&1 || true
+    sleep 1
+    adb shell input motionevent MOVE 540 800 >/dev/null 2>&1 || true
+    sleep 1
+    adb shell input motionevent UP 540 800 >/dev/null 2>&1 || true
+    sleep 6
+  fi
+else
+  echo "OMNI LIFE never appeared in the widget picker"
+fi
+adb shell input keyevent 3 >/dev/null 2>&1 || true
+sleep 4
+shot 07-widget-dropped
+echo "widget hosts: $(adb shell dumpsys appwidget 2>/dev/null | grep -c 'com.app.omnilifecenter' || true)"
+rec_start clip1-widget 14
+sleep 12
+rec_stop clip1-widget
+shot 08-widget-home
+
+echo "== clip 2: adhan library =="
 open_route prayer
 ensure_app
-sleep 5
-shot 92a-prayer
-dump_texts
-tap_text "القبلة" || tap_text_scroll "القبلة" 5 || echo "qibla card missing"
+tap_text "العبادة" || echo "worship tab missing"
 sleep 4
-shot 92-qibla-open
+tap_text "الأذان" || tap_text_scroll "الأذان" 4 || echo "adhan card missing"
+sleep 5
+shot 82-adhan-library
 dump_texts
-rec_start clip4-qibla 20
-for a in 0 30 60 90 120 150 180 210 240 270 300 330; do
-  x=$(python3 -c "import math;print(round(25*math.cos(math.radians($a)),2))")
-  y=$(python3 -c "import math;print(round(25*math.sin(math.radians($a)),2))")
-  adb emu sensor set rotation-vector "$x" "$y" -18 1 >/dev/null 2>&1 || true
-  adb emu sensor set magnetic-field "$x" "$y" -18 >/dev/null 2>&1 || true
-  adb emu sensor set orientation "$a" 0 0 >/dev/null 2>&1 || true
-  sleep 1.4
-done
-rec_stop clip4-qibla
-shot 93-qibla-after
-dump_texts
+rec_start clip2-adhan 22
+sweep 1600
+sweep 1600
+tap_text "مختصر" || echo "short toggle missing"
+sleep 3
+tap_text "أذان كامل" || echo "full toggle missing"
+sleep 2
+tap_right_of "اختيار" || echo "play button missing"
+sleep 5
+tap_right_of "اختيار" || echo "stop button missing"
+sleep 2
+sweep 1400
+rec_stop clip2-adhan
+shot 83-adhan-after
 
-echo "== clip 6: account and backup from the account card =="
+echo "== clip 6: account and backup =="
 ensure_app
 tap_text "أنا" || echo "me tab missing"
 sleep 4
 scroll_top
 sleep 2
-tap_container "test_widget_verify" || echo "account name container missing"
+refresh_dump
+dump_texts
+tap_container "الحساب والنسخ الاحتياطي" || tap_container "test_widget" || echo "account card missing"
 sleep 6
 shot 86-backup
 dump_texts
-rec_start clip6-backup 24
-sweep 2000
-sweep 2000
+rec_start clip6-backup 20
+sweep 1800
+sweep 1800
 sleep 2
 rec_stop clip6-backup
-shot 87-backup-after
-dump_texts
 
 echo "== done =="
 logcat_dump
