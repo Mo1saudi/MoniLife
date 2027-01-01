@@ -881,29 +881,56 @@ echo "== clip 6: backup inside settings =="
 open_route prayer
 ensure_app
 tap_text "أنا" || echo "me tab missing"
-sleep 4
+sleep 5
 scroll_top
 sleep 2
-tap_container "اللغة والصوت والنسخ" || tap_text "الإعدادات" || echo "settings card missing"
+dump_texts
+tap_text "الإعدادات" || tap_text_scroll "الإعدادات" 8 || echo "settings entry missing"
 sleep 5
 shot 85-settings-open
 dump_texts
-for k in 1 2 3 4 5 6; do
-  adb shell input swipe 540 1600 540 800 300 >/dev/null 2>&1 || true
+for k in 1 2 3 4 5 6 7 8; do
+  adb shell input swipe 540 1600 540 800 280 >/dev/null 2>&1 || true
   sleep 1
 done
 sleep 2
 shot 86-backup
 dump_texts
-rec_start clip6-backup 22
-adb shell input swipe 540 1500 540 900 1500 >/dev/null 2>&1 || true
+rec_start clip6-backup 24
+adb shell input swipe 540 1500 540 900 1400 >/dev/null 2>&1 || true
 sleep 2
-tap_text "خد نسخة احتياطية الآن" || tap_text_scroll "خد نسخة احتياطية الآن" 6 || echo "backup button missing"
-sleep 6
-adb shell input swipe 540 1500 540 900 1500 >/dev/null 2>&1 || true
+tap_text "خد نسخة احتياطية الآن" || tap_text_scroll "خد نسخة احتياطية الآن" 8 || echo "backup button missing"
+sleep 8
+adb shell input swipe 540 1400 540 1000 1400 >/dev/null 2>&1 || true
 sleep 2
 rec_stop clip6-backup
 shot 87-backup-after
+dump_texts
+
+echo "== clip 2: adhan play and stop =="
+open_route prayer
+ensure_app
+tap_text "العبادة" || echo "worship tab missing"
+sleep 4
+tap_text "الأذان" || tap_text_scroll "الأذان" 4 || echo "adhan card missing"
+sleep 5
+scroll_top
+sleep 3
+dump_texts
+rec_start clip2-adhan 22
+sweep 1400
+scroll_top
+sleep 2
+tap_text "تشغيل" || echo "play label missing"
+sleep 7
+tap_text "إيقاف" || echo "stop label missing"
+sleep 2
+tap_text "مختصر" || echo "short toggle missing"
+sleep 2
+tap_text "أذان كامل" || echo "full toggle missing"
+sleep 2
+rec_stop clip2-adhan
+shot 83-adhan-after
 dump_texts
 
 echo "== clip 4: qibla with the place set =="
@@ -913,7 +940,7 @@ sleep 4
 scroll_top
 sleep 2
 dump_texts
-tap_text "اختار المدينة" || tap_text "مفيش مكان" || echo "place chip missing"
+tap_text "اختار المدينة" || tap_text "المكان" || echo "place chip missing"
 sleep 4
 dump_texts
 tap_text "مكاني الحالي (GPS)" || tap_text_scroll "القاهرة" 8 || echo "place option missing"
@@ -934,32 +961,6 @@ for a in 0 30 60 90 120 150 180 210 240 270 300 330; do
 done
 rec_stop clip4-qibla
 shot 93-qibla-after
-
-echo "== clip 2: adhan play and stop =="
-open_route prayer
-ensure_app
-tap_text "العبادة" || echo "worship tab missing"
-sleep 4
-tap_text "الأذان" || tap_text_scroll "الأذان" 4 || echo "adhan card missing"
-sleep 5
-scroll_top
-sleep 3
-dump_texts
-rec_start clip2-adhan 22
-sweep 1400
-scroll_top
-sleep 2
-tap_right_of "اختيار" || echo "play button missing"
-sleep 6
-tap_right_of "اختيار" || echo "stop button missing"
-sleep 2
-tap_text "مختصر" || echo "short toggle missing"
-sleep 2
-tap_text "أذان كامل" || echo "full toggle missing"
-sleep 2
-rec_stop clip2-adhan
-shot 83-adhan-after
-dump_texts
 
 echo "== done =="
 logcat_dump
