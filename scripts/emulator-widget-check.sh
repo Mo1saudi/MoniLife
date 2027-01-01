@@ -872,23 +872,18 @@ for node in re.findall(r"<node[^>]*>", xml):
         continue
     if y1 < 900:
         continue
-    area = w * h
-    if area > best_area:
-        best_area = area
-        best = ((x1 + x2) // 2, (y1 + y2) // 2)
+    if best is None or y1 < best[2]:
+        best = ((x1 + x2) // 2, (y1 + y2) // 2, y1)
 if best:
     print(f"{best[0]} {best[1]}")
 PYEOF
-echo "== clip 1: put the real widget on the launcher =="
+echo "== clip 1: the prayer widget on the launcher =="
 adb shell input keyevent 3 >/dev/null 2>&1 || true
 sleep 5
 adb shell input swipe 540 700 540 700 1200 >/dev/null 2>&1 || true
 sleep 4
-shot 04-launcher-menu
-dump_texts
 tap_text "Widgets" || tap_text "الويدجت" || tap_text "ودجت" || tap_text "Widget" || echo "widgets menu missing"
 sleep 5
-shot 05-widget-picker
 found=""
 for _ in 1 2 3 4 5 6 7 8; do
   refresh_dump
@@ -906,8 +901,9 @@ if [ -n "$found" ]; then
     [ -n "$cell" ] && break
   done
   shot 06-widget-preview
+  dump_texts
   cell=$(python3 /tmp/find_preview.py 2>/dev/null)
-  echo "widget cell at ${cell:-unknown}"
+  echo "top widget cell at ${cell:-unknown}"
   if [ -n "$cell" ]; then
     set -- $cell
     adb shell input motionevent DOWN "$1" "$2" >/dev/null 2>&1 || true
@@ -916,64 +912,93 @@ if [ -n "$found" ]; then
     sleep 1
     adb shell input motionevent MOVE 540 1200 >/dev/null 2>&1 || true
     sleep 1
-    adb shell input motionevent MOVE 540 800 >/dev/null 2>&1 || true
+    adb shell input motionevent MOVE 540 700 >/dev/null 2>&1 || true
     sleep 1
-    adb shell input motionevent UP 540 800 >/dev/null 2>&1 || true
+    adb shell input motionevent UP 540 700 >/dev/null 2>&1 || true
     sleep 6
   fi
-else
-  echo "OMNI LIFE never appeared in the widget picker"
 fi
 adb shell input keyevent 3 >/dev/null 2>&1 || true
 sleep 4
 shot 07-widget-dropped
 echo "widget hosts: $(adb shell dumpsys appwidget 2>/dev/null | grep -c 'com.app.omnilifecenter' || true)"
-rec_start clip1-widget 14
-sleep 12
+rec_start clip1-widget 16
+sleep 14
 rec_stop clip1-widget
 shot 08-widget-home
 
-echo "== clip 2: adhan library =="
+echo "== clip 2: adhan with play and stop =="
 open_route prayer
 ensure_app
 tap_text "العبادة" || echo "worship tab missing"
 sleep 4
 tap_text "الأذان" || tap_text_scroll "الأذان" 4 || echo "adhan card missing"
 sleep 5
+scroll_top
+sleep 2
 shot 82-adhan-library
 dump_texts
-rec_start clip2-adhan 22
-sweep 1600
-sweep 1600
+rec_start clip2-adhan 24
+sweep 1500
 tap_text "مختصر" || echo "short toggle missing"
-sleep 3
+sleep 2
 tap_text "أذان كامل" || echo "full toggle missing"
 sleep 2
 tap_right_of "اختيار" || echo "play button missing"
 sleep 5
-tap_right_of "اختيار" || echo "stop button missing"
+tap_right_of "اختيار" || tap_text "إيقاف" || echo "stop button missing"
 sleep 2
-sweep 1400
+sweep 1500
 rec_stop clip2-adhan
 shot 83-adhan-after
 
-echo "== clip 6: account and backup =="
+echo "== clip 3: mushaf with motion =="
+open_route mushaf
 ensure_app
-tap_text "أنا" || echo "me tab missing"
+sleep 4
+shot 90-mushaf-open
+rec_start clip3-mushaf 24
+sweep 1600
+adb shell input swipe 900 1000 150 1000 1100 >/dev/null 2>&1 || true
+sleep 2
+adb shell input swipe 900 1000 150 1000 1100 >/dev/null 2>&1 || true
+sleep 2
+adb shell input tap 540 950 >/dev/null 2>&1 || true
+sleep 3
+tap_text "علّم الآية" || echo "mark ayah missing"
+sleep 2
+tap_text "المظهر" || echo "theme toggle missing"
+sleep 3
+adb shell input swipe 900 1000 150 1000 1100 >/dev/null 2>&1 || true
+sleep 2
+rec_stop clip3-mushaf
+shot 91-mushaf-after
+
+echo "== clip 4: qibla after setting the place =="
+open_route prayer
+ensure_app
 sleep 4
 scroll_top
 sleep 2
-refresh_dump
+tap_text "مفيش مكان" || echo "place chip missing"
+sleep 4
 dump_texts
-tap_container "الحساب والنسخ الاحتياطي" || tap_container "test_widget" || echo "account card missing"
-sleep 6
-shot 86-backup
+tap_text "مكاني الحالي (GPS)" || tap_text_scroll "القاهرة" 8 || echo "place option missing"
+sleep 8
+tap_text "القبلة" || tap_text_scroll "القبلة" 5 || echo "qibla card missing"
+sleep 4
+shot 92-qibla-open
 dump_texts
-rec_start clip6-backup 20
-sweep 1800
-sweep 1800
-sleep 2
-rec_stop clip6-backup
+rec_start clip4-qibla 18
+for a in 0 30 60 90 120 150 180 210 240 270 300 330; do
+  x=$(python3 -c "import math;print(round(25*math.cos(math.radians($a)),2))")
+  y=$(python3 -c "import math;print(round(25*math.sin(math.radians($a)),2))")
+  adb emu sensor set rotation-vector "$x" "$y" -18 1 >/dev/null 2>&1 || true
+  adb emu sensor set magnetic-field "$x" "$y" -18 >/dev/null 2>&1 || true
+  sleep 1.3
+done
+rec_stop clip4-qibla
+shot 93-qibla-after
 
 echo "== done =="
 logcat_dump
